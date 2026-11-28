@@ -83,6 +83,10 @@ createServer((req, res) => {
     if (prompt.includes('RATE-LIMIT')) return send(429, { error: { message: 'Resource has been exhausted (e.g. check quota). per minute' } });
     if (prompt.includes('QUOTA-OVER')) return send(429, { error: { message: 'You exceeded your current quota. limit: 0 per day' } });
     const ok = text => send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(text) }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 45, totalTokenCount: 165 } });
+    if (prompt.includes('가게 정보를 칸으로 정리한다')) {
+      const hasImg = images > 0;
+      return ok({ name: hasImg ? '샹블랑제리 낙성대본점' : '구름카페 성수점', category: '베이커리', address: hasImg ? '서울 관악구 낙성대역길 8' : '서울 성동구 연무장길 12', transit: '낙성대역 4번 출구 도보 50m', parking: '주차장 없음', hours: '07:00 영업 시작', phone: '02-889-5170', link: 'javascript:alert(1)', menu: ['맘모스빵'], note: '<b>별점 4.44</b>' });
+    }
     if (prompt.includes('<글종류>')) {
       const label = prompt.match(/<글종류>([^<]*)<\/글종류>\s*$/)?.[1] ?? '';
       return ok({ outline: [`${label} 이름·위치`, '간 날짜·누구와', '좋았던 점', '아쉬운 점', '다시 할지'], guide: `${label}: 정보 → 경험 → 총평 순서` });

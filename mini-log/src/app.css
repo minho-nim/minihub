@@ -1185,3 +1185,9 @@ body { background: var(--page-bg); }
   .btn, .chip-btn, .link-btn, .seg button, .mine-title, .side-settings, .m-chips button { min-height: 44px; }
   .type-move .btn.icon, .type-grip { min-height: 44px; min-width: 44px; }
 }
+/* 가게 정보 불러오기 */
+.place-open { justify-self: start; }
+.place-box { display: grid; gap: 8px; padding: 12px; border: 1px dashed color-mix(in srgb, var(--app) 45%, var(--card-line)); border-radius: 12px; background: color-mix(in srgb, var(--app-soft) 35%, var(--surface)); }
+.place-in { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.place-shot { display: inline-flex; align-items: center; gap: 6px; }
+.place-shot img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--card-line); }
