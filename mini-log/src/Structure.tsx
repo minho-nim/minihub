@@ -172,7 +172,7 @@ export function StructureView({ onBack, onOpenDraft }: { onBack: () => void; onO
       <div className="editor-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost back" onClick={onBack}>← 목록</button>
-          <h1 id="st-title" style={{ margin: 0, fontSize: '1.3rem', letterSpacing: '-0.02em' }}>블로그 구조</h1>
+          <h1 id="st-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>블로그 구조</h1>
         </div>
         <div className="actions">
           {tagMatchCount > 0 && <button className="btn" onClick={() => { void Promise.all([...tagMatches].map(([cat, keys]) => move(keys, cat))); }}>태그로 자동 배치({tagMatchCount})</button>}

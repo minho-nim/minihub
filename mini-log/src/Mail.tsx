@@ -157,7 +157,7 @@ export function MailView({ onBack, onCampaigns, onWaiting, seed = null, onSeedUs
       <div className="editor-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost back" onClick={onBack}>← 목록</button>
-          <h1 id="mail-title" style={{ margin: 0, fontSize: '1.3rem', letterSpacing: '-0.02em' }}>메일</h1>
+          <h1 id="mail-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>메일</h1>
         </div>
         {data?.connected && (
           <div className="publish-row" style={{ alignItems: 'center' }}>

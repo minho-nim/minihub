@@ -44,7 +44,7 @@ export function ReportView({ user, onBack }: { user: string; onBack: () => void 
       <div className="editor-head no-print">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost back" onClick={onBack}>← 목록</button>
-          <h1 id="report-title" style={{ margin: 0, fontSize: '1.3rem', letterSpacing: '-0.02em' }}>월간 보고</h1>
+          <h1 id="report-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>월간 보고</h1>
         </div>
         <div className="month-nav">
           <button className="btn small" onClick={() => setMonth(m => shiftMonth(m, -1))} aria-label="지난달">‹</button>

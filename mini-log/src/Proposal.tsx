@@ -135,7 +135,7 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
       <div className="editor-head no-print">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost back" style={{ display: 'inline-flex' }} onClick={onBack}>← 협찬</button>
-          <h1 id="prop-title" style={{ margin: 0, fontSize: '1.3rem', letterSpacing: '-0.02em' }}>협찬 제안하기</h1>
+          <h1 id="prop-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>협찬 제안하기</h1>
         </div>
       </div>
       {message && <p className={`no-print ${message.kind === 'error' ? 'error' : 'muted small'}`} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}

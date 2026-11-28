@@ -24,6 +24,7 @@ import { Tomong, Signature } from './Tomong';
 import { renumberMarkers } from './photoMarkers';
 import { fullText, instaCheck, instagramText, photoFileName } from './publishKit';
 import { emptyOutline, PhotoNotes } from './PhotoNotes';
+import { PhotoOrder } from './PhotoOrder';
 import { readShare } from './campaignFinder';
 import { PostPreview } from './PostPreview';
 import { DraftQuestions } from './DraftQuestions';
@@ -58,6 +59,8 @@ interface Draft {
   id: string; title: string; body: string; hashtags: string[]; experience: string;
   status: Status; published_url: string; published_at: number | null; style_id: string; post_type: string; planned_on: string | null; created_at: number; updated_at: number;
   photo_count?: number;
+  /** 맨 앞 사진(캘린더 카드) */
+  cover_id?: string | null;
 }
 interface Photo { id: string; name: string; size: number; position: number; expires_at: number | null; note?: string }
 const STATUS_LABEL: Record<Status, string> = { draft: '작성 중', approved: '승인됨', published: '게시됨' };
@@ -272,7 +275,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
     { id: 'v-settings', label: '설정', hint: '계정·백업', group: '화면', run: () => go('settings') },
     ...(drafts ?? []).map(d => ({ id: `d-${d.id}`, label: d.title.trim() || '제목 없는 원고', hint: STATUS_LABEL[d.status], group: '원고', run: () => { setSelectedId(d.id); setView('drafts'); } })),
   ], [drafts]); // 화면 이동·새 원고는 상태를 바꾸는 함수만 써서 원고 목록이 바뀔 때만 다시 만든다
-  const onSaved = useCallback((draft: Draft) => setDrafts(list => list?.map(d => (d.id === draft.id ? { ...draft, photo_count: draft.photo_count ?? d.photo_count } : d)).sort((a, b) => b.updated_at - a.updated_at) ?? null), []);
+  const onSaved = useCallback((draft: Draft) => setDrafts(list => list?.map(d => (d.id === draft.id ? { ...draft, photo_count: draft.photo_count ?? d.photo_count, cover_id: draft.cover_id !== undefined ? draft.cover_id : d.cover_id } : d)).sort((a, b) => b.updated_at - a.updated_at) ?? null), []);
   const onPhotoCount = useCallback((n: number) => setDrafts(list => {
     if (!list || !selectedId) return list;
     const current = list.find(d => d.id === selectedId);
@@ -527,7 +530,7 @@ function DashboardView({ onBack, onOpen, onCampaigns }: { onBack: () => void; on
       <div className="editor-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost back" onClick={onBack}>← 목록</button>
-          <h1 id="dash-title" style={{ margin: 0, fontSize: '1.3rem', letterSpacing: '-0.02em' }}>내 대시보드</h1>
+          <h1 id="dash-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>내 대시보드</h1>
         </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
@@ -658,7 +661,7 @@ function SettingsView({ name, onRenamed, onBack }: { name: string; onRenamed: (n
       <div className="editor-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost back" onClick={onBack}>← 목록</button>
-          <h1 id="settings-title" style={{ margin: 0, fontSize: '1.3rem', letterSpacing: '-0.02em' }}>설정</h1>
+          <h1 id="settings-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>설정</h1>
         </div>
       </div>
       <NameCard name={name} onRenamed={onRenamed} />
@@ -712,7 +715,7 @@ function StylesView({ onBack }: { onBack: () => void }) {
       <div className="editor-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost back" onClick={onBack}>← 목록</button>
-          <h1 id="style-title" style={{ margin: 0, fontSize: '1.3rem', letterSpacing: '-0.02em' }}>문체</h1>
+          <h1 id="style-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>문체</h1>
         </div>
       </div>
       {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
@@ -982,20 +985,58 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     } catch (error) { setMessage({ kind: 'error', text: error instanceof Error ? error.message : '사진을 지우지 못했어요.' }); }
   }
 
+  /** 사진 순서 저장: 화면을 먼저 바꾸고, 실패하면 되돌린다. 본문 [사진 n] 번호도 맞춘다. */
+  async function saveOrder(before: Photo[], next: Photo[]) {
+    if (next.every((p, i) => p.id === before[i]?.id)) { setPhotos(before); return; }
+    setPhotos(next);
+    try {
+      await api(`/api/drafts/${draft.id}/photos`, { method: 'PUT', body: { order: next.map(p => p.id) } });
+      syncMarkers(before, next);
+    } catch (error) {
+      setPhotos(before);
+      setMessage({ kind: 'error', text: error instanceof Error ? error.message : '순서를 바꾸지 못했어요.' });
+    }
+  }
+
   async function movePhoto(index: number, delta: -1 | 1) {
     if (!photos) return;
     const target = index + delta;
     if (target < 0 || target >= photos.length) return;
     const next = [...photos];
     [next[index], next[target]] = [next[target], next[index]];
-    setPhotos(next);
-    try {
-      await api(`/api/drafts/${draft.id}/photos`, { method: 'PUT', body: { order: next.map(p => p.id) } });
-      syncMarkers(photos, next);
-    } catch (error) {
-      setPhotos(photos);
-      setMessage({ kind: 'error', text: error instanceof Error ? error.message : '순서를 바꾸지 못했어요.' });
-    }
+    await saveOrder(photos, next);
+  }
+
+  // A2 끌어서 옮기기: 손잡이를 누른 채 다른 사진 위로 가면 그 자리로. 손을 떼면 한 번만 저장(마우스·손가락 같이)
+  const photoList = useRef<HTMLOListElement>(null);
+  const [dragPhoto, setDragPhoto] = useState<string | null>(null);
+  function photoDragStart(e: React.PointerEvent, id: string) {
+    if (!photos) return;
+    e.preventDefault();
+    const before = photos;
+    let current = photos;
+    setDragPhoto(id);
+    const onMove = (ev: PointerEvent) => {
+      const items = [...(photoList.current?.children ?? [])] as HTMLElement[];
+      let to = -1, best = Infinity;
+      items.forEach((el, i) => {
+        const b = el.getBoundingClientRect();
+        const d = Math.hypot(ev.clientX - (b.left + b.width / 2), ev.clientY - (b.top + b.height / 2));
+        if (d < best) { best = d; to = i; }
+      });
+      const from = current.findIndex(p => p.id === id);
+      if (to < 0 || to === from) return;
+      const next = [...current]; const [it] = next.splice(from, 1); next.splice(to, 0, it);
+      current = next; setPhotos(next);
+    };
+    const onUp = () => {
+      setDragPhoto(null);
+      window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp);
+      void saveOrder(before, current);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   }
 
   async function setPublish(next: 'published' | 'approved') {
@@ -1252,7 +1293,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <button className="btn ghost back" onClick={() => { void flush(); onBack(); }}>← 목록</button>
           <span className={`badge ${fields.status}`}>{STATUS_LABEL[fields.status]}</span>
-          <span className={`save-state${save === 'failed' ? ' fail' : ''}`} role="status">{saveLabel}</span>
+          <span key={save} className={`save-state${save === 'failed' ? ' fail' : ''}`} role="status">{saveLabel}</span>
           {save === 'failed' && <button className="btn small" onClick={() => { void flush(); }}>다시 저장</button>}
         </div>
         {/* 힉의 법칙: 위쪽에는 지금 할 일 하나(원고 승인)만, 나머지는 ⋯ 안으로 */}
@@ -1299,11 +1340,12 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
           <>
             {photos === null && <p className="muted small" role="status">사진을 불러오는 중…</p>}
             {photos && photos.length > 0 && (
-              <ol className="photos" aria-label="올린 사진">
+              <ol ref={photoList} className="photos" aria-label="올린 사진">
                 {photos.map((photo, index) => (
-                  <li key={photo.id} className="photo">
+                  <li key={photo.id} className={`photo${dragPhoto === photo.id ? ' dragging' : ''}`}>
                     <a href={`/api/photos/${photo.id}`} target="_blank" rel="noopener"><img src={`/api/photos/${photo.id}`} alt={`사진 ${index + 1}: ${photo.name}`} loading="lazy" /></a>
                     <span className="photo-n">사진 {index + 1}</span>
+                    <button type="button" className="photo-grip" onPointerDown={e => photoDragStart(e, photo.id)} aria-label={`사진 ${index + 1} 끌어서 옮기기`} title="끌어서 옮기기">⠿</button>
                     <button className="photo-x" onClick={() => removePhoto(photo, index)} aria-label={`사진 ${index + 1} 지우기`}>×</button>
                     <span className="photo-move">
                       <button onClick={() => movePhoto(index, -1)} disabled={index === 0} aria-label={`사진 ${index + 1} 앞으로`}>‹</button>
@@ -1313,6 +1355,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 ))}
               </ol>
             )}
+            {photos && <PhotoOrder draftId={draft.id} photos={photos} canAi={gemini} onError={text => setMessage({ kind: 'error', text })} onApply={async order => {
+              const byId = new Map(photos.map(p => [p.id, p]));
+              await saveOrder(photos, order.map(id => byId.get(id)!).filter(Boolean));
+            }} />}
             <label className={`dropzone pick${uploading ? ' busy' : ''}`}>
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple className="sr-only" onChange={e => { void addPhotos(e.target.files); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20} />
               {uploading > 0

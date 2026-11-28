@@ -18,6 +18,7 @@ test('가게 정보 불러오기: 글 붙여넣기·지도 캡처로 칸을 채�
   await login(page, CODE_C);
   await page.getByRole('button', { name: '새 원고' }).click();
   await expect(page.getByLabel('제목')).toBeVisible();
+  await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash)); // 새 원고 주소가 잡힌 뒤에 읽는다
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   expect((await request.post(`/api/drafts/${id}/place`, { data: { text: 'x' } })).status()).toBe(401);
   await page.getByRole('button', { name: /가게 정보 불러오기/ }).click();

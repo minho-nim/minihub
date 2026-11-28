@@ -193,6 +193,10 @@ createServer((req, res) => {
       const top = prompt.includes('<내 인기 제목>') ? ' · 인기 제목 참고' : '';
       return ok({ titles: [{ title: '성수 소금빵 맛집 솔직 후기', reason: `핵심어가 앞에${top}` }, { title: '역대급 충격 빵집 다녀옴', reason: '과장 예시' }, { title: '성수 소금빵 맛집 솔직 후기', reason: '같은 제목(서버가 뺌)' }, { title: '주말 아침 성수동 빵집 산책, 소금빵 세 개', reason: '긴 제목' }] });
     }
+    if (prompt.includes('블로그 사진을 글 순서에 맞게 나누는')) {
+      const cycle = ['음식', '외관', '메뉴판', '실내', '이상한칸']; // 1번이 음식, 2번이 외관 → 추천은 2,4,3,1… · 모르는 칸은 '기타'
+      return ok({ photos: [...Array.from({ length: images }, (_, i) => ({ photo: i + 1, kind: cycle[i % cycle.length] })), { photo: 99, kind: '외관' }] });
+    }
     if (prompt.includes('블로그 사진마다 "무엇이 찍혔는지"')) {
       return ok({ notes: [...Array.from({ length: images }, (_, i) => ({ photo: i + 1, note: `시험 사진 ${i + 1}: 빵과 커피` })), { photo: 99, note: '없는 사진' }] });
     }

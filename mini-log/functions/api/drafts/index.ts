@@ -14,9 +14,10 @@ export const onRequestGet = async (ctx: HubContext) => {
   if (beforeParam !== null && !cursor) return json({ error: '목록 위치 값이 올바르지 않아요.' }, 400);
   if (!cursor) { await cleanupExpired(db, ctx.env.MINILOG_PHOTOS, session.user); await purgeTrash(db, ctx.env.MINILOG_PHOTOS, session.user); }
   const { drafts, more, next_before } = await listDrafts(db, session.user, cursor ? { at: Number(cursor[1]), id: cursor[2] } : null);
-  const counts = (await db.prepare('SELECT draft_id, COUNT(*) AS n FROM minilog_photos WHERE user = ? GROUP BY draft_id').bind(session.user).all<{ draft_id: string; n: number }>()).results;
-  const byDraft = new Map(counts.map(c => [c.draft_id, c.n]));
-  return json({ drafts: drafts.map(d => ({ ...d, photo_count: byDraft.get(d.id) ?? 0 })), more, next_before });
+  // 대표 사진(캘린더 카드): SQLite는 MIN()과 같이 고른 칸을 그 줄(맨 앞 사진)에서 가져온다
+  const counts = (await db.prepare('SELECT draft_id, COUNT(*) AS n, id AS cover_id, MIN(position) AS first FROM minilog_photos WHERE user = ? GROUP BY draft_id').bind(session.user).all<{ draft_id: string; n: number; cover_id: string }>()).results;
+  const byDraft = new Map(counts.map(c => [c.draft_id, c]));
+  return json({ drafts: drafts.map(d => ({ ...d, photo_count: byDraft.get(d.id)?.n ?? 0, cover_id: byDraft.get(d.id)?.cover_id ?? null })), more, next_before });
 };
 
 export const onRequestPost = async (ctx: HubContext) => {
