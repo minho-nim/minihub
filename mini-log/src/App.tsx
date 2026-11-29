@@ -1740,7 +1740,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                   <button className="btn small" onClick={() => setCardOpen(v => !v)} aria-expanded={cardOpen}>{cardOpen ? '카드뉴스 닫기' : '카드뉴스 7장 만들기'}</button>
                   <span className="muted small">원고에서 장마다 글을 뽑아 4:5 카드로 그려요. 첫 장은 첫 사진을 써요.</span>
                 </div>
-                {cardOpen && <Suspense fallback={<Skeleton rows={2} />}><CardNews title={fields.title} body={fields.body} photoId={photos?.[0]?.id ?? null} onMessage={setMessage} /></Suspense>}
+                {cardOpen && <Suspense fallback={<Skeleton rows={2} />}><CardNews title={fields.title} body={fields.body} photoIds={(photos ?? []).map(p => p.id)} tags={fields.hashtags} onMessage={setMessage} /></Suspense>}
               </li>
               <li className="kit-wide">
                 <span className="kit-label">스레드·X</span>

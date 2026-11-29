@@ -150,7 +150,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     el.onerror = () => onMessage({ kind: 'error', text: '사진을 불러오지 못했어요.' });
     el.src = `/api/photos/${pid}`;
   }, [pid, onMessage]);
-  // 열자마자 시안 6장(원고 제목으로, AI·모델 기다림 없이). 지난번 작업을 이어 보는 중이면 띄우지 않는다
+  // 열자마자 시안 7장(원고 제목으로, AI·모델 기다림 없이). 지난번 작업을 이어 보는 중이면 띄우지 않는다
   const autoDrafts = useRef(!!restored);
   useEffect(() => {
     if (!img || autoDrafts.current) return;
@@ -470,7 +470,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     } catch (e) { onMessage({ kind: 'error', text: e instanceof Error ? e.message : '글자를 짜지 못했어요.' }); }
     finally { setBusy(''); }
   }
-  // 시안 6장: (원하면) 제품을 먼저 오려 내고, AI가 짠 글자를 디자인 공식대로 여러 배치에 넣는다
+  // 시안 7장: (원하면) 제품을 먼저 오려 내고, AI가 짠 글자를 디자인 공식대로 여러 배치에 넣는다
   async function makeAll() {
     setDrafts(null);
     const im = imgRef.current;
@@ -646,7 +646,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
           </div>
           {draftKind === 'reels' && <p className="muted small" style={{ margin: 0 }}>9:16 릴스 커버예요. 위·아래는 메뉴·설명에 가려질 수 있어 비워 두고, 중요한 글씨는 프로필 격자(가운데 3:4) 안에 둬요. '제품만 오려서 넣기'를 켜면 글자가 제품 뒤로 들어간 시안도 나와요.</p>}
           <div className="ai-row">
-            <button type="button" className="btn small primary" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{draftKind === 'reels' ? (canAi && draftId ? 'AI 릴스 시안 7장' : '릴스 시안 7장') : (canAi && draftId ? 'AI 시안 6장' : '시안 6장')}</button>
+            <button type="button" className="btn small primary" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{draftKind === 'reels' ? (canAi && draftId ? 'AI 릴스 시안 7장' : '릴스 시안 7장') : (canAi && draftId ? 'AI 시안 7장' : '시안 7장')}</button>
             {drafts && <span className="small muted">마음에 드는 시안을 누르면 바로 들어가요.</span>}
             <label className="small check"><input type="checkbox" checked={withCut} onChange={e => setWithCut(e.target.checked)} /> 제품만 오려서 넣기</label>
             {canAi && draftId && <button type="button" className="btn small" onClick={() => { void aiCompose(); }} disabled={!!busy}>AI로 글자 짜기</button>}

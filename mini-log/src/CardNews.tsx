@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { cardSlides } from './publishKit';
 
-// 카드뉴스 7장(4:5, 1080×1350): 원고에서 장마다 글을 뽑아 두고 고쳐 쓴 뒤 JPG로 받는다. 브라우저에서만 그린다(서버 저장·AI 비용 없음).
+// 카드뉴스(4:5, 1080×1350): 원고에서 장마다 글을 뽑아 두고 고쳐 쓴 뒤 JPG로 받는다. 브라우저에서만 그린다(서버 저장·AI 비용 없음).
+// 모양 3가지(소유자 참고 2026-11-29, 인스타 게시물):
+//  · 블로그형: 흰 바탕에 사진 1~2장 + 아래 가운데 작은 글. 첫 장은 사진 꽉 + 아래 어둡게 + 태그 칩 + 큰 제목
+//  · 여행형: 사진 꽉 + 반투명 회색 말풍선 글 + 왼쪽 아래 번호 이름표 + (골랐으면) 오른쪽 아래 작은 사진. 첫 장은 흰 상자 제목
+//  · 글 카드: 사진 없이 글만(밝게·어둡게)
 const W = 1080, H = 1350;
+const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const THEMES = [{ name: '밝게', bg: '#FFF7EE', fg: '#2B2420', accent: '#E86A4A' }, { name: '어둡게', bg: '#2B2420', fg: '#FFF7EE', accent: '#F2B66D' }] as const;
+export type CardStyle = 'blog' | 'trip' | 'text';
+const STYLES: [CardStyle, string][] = [['blog', '블로그형(사진+아래 글)'], ['trip', '여행형(사진 위 말풍선)'], ['text', '글 카드']];
+type Img = HTMLImageElement | null;
 
 /** 띄어쓰기 단위로 줄을 나누고, 한 낱말이 너무 길면 글자 단위로 자른다 */
 export function wrap(measure: (t: string) => number, text: string, max: number) {
@@ -25,23 +33,45 @@ export function wrap(measure: (t: string) => number, text: string, max: number) 
   return out;
 }
 
-export function drawCard(ctx: CanvasRenderingContext2D, text: string, index: number, total: number, theme: (typeof THEMES)[number], photo: HTMLImageElement | null) {
+/** 사진을 상자에 꽉 채워(가운데 기준 자르기) 둥근 모서리로 그린다 */
+function photoIn(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number, r = 0) {
+  const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+  ctx.save();
+  if (r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.clip(); }
+  else { ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); }
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  ctx.restore();
+}
+/** 둥근 상자 + 글(여러 줄). align: 상자의 x가 왼쪽 끝인지 오른쪽 끝인지 */
+function labelBox(ctx: CanvasRenderingContext2D, lines: string[], x: number, y: number, o: { size: number; bg: string; fg: string; weight?: number; pad?: number; r?: number; right?: boolean }) {
+  if (!lines.length) return 0;
+  const pad = o.pad ?? o.size * 0.55, lh = o.size * 1.3;
+  ctx.font = `${o.weight ?? 800} ${o.size}px ${FONT}`;
+  const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + pad * 2, h = lh * lines.length + pad * 1.2;
+  const left = o.right ? x - w : x;
+  ctx.fillStyle = o.bg; ctx.beginPath(); ctx.roundRect(left, y, w, h, o.r ?? 18); ctx.fill();
+  ctx.fillStyle = o.fg; ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => ctx.fillText(l, left + pad, y + pad * 0.6 + lh * (i + 0.5)));
+  return h;
+}
+
+export function drawCard(ctx: CanvasRenderingContext2D, text: string, index: number, total: number, theme: (typeof THEMES)[number], photo: Img) {
   ctx.fillStyle = theme.bg; ctx.fillRect(0, 0, W, H);
   const cover = index === 0;
   if (cover && photo) { // 표지: 사진을 꽉 채우고 아래를 어둡게
-    const s = Math.max(W / photo.naturalWidth, H / photo.naturalHeight);
-    ctx.drawImage(photo, (W - photo.naturalWidth * s) / 2, (H - photo.naturalHeight * s) / 2, photo.naturalWidth * s, photo.naturalHeight * s);
+    photoIn(ctx, photo, 0, 0, W, H);
     const g = ctx.createLinearGradient(0, H * 0.35, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.75)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
   const fg = cover && photo ? '#FFFFFF' : theme.fg;
-  ctx.fillStyle = theme.accent; ctx.font = '700 40px "Pretendard", "Apple SD Gothic Neo", sans-serif'; ctx.textBaseline = 'top';
+  ctx.fillStyle = theme.accent; ctx.font = `700 40px ${FONT}`; ctx.textBaseline = 'top';
   ctx.fillText(`${index + 1} / ${total}`, 90, 90);
   ctx.fillStyle = fg;
   // 첫 줄(제목)은 크게, 나머지는 작게 — 각자 자기 글자 크기로 줄을 나눈다
   const [head, ...rest] = (text || ' ').split('\n');
-  const big = `800 ${cover ? 104 : 84}px "Pretendard", "Apple SD Gothic Neo", sans-serif`;
-  const small = '500 60px "Pretendard", "Apple SD Gothic Neo", sans-serif';
+  const big = `800 ${cover ? 104 : 84}px ${FONT}`;
+  const small = `500 60px ${FONT}`;
   ctx.font = big;
   const heads = wrap(t => ctx.measureText(t).width, head, W - 180).slice(0, cover || !rest.join('').trim() ? 6 : 3);
   ctx.font = small;
@@ -54,19 +84,112 @@ export function drawCard(ctx: CanvasRenderingContext2D, text: string, index: num
   ctx.font = small; for (const l of bodies) { ctx.fillText(l, 90, y); y += bl; }
 }
 
-export function CardNews({ title, body, photoId, onMessage }: { title: string; body: string; photoId: string | null; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void }) {
+/** 블로그형: 첫 장은 사진 꽉 + 아래 어둡게 + 태그 칩 + 큰 제목, 다음 장은 흰 바탕에 사진 1~2장 + 아래 가운데 글 */
+export function drawBlogCard(ctx: CanvasRenderingContext2D, text: string, index: number, photos: Img[], tags: string[]) {
+  const [a, b] = photos;
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  if (index === 0) {
+    ctx.fillStyle = '#2B2420'; ctx.fillRect(0, 0, W, H);
+    if (a) photoIn(ctx, a, 0, 0, W, H);
+    const g = ctx.createLinearGradient(0, H * 0.4, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.font = `800 92px ${FONT}`;
+    const lines = wrap(t => ctx.measureText(t).width, (text || ' ').split('\n').join(' '), W - 170).slice(0, 3);
+    let y = H - 120 - (lines.length - 1) * 112;
+    // 태그 칩(최대 3개)을 제목 위 왼쪽 줄에
+    let x = 85;
+    ctx.font = `700 32px ${FONT}`;
+    for (const t of tags.slice(0, 3)) {
+      const label = `#${t}`, w = ctx.measureText(label).width + 40;
+      if (x + w > W - 85) break;
+      ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.roundRect(x, y - 92 - 70, w, 54, 27); ctx.fill();
+      ctx.fillStyle = '#1C1C22'; ctx.textBaseline = 'middle'; ctx.fillText(label, x + 20, y - 92 - 43); ctx.textBaseline = 'alphabetic';
+      x += w + 14;
+    }
+    ctx.fillStyle = '#FFFFFF'; ctx.font = `800 92px ${FONT}`;
+    for (const l of lines) { ctx.fillText(l, 85, y); y += 112; }
+    return;
+  }
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+  let bottom = 120;
+  if (a && b) { photoIn(ctx, a, 70, 130, 455, 640); photoIn(ctx, b, 555, 180, 455, 640); bottom = 820; }
+  else if (a) { photoIn(ctx, a, 150, 110, 780, 780); bottom = 890; }
+  ctx.fillStyle = '#2B2420'; ctx.textAlign = 'center'; ctx.font = `500 40px ${FONT}`;
+  const lines = wrap(t => ctx.measureText(t).width, text || ' ', W - 220).slice(0, a ? 7 : 16);
+  let y = a ? bottom + 110 : (H - lines.length * 62) / 2 + 40;
+  for (const l of lines) { ctx.fillText(l, W / 2, y); y += 62; }
+  ctx.textAlign = 'left';
+}
+
+/** 여행형: 사진 꽉 + 반투명 말풍선 글 + 왼쪽 아래 번호 이름표 + 오른쪽 아래 작은 사진. 첫 장은 흰 상자 제목 */
+export function drawTripCard(ctx: CanvasRenderingContext2D, text: string, index: number, photos: Img[]) {
+  const [a, b] = photos;
+  ctx.fillStyle = '#1C1C22'; ctx.fillRect(0, 0, W, H);
+  if (a) photoIn(ctx, a, 0, 0, W, H);
+  ctx.textAlign = 'left';
+  const gray = 'rgba(232,232,234,0.9)';
+  if (index === 0) {
+    ctx.font = `800 60px ${FONT}`;
+    const lines = wrap(t => ctx.measureText(t).width, (text || ' ').split('\n').join(' '), W - 220).slice(0, 3);
+    labelBox(ctx, lines, W - 70, 120, { size: 60, bg: '#FFFFFF', fg: '#111111', right: true, r: 4, pad: 22 });
+    if (b) photoIn(ctx, b, 70, H - 500, 340, 420, 26);
+    return;
+  }
+  const [head, ...rest] = (text || ' ').split('\n');
+  ctx.font = `800 44px ${FONT}`;
+  const body = rest.join('\n').trim();
+  // 말풍선: 문단마다 하나(최대 2개), 위 왼쪽 → 그 아래 오른쪽
+  const paras = body.split(/\n\s*\n|\n/).map(p => p.trim()).filter(Boolean);
+  const chunks = paras.length > 2 ? [paras.slice(0, Math.ceil(paras.length / 2)).join(' '), paras.slice(Math.ceil(paras.length / 2)).join(' ')] : paras;
+  let y = 110;
+  chunks.forEach((c, i) => {
+    const lines = wrap(t => ctx.measureText(t).width, c, W - 330).slice(0, 4);
+    const h = labelBox(ctx, lines, i % 2 ? W - 70 : 70, y, { size: 44, bg: gray, fg: '#1C1C22', right: i % 2 === 1 });
+    y += h + 50;
+  });
+  if (b) photoIn(ctx, b, W - 70 - 360, H - 110 - 480, 360, 480, 28);
+  const name = head.trim() ? (/^\d+[.)]/.test(head.trim()) ? head.trim() : `${index}. ${head.trim()}`) : '';
+  ctx.font = `800 56px ${FONT}`;
+  const nameLines = name ? wrap(t => ctx.measureText(t).width, name, b ? 560 : W - 260).slice(0, 2) : [];
+  if (nameLines.length) labelBox(ctx, nameLines, 70, H - 110 - (56 * 1.3 * nameLines.length + 56 * 0.55 * 1.2), { size: 56, bg: gray, fg: '#1C1C22', r: 14 });
+}
+
+/** 장마다 쓸 사진 정하기(기본): 첫 장은 1번 사진, 다음 장은 2번부터 차례로 하나씩(모자라면 처음부터 다시) */
+export function defaultPicks(count: number, photoIds: string[]): string[][] {
+  if (!photoIds.length) return Array.from({ length: count }, () => []);
+  return Array.from({ length: count }, (_, i) => (i === count - 1 && count > 2 ? [] : [photoIds[i % photoIds.length]]));
+}
+
+export function CardNews({ title, body, photoIds, tags = [], onMessage }: { title: string; body: string; photoIds: string[]; tags?: string[]; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void }) {
   const [slides, setSlides] = useState(() => cardSlides(title, body));
+  const [style, setStyle] = useState<CardStyle>(photoIds.length ? 'blog' : 'text');
   const [theme, setTheme] = useState(0);
-  const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
+  const [picks, setPicks] = useState<string[][]>(() => defaultPicks(slides.length, photoIds));
+  const [imgs, setImgs] = useState<Record<string, HTMLImageElement>>({});
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
+  const key = photoIds.join(',');
   useEffect(() => {
-    if (!photoId) { setPhoto(null); return; }
-    const el = new Image(); el.onload = () => setPhoto(el); el.onerror = () => setPhoto(null); el.src = `/api/photos/${photoId}`;
-  }, [photoId]);
+    let alive = true;
+    setPicks(p => (p.some(x => x.some(id => !photoIds.includes(id))) || !p.flat().length ? defaultPicks(slides.length, photoIds) : p));
+    for (const id of photoIds) {
+      if (imgs[id]) continue;
+      const el = new Image(); el.onload = () => { if (alive) setImgs(m => ({ ...m, [id]: el })); }; el.src = `/api/photos/${id}`;
+    }
+    return () => { alive = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const draw = () => slides.forEach((t, i) => { const c = canvases.current[i]?.getContext('2d'); if (c) drawCard(c, t, i, slides.length, THEMES[theme], photo); });
+    const draw = () => slides.forEach((t, i) => {
+      const c = canvases.current[i]?.getContext('2d'); if (!c) return;
+      const ph = (picks[i] ?? []).map(id => imgs[id] ?? null);
+      if (style === 'blog') drawBlogCard(c, t, i, ph, tags);
+      else if (style === 'trip') drawTripCard(c, t, i, ph);
+      else drawCard(c, t, i, slides.length, THEMES[theme], i === 0 ? ph[0] ?? null : null);
+    });
     draw(); void document.fonts?.ready.then(draw);
-  }, [slides, theme, photo]);
+  }, [slides, theme, style, picks, imgs, tags]);
+
+  /** 장마다 사진 고르기: 누르면 넣고 다시 누르면 빼기(최대 2장, 고른 순서대로 큰 사진 → 둘째 사진) */
+  const togglePhoto = (i: number, id: string) => setPicks(p => p.map((x, k) => (k !== i ? x : x.includes(id) ? x.filter(v => v !== id) : [...x, id].slice(-2))));
 
   async function download() {
     const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
@@ -81,22 +204,43 @@ export function CardNews({ title, body, photoId, onMessage }: { title: string; b
     onMessage({ kind: 'info', text: `카드 ${slides.length}장을 받았어요. 인스타에 올릴 때 번호 순서대로 고르세요.` });
   }
 
+  const hint = style === 'trip'
+    ? '첫 줄은 왼쪽 아래 번호 이름표(가게·장소), 둘째 줄부터는 사진 위 말풍선이에요. 사진을 2장 고르면 둘째 사진이 오른쪽 아래에 작게 들어가요.'
+    : style === 'blog' ? '첫 장은 사진 위 태그·큰 제목, 다음 장은 사진 아래 가운데 글이에요. 사진을 2장 고르면 나란히 들어가요.'
+    : '장마다 글을 고칠 수 있어요(첫 줄은 크게, 둘째 줄부터 작게).';
   return (
     <div className="card-news">
+      <div className="style-tabs" role="group" aria-label="카드 모양">
+        {STYLES.map(([k, n]) => <button key={k} type="button" aria-pressed={style === k} onClick={() => setStyle(k)}>{n}</button>)}
+      </div>
       <div className="publish-row" style={{ alignItems: 'center' }}>
-        <span className="small muted" style={{ flex: '1 1 200px' }}>장마다 글을 고칠 수 있어요(첫 줄은 크게, 둘째 줄부터 작게).</span>
-        <div role="group" aria-label="카드 색" style={{ display: 'flex', gap: 4 }}>
-          {THEMES.map((t, i) => <button key={t.name} type="button" className={`btn small${theme === i ? ' primary' : ''}`} aria-pressed={theme === i} onClick={() => setTheme(i)}>{t.name}</button>)}
-        </div>
-        <button type="button" className="btn small" onClick={() => setSlides(cardSlides(title, body))}>원고에서 다시 뽑기</button>
+        <span className="small muted" style={{ flex: '1 1 200px' }}>{hint}</span>
+        {style === 'text' && (
+          <div role="group" aria-label="카드 색" style={{ display: 'flex', gap: 4 }}>
+            {THEMES.map((t, i) => <button key={t.name} type="button" className={`btn small${theme === i ? ' primary' : ''}`} aria-pressed={theme === i} onClick={() => setTheme(i)}>{t.name}</button>)}
+          </div>
+        )}
+        <button type="button" className="btn small" onClick={() => { const s = cardSlides(title, body); setSlides(s); setPicks(defaultPicks(s.length, photoIds)); }}>원고에서 다시 뽑기</button>
         <button type="button" className="btn primary small" onClick={() => { void download(); }}>카드 {slides.length}장 받기</button>
       </div>
       <ol className="card-slides">
         {slides.map((t, i) => (
           <li key={i}>
             <canvas ref={el => { canvases.current[i] = el; }} width={W} height={H} className="card-canvas" role="img" aria-label={`카드 ${i + 1}: ${t.replace(/\n/g, ' ')}`} />
+            {style !== 'text' && photoIds.length > 0 && (
+              <div className="card-pick" role="group" aria-label={`카드 ${i + 1} 사진`}>
+                {photoIds.map((id, k) => {
+                  const at = (picks[i] ?? []).indexOf(id);
+                  return (
+                    <button key={id} type="button" aria-pressed={at >= 0} aria-label={`카드 ${i + 1}에 사진 ${k + 1}${at >= 0 ? `(${at + 1}번째)` : ''}`} onClick={() => togglePhoto(i, id)}>
+                      <img src={`/api/photos/${id}`} alt="" loading="lazy" />{at >= 0 && <span>{at + 1}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <label className="sr-only" htmlFor={`card-${i}`}>카드 {i + 1} 글</label>
-            <textarea id={`card-${i}`} className="textarea" rows={3} maxLength={120} value={t} onChange={e => setSlides(s => s.map((x, k) => (k === i ? e.target.value : x)))} />
+            <textarea id={`card-${i}`} className="textarea" rows={3} maxLength={160} value={t} onChange={e => setSlides(s => s.map((x, k) => (k === i ? e.target.value : x)))} />
           </li>
         ))}
       </ol>
