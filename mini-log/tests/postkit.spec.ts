@@ -79,27 +79,31 @@ test('올리기 보조: 한 번에·따로 복사, 사진 번호 붙여 받기, 
   // 인스타 게시물 글: 규칙 글 → AI 글(자연스러운 한국어 규칙) → 고치기 → 복사
   { const t = page.getByRole('button', { name: /다른 곳에도 올리기/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await kit.getByRole('button', { name: '인스타 게시물 글 만들기' }).click();
+  const ig = page.getByRole('dialog', { name: '인스타 게시물' }); // 소유자 결정(2026-11-29): 실제 게시물 모양 팝업
   const insta = page.getByLabel('인스타 게시물 글');
   await expect(insta).toHaveValue('올리기 시험 원고\n\n첫 문단\n\n두 번째 문단\n\n#카페 #시험');
-  await kit.getByRole('button', { name: 'AI로 인스타 글 쓰기' }).click();
+  await ig.getByRole('button', { name: 'AI로 인스타 글 쓰기' }).click();
   await expect(insta).toHaveValue('오늘의 기록 한 줄\n\n가짜 AI 인스타 글이에요. (규칙 적용)\n\n#카페 #시험태그');
   await insta.fill('내가 고친 인스타 글 #카페');
-  await kit.getByRole('button', { name: '인스타 글 복사' }).click();
+  await ig.getByRole('button', { name: '인스타 글 복사' }).click();
   expect(await clip()).toBe('내가 고친 인스타 글 #카페');
-  await expect(kit).toContainText('해시태그 1/30개');
+  await expect(ig).toContainText('해시태그 1/30개');
+  await page.getByRole('button', { name: '인스타 게시물 닫기' }).click(); // 소유자 결정(2026-11-29): 인스타 글은 팝업에서
 
   // 스레드·X: 규칙 글 → AI로 짧게(서버가 태그·주소·[사진] 지움) → 글이 채워진 작성 화면 주소
   await kit.getByRole('button', { name: '스레드·X 글 만들기' }).click();
+  const tx = page.getByRole('dialog', { name: '스레드·X 글' });
   const threads = page.getByLabel('스레드', { exact: true });
   await expect(threads).toHaveValue('올리기 시험 원고\n\n첫 문단\n두 번째 문단\n\n#카페');
-  await kit.getByRole('button', { name: 'AI로 짧게 다듬기' }).click();
+  await tx.getByRole('button', { name: 'AI로 짧게 다듬기' }).click();
   await expect(threads).toHaveValue('빵 좋아하면 꼭 가 보세요\n소금빵이 바삭해요\n\n#카페');
   await expect(page.getByLabel('X', { exact: true })).toHaveValue('동네 빵집 소금빵 바삭\n#카페');
-  const open = kit.getByRole('link', { name: 'X에서 열기 ↗' });
+  const open = tx.getByRole('link', { name: 'X에서 열기 ↗' });
   expect(await open.getAttribute('href')).toBe('https://x.com/intent/post?text=' + encodeURIComponent('동네 빵집 소금빵 바삭\n#카페'));
-  await expect(kit.getByRole('link', { name: '스레드에서 열기 ↗' })).toHaveAttribute('href', /^https:\/\/www\.threads\.net\/intent\/post\?text=/);
-  await kit.getByRole('button', { name: '스레드 글 복사' }).click();
+  await expect(tx.getByRole('link', { name: '스레드에서 열기 ↗' })).toHaveAttribute('href', /^https:\/\/www\.threads\.net\/intent\/post\?text=/);
+  await tx.getByRole('button', { name: '스레드 글 복사' }).click();
   expect(await clip()).toBe('빵 좋아하면 꼭 가 보세요\n소금빵이 바삭해요\n\n#카페');
+  await page.getByRole('button', { name: '스레드·X 글 닫기' }).click(); // 스레드·X 글도 팝업에서
 
   // 직접 올린 곳 체크: 저장되고 다시 열어도 그대로(미니허브 숫자에 들어감)
   const channels = () => page.evaluate(async () => Object.keys((await (await fetch(`/api/drafts/${location.hash.split('/').pop()}/shares`)).json()).channels));

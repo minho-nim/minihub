@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../shared/client/api';
 import { composeUrl, THREADS_LIMIT, threadsText, X_LIMIT, xLength, xText } from './publishKit';
+import { Modal } from './Modal';
+import { ThreadMock } from './PostMock';
 
-export function SocialPosts({ draftId, title, body, hashtags, url, instagram, beforeAi, onMessage }: {
-  draftId: string; title: string; body: string; hashtags: string[]; url: string;
+export function SocialPosts({ name = '나', draftId, title, body, hashtags, url, instagram, beforeAi, onMessage }: {
+  name?: string; draftId: string; title: string; body: string; hashtags: string[]; url: string;
   /** 인스타 칸의 지금 글('인스타에 올렸어요'를 누를 때 함께 저장) */
   instagram: string;
   /** AI 요청 전에 원고를 먼저 저장 */
@@ -50,7 +52,9 @@ export function SocialPosts({ draftId, title, body, hashtags, url, instagram, be
   }
 
   const row = (where: 'threads' | 'x', label: string, value: string, set: (v: string) => void, over: boolean, count: string) => (
-    <div className="insta-box" key={where}>
+    <div className="post-edit" key={where}>
+      <ThreadMock where={where} name={name} text={value} />
+      <div className="post-edit-side">
       <label htmlFor={`social-${where}`}>{label}</label>
       <textarea id={`social-${where}`} className="textarea" rows={where === 'x' ? 3 : 6} value={value} onChange={e => set(e.target.value)} />
       <div className="kit-buttons">
@@ -58,13 +62,13 @@ export function SocialPosts({ draftId, title, body, hashtags, url, instagram, be
         <a className={`btn small${over || !value.trim() ? ' disabled' : ''}`} aria-disabled={over || !value.trim()} href={over || !value.trim() ? undefined : composeUrl(where, value)} target="_blank" rel="noopener noreferrer">{label}에서 열기 ↗</a>
         <span className={`small ${over ? 'error' : 'muted'}`}>{count}</span>
       </div>
+      </div>
     </div>
   );
 
   return <>
     <div className="kit-buttons">
-      <button className="btn small" aria-expanded={open} onClick={() => { if (open) { setThreads(null); setX(null); } else { setThreads(threadsText(title, body, hashtags, link)); setX(xText(title, body, hashtags, link)); } }}>{open ? '스레드·X 글 닫기' : '스레드·X 글 만들기'}</button>
-      {open && <button className="btn small" onClick={() => { void ai(); }} disabled={busy || body.trim().length < 20}>{busy ? '쓰는 중…' : 'AI로 짧게 다듬기'}</button>}
+      <button className="btn small" aria-expanded={open} onClick={() => { setThreads(threadsText(title, body, hashtags, link)); setX(xText(title, body, hashtags, link)); }}>스레드·X 글 만들기</button>
       <span className="muted small">앱이 대신 올리지 않아요. '…에서 열기'는 글이 채워진 작성 화면을 열고, 올리기는 직접 눌러요.{link ? '' : ' 게시한 글 주소를 넣으면 끝에 붙여요.'}</span>
     </div>
     <fieldset className="share-marks">
@@ -73,7 +77,13 @@ export function SocialPosts({ draftId, title, body, hashtags, url, instagram, be
         <label key={ch} className="check"><input type="checkbox" checked={Boolean(shared[ch])} onChange={e => { void mark(ch, e.target.checked); }} />{label}에 올렸어요</label>
       ))}
     </fieldset>
-    {threads !== null && row('threads', '스레드', threads, setThreads, threads.length > THREADS_LIMIT, `${threads.length.toLocaleString('ko-KR')} / ${THREADS_LIMIT}자`)}
-    {x !== null && row('x', 'X', x, setX, xLength(x) > X_LIMIT, `${xLength(x)} / ${X_LIMIT}(한글은 2로 셈)`)}
+    {/* 소유자 결정(2026-11-29, 5-B): 실제 게시물 모양을 보며 고치는 팝업 */}
+    {open && (
+      <Modal title="스레드·X 글" wide onClose={() => { setThreads(null); setX(null); }}>
+        <div className="kit-buttons"><button className="btn small" onClick={() => { void ai(); }} disabled={busy || body.trim().length < 20}>{busy ? '쓰는 중…' : 'AI로 짧게 다듬기'}</button></div>
+        {threads !== null && row('threads', '스레드', threads, setThreads, threads.length > THREADS_LIMIT, `${threads.length.toLocaleString('ko-KR')} / ${THREADS_LIMIT}자`)}
+        {x !== null && row('x', 'X', x, setX, xLength(x) > X_LIMIT, `${xLength(x)} / ${X_LIMIT}(한글은 2로 셈)`)}
+      </Modal>
+    )}
   </>;
 }
