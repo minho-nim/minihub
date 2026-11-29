@@ -66,19 +66,50 @@ function cookieHeader(request: Request, token: string, maxAge: number) {
 
 const clientIp = (request: Request) => request.headers.get('cf-connecting-ip') ?? 'local';
 
-async function blocked(db: D1Database, request: Request) {
-  const row = await db.prepare('SELECT window_start, failures FROM hub_attempts WHERE ip = ?').bind(clientIp(request)).first<{ window_start: number; failures: number }>();
-  return !!row && Date.now() - row.window_start < WINDOW_MS && row.failures >= MAX_FAILURES;
+/** 틀린 시도 기록(10분 창). key는 IP, 또는 'id:아이디'(아이디마다 잠금) */
+async function blockedKey(db: D1Database, key: string, max: number) {
+  const row = await db.prepare('SELECT window_start, failures FROM hub_attempts WHERE ip = ?').bind(key).first<{ window_start: number; failures: number }>();
+  return !!row && Date.now() - row.window_start < WINDOW_MS && row.failures >= max;
 }
 
-async function recordFailure(db: D1Database, request: Request) {
+async function recordFailureKey(db: D1Database, key: string) {
   const now = Date.now();
   await db.prepare(
     'INSERT INTO hub_attempts (ip, window_start, failures) VALUES (?, ?, 1) ON CONFLICT(ip) DO UPDATE SET ' +
       'failures = CASE WHEN ? - window_start >= ? THEN 1 ELSE failures + 1 END, ' +
       'window_start = CASE WHEN ? - window_start >= ? THEN ? ELSE window_start END',
-  ).bind(clientIp(request), now, now, WINDOW_MS, now, WINDOW_MS, now).run();
+  ).bind(key, now, now, WINDOW_MS, now, WINDOW_MS, now).run();
 }
+
+export const blocked = (db: D1Database, request: Request) => blockedKey(db, clientIp(request), MAX_FAILURES);
+export const recordFailure = (db: D1Database, request: Request) => recordFailureKey(db, clientIp(request));
+
+/* ---------- 개인 아이디 + 비밀번호(소유자 결정 2026-11-29: 긴 코드는 예비로 그대로) ---------- */
+const ID_RE = /^[a-z0-9][a-z0-9._-]{2,19}$/;
+const ID_MAX_FAILURES = 10;
+const PBKDF2_ITER = 100000;
+export const normalizeLoginId = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase().slice(0, 40) : '');
+const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+async function pbkdf2(password: string, saltHex: string, iterations: number) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const salt = new Uint8Array((saltHex.match(/../g) ?? []).map(h => parseInt(h, 16)));
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256));
+}
+
+/** 아이디·비밀번호 검사(화면에도 같은 안내) */
+export function loginIdProblem(id: string, password: string) {
+  if (!ID_RE.test(id)) return '아이디는 영어 소문자·숫자로 시작하고 3~20자(영어·숫자·. _ -)로 정해 주세요.';
+  if (password.length < 6 || password.length > 64) return '비밀번호는 6~64자로 정해 주세요.';
+  return null;
+}
+
+/** 아이디로 로그인: 맞으면 사용자, 아니면 null(없는 아이디도 같은 시간이 걸리게 계산한다) */
+async function userForLogin(db: D1Database, id: string, password: string): Promise<UserName | null> {
+  const row = await db.prepare('SELECT user, salt, hash, iterations FROM hub_logins WHERE login_id = ?').bind(id).first<{ user: UserName; salt: string; hash: string; iterations: number }>();
+  const got = await pbkdf2(password, row?.salt ?? '00'.repeat(16), row?.iterations ?? PBKDF2_ITER);
+  return row && (await secretEquals(got, row.hash)) && (USERS as readonly string[]).includes(row.user) ? row.user : null;
+}
+
 
 export interface Session { user: UserName; app: AppName }
 
@@ -133,24 +164,72 @@ export function loginHandler(app: AppName) {
     if (!db || !env.USER_CODE_HASHES) return notConfigured();
     if (!sameOrigin(request)) return crossSite();
     await ensureHubSchema(db);
-    if (await blocked(db, request)) return json({ error: '코드를 너무 많이 틀렸어요. 10분 뒤에 다시 시도해 주세요.' }, 429);
+    if (await blocked(db, request)) return json({ error: '너무 많이 틀렸어요. 10분 뒤에 다시 시도해 주세요.' }, 429);
     const body = await readJson(request);
+    // 개인 아이디 + 비밀번호
+    if (typeof body?.id === 'string') {
+      const id = normalizeLoginId(body.id), password = typeof body.password === 'string' ? body.password.slice(0, 100) : '';
+      if (await blockedKey(db, `id:${id}`, ID_MAX_FAILURES)) return json({ error: '이 아이디는 비밀번호를 여러 번 틀려 10분 동안 잠겼어요. 긴 코드로는 들어올 수 있어요.' }, 429);
+      const user = ID_RE.test(id) && password ? await userForLogin(db, id, password) : null;
+      if (!user) {
+        await recordFailure(db, request);
+        if (ID_RE.test(id)) await recordFailureKey(db, `id:${id}`);
+        return json({ error: '아이디나 비밀번호가 맞지 않습니다.' }, 401);
+      }
+      return startSession(db, request, user, app);
+    }
     const code = typeof body?.code === 'string' ? body.code.slice(0, 100) : '';
     const user = await userForCode(code, env);
     if (!user) {
       await recordFailure(db, request);
       return json({ error: '코드가 맞지 않습니다.' }, 401);
     }
-    const token = randomToken();
-    const now = Date.now();
-    await db.batch([
-      db.prepare('DELETE FROM hub_sessions WHERE expires_at <= ?').bind(now),
-      db.prepare('INSERT INTO hub_sessions (token_hash, user, app, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
-        .bind(await sha256Hex(token), user, app, now, now + SESSION_DAYS * 86400000),
-    ]);
-    return json({ user }, 200, { 'set-cookie': cookieHeader(request, token, SESSION_DAYS * 86400) });
+    return startSession(db, request, user, app);
   };
 }
+
+/** 로그인 성공: 서버 세션(토큰 해시만 저장)과 HttpOnly 쿠키 */
+export async function startSession(db: D1Database, request: Request, user: UserName, app: AppName) {
+  const token = randomToken();
+  const now = Date.now();
+  await db.batch([
+    db.prepare('DELETE FROM hub_sessions WHERE expires_at <= ?').bind(now),
+    db.prepare('INSERT INTO hub_sessions (token_hash, user, app, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(await sha256Hex(token), user, app, now, now + SESSION_DAYS * 86400000),
+  ]);
+  return json({ user }, 200, { 'set-cookie': cookieHeader(request, token, SESSION_DAYS * 86400) });
+}
+
+/** GET/PUT/DELETE /api/login-id — 내 개인 아이디 보기·정하기(비밀번호 함께)·지우기. 로그인한 본인만 */
+export function loginIdHandler(app: AppName) {
+  return async (ctx: HubContext) => {
+    const auth = await requireSession(ctx, app);
+    if (auth instanceof Response) return auth;
+    const { db, session } = auth;
+    const method = ctx.request.method;
+    if (method === 'GET') {
+      const row = await db.prepare('SELECT login_id FROM hub_logins WHERE user = ?').bind(session.user).first<{ login_id: string }>();
+      return json({ loginId: row?.login_id ?? null });
+    }
+    if (method === 'DELETE') {
+      await db.prepare('DELETE FROM hub_logins WHERE user = ?').bind(session.user).run();
+      return json({ loginId: null });
+    }
+    if (method !== 'PUT') return json({ error: '지원하지 않는 요청입니다.' }, 405);
+    const body = await readJson(ctx.request);
+    const id = normalizeLoginId(body?.id), password = typeof body?.password === 'string' ? body.password : '';
+    const problem = loginIdProblem(id, password);
+    if (problem) return json({ error: problem }, 400);
+    const taken = await db.prepare('SELECT user FROM hub_logins WHERE login_id = ? AND user != ?').bind(id, session.user).first();
+    if (taken) return json({ error: '이미 쓰는 아이디예요. 다른 아이디로 정해 주세요.' }, 409);
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    const hash = await pbkdf2(password, salt, PBKDF2_ITER);
+    await db.prepare('INSERT INTO hub_logins (user, login_id, salt, hash, iterations, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user) DO UPDATE SET login_id = excluded.login_id, salt = excluded.salt, hash = excluded.hash, iterations = excluded.iterations, updated_at = excluded.updated_at')
+      .bind(session.user, id, salt, hash, PBKDF2_ITER, Date.now()).run();
+    return json({ loginId: id });
+  };
+}
+
 
 /** POST /api/logout — 서버 세션을 지우고 쿠키를 비운다. */
 export function logoutHandler() {

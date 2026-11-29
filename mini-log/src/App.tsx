@@ -3,6 +3,8 @@ import { Skeleton } from './Skeleton';
 import { AI_ERROR_LABEL, AI_TASK_LABEL } from '../../shared/client/aiLabels';
 import { shrinkPhoto } from './shrinkPhoto';
 import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
+import { passkeyLogin, passkeySupported } from './passkey';
+import { LoginSecurity } from './LoginSecurity';
 import { DraftCheck } from './DraftCheck';
 import { NavIcon } from './NavIcon';
 import { FirstSteps } from './FirstSteps';
@@ -123,16 +125,32 @@ export default function App() {
   return <Workspace me={state.me} onLogout={() => setState({ kind: 'login' })} onRenamed={name => setState({ kind: 'ready', me: { ...state.me, name } })} />;
 }
 
+const LOGIN_METHOD = 'minilog.login.method';
 function Login({ onDone }: { onDone: () => void }) {
+  // 마지막에 들어온 방법을 기억한다(처음은 긴 코드)
+  const [method, setMethod] = useState<'id' | 'code'>(() => { try { return localStorage.getItem(LOGIN_METHOD) === 'id' ? 'id' : 'code'; } catch { return 'code'; } });
   const [code, setCode] = useState('');
+  const [loginId, setLoginId] = useState('');
+  const [password, setPassword] = useState('');
   const [showCode, setShowCode] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const remember = (m: 'id' | 'code') => { try { localStorage.setItem(LOGIN_METHOD, m); } catch { /* 기억 못 해도 로그인은 된다 */ } };
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!code.trim()) { setError('코드를 입력해 주세요.'); return; }
+    if (method === 'code' && !code.trim()) { setError('코드를 입력해 주세요.'); return; }
+    if (method === 'id' && (!loginId.trim() || !password)) { setError('아이디와 비밀번호를 입력해 주세요.'); return; }
     setBusy(true); setError('');
-    try { await api('/api/login', { body: { code } }); setCode(''); onDone(); }
+    try {
+      await api('/api/login', { body: method === 'code' ? { code } : { id: loginId, password } });
+      remember(method); setCode(''); setPassword(''); onDone();
+    }
+    catch (err) { setError(err instanceof Error ? err.message : '로그인하지 못했어요.'); }
+    finally { setBusy(false); }
+  }
+  async function withPasskey() {
+    setBusy(true); setError('');
+    try { if (await passkeyLogin()) onDone(); }
     catch (err) { setError(err instanceof Error ? err.message : '로그인하지 못했어요.'); }
     finally { setBusy(false); }
   }
@@ -143,18 +161,35 @@ function Login({ onDone }: { onDone: () => void }) {
           <Tomong kind="minilog" size={88} pose="wave" bounce />
           <h1 className="sr-only">미니로그 로그인</h1>
           <Signature kind="minilog" word="log" size={22} tomong={0} />
-          <p className="hand login-line">코드를 입력해 주세요</p>
+          <p className="hand login-line">{method === 'id' ? '아이디로 들어가요' : '코드를 입력해 주세요'}</p>
         </div>
-        {/* 브라우저 비밀번호 저장(이 기기에 코드 기억)을 쓰도록: 숨은 사용자 칸 + 비밀번호 칸 */}
-        <input type="text" name="username" autoComplete="username" value="minihub" readOnly hidden />
-        <div className="field">
-          <label htmlFor="code">로그인 코드</label>
-          <div className="code-row">
-            <input id="code" name="password" className="input" type={showCode ? 'text' : 'password'} value={code} onChange={e => setCode(e.target.value)} autoComplete="current-password" autoCapitalize="characters" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? 'code-error' : 'code-help'} />
-            <button type="button" className="btn ghost small" onClick={() => setShowCode(v => !v)} aria-pressed={showCode}>{showCode ? '숨기기' : '보기'}</button>
+        {passkeySupported() && <button type="button" className="btn" onClick={() => { void withPasskey(); }} disabled={busy}>얼굴·지문으로 들어가기</button>}
+        <div className="style-tabs" role="group" aria-label="들어가는 방법">
+          <button type="button" aria-pressed={method === 'id'} onClick={() => { setMethod('id'); setError(''); }}>아이디</button>
+          <button type="button" aria-pressed={method === 'code'} onClick={() => { setMethod('code'); setError(''); }}>긴 코드</button>
+        </div>
+        {method === 'id' ? <>
+          <div className="field">
+            <label htmlFor="login-id">아이디</label>
+            <input id="login-id" name="username" className="input" value={loginId} onChange={e => setLoginId(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} />
           </div>
-          <p id="code-help" className="muted small" style={{ margin: 0 }}>브라우저가 "비밀번호 저장"을 물으면 저장하세요. 다음부터 이 기기에서 자동으로 채워져요. 한 번 로그인하면 쓰는 동안 계속 유지돼요.</p>
-        </div>
+          <div className="field">
+            <label htmlFor="login-pw">비밀번호</label>
+            <input id="login-pw" name="password" className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" maxLength={64} aria-invalid={!!error} aria-describedby={error ? 'code-error' : 'id-help'} />
+            <p id="id-help" className="muted small" style={{ margin: 0 }}>아이디는 긴 코드로 들어온 뒤 설정 &gt; 로그인에서 정해요. 브라우저가 저장을 물으면 저장하세요.</p>
+          </div>
+        </> : <>
+          {/* 브라우저 비밀번호 저장(이 기기에 코드 기억)을 쓰도록: 숨은 사용자 칸 + 비밀번호 칸 */}
+          <input type="text" name="username" autoComplete="username" value="minihub" readOnly hidden />
+          <div className="field">
+            <label htmlFor="code">로그인 코드</label>
+            <div className="code-row">
+              <input id="code" name="password" className="input" type={showCode ? 'text' : 'password'} value={code} onChange={e => setCode(e.target.value)} autoComplete="current-password" autoCapitalize="characters" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? 'code-error' : 'code-help'} />
+              <button type="button" className="btn ghost small" onClick={() => setShowCode(v => !v)} aria-pressed={showCode}>{showCode ? '숨기기' : '보기'}</button>
+            </div>
+            <p id="code-help" className="muted small" style={{ margin: 0 }}>브라우저가 "비밀번호 저장"을 물으면 저장하세요. 다음부터 이 기기에서 자동으로 채워져요. 한 번 로그인하면 쓰는 동안 계속 유지돼요.</p>
+          </div>
+        </>}
         {error && <p id="code-error" className="error" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
       </form>
@@ -670,6 +705,7 @@ function SettingsView({ name, onRenamed, onBack }: { name: string; onRenamed: (n
         </div>
       </div>
       <NameCard name={name} onRenamed={onRenamed} />
+      <LoginSecurity />
       <ConnectCard />
       <PushCard />
       <PostTypesCard />

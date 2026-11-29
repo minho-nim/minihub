@@ -1357,3 +1357,4 @@ body { background: var(--page-bg); }
 .feed-act { display: flex; gap: 6px; }
 @media (max-width: 600px) { .feed-list li { grid-template-columns: minmax(0, 1fr) auto; } .feed-act { grid-column: 1 / -1; } .feed-act .btn { flex: 1; justify-content: center; min-height: 44px; white-space: nowrap; } }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

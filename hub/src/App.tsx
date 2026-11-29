@@ -58,20 +58,27 @@ export default function App() {
   );
 }
 
+const LOGIN_METHOD = 'hub.login.method';
 function Login({ onDone }: { onDone: () => void }) {
+  // 마지막에 들어온 방법을 기억한다(처음은 긴 코드). 아이디는 미니로그 설정 > 로그인에서 정한다(같은 아이디)
+  const [method, setMethod] = useState<'id' | 'code'>(() => { try { return localStorage.getItem(LOGIN_METHOD) === 'id' ? 'id' : 'code'; } catch { return 'code'; } });
   const [code, setCode] = useState('');
+  const [loginId, setLoginId] = useState('');
+  const [password, setPassword] = useState('');
   const [showCode, setShowCode] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!code.trim()) { setError('코드를 입력해 주세요.'); return; }
+    if (method === 'code' && !code.trim()) { setError('코드를 입력해 주세요.'); return; }
+    if (method === 'id' && (!loginId.trim() || !password)) { setError('아이디와 비밀번호를 입력해 주세요.'); return; }
     setBusy(true);
     setError('');
     try {
-      await api('/api/login', { body: { code } });
-      setCode('');
+      await api('/api/login', { body: method === 'code' ? { code } : { id: loginId, password } });
+      try { localStorage.setItem(LOGIN_METHOD, method); } catch { /* 기억 못 해도 로그인은 된다 */ }
+      setCode(''); setPassword('');
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : '로그인하지 못했어요.');
@@ -87,18 +94,34 @@ function Login({ onDone }: { onDone: () => void }) {
           <Tomong kind="hub" size={88} pose="wave" bounce />
           <h1 className="sr-only">미니허브 로그인</h1>
           <Signature kind="hub" word="hub" size={22} tomong={0} />
-          <p className="hand login-line">코드를 입력해 주세요</p>
+          <p className="hand login-line">{method === 'id' ? '아이디로 들어가요' : '코드를 입력해 주세요'}</p>
         </div>
-        {/* 브라우저 비밀번호 저장(이 기기에 코드 기억)을 쓰도록: 숨은 사용자 칸 + 비밀번호 칸 */}
-        <input type="text" name="username" autoComplete="username" value="minihub" readOnly hidden />
-        <div className="field">
-          <label htmlFor="code">로그인 코드</label>
-          <div className="code-row">
-            <input id="code" name="password" className="input" type={showCode ? 'text' : 'password'} value={code} onChange={e => setCode(e.target.value)} autoComplete="current-password" autoCapitalize="characters" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? 'code-error' : 'code-help'} />
-            <button type="button" className="btn ghost small" onClick={() => setShowCode(v => !v)} aria-pressed={showCode}>{showCode ? '숨기기' : '보기'}</button>
+        <div className="seg" role="group" aria-label="들어가는 방법">
+          <button type="button" aria-pressed={method === 'id'} onClick={() => { setMethod('id'); setError(''); }}>아이디</button>
+          <button type="button" aria-pressed={method === 'code'} onClick={() => { setMethod('code'); setError(''); }}>긴 코드</button>
+        </div>
+        {method === 'id' ? <>
+          <div className="field">
+            <label htmlFor="login-id">아이디</label>
+            <input id="login-id" name="username" className="input" value={loginId} onChange={e => setLoginId(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} />
           </div>
-          <p id="code-help" className="muted small" style={{ margin: 0 }}>브라우저가 "비밀번호 저장"을 물으면 저장하세요. 다음부터 이 기기에서 자동으로 채워져요. 한 번 로그인하면 쓰는 동안 계속 유지돼요.</p>
-        </div>
+          <div className="field">
+            <label htmlFor="login-pw">비밀번호</label>
+            <input id="login-pw" name="password" className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" maxLength={64} aria-invalid={!!error} aria-describedby={error ? 'code-error' : 'id-help'} />
+            <p id="id-help" className="muted small" style={{ margin: 0 }}>아이디는 미니로그 설정 &gt; 로그인에서 정해요(미니로그와 같은 아이디).</p>
+          </div>
+        </> : <>
+          {/* 브라우저 비밀번호 저장(이 기기에 코드 기억)을 쓰도록: 숨은 사용자 칸 + 비밀번호 칸 */}
+          <input type="text" name="username" autoComplete="username" value="minihub" readOnly hidden />
+          <div className="field">
+            <label htmlFor="code">로그인 코드</label>
+            <div className="code-row">
+              <input id="code" name="password" className="input" type={showCode ? 'text' : 'password'} value={code} onChange={e => setCode(e.target.value)} autoComplete="current-password" autoCapitalize="characters" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? 'code-error' : 'code-help'} />
+              <button type="button" className="btn ghost small" onClick={() => setShowCode(v => !v)} aria-pressed={showCode}>{showCode ? '숨기기' : '보기'}</button>
+            </div>
+            <p id="code-help" className="muted small" style={{ margin: 0 }}>브라우저가 "비밀번호 저장"을 물으면 저장하세요. 다음부터 이 기기에서 자동으로 채워져요. 한 번 로그인하면 쓰는 동안 계속 유지돼요.</p>
+          </div>
+        </>}
         {error && <p id="code-error" className="error" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
       </form>
