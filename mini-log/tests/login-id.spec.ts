@@ -94,3 +94,15 @@ test('얼굴·지문 로그인: 이 기기 등록 → 로그아웃 → 얼굴·�
   await page.getByRole('button', { name: '얼굴·지문으로 들어가기' }).click();
   await expect(page.getByRole('alert')).toContainText('등록된 얼굴·지문 로그인이 아니에요');
 });
+
+test('아이디 칸: 불러오기가 늦게 와도 먼저 적은 아이디를 지우지 않는다(느린 연결)', async ({ page }) => {
+  await login(page, CODE_D);
+  // 설정의 '지금 아이디' 불러오기를 일부러 늦춘다
+  await page.route('**/api/login-id', async route => { if (route.request().method() === 'GET') await new Promise(r => setTimeout(r, 1500)); await route.continue(); });
+  await page.getByRole('button', { name: '설정' }).first().click();
+  const card = page.getByRole('region', { name: '로그인', exact: true });
+  await card.getByLabel('새 아이디').fill('slow-d');
+  await page.waitForResponse(r => r.url().includes('/api/login-id') && r.request().method() === 'GET');
+  await page.waitForTimeout(200);
+  await expect(card.getByLabel('새 아이디')).toHaveValue('slow-d');
+});

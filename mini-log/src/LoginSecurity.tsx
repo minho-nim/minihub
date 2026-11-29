@@ -17,7 +17,8 @@ export function LoginSecurity() {
   const can = passkeySupported();
 
   useEffect(() => {
-    void api<{ loginId: string | null }>('/api/login-id').then(r => { setLoginId(r.loginId); setId(r.loginId ?? ''); }).catch(() => setLoginId(null));
+    // 불러오는 사이에 이미 적기 시작했으면 적은 걸 덮어쓰지 않는다(느린 연결에서 칸이 지워지던 문제)
+    void api<{ loginId: string | null }>('/api/login-id').then(r => { setLoginId(r.loginId); setId(cur => cur || (r.loginId ?? '')); }).catch(() => setLoginId(null));
     void api<{ keys: Key[] }>('/api/passkeys').then(r => setKeys(r.keys)).catch(() => setKeys([]));
   }, []);
   const run = async (fn: () => Promise<void>) => {
