@@ -18,12 +18,23 @@ test('다가오는 시기·참고 블로그로 글감을 추천받고, 검색 �
   await expect(page.getByRole('alert')).toContainText('nobody: 못 받았어요(404)');
   await page.getByRole('button', { name: 'nobody 참고 블로그 지우기' }).click();
   await expect(page.locator('.blog-links li')).toHaveCount(1);
+  // 여러 주소를 한 번에(줄 바꿔 붙여넣기): 하나씩 더하고, 못 받은 것만 칸에 남긴다
+  await page.getByLabel('참고 블로그 주소').fill('foodie.tistory.com\nnobody2');
+  await page.getByRole('button', { name: '더하기' }).click();
+  await expect(page.locator('.blog-links li')).toHaveCount(3);
+  await expect(page.getByLabel('참고 블로그 주소')).toHaveValue('');
+  await page.getByRole('button', { name: 'nobody2 참고 블로그 지우기' }).click();
+  await page.getByRole('button', { name: 'foodie 참고 블로그 지우기' }).click();
+  await expect(page.locator('.blog-links li')).toHaveCount(1);
 
   // 기본 추천(검색 없음): 시기·참고 블로그가 AI에게 전달된다
   await page.getByRole('button', { name: '글감 추천받기' }).click();
   await expect(page.locator('.idea')).toHaveCount(2);
   await expect(page.locator('.idea').first()).toContainText('시기 맞춤: 창가 자리 카페 3곳');
   await expect(page.locator('.idea').first().locator('.src')).toHaveText('시기'); // AI가 모르는 출처(trend)는 시기로
+  // 글감마다 필요한 사진(장면) 목록
+  await expect(page.locator('.idea').first().getByLabel('필요한 사진')).toContainText('창가 자리');
+  await expect(page.locator('.idea').first().locator('.idea-shots li')).toHaveCount(3);
   await expect(page.locator('.idea').nth(1)).toContainText('참고 블로그 반영: 겨울 제주 코스');
 
   // 검색 포함: 설명 글 사이의 JSON도 읽는다

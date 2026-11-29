@@ -9,13 +9,13 @@ test('홈피드형 규칙: 지어내기 금지·빈 곳은 [작성자 확인 필
   expect(STRUCTURES.basic.guide).toBe('');
 });
 
-test('글 구조: 자세히 설정에서 홈피드형을 고르면 AI 초안에 반영되고, 계정에 저장된다', async ({ page }) => {
+test('글 구조: 원고 화면에서 바로 홈피드형을 고르면 AI 초안에 반영되고, 계정에 저장된다', async ({ page }) => {
   await login(page, CODE_C);
   await page.getByRole('button', { name: '새 원고' }).click();
   await page.getByLabel(/직접 겪은 내용/).fill('토요일에 성수 카페에 갔어요. 소금빵이 따뜻했고 줄이 길었어요.');
-  // 접혀 있을 땐 요약만 보이고, 펼치면 고를 수 있다
-  await expect(page.getByText(/구조: 기본 · 문체/)).toBeVisible();
-  await page.getByRole('button', { name: /자세히 설정/ }).click();
+  // 소유자 요청(2026-11-29): 글 구조·문체는 '자세히 설정'을 열지 않아도 바로 고른다
+  await expect(page.getByLabel('글 구조')).toHaveValue('basic');
+  await expect(page.getByLabel('어떤 문체로 쓸까요?')).toBeVisible();
   await page.getByLabel('글 구조').selectOption('homefeed');
   await expect(page.getByText('경험이 모자란 곳은 지어내지 않고')).toBeVisible();
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
@@ -23,7 +23,7 @@ test('글 구조: 자세히 설정에서 홈피드형을 고르면 AI 초안에 
   await expect(page.getByLabel('본문')).toHaveValue(/\[작성자 확인 필요\]/);
   await expect(page.getByText("'[작성자 확인 필요]' 모두 고치기")).toBeVisible(); // 원고 점검이 채울 곳을 알려 준다
   await page.reload();
-  await expect(page.getByText(/구조: 홈피드형 · 문체/)).toBeVisible();
+  await expect(page.getByLabel('글 구조')).toHaveValue('homefeed');
   // 서버: 모르는 구조 값은 기본으로
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   const body = await page.evaluate(async id => (await (await fetch(`/api/drafts/${id}/generate`, { method: 'POST', body: JSON.stringify({ structure: 'clickbait' }) })).json()).draft.body as string, id);

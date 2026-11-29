@@ -30,13 +30,12 @@ test('글쓰기 설정은 계정 기반: 다른 기기에서도 글 구조가 �
   await expect(types.nth(0)).toHaveText('여행·나들이');
   await expect(types.nth(1)).toHaveText('뷰티');
   // 글 구조를 바꾸면 다른 기기(새 브라우저)에서도 같다
-  await page.getByRole('button', { name: /자세히 설정/ }).click();
   await page.getByLabel('글 구조').selectOption('homefeed');
   await expect.poll(async () => (await page.evaluate(async () => (await (await fetch('/api/prefs')).json()).structure))).toBe('homefeed');
   const other = await (await browser.newContext()).newPage();
   await login(other, CODE_C);
   await other.getByRole('button', { name: '새 원고' }).click();
-  await expect(other.getByText(/구조: 홈피드형 · 문체/)).toBeVisible();
+  await expect(other.getByLabel('글 구조')).toHaveValue('homefeed');
   // 다른 사람(D)에게는 섞이지 않는다
   const d = await (await browser.newContext()).newPage();
   await login(d, CODE_D);

@@ -6,7 +6,7 @@ import { Tomong } from './Tomong';
 import { blogInfo } from './Blog';
 
 // 글감 추천: 다가오는 시기 + 참고 블로그 최근 글 제목 + 내 블로그·일정 → AI가 글감 제안
-export interface Idea { topic: string; title: string; reason: string; hashtags: string[]; source: string }
+export interface Idea { topic: string; title: string; reason: string; hashtags: string[]; source: string; shots?: string[] }
 interface Season { label: string; from: string; to: string }
 interface Watch { blog_id: string; titles: string[]; synced_at: number | null }
 interface DemandItem { topic: string; post_by: string | null; reason: string; basis: 'last_year' | 'season' | 'steady'; views: number | null; url: string | null; tags: string[] }
@@ -80,7 +80,12 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
 
   async function addWatch(event: FormEvent) {
     event.preventDefault();
-    if (await watchCall('/api/ideas/watch', { body: { blog_id: blogId } })) setBlogId('');
+    // 여러 주소를 한 번에(줄바꿈·쉼표·띄어쓰기로 나눠 붙여넣기) — 남은 자리(10개)까지만 하나씩 더한다
+    const room = 10 - (data?.watch.length ?? 0);
+    const list = [...new Set(blogId.split(/[\s,]+/).map(s => s.trim()).filter(Boolean))].slice(0, Math.max(0, room));
+    const left: string[] = [];
+    for (const one of list) if (!(await watchCall('/api/ideas/watch', { body: { blog_id: one } }))) left.push(one);
+    setBlogId(left.join('\n'));
   }
 
   async function use(idea: Idea, plannedOn: string | null) {
@@ -176,6 +181,13 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
                 {idea.title && idea.topic && <span className="small">{idea.topic}</span>}
                 {idea.reason && <span className="muted small">{idea.reason}</span>}
                 {idea.hashtags.length > 0 && <span className="muted small">{idea.hashtags.map(h => `#${h}`).join(' ')}</span>}
+                {(idea.shots?.length ?? 0) > 0 && (
+                  <div className="idea-shots" aria-label="필요한 사진">
+                    <span className="small"><b>필요한 사진</b></span>
+                    <ul>{idea.shots!.map(s => <li key={s} className="chip small">{s}</li>)}</ul>
+                    <span className="muted small">없는 장면은 예전에 찍은 사진·제품 사진으로 바꾸거나, 사진을 줄이고 글 위주로 써도 돼요.</span>
+                  </div>
+                )}
                 <div className="idea-actions">
                   <label className="sr-only" htmlFor={`idea-date-${i}`}>게시 예정일</label>
                   <input id={`idea-date-${i}`} type="date" className="input small-input" value={dates[i] ?? ''} onChange={e => setDates(d => ({ ...d, [i]: e.target.value }))} />
@@ -288,7 +300,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
         {(data?.watch.length ?? 0) < 10 && (
           <form className="publish-row" onSubmit={addWatch}>
             <label htmlFor="watch-id" className="sr-only">참고 블로그 주소</label>
-            <input id="watch-id" className="input" value={blogId} maxLength={80} placeholder="예: blog.naver.com/neighbor 또는 food.tistory.com" onChange={e => setBlogId(e.target.value)} />
+            <textarea id="watch-id" className="input" rows={blogId.includes('\n') ? 3 : 1} value={blogId} maxLength={900} placeholder="예: blog.naver.com/neighbor 또는 food.tistory.com (여러 개는 줄을 바꿔 한 번에)" onChange={e => setBlogId(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
             <button className="btn" type="submit" disabled={!blogId.trim() || busy !== null}>{busy === 'watch' ? '가져오는 중…' : '더하기'}</button>
           </form>
         )}
