@@ -7,6 +7,7 @@ import {
 } from './thumbDraw';
 import { autoMask, blankMask, brushLine, copyMask, cutFor, fitsImage, floodErase, loadMask, refreshCut, remeasure, saveMask, type Mask } from './thumbCutout';
 import { makeDrafts, type Draft } from './thumbDrafts';
+import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
 
 // 썸네일 편집기: 내가 올린 사진 위에 글자를 얹어 블로그 대표 이미지(1:1·4:5·4:3)를 브라우저에서 만든다(그림 생성·서버 저장 없음).
 // 글자·사진을 눌러 고르고, 끌어 옮기고, 모서리 동그라미(또는 두 손가락)로 크기를 바꾼다. 되돌리기·다시, 가운데 맞춤선.
@@ -65,7 +66,9 @@ function moveBy(s: ThumbState, id: string, dx: number, dy: number): ThumbState {
   return { ...s, layers: s.layers.map(l => (l.id === id ? { ...l, x: c(l.x + dx / W), y: c(l.y + dy / H) } : l)) };
 }
 
-export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null, draftId, canAi = false }: { photos: { id: string; name: string }[]; title: string; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void; initialPhotoId?: string | null; draftId?: string; canAi?: boolean }) {
+export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null, draftId, canAi = false, onAddPhoto }: { photos: { id: string; name: string }[]; title: string; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void; initialPhotoId?: string | null; draftId?: string; canAi?: boolean;
+  /** 휴대폰 사진을 바로 골라 원고에 올린다(올린 사진을 돌려줌) */
+  onAddPhoto?: (file: File) => Promise<{ id: string } | null> }) {
   const startTitle = title.trim() || '제목을 적어 주세요';
   const [restored] = useState(() => {
     const ids = photos.map(p => p.id);
@@ -488,6 +491,45 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     setSelected(d.s.layers?.find(l => l.size === Math.max(...d.s.layers!.map(x => x.size)))?.id ?? null);
     onMessage({ kind: 'info', text: '시안을 넣었어요. 글자·사진을 눌러 직접 고쳐요.' });
   }
+  const photoInput = useRef<HTMLInputElement>(null);
+  /** 휴대폰 앨범·카메라에서 바로 고른 사진을 올리고, 그 사진으로 시안을 다시 띄운다 */
+  async function addPhoto(files: FileList | File[] | null) {
+    const file = files?.[0];
+    if (photoInput.current) photoInput.current.value = '';
+    if (!file || !onAddPhoto) return;
+    setBusy('사진 올리는 중…');
+    try {
+      const p = await onAddPhoto(file);
+      if (!p) return;
+      setTool('move');
+      autoDrafts.current = false;
+      setDrafts(null);
+      set({ photoId: p.id, zoom: 1, ox: 0, oy: 0, cut: false });
+      setSelected(PHOTO);
+    } finally { setBusy(''); }
+  }
+  // 편집기가 열려 있을 때 복사한 사진(Ctrl+V)은 이 썸네일에 바로 쓴다(원고 사진에도 들어감)
+  const addPhotoRef = useRef(addPhoto); addPhotoRef.current = addPhoto;
+  useEffect(() => {
+    if (!onAddPhoto) return;
+    const onPaste = (e: ClipboardEvent) => { const files = imagesFromPaste(e); if (files.length) { e.preventDefault(); e.stopImmediatePropagation(); void addPhotoRef.current(files); } };
+    window.addEventListener('paste', onPaste, true);
+    return () => window.removeEventListener('paste', onPaste, true);
+  }, [onAddPhoto]);
+  async function pastePhoto() {
+    try {
+      const files = await readClipboardImages();
+      if (!files.length) { onMessage({ kind: 'error', text: '복사한 사진이 없어요. 사진을 길게 눌러 복사한 뒤 다시 눌러 주세요.' }); return; }
+      await addPhoto(files);
+    } catch { onMessage({ kind: 'error', text: '복사한 사진을 읽지 못했어요. 붙여넣기를 허용해 주세요.' }); }
+  }
+  const addPhotoButton = onAddPhoto && photos.length < 20 && (<>
+    <label className={`btn small${busy ? ' disabled' : ''}`}>
+      휴대폰 사진 고르기
+      <input ref={photoInput} type="file" accept="image/*" className="sr-only" onChange={e => { void addPhoto(e.target.files); }} />
+    </label>
+    {canReadClipboard() && <button type="button" className="btn small" disabled={!!busy} onClick={() => { void pastePhoto(); }}>복사한 사진 붙여넣기</button>}
+  </>);
   function setPaper(paper: 'photo' | 'poster' | 'grid') {
     edit(n => {
       if (paper === 'poster') return { ...n, s: framed(n.s) ? { ...n.s, paper } : toSolid(n.s) };
@@ -559,6 +601,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
           <button type="button" className="btn ghost small" onClick={undo} disabled={!hist.past.length}>↶ 되돌리기</button>
           <button type="button" className="btn ghost small" onClick={redo} disabled={!hist.future.length}>다시 ↷</button>
           {!full && <button type="button" className="btn small" onClick={() => setFull(true)}>크게 편집</button>}
+          {!full && addPhotoButton}
           {canShare && <button type="button" className="btn small primary" onClick={() => { void shareJpg(); }}>휴대폰에 저장</button>}
           {busy && <span className="small muted" role="status">{busy}</span>}
         </div>
@@ -674,6 +717,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
           {TEMPLATES.map((t, i) => !t.hidden && <button key={t.name} type="button" className="btn small" aria-pressed={tpl === i} onClick={() => applyTemplate(i)}>틀: {t.name}</button>)}
           <button type="button" className="btn small" onClick={addText}>+ 글자</button>
         </div>
+        {!photos.length && <p className="muted small" style={{ margin: 0 }}>아직 사진이 없어요. '휴대폰 사진 고르기'로 앨범이나 카메라에서 바로 골라요.</p>}
         {photos.length > 1 && (
           <div className="thumb-photos" role="group" aria-label="사진 고르기">
             {photos.slice(0, 20).map((p, i) => (

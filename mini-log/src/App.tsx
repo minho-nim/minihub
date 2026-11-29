@@ -2,6 +2,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useS
 import { Skeleton } from './Skeleton';
 import { AI_ERROR_LABEL, AI_TASK_LABEL } from '../../shared/client/aiLabels';
 import { shrinkPhoto } from './shrinkPhoto';
+import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
 import { DraftCheck } from './DraftCheck';
 import { NavIcon } from './NavIcon';
 import { FirstSteps } from './FirstSteps';
@@ -953,7 +954,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   }, [draft.id]);
   useEffect(() => { if (photos) onPhotoCount(photos.length); }, [photos, onPhotoCount]);
 
-  async function addPhotos(files: FileList | null) {
+  async function addPhotos(files: FileList | File[] | null) {
     if (!files?.length) return;
     const list = [...files].slice(0, 20 - (photos?.length ?? 0));
     if (list.length < files.length) setMessage({ kind: 'error', text: '사진은 원고 하나에 20장까지예요. 넘는 사진은 빼고 올려요.' });
@@ -970,6 +971,33 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       }
     }
     if (fileInput.current) fileInput.current.value = '';
+  }
+
+  // 복사한 사진 붙여넣기(Ctrl+V): 그림이면 원고 사진으로 바로 올린다(썸네일 편집기가 열려 있으면 편집기가 먼저 받는다)
+  const addPhotosRef = useRef(addPhotos); addPhotosRef.current = addPhotos;
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => { const files = imagesFromPaste(e); if (files.length) { e.preventDefault(); void addPhotosRef.current(files); } };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, []);
+  async function pastePhotos() {
+    try {
+      const files = await readClipboardImages();
+      if (!files.length) { setMessage({ kind: 'error', text: '복사한 사진이 없어요. 사진을 길게 눌러 복사한 뒤 다시 눌러 주세요.' }); return; }
+      await addPhotos(files);
+    } catch { setMessage({ kind: 'error', text: '복사한 사진을 읽지 못했어요. 붙여넣기를 허용해 주세요.' }); }
+  }
+  /** 썸네일 편집기에서 휴대폰 사진을 바로 올린다(원고 사진에도 들어감, 20장까지) */
+  async function addThumbPhoto(file: File): Promise<Photo | null> {
+    if ((photos?.length ?? 0) >= 20) { setMessage({ kind: 'error', text: '사진은 원고 하나에 20장까지예요.' }); return null; }
+    try {
+      const photo = await uploadPhoto(draft.id, file);
+      setPhotos(current => [...(current ?? []), photo]);
+      return photo;
+    } catch (error) {
+      setMessage({ kind: 'error', text: error instanceof Error ? error.message : '사진을 올리지 못했어요.' });
+      return null;
+    }
   }
 
   /** 사진 순서가 바뀌면 본문의 [사진 n] 번호도 맞춘다(바뀐 게 있을 때만 저장). */
@@ -1375,8 +1403,9 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple className="sr-only" onChange={e => { void addPhotos(e.target.files); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20} />
               {uploading > 0
                 ? <span className="ai-busy" role="status"><Tomong kind="minilog" size={32} bounce /><span className="hand">사진 {uploading}장 올리는 중</span></span>
-                : <span><b>사진 고르기</b> · 여러 장 한 번에 · 긴 변 1600px로 줄여서 올려요</span>}
+                : <span><b>사진 고르기</b> · 여러 장 한 번에 · 긴 변 1600px로 줄여서 올려요 · 복사한 사진은 Ctrl+V</span>}
             </label>
+            {canReadClipboard() && <button type="button" className="btn small" onClick={() => { void pastePhotos(); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20}>복사한 사진 붙여넣기</button>}
             {published.at && photos && photos.length > 0 && <p className="muted small" style={{ margin: 0 }}>게시 후 30일이 지나면 사진이 지워져요({dayLabel(published.at + 30 * 86400000)} 예정). 필요한 사진은 미리 받아 두세요.</p>}
           </>
         )}
@@ -1525,10 +1554,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               <li className="kit-wide" id="ed-thumb">
                 <span className="kit-label">썸네일</span>
                 <div className="kit-buttons">
-                  <button className="btn small" aria-expanded={thumbOpen} onClick={() => setThumbOpen(v => !v)} disabled={!photos?.length}>{thumbOpen ? '썸네일 닫기' : '썸네일 만들기'}</button>
-                  <span className="muted small">{photos?.length ? '사진 위에 제목을 얹어 대표 이미지(1:1·4:3)로' : '사진을 올리면 만들 수 있어요.'}</span>
+                  <button className="btn small" aria-expanded={thumbOpen} onClick={() => setThumbOpen(v => !v)} disabled={!photos}>{thumbOpen ? '썸네일 닫기' : '썸네일 만들기'}</button>
+                  <span className="muted small">{photos?.length ? '사진 위에 제목을 얹어 대표 이미지(1:1·4:3)로' : '휴대폰 사진을 바로 골라서 만들 수 있어요.'}</span>
                 </div>
-                {thumbOpen && photos && photos.length > 0 && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker key={thumbPhoto ?? 'first'} photos={photos} title={fields.title} onMessage={setMessage} initialPhotoId={thumbPhoto} draftId={draft.id} canAi={gemini} /></Suspense>}
+                {thumbOpen && photos && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker key={thumbPhoto ?? 'first'} photos={photos} title={fields.title} onMessage={setMessage} initialPhotoId={thumbPhoto} draftId={draft.id} canAi={gemini} onAddPhoto={addThumbPhoto} /></Suspense>}
               </li>
               <li>
                 <span className="kit-label">사진 받기</span>

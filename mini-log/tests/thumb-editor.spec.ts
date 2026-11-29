@@ -194,3 +194,46 @@ test('AI 시안 6장: 글자만 AI, 오려낸 제품으로 배치 → 골라서 
   expect(errors).toEqual([]);
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
 });
+
+test('사진 없는 원고에서 썸네일 열기 → 휴대폰 사진 바로 고르기 → 시안 6장', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, CODE_C);
+  await page.getByRole('button', { name: '새 원고' }).click();
+  await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
+  const id = await page.evaluate(() => location.hash.split('/')[1]);
+  await page.getByLabel('제목').fill('성수 소금빵 맛집');
+  await expect(page.getByText('저장됨')).toBeVisible();
+  await page.getByRole('button', { name: '썸네일 만들기' }).click();
+  await expect(page.getByText("아직 사진이 없어요. '휴대폰 사진 고르기'로 앨범이나 카메라에서 바로 골라요.")).toBeVisible();
+  await page.locator('.thumb-history input[type=file]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: product() });
+  await expect(page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ })).toHaveCount(6);
+  await expect(page.getByRole('img', { name: /^썸네일 미리보기/ })).toHaveAttribute('data-selected', 'photo');
+  // 원고 사진에도 들어갔다
+  expect(await page.evaluate(async id => (await (await fetch(`/api/drafts/${id}/photos`)).json()).photos.length, id)).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
+});
+
+test('복사한 사진 붙여넣기(Ctrl+V): 원고 사진으로 바로, 썸네일 편집기가 열려 있으면 그 사진으로 시안', async ({ page }) => {
+  await login(page, CODE_C);
+  await page.getByRole('button', { name: '새 원고' }).click();
+  await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
+  const id = await page.evaluate(() => location.hash.split('/')[1]);
+  await page.getByLabel('제목').fill('성수 소금빵 맛집');
+  await expect(page.getByText('저장됨')).toBeVisible();
+  const b64 = product().toString('base64');
+  const paste = () => page.evaluate(b64 => {
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], 'image.png', { type: 'image/png' }));
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, b64);
+  await paste();
+  await expect(page.getByRole('img', { name: /^사진 1:/ })).toBeVisible();
+  await page.getByRole('button', { name: '썸네일 만들기' }).click();
+  await expect(page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ })).toHaveCount(6);
+  await paste();
+  await expect(page.getByRole('group', { name: '사진 고르기' }).getByRole('button', { name: '사진 2' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(async id => (await (await fetch(`/api/drafts/${id}/photos`)).json()).photos.length, id)).toBe(2);
+  await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
+});
