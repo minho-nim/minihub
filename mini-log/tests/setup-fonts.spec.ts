@@ -64,7 +64,7 @@ test('세팅 점검 탭: 체크 저장·새로고침 유지, AI 소개글 3안(�
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
 });
 
-test('썸네일 T1·T2·T3 틀과 AI로 글자 짜기: 강조 단어·말풍선·글꼴 고르기, JPG 받기', async ({ page }) => {
+test('썸네일 T1·T2 틀(T3는 숨김)과 AI로 글자 짜기: 강조 단어·말풍선·글꼴 고르기, JPG 받기', async ({ page }) => {
   await login(page, CODE_C);
   await page.getByRole('button', { name: '새 원고' }).click();
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
@@ -80,11 +80,11 @@ test('썸네일 T1·T2·T3 틀과 AI로 글자 짜기: 강조 단어·말풍선�
   await expect(page.locator('#thumb-accent')).toHaveValue('소금빵'); // 제목에서 가장 긴 낱말
   await page.getByRole('button', { name: '틀: T2 모눈 노트' }).click();
   await expect(preview).toHaveAttribute('aria-label', /^썸네일 미리보기: 01 \/ 성수 소금빵 맛집/);
-  await page.getByRole('button', { name: '틀: T3 토몽이 말풍선' }).click();
-  await expect(preview).toHaveAttribute('aria-label', /또 가고 싶어요!$/);
-  // AI로 글자 짜기: 지금 틀(T3)에 AI 글자
+  // 소유자 결정(2026-11-29): T3 토몽이 말풍선 틀은 화면에서 뺌
+  await expect(page.getByRole('button', { name: '틀: T3 토몽이 말풍선' })).toHaveCount(0);
+  // AI로 글자 짜기: 지금 틀(T2)에 AI 글자
   await page.getByRole('button', { name: 'AI로 글자 짜기' }).click();
-  await expect(preview).toHaveAttribute('aria-label', '썸네일 미리보기: 성수 소금빵\n오픈런 후기 / 아침 8시 반이 덜 붐벼요 / 또 갈 거야!');
+  await expect(preview).toHaveAttribute('aria-label', '썸네일 미리보기: 01 / 성수 소금빵 오픈런 후기 / 아침 8시 반이 덜 붐벼요 / 구름베이커리 성수');
   await page.getByRole('button', { name: '틀: T1 강조 3단' }).click();
   await expect(preview).toHaveAttribute('aria-label', /^썸네일 미리보기: 구름베이커리 성수 \/ 성수 소금빵\n오픈런 후기 \/ 겉바속촉 버터 향 3,500원$/);
   await page.locator('#thumb-accent').fill('없는말');
