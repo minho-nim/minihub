@@ -3,18 +3,18 @@ import { api } from '../../shared/client/api';
 import { fontFamily, listFonts, loadFont, type MyFont } from './myFonts';
 
 // 썸네일 만들기: 원고 사진 위에 글자를 얹어 블로그 대표 이미지(1:1·4:5·4:3)를 브라우저에서 만든다(그림 생성·서버 저장 없음).
-// 글자는 끌어서 옮기고, 여러 개 넣을 수 있다. 시작 틀 4개(아래 띠 / 가운데 큰 글씨 / T1 강조 3단 / T2 모눈 노트). T3 토몽이 말풍선은 화면에서 뺌(코드는 남김).
+// 글자는 끌어서 옮기고, 여러 개 넣을 수 있다. 시작 틀 5개(아래 띠 / 가운데 큰 글씨 / T1 강조 3단 / T2 모눈 노트 / T4 포스터). T3 토몽이 말풍선은 화면에서 뺌(코드는 남김).
 // 강조 규칙: 제목은 크고 굵게, 설명은 작게, 가게 이름은 가장 작게. 색·글씨체는 핵심 단어 하나(강조 단어)에만.
 /** 글씨체: 기본·손글씨, 또는 내가 올린 글씨체('my:글씨체 id') */
-export type FontKey = 'sans' | 'hand' | `my:${string}`;
+export type FontKey = 'sans' | 'hand' | 'serif' | `my:${string}`;
 export interface Layer {
-  id: string; text: string; x: number; y: number; size: number; color: string; bg: 'none' | 'band' | 'box' | 'bubble'; font: FontKey; bold: boolean;
+  id: string; text: string; x: number; y: number; size: number; color: string; bg: 'none' | 'band' | 'box' | 'bubble' | 'pill'; font: FontKey; bold: boolean;
   /** 강조 단어(글자 안의 한 부분): 색·글씨체를 따로. 모눈 노트에서는 형광펜 밑줄 */
   accent?: string; accentColor?: string; accentFont?: FontKey;
 }
 export type Ratio = '1:1' | '4:5' | '4:3';
 /** 바탕: photo(사진 꽉 채움) · grid(모눈 노트, 사진은 가운데 액자) · note(손글씨 종이 + 토몽이) */
-export type Paper = 'photo' | 'grid' | 'note';
+export type Paper = 'photo' | 'grid' | 'note' | 'poster';
 /** zoom 1~3, ox·oy -1~1: 사진을 꽉 채운 뒤 남는 만큼 어디를 보여 줄지(0이 가운데) */
 export interface ThumbState { photoId: string | null; ratio: Ratio; dim: number; zoom: number; ox: number; oy: number; guide: boolean; layers: Layer[]; paper?: Paper }
 export const RATIOS: [Ratio, string][] = [['1:1', '1:1 블로그·인스타'], ['4:5', '4:5 인스타 세로'], ['4:3', '4:3 가로']];
@@ -23,8 +23,9 @@ const COLORS = ['#FFFFFF', '#2B2233', '#E37D12', '#F2493E', '#FFE07A', '#7C8CE0'
 const W = 1080;
 const height = (ratio: Ratio) => (ratio === '1:1' ? 1080 : ratio === '4:5' ? 1350 : 810);
 const uid = () => Math.random().toString(36).slice(2, 9);
-const FONT = { sans: '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', hand: '"Nanum Pen Script", "Gaegu", cursive' };
-export const fontCss = (f: FontKey) => (f === 'sans' || f === 'hand' ? FONT[f] : `"${fontFamily(f.slice(3))}", ${FONT.sans}`);
+const FONT = { sans: '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', hand: '"Nanum Pen Script", "Gaegu", cursive',
+  serif: 'Georgia, "Noto Serif KR", "Nanum Myeongjo", AppleMyungjo, Batang, serif' };
+export const fontCss = (f: FontKey) => (f === 'sans' || f === 'hand' || f === 'serif' ? FONT[f] : `"${fontFamily(f.slice(3))}", ${FONT.sans}`);
 /** AI·사람이 정한 썸네일 글자(틀에 넣는 재료) */
 export interface ThumbText { title: string; accent: string; sub: string; brand: string; tip: string; bubble: string }
 /** 강조 단어가 없으면 제목에서 가장 긴 낱말을 고른다 */
@@ -51,6 +52,13 @@ export const TEMPLATES: { name: string; hidden?: boolean; make: (title: string, 
     { id: uid(), text: v.title.replace(/\n/g, ' '), x: 0.5, y: 0.23, size: 92, color: '#1C1C22', bg: 'none', font: 'sans', bold: true, accent: v.accent, accentColor: '#1C1C22', accentFont: 'sans' },
     { id: uid(), text: v.tip || v.sub, x: 0.5, y: 0.85, size: 64, color: '#2F7FC4', bg: 'none', font: 'hand', bold: false },
     ...(v.brand ? [{ id: uid(), text: v.brand, x: 0.18, y: 0.95, size: 28, color: '#9AA2AE', bg: 'none' as const, font: 'sans' as const, bold: true }] : []),
+  ] }; } },
+  // T4 포스터(참고: 흰 바탕 디자인 공식): 위 작은 라벨 → 크고 굵은 명조 제목이 사진에 살짝 겹침 → 큰 사진 → 작은 설명 → 가장 작은 가게 이름
+  { name: 'T4 포스터', make: (title, t) => { const v = fill(title, t); return { dim: 0, paper: 'poster', layers: [
+    { id: uid(), text: '솔직 후기', x: 0.5, y: 0.07, size: 26, color: '#1C1C22', bg: 'pill', font: 'serif', bold: false },
+    { id: uid(), text: v.title, x: 0.5, y: 0.25, size: 112, color: '#1C1C22', bg: 'none', font: 'serif', bold: true },
+    { id: uid(), text: v.sub, x: 0.5, y: 0.86, size: 30, color: '#3A3A40', bg: 'none', font: 'serif', bold: false },
+    ...(v.brand ? [{ id: uid(), text: v.brand, x: 0.5, y: 0.93, size: 24, color: '#1C1C22', bg: 'none' as const, font: 'serif' as const, bold: true }] : []),
   ] }; } },
   { name: 'T3 토몽이 말풍선', hidden: true, make: (title, t) => { const v = fill(title, t); return { dim: 0, paper: 'note', layers: [
     { id: uid(), text: v.title, x: 0.5, y: 0.16, size: 104, color: '#1C1C22', bg: 'none', font: 'hand', bold: false, accent: v.accent, accentColor: '#E37D12', accentFont: 'hand' },
@@ -97,6 +105,11 @@ export function drawThumb(ctx: CanvasRenderingContext2D, img: CanvasImageSource 
     const fx = W * 0.08, fy = H * 0.34, fw = W * 0.84, fh = H * 0.4;
     ctx.save(); ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 28); ctx.clip(); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(fx, fy, fw, fh); photoIn(fx, fy, fw, fh); ctx.restore();
     ctx.lineWidth = 6; ctx.strokeStyle = '#1C1C22'; ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 28); ctx.stroke();
+  } else if (paper === 'poster') {
+    // 흰 종이 + 가운데 큰 사진(테두리 없이), 제목이 사진 윗부분에 겹친다
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+    const px = W * 0.1, py = H * 0.3, pw = W * 0.8, ph = H * 0.48;
+    ctx.save(); ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 18); ctx.clip(); photoIn(px, py, pw, ph); ctx.restore();
   } else if (paper === 'note') {
     ctx.fillStyle = '#FFFDF8'; ctx.fillRect(0, 0, W, H);
     drawTomong(ctx, W * 0.78, H * 0.74, W * 0.17);
@@ -127,6 +140,10 @@ export function drawThumb(ctx: CanvasRenderingContext2D, img: CanvasImageSource 
       ctx.fillStyle = l.color === '#FFFFFF' || l.color === '#FFE07A' ? 'rgba(43,34,51,0.85)' : 'rgba(255,255,255,0.9)';
       const r = Math.min(24, pad);
       ctx.beginPath(); ctx.roundRect(cx - w / 2 - pad, cy - h / 2 - pad * 0.7, w + pad * 2, h + pad * 1.4, r); ctx.fill();
+    }
+    if (l.bg === 'pill') {
+      ctx.save(); ctx.lineWidth = Math.max(2, l.size * 0.08); ctx.strokeStyle = l.color;
+      ctx.beginPath(); ctx.roundRect(cx - w / 2 - pad * 1.4, cy - h / 2 - pad * 0.6, w + pad * 2.8, h + pad * 1.2, (h + pad * 1.2) / 2); ctx.stroke(); ctx.restore();
     }
     if (l.bg === 'bubble') {
       const rx = w / 2 + pad * 1.6, ry = h / 2 + pad * 1.3;
@@ -258,7 +275,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     } catch (e) { onMessage({ kind: 'error', text: e instanceof Error ? e.message : '글자를 짜지 못했어요.' }); }
     finally { setAiBusy(false); }
   }
-  const fontChoices: [FontKey, string][] = [['sans', '기본'], ['hand', '손글씨'], ...fonts.map(f => [`my:${f.id}` as FontKey, f.name] as [FontKey, string])];
+  const fontChoices: [FontKey, string][] = [['sans', '기본'], ['hand', '손글씨'], ['serif', '명조'], ...fonts.map(f => [`my:${f.id}` as FontKey, f.name] as [FontKey, string])];
   async function exportJpg() {
     const out = document.createElement('canvas');
     out.width = W; out.height = H;
@@ -326,7 +343,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
             {fonts.length === 0 && <p className="muted small" style={{ margin: 0 }}>내 글씨체는 분석 &gt; 블로그 &gt; 세팅 점검에서 올리면 여기서 골라 쓸 수 있어요.</p>}
             <div className="ai-row">
               <div className="style-tabs" role="group" aria-label="글자 바탕">
-                {([['none', '그림자'], ['box', '상자'], ['band', '띠'], ['bubble', '말풍선']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={layer.bg === k} onClick={() => setLayer({ bg: k })}>{v}</button>)}
+                {([['none', '그림자'], ['box', '상자'], ['band', '띠'], ['pill', '테두리'], ['bubble', '말풍선']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={layer.bg === k} onClick={() => setLayer({ bg: k })}>{v}</button>)}
               </div>
               <div className="style-tabs thumb-fonts" role="group" aria-label="글꼴">
                 {fontChoices.map(([k, v]) => <button key={k} type="button" aria-pressed={layer.font === k} onClick={() => setLayer({ font: k })}>{v}</button>)}

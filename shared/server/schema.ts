@@ -74,6 +74,11 @@ const TABLES = [
   // 글쓰기 설정(계정 기반): 원고 글 구조(기본·홈피드형). 자주 쓴 글 종류는 따로 저장하지 않고 원고에서 센다
   "CREATE TABLE IF NOT EXISTS minilog_prefs (user TEXT PRIMARY KEY, structure TEXT NOT NULL DEFAULT 'basic', updated_at INTEGER NOT NULL)",
   // 블로그 세팅 점검 체크(본인 것만) · 내 글씨체(파일은 R2 MINILOG_PHOTOS의 user/fonts/id)
+  // 새 공고(공개 목록, 모든 사용자 공용 캐시 · 개인 정보 없음)
+  'CREATE TABLE IF NOT EXISTS minilog_feed (source TEXT PRIMARY KEY, items TEXT NOT NULL, fetched_at INTEGER NOT NULL)',
+  // 새 공고(체험단 알림 메일에서 뽑은 것, 본인 것만 · 30일 보관)
+  'CREATE TABLE IF NOT EXISTS minilog_mail_feed (id TEXT PRIMARY KEY, user TEXT NOT NULL, mail_id TEXT NOT NULL, source TEXT NOT NULL, brand TEXT NOT NULL, title TEXT NOT NULL, region TEXT NOT NULL, provided TEXT NOT NULL, apply_by TEXT, url TEXT NOT NULL, created_at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS minilog_mail_feed_user ON minilog_mail_feed (user, created_at)',
   'CREATE TABLE IF NOT EXISTS minilog_setup (user TEXT PRIMARY KEY, checks TEXT NOT NULL, updated_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS minilog_fonts (id TEXT PRIMARY KEY, user TEXT NOT NULL, name TEXT NOT NULL, r2_key TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS minilog_fonts_user ON minilog_fonts (user, created_at)',

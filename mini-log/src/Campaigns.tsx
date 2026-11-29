@@ -10,6 +10,7 @@ import { GuideChips, GuideFill, type Guide, type GuideResult } from './GuideFill
 import { campaignsCsv, downloadCsv } from './csvExport';
 import { AD_SOURCE_LABEL, parseAdCsv, type AdSource } from './adsImport';
 import { loadPrefs, PLATFORMS, savePrefs, searchUrl, type Shared } from './campaignFinder';
+import { CampaignFeed } from './CampaignFeed';
 
 // 협찬·광고 캠페인과 수익 기록(본인만 보는 계약 정보)
 export type Kind = 'sponsor' | 'ad' | 'other';
@@ -369,7 +370,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
             {FILTERS.map(([key, label]) => <button key={key} role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
           </div>
         </div>
-        {filter === 'wish' && <Finder />}
+        {filter === 'wish' && <Finder savedUrls={(items ?? []).map(c => c.source_url).filter(Boolean)} onAdded={c => setItems(list => [c as Campaign, ...(list ?? [])])} />}
         {items === null && !message && <Skeleton rows={4} />}
         {items && filter === 'brand' && (brands.length === 0
           ? <p className="muted small" style={{ margin: 0 }}>협찬 기록이 생기면 업체별로 모아 보여요.</p>
@@ -604,7 +605,7 @@ function AdImport({ onDone, onClose }: { onDone: () => void; onClose: () => void
 }
 
 /** 체험단 찾기: 내 지역·분야로 검색 화면을 연다(미니로그는 공고 사이트를 긁지 않음). 고른 공고는 주소를 붙여 넣거나 휴대폰 공유로 담는다. */
-function Finder() {
+function Finder({ savedUrls, onAdded }: { savedUrls: string[]; onAdded: (c: unknown) => void }) {
   const [prefs, setPrefs] = useState(loadPrefs);
   // 처음 열 때만 정한다(지역을 치는 순간 접히지 않게): 아직 정한 게 없으면 펼쳐 둔다
   const [startOpen] = useState(() => !prefs.region && !prefs.topic);
@@ -626,6 +627,7 @@ function Finder() {
         <a className="btn primary small" href={searchUrl(prefs)} target="_blank" rel="noopener noreferrer">네이버에서 찾기</a>
         {PLATFORMS.map(([name, url]) => <a key={url} className="btn small" href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
       </div>
+      <CampaignFeed region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} />
       <p className="muted small" style={{ margin: 0 }}>마음에 드는 공고는 주소를 복사해 '새 협찬 → ✨ 가이드로 채우기 → 링크'에 붙여 넣거나, 휴대폰에 설치한 미니로그로 공유하면 관심으로 담겨요. 신청은 그 사이트에서 직접 해요.</p>
     </details>
   );
