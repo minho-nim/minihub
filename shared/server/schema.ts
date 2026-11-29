@@ -113,7 +113,12 @@ const TABLES = [
 // 이미 만들어진 표에 나중에 더한 칸(운영 DB는 CREATE 문을 고쳐도 칸이 생기지 않는다). 있으면 건너뛴다.
 const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_drafts', 'planned_on', 'TEXT'], // 게시 예정일 YYYY-MM-DD
-  ['minilog_shares', 'text', 'TEXT'], // '올렸어요'를 누를 때 그 채널에 올린 글(내 글 화면에서 다시 봄)
+  ['minilog_shares', 'text', 'TEXT'],
+  ['minilog_shares', 'views', 'INTEGER'], // 그 채널에서 본 수(사람이 넣음: 조회·도달)
+  ['minilog_shares', 'likes', 'INTEGER'],
+  ['minilog_shares', 'comments', 'INTEGER'],
+  ['minilog_shares', 'saves', 'INTEGER'], // 저장·공유(인스타 저장, 스레드 재게시 등)
+  ['minilog_shares', 'stats_on', 'TEXT'], // 숫자를 넣은 날 YYYY-MM-DD(한국) // '올렸어요'를 누를 때 그 채널에 올린 글(내 글 화면에서 다시 봄)
   ['minilog_drafts', 'post_type', 'TEXT'], // 글 종류(맛집·제품 등, mini-log/functions/_postTypes.ts)
   ['minilog_campaigns', 'guide', 'TEXT'], // 체험단 가이드 정리(JSON: 필수 키워드·사진 수·방문일 등)
   ['minilog_campaigns', 'pitch', 'TEXT'], // 먼저 제안한 기록(JSON: 보낸 날·메일/DM·답장)

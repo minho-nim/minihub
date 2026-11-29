@@ -2,15 +2,16 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../../shared/client/api';
 import { NavIcon } from './NavIcon';
 import { usePostTypes } from './PostTypes';
+import { perfRows, type Stat } from './ChannelStats';
 
 // '내 글': 원고·게시한 블로그 글·보낸 메일·제안·SNS에 올린 기록을 한곳에.
 // 보기는 '표'(종류마다 왼쪽 색 띠·색 칩)와 '날짜별'(시간 순서 + 오른쪽 미리보기). 고른 보기는 이 기기에 기억.
 // 옆 메뉴의 원고 목록·빈 원고 안내는 여기로 옮겼다(원고가 많아도 메뉴가 길어지지 않게).
 export interface MineDraft { id: string; title: string; body: string; status: 'draft' | 'approved' | 'published'; post_type: string; planned_on: string | null; published_at: number | null; updated_at: number; photo_count?: number }
 interface Extra {
-  posts: { url: string; title: string; published_on: string | null; views: number | null }[];
+  posts: { url: string; title: string; published_on: string | null; views: number | null; likes?: number | null; comments?: number | null; draft_id?: string | null }[];
   mails: { id: string; subject: string; kind: string; sent_at: number; campaign_id: string | null; to: string }[];
-  shares: { draft_id: string; channel: string; shared_at: number; text: string | null }[];
+  shares: ({ draft_id: string; channel: string; shared_at: number; text: string | null } & Partial<Stat>)[];
 }
 type Kind = 'd' | 'b' | 'm' | 's';
 const KIND: Record<Kind, { label: string; icon: string }> = { d: { label: '원고', icon: 'drafts' }, b: { label: '블로그 글', icon: 'blog' }, m: { label: '보낸 메일·제안', icon: 'mail' }, s: { label: 'SNS 글', icon: 'report' } };
@@ -38,10 +39,10 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
   const [extra, setExtra] = useState<Extra | null>(null);
   const [kind, setKind] = useState<Kind | 'all'>('all');
   const [q, setQ] = useState('');
-  const [view, setViewS] = useState<'table' | 'time'>(() => { try { return localStorage.getItem(VIEW_KEY) === 'time' ? 'time' : 'table'; } catch { return 'table'; } });
+  const [view, setViewS] = useState<'table' | 'time' | 'perf'>(() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'time' || v === 'perf' ? v : 'table'; } catch { return 'table'; } });
   const [sel, setSel] = useState<string | null>(null);
   const types = usePostTypes();
-  const setView = (v: 'table' | 'time') => { setViewS(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* 기억 못 해도 됨 */ } };
+  const setView = (v: 'table' | 'time' | 'perf') => { setViewS(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* 기억 못 해도 됨 */ } };
   // 열 때마다 원고 목록도 새로(다른 기기에서 만든 원고까지)
   useEffect(() => { onRefresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api<Extra>('/api/mine').then(setExtra).catch(() => setExtra({ posts: [], mails: [], shares: [] })); }, []);
@@ -100,6 +101,7 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
         <div className="seg" role="group" aria-label="보기">
           <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}>표</button>
           <button type="button" aria-pressed={view === 'time'} onClick={() => setView('time')}>날짜별</button>
+          <button type="button" aria-pressed={view === 'perf'} onClick={() => setView('perf')}>채널 성과</button>
         </div>
         <input className="input mine-search" type="search" aria-label="내 글 찾기" placeholder="제목·내용 찾기" value={q} onChange={e => setQ(e.target.value)} />
         <button type="button" className="btn primary" disabled={creating} onClick={onCreate}>+ 원고 쓰기</button>
@@ -114,6 +116,8 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
         <div className="card mine-empty"><p style={{ margin: 0 }}>아직 원고가 없어요. <b>+ 원고 쓰기</b>로 시작하세요.</p><p className="muted small" style={{ margin: 0 }}>게시한 블로그 글·보낸 메일·SNS에 올린 기록도 여기에 함께 모여요.</p></div>
       )}
       {shown.length === 0 && items.length > 0 && <p className="muted small" style={{ margin: 0 }}>찾는 글이 없어요.</p>}
+
+      {view === 'perf' && <PerfBoard rows={perfRows(drafts ?? [], (extra?.posts ?? []).map(p => ({ draft_id: p.draft_id ?? null, url: p.url, views: p.views, likes: p.likes ?? null, comments: p.comments ?? null })), extra?.shares ?? []).filter(r => !needle || r.title.toLowerCase().includes(needle))} onOpen={onOpenDraft} />}
 
       {view === 'table' && shown.length > 0 && (
         <table className="mine-table" aria-label="내 글">
@@ -185,5 +189,32 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
       )}
       {olderButton}
     </article>
+  );
+}
+
+/** 글별 채널 성과: 블로그·인스타·스레드·X 숫자를 한 줄로. 반응(좋아요+댓글+저장) 많은 순, 위 3개는 '잘된 글' */
+function PerfBoard({ rows, onOpen }: { rows: ReturnType<typeof perfRows>; onOpen: (id: string) => void }) {
+  const f = (v: number | null | undefined) => (typeof v === 'number' ? v.toLocaleString('ko-KR') : '–');
+  const cell = (s: Stat | undefined) => (s ? <span className="pf-cell"><b>{f(s.views)}</b><span className="muted">♡{f(s.likes)} · 💬{f(s.comments)}{s.saves !== null && s.saves !== undefined ? ` · ⤓${f(s.saves)}` : ''}</span></span> : <span className="muted">–</span>);
+  if (!rows.length) return <div className="card mine-empty"><p style={{ margin: 0 }}>아직 비교할 글이 없어요.</p><p className="muted small" style={{ margin: 0 }}>블로그에 올린 글(블로그 화면 숫자)과 원고의 '올렸어요' + 올린 곳 숫자가 여기 모여요.</p></div>;
+  return (
+    <div className="perf-wrap">
+      <p className="muted small" style={{ margin: 0 }}>숫자는 블로그 화면 기록과, 원고 화면 '올린 곳 숫자'에 적은 것이에요. 반응 = 좋아요 + 댓글 + 저장·공유.</p>
+      <table className="perf-table" aria-label="글별 채널 성과">
+        <thead><tr><th>글</th><th>블로그</th><th>인스타</th><th>스레드</th><th>X</th><th>합계</th></tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.draftId} className={i < 3 && r.reactions > 0 ? 'top' : ''}>
+              <td data-label="글"><button type="button" className="mine-title" onClick={() => onOpen(r.draftId)}>{r.title}</button>{i < 3 && r.reactions > 0 && <span className="pf-badge">잘된 글 {i + 1}</span>}</td>
+              <td data-label="블로그">{r.blog ? cell({ views: r.blog.views, likes: r.blog.likes, comments: r.blog.comments, saves: null, stats_on: null }) : <span className="muted">–</span>}</td>
+              <td data-label="인스타">{cell(r.ch.instagram)}</td>
+              <td data-label="스레드">{cell(r.ch.threads)}</td>
+              <td data-label="X">{cell(r.ch.x)}</td>
+              <td data-label="합계"><span className="pf-cell"><b>반응 {r.reactions.toLocaleString('ko-KR')}</b><span className="muted">조회 {r.views.toLocaleString('ko-KR')}</span></span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
