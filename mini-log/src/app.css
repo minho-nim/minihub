@@ -1607,3 +1607,28 @@ body { background: var(--page-bg); }
   .pe-foot { position: sticky; bottom: 0; background: var(--surface); padding-top: 6px; z-index: 1; }
 }
 .label-row { display: inline-flex; align-items: center; gap: 4px; }
+/* 이번 초안 방식·겹침 안내 */
+.ai-note { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 10px; border-radius: 10px; background: var(--app-soft); }
+.ai-note .warn-text { color: #9B2C22; font-weight: 600; }
+/* 제안: 보여 줄 내 글 고르기(업체와 비슷한 글 먼저) */
+.pick-posts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pick-posts label { display: grid; grid-template-columns: auto 44px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.pick-posts label.on { border-color: var(--app); background: var(--app-soft); }
+.pick-posts img, .pick-posts .pp-blank { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--surface-2, #eee); }
+.pp-text { display: grid; min-width: 0; }
+.pp-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.angle-pick select { max-width: 100%; }
+/* 제안서: 이 업체용 한 줄, 글 카드 */
+.pd-pitch { display: grid; gap: 2px; padding: 8px 12px; border-left: 4px solid var(--app); background: var(--app-soft); border-radius: 0 8px 8px 0; font-size: 0.9rem; }
+.pd-posts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pd-posts li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; padding: 8px; border: 1px solid var(--line); border-radius: 10px; break-inside: avoid; }
+.pd-posts img { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; }
+.pd-posts div { display: grid; gap: 2px; min-width: 0; font-size: 0.82rem; }
+.pd-posts b { font-size: 0.88rem; }
+.pd-sum { color: var(--text); opacity: 0.85; }
+.pd-url { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .pd-posts { grid-template-columns: minmax(0, 1fr); } }
+@media print { .pd-posts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pd-posts li:not(:has(img)) { grid-template-columns: minmax(0, 1fr); }
+.pick-head { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.pick-head b { white-space: nowrap; }

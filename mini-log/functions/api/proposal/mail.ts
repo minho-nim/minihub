@@ -1,7 +1,7 @@
 import { json, readJson, type HubContext } from '../../../../shared/server/d1';
 import { requireSession } from '../../../../shared/server/auth';
 import { AiError, callGemini } from '../../../../shared/server/ai';
-import { mailPrompt, readMail } from '../../_proposal';
+import { mailPrompt, readMail, recentPitches } from '../../_proposal';
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -13,9 +13,11 @@ export const onRequestPost = async (ctx: HubContext) => {
   const kind = body?.kind === 'dm' ? 'dm' as const : 'mail' as const;
   const input = { brand: text(body?.brand, 60), product: text(body?.product, 100), subject: text(body?.subject, 120), body: text(body?.body, 3000), kind };
   if (!input.brand || !input.body) return json({ error: '업체 이름과 메일 본문이 있어야 다듬을 수 있어요.' }, 400);
+  // 최근 다른 업체에 보낸 첫머리는 피한다(같은 업체는 빼고)
+  const avoid = (await recentPitches(auth.db, auth.session.user)).filter(r => r.opening && r.brand.trim() !== input.brand).map(r => r.opening).slice(0, 5);
   let out: string;
   try {
-    ({ text: out } = await callGemini({ env: ctx.env, db: auth.db, user: auth.session.user, app: 'minilog', task: kind === 'dm' ? 'proposal_dm' : 'proposal_mail', prompt: mailPrompt(input), json: true }));
+    ({ text: out } = await callGemini({ env: ctx.env, db: auth.db, user: auth.session.user, app: 'minilog', task: kind === 'dm' ? 'proposal_dm' : 'proposal_mail', prompt: mailPrompt({ ...input, avoid }), json: true }));
   } catch (error) {
     if (error instanceof AiError) return json({ error: error.message, code: error.code }, error.status);
     throw error;

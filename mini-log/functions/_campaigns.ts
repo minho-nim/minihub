@@ -11,7 +11,8 @@ export type Status = (typeof STATUSES)[number];
 /** 체험단 가이드 정리(업체 가이드에서 뽑은 조건). 원고 점검과 캘린더(방문일)에 쓴다. */
 export interface Guide { keywords: string[]; hashtags: string[]; min_photos: number | null; min_chars: number | null; links: string[]; visit_on: string | null; notes: string; /** 쓰면 안 되는 말(경쟁사 이름·금지 표현) */ avoid?: string[] }
 /** 먼저 제안한 기록: 보낸 날, 보낸 곳, 답장(기다림·좋다고 함·거절) */
-export interface Pitch { on: string; via: 'mail' | 'dm'; reply: 'waiting' | 'yes' | 'no' }
+/** angle: 메일을 어떤 방식으로 시작했는지, opening: 첫머리(다음 제안이 같은 말로 시작하지 않게) */
+export interface Pitch { on: string; via: 'mail' | 'dm'; reply: 'waiting' | 'yes' | 'no'; angle?: string; opening?: string }
 export interface Campaign {
   id: string; kind: Kind; brand: string; title: string; provided: string; amount: number;
   deadline: string | null; status: Status; paid_on: string | null; draft_id: string | null; memo: string;
@@ -39,7 +40,9 @@ export function cleanPitch(v: unknown): Pitch | null {
   if (!v || typeof v !== 'object') return null;
   const p = v as Record<string, unknown>;
   if (typeof p.on !== 'string' || !validDate(p.on) || (p.via !== 'mail' && p.via !== 'dm')) return null;
-  return { on: p.on, via: p.via, reply: p.reply === 'yes' || p.reply === 'no' ? p.reply : 'waiting' };
+  const angle = typeof p.angle === 'string' && /^[a-z]{2,12}$/.test(p.angle) ? p.angle : undefined;
+  const opening = typeof p.opening === 'string' ? p.opening.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120) : '';
+  return { on: p.on, via: p.via, reply: p.reply === 'yes' || p.reply === 'no' ? p.reply : 'waiting', ...(angle ? { angle } : {}), ...(opening ? { opening } : {}) };
 }
 
 const words = (v: unknown, n: number, max: number) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string').map(x => x.replace(/^#+/, '').trim().slice(0, max)).filter(Boolean))].slice(0, n) : []);

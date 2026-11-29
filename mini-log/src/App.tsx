@@ -25,6 +25,7 @@ import { BarList, Columns, Donut } from './Charts';
 import { GoalBar } from './GoalBar';
 import { CategoryPick } from './CategoryPick';
 import { isStructure, outlineText, POST_TYPES, STRUCTURES, type PostType, type Structure } from '../functions/_postTypes';
+import { FLOWS, type Flow } from '../functions/_variety';
 import { abortAll, api, ApiError, APP_LINKS, formatNumber } from '../../shared/client/api';
 import { Tomong, Signature } from './Tomong';
 import { renumberMarkers } from './photoMarkers';
@@ -1176,6 +1177,9 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const [tagText, setTagText] = useState(draft.hashtags.map(t => `#${t}`).join(' '));
   const [save, setSave] = useState<SaveState>('saved');
   const [aiBusy, setAiBusy] = useState(false);
+  // 글 전개: 자동이면 글마다 다르게(최근에 쓴 방식은 피함). 지난 초안이 어떤 방식이었는지·최근 원고와 많이 겹치는지 보여 준다
+  const [flow, setFlow] = useState<'auto' | Flow>('auto');
+  const [aiNote, setAiNote] = useState<{ variety: string | null; similar: { id: string; title: string; percent: number } | null } | null>(null);
   // AI 초안 되돌리기: 초안을 넣기 직전의 제목·본문·해시태그(이 화면을 떠나기 전까지 한 번)와 AI가 넣은 본문
   const [beforeAi, setBeforeAi] = useState<{ title: string; body: string; hashtags: string[]; aiBody: string } | null>(null);
   // 올리기 칸: 인스타·카드뉴스·스레드·X는 '다른 곳에도 올리기'로 접어 둔다(펼친 상태는 기기에 기억)
@@ -1293,7 +1297,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     const before = { title: fields.title, body: fields.body, hashtags: fields.hashtags };
     setAiBusy(true); setMessage(null);
     try {
-      const { draft: made, guide } = await api<{ draft: Draft; guide?: string | null }>(`/api/drafts/${draft.id}/generate`, { body: { experience, post_type: fields.post_type, structure, ...(outline ? { outline } : {}) } });
+      const { draft: made, guide, variety, similar } = await api<{ draft: Draft; guide?: string | null; variety?: string | null; similar?: { id: string; title: string; percent: number } | null }>(`/api/drafts/${draft.id}/generate`, { body: { experience, post_type: fields.post_type, structure, ...(flow !== 'auto' ? { flow } : {}), ...(outline ? { outline } : {}) } });
+      setAiNote({ variety: variety ?? null, similar: similar ?? null });
       setBeforeAi(before.title.trim() || before.body.trim() || before.hashtags.length ? { ...before, aiBody: made.body } : null);
       setFields({ title: made.title, body: made.body, experience: made.experience, hashtags: made.hashtags, status: made.status, style_id: made.style_id, post_type: made.post_type ?? 'none', planned_on: made.planned_on });
       setTagText(made.hashtags.map(t => `#${t}`).join(' '));
@@ -1545,7 +1550,20 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               <option value="none">문체 없이</option>
             </select>
           </div>
+          <div className="field">
+            <span className="label-row"><label htmlFor="flow-pick">글 전개</label> <Help short="글마다 다르게 써요">자동이면 글마다 시작·전개·마무리 방식을 바꿔 골라요(최근 원고 3편에 쓴 방식은 피함). 최근 원고의 첫 문장과 여러 편에 되풀이된 표현도 피하게 해서 글이 비슷비슷해지지 않게 해요. 전개만 직접 고를 수도 있어요.</Help></span>
+            <select id="flow-pick" className="input" value={flow} onChange={e => setFlow(e.target.value === 'auto' ? 'auto' : (e.target.value as Flow))}>
+              <option value="auto">자동(글마다 다르게)</option>
+              {(Object.keys(FLOWS) as Flow[]).map(k => <option key={k} value={k}>{FLOWS[k].label}</option>)}
+            </select>
+          </div>
         </div>
+        {aiNote && (aiNote.variety || aiNote.similar) && (
+          <div className="ai-note" role="status">
+            {aiNote.variety && <span className="small">이번 초안: <b>{aiNote.variety}</b></span>}
+            {aiNote.similar && <span className="small warn-text">최근 원고 「{aiNote.similar.title}」와 {aiNote.similar.percent}% 겹쳐요. 다시 만들면 다른 방식으로 써요.</span>}
+          </div>
+        )}
         {aiMore ? (
           <div className="ai-more-box">
           <DraftQuestions draftId={draft.id} experience={fields.experience} postType={fields.post_type} disabled={aiBusy} canGenerate={Boolean(gemini)}

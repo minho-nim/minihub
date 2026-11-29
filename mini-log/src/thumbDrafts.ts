@@ -1,4 +1,4 @@
-import { TEMPLATES, W, fill, fitCutBox, fitLayer, height, toBox, uid, type Layer, type Ratio, type Rect, type ThumbState, type ThumbText } from './thumbDraw';
+import { TEMPLATES, W, fill, fitCutBox, fitLayer, height, toBox, uid, type Align, type Layer, type Ratio, type Rect, type ThumbState, type ThumbText } from './thumbDraw';
 
 // AI 시안: AI는 원고에서 글자만 짠다(제목·강조 단어·설명·가게 이름). 배치는 디자인 공식으로 앱이 정한다.
 // 공식(참고: '외워 두면 쓰는 디자인 공식'): ① 크기·굵기로 순서 만들기(제목+사진 가장 크게, 설명 작게, 가게 이름 가장 작게)
@@ -81,5 +81,76 @@ export function makeDrafts(title: string, text: Partial<ThumbText> | null, ratio
     ]);
     drafts.push({ name: '라벨·아래 제목', s: { paper: 'poster', bgColor: '#F3F1EC', dim: 0, shadow: true, layers, ...place(0.14, 0.14, 0.86, 0.65, false, 0) } });
   }
+  return drafts;
+}
+
+/**
+ * 릴스 커버 시안(9:16, 소유자 요청 2026-11-29: 글씨가 하나가 아닐 때가 많다 → 요즘 릴스 커버 유행 형식).
+ * 안전 영역: 위 12%(메뉴)·아래 22%(아이디·설명·버튼)는 비우고, 중요한 글자는 프로필 격자(가운데 3:4) 안에 둔다.
+ * 형식: 훅 3단 · 숫자 강조 · 글자 뒤 사물(오려낸 제품이 있을 때) · 자막바 · 스티커 태그 · 목록 · 질문. 글자는 AI가 원고에서 뽑은 것만.
+ */
+export function makeReelsDrafts(title: string, text: Partial<ThumbText> | null, cut: CutInfo): Draft[] {
+  const v = fill(title, text ?? undefined);
+  const ratio: Ratio = '9:16';
+  const fit = (ls: Layer[]) => ls.map(l => fitLayer(l, W * (l.align && l.align !== 'center' ? 0.84 : 0.88)));
+  const oneLine = v.title.replace(/\n/g, ' ');
+  const kicker = text?.kicker || v.brand || '솔직 후기';
+  const info = text?.info || v.sub;
+  const tags = (text?.tags?.length ? text.tags : [v.sub, v.tip].filter(Boolean)).slice(0, 4);
+  const list = (text?.list?.length ? text.list : tags).slice(0, 3);
+  const full = { paper: 'photo' as const, ratio, cut: false, photoAt: 0, zoom: 1, ox: 0, oy: 0, guide: true };
+  const drafts: Draft[] = [];
+
+  // 1) 훅 3단: 작은 머리말 → 큰 제목(핵심 단어만 노랑) → 정보 띠
+  drafts.push({ name: '릴스 훅 3단', s: { ...full, dim: 0.38, layers: fit([
+    L({ text: kicker, x: 0.5, y: 0.19, size: 44, color: '#FFFFFF', bg: 'pill', font: 'sans', bold: true }),
+    L({ text: v.title, x: 0.5, y: 0.41, size: 132, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true, accent: v.accent || undefined, accentColor: '#FFE07A', accentFont: 'sans' }),
+    ...(info ? [L({ text: info, x: 0.5, y: 0.64, size: 48, color: '#FFFFFF', bg: 'band', font: 'sans', bold: false })] : []),
+  ]) } });
+  // 2) 숫자 강조: 원고에 있는 숫자(없으면 핵심 단어)를 아주 크게
+  const big = text?.number || v.accent || oneLine.split(' ')[0];
+  drafts.push({ name: '릴스 숫자 강조', s: { ...full, dim: 0.45, layers: fit([
+    L({ text: kicker, x: 0.5, y: 0.2, size: 46, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true }),
+    L({ text: big, x: 0.5, y: 0.37, size: 250, color: '#FFE07A', bg: 'none', font: 'sans', bold: true }),
+    L({ text: oneLine, x: 0.5, y: 0.53, size: 78, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true }),
+    ...(v.sub && v.sub !== big ? [L({ text: v.sub, x: 0.5, y: 0.62, size: 44, color: '#FFFFFF', bg: 'none', font: 'sans', bold: false })] : []),
+  ]) } });
+  // 3) 글자 뒤 사물: 큰 제목 위에 오려낸 제품을 한 번 더 그려 글자가 뒤로 들어간 것처럼(오려낸 모양이 없으면 큰 제목만)
+  {
+    const head = v.title.split('\n')[0];
+    const layers = fit([
+      L({ text: head, x: 0.5, y: 0.33, size: 230, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true }),
+      L({ text: v.title.split('\n')[1] || v.sub, x: 0.5, y: 0.68, size: 56, color: '#FFFFFF', bg: 'box', font: 'sans', bold: true }),
+    ]);
+    drafts.push({ name: cut ? '릴스 글자 뒤 사물' : '릴스 큰 제목', s: { ...full, dim: 0.2, shadow: !!cut, layers, ...(cut ? { cut: true, photoAt: 1 } : {}) } });
+  }
+  // 4) 자막바: 가운데보다 조금 아래, 반투명 상자 두 줄
+  drafts.push({ name: '릴스 자막바', s: { ...full, dim: 0, layers: fit([
+    L({ text: kicker, x: 0.5, y: 0.2, size: 40, color: '#1C1C22', bg: 'box', font: 'sans', bold: true }),
+    L({ text: v.title, x: 0.5, y: 0.58, size: 76, color: '#FFFFFF', bg: 'box', font: 'sans', bold: true, accent: v.accent || undefined, accentColor: '#FFE07A', accentFont: 'sans' }),
+    ...(info ? [L({ text: info, x: 0.5, y: 0.7, size: 42, color: '#1C1C22', bg: 'box', font: 'sans', bold: false })] : []),
+  ]) } });
+  // 5) 스티커 태그: 왼쪽 큰 제목 + 태그 스티커 여러 개(색을 번갈아)
+  {
+    const spots: [number, number, Align][] = [[0.08, 0.52, 'left'], [0.92, 0.58, 'right'], [0.1, 0.64, 'left'], [0.9, 0.7, 'right']];
+    drafts.push({ name: '릴스 스티커 태그', s: { ...full, dim: 0.25, layers: fit([
+      L({ text: v.title, x: 0.08, y: 0.3, size: 118, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true, align: 'left', accent: v.accent || undefined, accentColor: '#FFE07A', accentFont: 'sans' }),
+      ...tags.map((t, i) => L({ text: `#${t}`, x: spots[i][0], y: spots[i][1], size: 50, color: i % 2 ? '#1C1C22' : '#FFFFFF', bg: 'box', font: 'sans', bold: true, align: spots[i][2] })),
+    ]) } });
+  }
+  // 6) 목록: 밝은 바탕, 제목 → 번호 목록 → 사진
+  drafts.push({ name: '릴스 목록', s: { paper: 'poster', ratio, bgColor: '#FFF6EC', dim: 0, shadow: true, guide: true, zoom: 1, ox: 0, oy: 0, cut: false, photoAt: 0,
+    box: toBox({ x: 0.1 * W, y: 0.52 * 1920, w: 0.8 * W, h: 0.24 * 1920 }, 1920),
+    layers: fit([
+      L({ text: kicker, x: 0.5, y: 0.17, size: 40, color: '#1C1C22', bg: 'pill', font: 'sans', bold: true }),
+      L({ text: v.title, x: 0.5, y: 0.27, size: 104, color: '#1C1C22', bg: 'none', font: 'sans', bold: true, accent: v.accent || undefined, accentColor: '#E37D12', accentFont: 'sans' }),
+      ...list.map((t, i) => L({ text: `${i + 1}  ${t}`, x: 0.12, y: 0.37 + i * 0.045, size: 60, color: '#1C1C22', bg: 'none', font: 'sans', bold: i === 0, align: 'left' })),
+    ]) } });
+  // 7) 질문: 궁금하게 만드는 질문 크게 + 손글씨 한 줄 답
+  drafts.push({ name: '릴스 질문', s: { ...full, dim: 0.5, layers: fit([
+    L({ text: kicker, x: 0.5, y: 0.2, size: 42, color: '#FFFFFF', bg: 'pill', font: 'sans', bold: true }),
+    L({ text: text?.question || `${oneLine}?`.replace(/\?\?$/, '?'), x: 0.5, y: 0.42, size: 112, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true }),
+    L({ text: v.tip || v.sub, x: 0.5, y: 0.56, size: 68, color: '#FFE07A', bg: 'none', font: 'hand', bold: false }),
+  ]) } });
   return drafts;
 }

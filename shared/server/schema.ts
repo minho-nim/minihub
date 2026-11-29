@@ -120,6 +120,7 @@ const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_photos', 'note', 'TEXT'], // 사진마다 적는 실제 경험 메모(AI 초안 재료)
   ['minilog_drafts', 'fix_note', 'TEXT'], // 게시 직후 고칠 것 메모(24시간 뒤 한 번에)
   ['minilog_photos', 'capture', 'INTEGER'], // 1이면 화면 캡처·내려받은 그림(점검에서 '손보세요' 안내)
+  ['minilog_drafts', 'variety', 'TEXT'], // AI 초안을 쓴 방식(JSON: 시작·전개·마무리). 다음 초안은 최근에 쓴 방식을 피한다
   ['minilog_photos', 'edit', 'TEXT'], // 앱에서 고친 설정(JSON: 자르기·보정·필터·글자). 원본에 다시 적용해 이어서 고친다
   ['minilog_photos', 'has_orig', 'INTEGER'], // 1이면 R2 '{r2_key}.orig'에 고치기 전 원본이 있다
   ['minilog_campaigns', 'source_url', 'TEXT'], // 체험단 모집 공고 주소(직접 붙여 넣음, https만)

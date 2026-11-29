@@ -1,12 +1,13 @@
 import { json, readJson, type HubContext } from '../../../../shared/server/d1';
 import { requireSession } from '../../../../shared/server/auth';
-import { getForm, proposalStats, readForm, saveForm } from '../../_proposal';
+import { getForm, portfolio, proposalStats, readForm, recentPitches, saveForm } from '../../_proposal';
 
-// GET: 내 기본 양식 + 실제 숫자 · PUT: 양식 저장
+// GET: 내 기본 양식 + 실제 숫자 + 보여 줄 내 글 후보·진행 사례 + 최근 제안(같은 말로 시작하지 않게) · PUT: 양식 저장
 export const onRequestGet = async (ctx: HubContext) => {
   const auth = await requireSession(ctx, 'minilog');
   if (auth instanceof Response) return auth;
-  return json({ form: await getForm(auth.db, auth.session.user), stats: await proposalStats(auth.db, auth.session.user) });
+  const [form, stats, folio, recent] = await Promise.all([getForm(auth.db, auth.session.user), proposalStats(auth.db, auth.session.user), portfolio(auth.db, auth.session.user), recentPitches(auth.db, auth.session.user)]);
+  return json({ form, stats, posts: folio.posts, cases: folio.cases, recent });
 };
 
 export const onRequestPut = async (ctx: HubContext) => {

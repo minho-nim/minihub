@@ -18,7 +18,7 @@ test('세팅 점검·글씨체·썸네일 글자 규칙: 체크 키 허용 목�
   expect(sniffFont(new TextEncoder().encode('OTTO'))).toBe('font/otf');
   expect(sniffFont(new TextEncoder().encode('<svg'))).toBeNull();
   expect(cleanFontName(encodeURIComponent('내 손글씨<script>.ttf'))).toBe('내 손글씨script');
-  expect(readThumbText({ title: '성수 소금빵 오픈런 아주 긴 제목\n두 번째 줄\n세 번째', accent: '없는말', sub: 's' })).toEqual({ title: '성수 소금빵 오픈런 아주\n두 번째 줄', accent: '', sub: 's', brand: '', tip: '', bubble: '' });
+  expect(readThumbText({ title: '성수 소금빵 오픈런 아주 긴 제목\n두 번째 줄\n세 번째', accent: '없는말', sub: 's' })).toEqual({ title: '성수 소금빵 오픈런 아주\n두 번째 줄', accent: '', sub: 's', brand: '', tip: '', bubble: '', kicker: '', info: '', tags: [], list: [], question: '', number: '' }); // 릴스 커버용 칸은 없으면 빈 값
   expect(readThumbText({ title: '' })).toBeNull();
 });
 

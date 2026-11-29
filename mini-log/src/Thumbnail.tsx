@@ -6,7 +6,7 @@ import {
   type Align, type FontKey, type Hit, type Layer, type PhotoSrc, type Rect, type ThumbState, type ThumbText,
 } from './thumbDraw';
 import { autoMask, blankMask, brushLine, copyMask, cutFor, fitsImage, floodErase, loadMask, refreshCut, remeasure, saveMask, type Mask } from './thumbCutout';
-import { makeDrafts, type Draft } from './thumbDrafts';
+import { makeDrafts, makeReelsDrafts, type Draft } from './thumbDrafts';
 import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
 
 // 썸네일 편집기: 내가 올린 사진 위에 글자를 얹어 블로그 대표 이미지(1:1·4:5·4:3)를 브라우저에서 만든다(그림 생성·서버 저장 없음).
@@ -90,6 +90,8 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   const [busy, setBusy] = useState('');
   const [drafts, setDrafts] = useState<{ list: Draft[]; src: PhotoSrc | null } | null>(null);
   const [withCut, setWithCut] = useState(false); // 배경 있는 사진도 괜찮다(소유자): 오려내기는 원할 때만
+  // 시안 종류: 블로그 썸네일(6장) · 릴스 커버(9:16, 글씨 여러 개, 7장)
+  const [draftKind, setDraftKind] = useState<'blog' | 'reels'>('blog');
   const [tpl, setTpl] = useState(0);
   const [fonts, setFonts] = useState<MyFont[]>([]);
   const [aiText, setAiText] = useState<Partial<ThumbText> | null>(null);
@@ -483,7 +485,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     }
     const cutInfo = withCut && im && m ? { bbox: cutFor(im.el, im.w, im.h, m).bbox, w: im.w, h: im.h } : null;
     const src = im ? { img: im.el, w: im.w, h: im.h, cut: m ? cutFor(im.el, im.w, im.h, m) : null } : null;
-    setDrafts({ list: makeDrafts(startTitle, text, state.ratio, cutInfo), src });
+    setDrafts({ list: draftKind === 'reels' ? makeReelsDrafts(startTitle, text, cutInfo) : makeDrafts(startTitle, text, state.ratio, cutInfo), src });
   }
   function pickDraft(d: Draft) {
     edit(n => ({ ...n, s: { ...n.s, ...d.s, layers: d.s.layers ?? n.s.layers } }));
@@ -638,8 +640,13 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
       </div>
       <div className="thumb-tools">
         <div className="thumb-ai" role="group" aria-label="AI 시안">
+          <div className="style-tabs" role="group" aria-label="시안 종류">
+            <button type="button" aria-pressed={draftKind === 'blog'} onClick={() => { setDraftKind('blog'); setDrafts(null); }}>블로그 썸네일</button>
+            <button type="button" aria-pressed={draftKind === 'reels'} onClick={() => { setDraftKind('reels'); setDrafts(null); }}>릴스 커버·글씨 여러 개</button>
+          </div>
+          {draftKind === 'reels' && <p className="muted small" style={{ margin: 0 }}>9:16 릴스 커버예요. 위·아래는 메뉴·설명에 가려질 수 있어 비워 두고, 중요한 글씨는 프로필 격자(가운데 3:4) 안에 둬요. '제품만 오려서 넣기'를 켜면 글자가 제품 뒤로 들어간 시안도 나와요.</p>}
           <div className="ai-row">
-            <button type="button" className="btn small primary" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{canAi && draftId ? 'AI 시안 6장' : '시안 6장'}</button>
+            <button type="button" className="btn small primary" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{draftKind === 'reels' ? (canAi && draftId ? 'AI 릴스 시안 7장' : '릴스 시안 7장') : (canAi && draftId ? 'AI 시안 6장' : '시안 6장')}</button>
             {drafts && <span className="small muted">마음에 드는 시안을 누르면 바로 들어가요.</span>}
             <label className="small check"><input type="checkbox" checked={withCut} onChange={e => setWithCut(e.target.checked)} /> 제품만 오려서 넣기</label>
             {canAi && draftId && <button type="button" className="btn small" onClick={() => { void aiCompose(); }} disabled={!!busy}>AI로 글자 짜기</button>}
