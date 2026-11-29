@@ -1312,3 +1312,12 @@ body { background: var(--page-bg); }
 /* T1·T2·T3 썸네일 편집: 강조 단어·내 글씨체 */
 .thumb-fonts { flex-wrap: wrap; }
 .thumb-accent { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); min-width: 0; }
+/* 방법1 새 공고(공개 목록) */
+.feed { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.feed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.feed-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 12px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.feed-main { display: grid; min-width: 0; }
+.feed-main b, .feed-main .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed-meta { display: grid; justify-items: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.feed-act { display: flex; gap: 6px; }
+@media (max-width: 600px) { .feed-list li { grid-template-columns: minmax(0, 1fr) auto; } .feed-act { grid-column: 1 / -1; } .feed-act .btn { flex: 1; justify-content: center; min-height: 44px; white-space: nowrap; } }

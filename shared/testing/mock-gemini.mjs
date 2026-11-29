@@ -17,6 +17,10 @@ createServer((req, res) => {
     if (push && req.method === 'POST') { pushLog.push({ id: push[1], authorization: req.headers.authorization ?? '', ttl: req.headers.ttl ?? '', length: raw.length }); return send(push[1].startsWith('gone') ? 410 : 201, {}); }
     if (req.url === '/push-log') return send(200, pushLog);
     // 구글 캘린더 iCal 흉내(미니어리 '구글 캘린더에서 가져오기' 시험): 다가오는 일정 2개(하나는 반복)와 지난 일정 하나
+    if (req.url === '/dq/taste') { // 디너의여왕 공개 목록 흉내(3개, 꺾쇠 글자는 서버가 지움)
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      return res.end('<html><body><div class="qz-dq-card"><a class="qz-dq-card__link opa-hover" href="/taste/9001" title="[서울 성수][릴스] 구름베이커리 성수점 신청하기"><div class="qz-dq-card__badge-row"><p><strong>방문</strong></p></div></a><div class="qz-dq-card__text"><p class="qz-caption-kr color-placeholder"><span>맛집</span></p><p class="qz-body2-kr ellipsis">[서울 성수][릴스] 구름베이커리 성수점</p><p class="qz-caption-kr color-placeholder ellipsis w-500">2인 소금빵 세트 30,000원 상당</p><p><strong>3</strong><span>일 남음</span></p><p>신청 <strong>12</strong>/<span>5</span></p></div></div><div class="qz-dq-card"><a class="qz-dq-card__link opa-hover" href="/taste/9002" title="[이탈리코] 캡슐커피머신 신청하기"><div class="qz-dq-card__badge-row"><p><strong>배송</strong></p></div></a><div class="qz-dq-card__text"><p class="qz-caption-kr color-placeholder"><span>생활</span></p><p class="qz-body2-kr ellipsis">[이탈리코] 캡슐커피머신</p><p class="qz-caption-kr color-placeholder ellipsis w-500">캡슐커피머신 1대 &amp; 캡슐 2박스</p><p><strong>7</strong><span>일 남음</span></p><p>신청 <strong>150</strong>/<span>10</span></p></div></div><div class="qz-dq-card"><a class="qz-dq-card__link opa-hover" href="/taste/9003" title="[부산 해운대] 바다 카페 &lt;script&gt; 신청하기"><div class="qz-dq-card__badge-row"><p><strong>방문</strong></p></div></a><div class="qz-dq-card__text"><p class="qz-caption-kr color-placeholder"><span>카페</span></p><p class="qz-body2-kr ellipsis">[부산 해운대] 바다 카페 &lt;script&gt;</p><p class="qz-caption-kr color-placeholder ellipsis w-500">음료 2잔</p><p><strong>1</strong><span>일 남음</span></p><p>신청 <strong>4</strong>/<span>3</span></p></div></div></body></html>');
+    }
     if (req.url === '/ics/basic.ics') {
       const d = days => new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
       res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8' });
@@ -90,6 +94,14 @@ createServer((req, res) => {
     if (prompt.includes('<글종류>')) {
       const label = prompt.match(/<글종류>([^<]*)<\/글종류>\s*$/)?.[1] ?? '';
       return ok({ outline: [`${label} 이름·위치`, '간 날짜·누구와', '좋았던 점', '아쉬운 점', '다시 할지'], guide: `${label}: 정보 → 경험 → 총평 순서` });
+    }
+    if (prompt.includes('체험단 공고 알림 메일에서 공고를 뽑는')) {
+      // 메일 m1의 공고 2개(두 번째는 없는 주소 번호 → 서버가 비움) + 없는 메일 id(서버가 버림)
+      return ok({ items: [
+        { mail: 'm1', brand: '성수 소금빵집', title: '[서울 성수] 소금빵 체험단', region: '서울 성수', provided: '소금빵 세트 2인', apply_by: '2099-12-31', link: 1 },
+        { mail: 'm1', brand: '연남 파스타', title: '<b>파스타</b> 체험단', region: '서울 연남', provided: '파스타 2인', apply_by: 'not-a-date', link: 9 },
+        { mail: 'm9', brand: '없는 메일', title: 'x', link: 1 },
+      ] });
     }
     if (prompt.includes('블로거의 메일함을 정리하는')) {
       // 제목 낱말로 종류를 정한다: 협찬 제안 → offer, 선정 → notice, 답장 → pitch_reply, 그 밖 → other

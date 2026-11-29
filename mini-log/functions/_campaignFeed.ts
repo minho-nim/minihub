@@ -1,0 +1,58 @@
+// 새 공고(방법 1): 체험단 사이트의 '공개' 목록 화면을 읽어 공고 카드로 만든다.
+// 지금은 디너의여왕만: robots.txt가 일반 수집기를 막지 않고(검색 쿼리 주소만 일부 봇에 막음), 로그인 없이 목록이 서버에서 그려진다.
+// 리뷰노트는 robots.txt가 /campaigns/를 막아서, 레뷰는 목록을 내부 API로만 불러와서 넣지 않는다(2026-11-29 확인).
+// 모든 사용자가 같은 공개 목록을 보므로 사이트에 부담을 주지 않게 6시간에 한 번만 읽고 D1에 담아 둔다.
+export interface FeedItem {
+  /** dinnerqueen | mail · from: 화면에 보일 출처(메일 · 레뷰 등) */
+  source: string; from?: string; id: string; url: string; title: string; brand: string; region: string;
+  provided: string; tags: string[]; days_left: number | null; applied: number | null; quota: number | null;
+}
+export const FEED_TTL = 6 * 3600000;
+export const FEED_SOURCES = { dinnerqueen: { name: '디너의여왕', list: 'https://dinnerqueen.net/taste', item: (id: string) => `https://dinnerqueen.net/taste/${id}` } };
+const TAGS = ['방문', '배송', '포장', '구매평', '기자단', '릴스', '클립', '쇼츠', '랜덤픽', '맛집', '카페', '뷰티', '생활', '여행', '숙박', '패션', '식품', '육아', '반려동물', '디지털', '문화'];
+
+const decode = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ');
+const clean = (s: string, max: number) => decode(s).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+/** 태그를 지운 글자 조각들(빈 것 빼고) */
+const tokens = (html: string) => decode(html.replace(/<!--[\s\S]*?-->/g, '').replace(/<script[\s\S]*?<\/script>/g, '')).split(/<[^>]*>/).map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+
+/** 디너의여왕 /taste 목록 HTML → 공고(최대 60개). 모양이 바뀌어 못 읽으면 빈 목록 */
+export function parseDinnerQueen(html: string): FeedItem[] {
+  const out: FeedItem[] = [];
+  const seen = new Set<string>();
+  const re = /<a class="qz-dq-card__link[^"]*" href="\/taste\/(\d{1,12})" title="([^"]{1,300})"/g;
+  const hits = [...html.matchAll(re)];
+  hits.forEach((m, i) => {
+    const id = m[1];
+    if (seen.has(id) || out.length >= 60) return;
+    seen.add(id);
+    const seg = html.slice(m.index!, hits[i + 1]?.index ?? Math.min(html.length, m.index! + 8000));
+    const title = clean(m[2].replace(/\s*신청하기\s*$/, ''), 120);
+    const brackets = [...title.matchAll(/\[([^\]]{1,30})\]/g)].map(b => b[1].trim());
+    const region = brackets.find(b => /\s/.test(b) || /(서울|경기|인천|부산|대구|대전|광주|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주)/.test(b)) ?? '';
+    // 지역·종류가 아닌 대괄호(예: [이탈리코])는 브랜드 이름이라 앞에 붙인다
+    const extra = brackets.filter(b => b !== region && !TAGS.includes(b) && !/^(프리미엄|기자단|이벤트)$/.test(b));
+    const brand = clean([...extra, title.replace(/\[[^\]]*\]/g, '')].join(' '), 60);
+    const provided = clean(seg.match(/<p class="qz-caption-kr[^"]*\bellipsis\b[^"]*">([\s\S]{0,600}?)<\/p>/)?.[1]?.replace(/<[^>]*>/g, ' ') ?? '', 200);
+    const flat = tokens(seg).join('|');
+    const days = flat.match(/(\d{1,3})\|?일 남음/);
+    const today = /오늘 마감/.test(flat);
+    const counts = flat.match(/신청\|?\s*(\d{1,6})\s*\|?\s*\/\s*\|?\s*(\d{1,6})/);
+    const tags = TAGS.filter(t => flat.split('|').some(x => x === t || brackets.includes(t)));
+    if (!brand) return;
+    out.push({ source: 'dinnerqueen', id, url: FEED_SOURCES.dinnerqueen.item(id), title, brand, region, provided, tags,
+      days_left: days ? Number(days[1]) : today ? 0 : null, applied: counts ? Number(counts[1]) : null, quota: counts ? Number(counts[2]) : null });
+  });
+  return out;
+}
+
+/** 내 지역·분야로 거르기(띄어쓰기 무시, 둘 다 비면 그대로) */
+export function matchFeed(items: FeedItem[], region: string, topic: string) {
+  const norm = (s: string) => s.replace(/\s/g, '').toLowerCase();
+  const words = (s: string) => s.split(/[,\s]+/).map(norm).filter(Boolean);
+  const r = words(region), t = words(topic);
+  return items.filter(it => {
+    const hay = norm(`${it.title} ${it.region} ${it.provided} ${it.tags.join(' ')}`);
+    return (!r.length || r.some(w => hay.includes(w))) && (!t.length || t.some(w => hay.includes(w)));
+  });
+}

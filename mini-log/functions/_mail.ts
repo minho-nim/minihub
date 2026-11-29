@@ -10,6 +10,8 @@ export type { Mail } from './_mailRules';
 import { buildMail, parseMail } from './_mime';
 import { docFromText, docToHtml, docToText, readMailDoc, type MailDoc } from './_mailDoc';
 import { withSaved } from './_creds';
+import { isCampaignMail, linksOf, mailFeedPrompt, platformOf, readMailFeed } from './_mailFeed';
+import { parseJson } from './_writing';
 import { MailError, PROVIDER_LABEL, fetchNew, mailAccountOf, mailAccounts, sendMail, type MailAccount, type Provider } from './_mailbox';
 
 async function linkCampaign(db: D1Database, user: UserName, j: Judgement, subject: string): Promise<string | null> {
@@ -65,7 +67,7 @@ const kstDate = (ms: number) => new Date(ms + 9 * 3600000).toISOString().slice(0
 const UID_OFFSET: Record<Provider, number> = { naver: 0, gmail: 2 ** 32 };
 
 /** 계정 하나에서 새 메일 받기. 네이버는 처음이면 예전 받은 위치(minilog_mail_state)를 이어받는다 */
-async function fetchAccount(db: D1Database, env: HubEnv, user: UserName, account: MailAccount, now: number, fresh: (Mail & { bulk: boolean })[]) {
+async function fetchAccount(db: D1Database, env: HubEnv, user: UserName, account: MailAccount, now: number, fresh: (Mail & { bulk: boolean; html?: string })[]) {
   let cursor = await db.prepare('SELECT uid_validity, last_uid FROM minilog_mail_cursor WHERE user = ? AND account = ?').bind(user, account.provider).first<{ uid_validity: number; last_uid: number }>();
   if (!cursor && account.provider === 'naver') cursor = await db.prepare('SELECT uid_validity, last_uid FROM minilog_mail_state WHERE user = ?').bind(user).first<{ uid_validity: number; last_uid: number }>();
   let last = cursor?.last_uid ?? 0;
@@ -80,7 +82,7 @@ async function fetchAccount(db: D1Database, env: HubEnv, user: UserName, account
     last = Math.max(last, m.uid);
     if (res?.meta?.changes) {
       added++;
-      fresh.push({ id, from_name: p.from.name, from_addr: p.from.address, subject: p.subject, received_at: p.date ?? now, snippet: p.text.slice(0, 4000), kind: p.bulk ? 'other' : 'unknown', brand: '', summary: '', deadline: null, needs_reply: 0, reply_subject: '', reply_body: '', status: 'new', campaign_id: null, sent_at: null, to_addr: '', account: account.provider, bulk: p.bulk });
+      fresh.push({ id, from_name: p.from.name, from_addr: p.from.address, subject: p.subject, received_at: p.date ?? now, snippet: p.text.slice(0, 4000), kind: p.bulk ? 'other' : 'unknown', brand: '', summary: '', deadline: null, needs_reply: 0, reply_subject: '', reply_body: '', status: 'new', campaign_id: null, sent_at: null, to_addr: '', account: account.provider, bulk: p.bulk, html: (p.html ?? '').slice(0, 200000) });
     }
   }
   await db.prepare('INSERT INTO minilog_mail_cursor (user, account, uid_validity, last_uid) VALUES (?, ?, ?, ?) ON CONFLICT(user, account) DO UPDATE SET uid_validity = excluded.uid_validity, last_uid = excluded.last_uid')
@@ -100,7 +102,7 @@ export async function syncMail(db: D1Database, env: HubEnv, user: UserName): Pro
   const errors: string[] = [];
   let added = 0;
   try {
-    const fresh: (Mail & { bulk: boolean })[] = [];
+    const fresh: (Mail & { bulk: boolean; html?: string })[] = [];
     // 한 계정이 실패해도 다른 계정은 받는다(오류는 계정 이름을 붙여 남김)
     for (const account of accounts) {
       try { added += await fetchAccount(db, env, user, account, now, fresh); }
@@ -125,6 +127,22 @@ export async function syncMail(db: D1Database, env: HubEnv, user: UserName): Pro
         errors.push(`메일은 받았지만 AI가 분류하지 못했어요: ${e.message}`);
       }
     }
+    // 새 공고(방법 2): 체험단 알림 메일에서 공고 뽑기(최대 8통씩)
+    const promo = fresh.filter(isCampaignMail).slice(0, 8);
+    if (promo.length) {
+      try {
+        const input = promo.map((m, i) => ({ id: `m${i + 1}`, mail: m, source: platformOf(m.from_addr) || '메일', links: linksOf(m.html ?? '', m.snippet) }));
+        const { text } = await callGemini({ env, db, user, app: 'minilog', task: 'mail_feed', json: true, model: LIGHT_MODEL,
+          prompt: mailFeedPrompt(kstDate(now), input.map(x => ({ id: x.id, from: `${x.mail.from_name} <${x.mail.from_addr}>`, subject: x.mail.subject, text: x.mail.snippet, links: x.links }))) });
+        const items = readMailFeed(parseJson(text), input.map(x => ({ id: x.id, source: x.source, links: x.links })));
+        if (items.length) await db.batch(items.map(it => db.prepare('INSERT INTO minilog_mail_feed (id, user, mail_id, source, brand, title, region, provided, apply_by, url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(crypto.randomUUID(), user, input.find(x => x.id === it.mail_id)!.mail.id, it.source, it.brand, it.title, it.region, it.provided, it.apply_by, it.url, now)));
+      } catch (e) {
+        if (!(e instanceof AiError)) throw e;
+        errors.push(`공고 알림 메일은 받았지만 AI가 공고를 뽑지 못했어요: ${e.message}`);
+      }
+    }
+    await db.prepare('DELETE FROM minilog_mail_feed WHERE user = ? AND created_at < ?').bind(user, now - 30 * 86400000).run();
     await db.prepare('DELETE FROM minilog_mails WHERE user = ? AND received_at < ?').bind(user, now - KEEP_DAYS * 86400000).run();
   } finally {
     await db.prepare('UPDATE minilog_mail_state SET synced_at = ?, error = ?, lock_until = 0 WHERE user = ?').bind(Date.now(), errors.join(' / ').slice(0, 500), user).run();
