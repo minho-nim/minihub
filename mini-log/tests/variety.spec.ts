@@ -41,6 +41,9 @@ test('AI 초안: 글 전개를 고르면 그 방식으로, 자동이면 글마�
 
   // 두 번째 원고(자동): 바로 전 글의 전개는 피하고, 최근 원고의 첫 문장을 피하게 한다
   await page.getByRole('button', { name: '새 원고' }).click();
+  // 새 원고 화면이 열린 뒤에 적는다(느린 기기에서 앞 원고 칸에 적히지 않게)
+  await page.waitForFunction(id => { const now = location.hash.split('/')[1]; return !!now && now !== id; }, first);
+  await expect(page.getByLabel('본문')).toHaveValue('');
   await page.getByLabel(/직접 겪은 내용/).first().fill('다양성시험 일요일에 카페에 갔어요. 라떼가 고소했어요.');
   await expect(page.getByLabel('글 전개')).toHaveValue('auto');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
