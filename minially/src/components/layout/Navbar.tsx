@@ -43,7 +43,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <Calendar className="w-3.5 h-3.5 text-app-accent-ink" />
-            <span>캘린더</span>
+            <span>캘린더</span><kbd aria-hidden="true" className="hidden lg:inline px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-muted leading-4">1</kbd>
           </button>
           <button
             type="button"
@@ -55,9 +55,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <CheckSquare className="w-3.5 h-3.5 text-app-accent-ink" />
-            <span>할 일</span>
+            <span>할 일</span><kbd aria-hidden="true" className="hidden lg:inline px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-muted leading-4">2</kbd>
           </button>
-          <button type="button" onClick={() => onTabChange('notes')} className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'notes' ? 'bg-white text-app-ink shadow-2xs' : 'text-app-muted hover:text-app-ink'}`}><FileText className="w-3.5 h-3.5 text-app-accent-ink"/><span>메모</span></button>
+          <button type="button" onClick={() => onTabChange('notes')} className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'notes' ? 'bg-white text-app-ink shadow-2xs' : 'text-app-muted hover:text-app-ink'}`}><FileText className="w-3.5 h-3.5 text-app-accent-ink"/><span>메모</span><kbd aria-hidden="true" className="hidden lg:inline px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-muted leading-4">3</kbd></button>
         </div>
 
         {/* Action icons: Search, PWA, Settings */}
@@ -72,6 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <Search className="w-4 h-4" />
           </button>
+          <kbd aria-hidden="true" title="일정 검색 단축키" className="hidden lg:inline -ml-1 mr-1 px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-muted leading-4">Ctrl K</kbd>
 
           {isInstallable && (
             <button
