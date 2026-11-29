@@ -21,6 +21,13 @@ const TABLES = [
   'CREATE INDEX IF NOT EXISTS hub_sessions_user ON hub_sessions (user)',
   // 틀린 코드 시도 횟수(IP별, 10분 창)
   'CREATE TABLE IF NOT EXISTS hub_attempts (ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, failures INTEGER NOT NULL)',
+  // 개인 아이디 로그인(사용자마다 하나, 소유자 결정 2026-11-29): 비밀번호 원문 대신 PBKDF2 해시와 소금만.
+  'CREATE TABLE IF NOT EXISTS hub_logins (user TEXT PRIMARY KEY, login_id TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, iterations INTEGER NOT NULL, updated_at INTEGER NOT NULL)',
+  // 얼굴·지문 로그인(패스키): 공개 키만 저장(비밀 키는 기기 밖으로 나오지 않음). 앱·주소(rp_id)마다 따로.
+  'CREATE TABLE IF NOT EXISTS hub_passkeys (id TEXT PRIMARY KEY, user TEXT NOT NULL, app TEXT NOT NULL, rp_id TEXT NOT NULL, public_key TEXT NOT NULL, counter INTEGER NOT NULL, transports TEXT NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL, last_used_at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS hub_passkeys_user ON hub_passkeys (user, app)',
+  // 패스키 확인용 일회 문제(5분)
+  'CREATE TABLE IF NOT EXISTS hub_challenges (id TEXT PRIMARY KEY, challenge TEXT NOT NULL, user TEXT, kind TEXT NOT NULL, expires_at INTEGER NOT NULL)',
   // AI 호출 기록: 키·입력·출력 원문은 남기지 않고 숫자와 오류 종류만.
   'CREATE TABLE IF NOT EXISTS ai_usage (id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT NOT NULL, app TEXT NOT NULL, model TEXT NOT NULL, task TEXT NOT NULL, input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, error_code TEXT, created_at INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS ai_usage_user_time ON ai_usage (user, created_at)',

@@ -57,7 +57,7 @@ export function OutlinePlanner({ draftId, experience, postType, structure, disab
               </span>
             </div>
             <label className="sr-only" htmlFor={`ol-p-${i}`}>{i + 1}번 들어갈 내용</label>
-            <textarea id={`ol-p-${i}`} className="textarea outline-points" value={s.points} maxLength={300} rows={2} onChange={e => edit(i, { points: e.target.value })} />
+            <textarea id={`ol-p-${i}`} className="textarea outline-points" value={s.points} maxLength={300} rows={2} placeholder="이 소제목에 들어갈 내용(비워도 돼요)" onChange={e => edit(i, { points: e.target.value })} />
             {photos > 0 && (
               <div className="outline-photos" role="group" aria-label={`${i + 1}번에 넣을 사진`}>
                 <span className="muted small">사진</span>
@@ -70,7 +70,7 @@ export function OutlinePlanner({ draftId, experience, postType, structure, disab
           </li>
         ))}
       </ol>
-      <div className="ai-row">
+      <div className="outline-foot">
         <button type="button" className="btn small ghost" onClick={() => setSections([...sections, { heading: '새 소제목', points: '', photos: [] }])} disabled={sections.length >= 7}>+ 소제목 더하기</button>
         {unused.length > 0 && <span className="muted small">아직 안 넣은 사진: {unused.join(', ')}</span>}
         <button type="button" className="btn primary" onClick={() => onWrite(sections.filter(s => s.heading.trim()))} disabled={disabled || !sections.some(s => s.heading.trim())}>이 개요로 본문 쓰기</button>

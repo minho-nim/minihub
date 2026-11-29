@@ -90,7 +90,8 @@ test('월간 보고: 그달 글·조회·공감·수익·지난달 비교, 달 �
   // PDF(인쇄 서식): 메뉴·버튼은 빠지고, 수익·AI는 고른 경우만
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('.side')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'PDF로 저장' })).toBeHidden();
+  await expect(page.getByRole('button', { name: '월간 보고 PDF' })).toBeHidden();
+  await expect(page.getByRole('button', { name: '제안서 PDF 만들기 →' })).toBeHidden();
   await expect(page.locator('.report-title')).toBeVisible();
   await expect(page.locator('#r-rev')).toBeHidden();
   await expect(page.locator('#r-ai')).toBeHidden();

@@ -147,6 +147,7 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
             <section className="card step" aria-labelledby="p-who">
               <h2 id="p-who" className="step-title"><span className="n">1</span>어디에 제안할까요?</h2>
               <div className="form-grid">
+                <PitchTargets onPick={t => setP({ brand: t.name, ...(pitch.reason.trim() ? {} : { reason: t.reason }) })} />
                 <div className="field"><label htmlFor="m-brand">업체 이름</label><input id="m-brand" className="input" value={pitch.brand} maxLength={60} placeholder="예: ○○카페" onChange={e => setP({ brand: e.target.value })} /></div>
                 <div className="field"><label htmlFor="m-product">제안할 제품·서비스(선택)</label><input id="m-product" className="input" value={pitch.product} maxLength={100} placeholder="예: 겨울 신메뉴" onChange={e => setP({ product: e.target.value })} /></div>
               </div>
@@ -298,5 +299,49 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
         </div>
       )}
     </article>
+  );
+}
+
+/** 제안할 곳 후보: 내 기록에서 찾는다(지어내지 않음) — 협찬 없이 글로 쓴 가게, 예전에 함께한 업체(두 달 넘게 지남) */
+type Target = { name: string; why: string; reason: string };
+const PLACE_LINE = /^(가게 이름|카페 이름|업체|가게|매장|장소|전시 이름)[^:\n]{0,12}:\s*(.+)$/m;
+export function pitchTargets(drafts: { id: string; title: string; status: string; experience: string }[], camps: { brand: string; status: string; paid_on?: string | null; draft_id?: string | null }[], today: string): Target[] {
+  const out: Target[] = [];
+  const seen = new Set(camps.filter(c => c.status !== 'paid').map(c => c.brand.trim()));
+  const sponsored = new Set(camps.map(c => c.draft_id).filter(Boolean));
+  for (const d of drafts) {
+    if (sponsored.has(d.id) || (d.status !== 'published' && d.status !== 'approved')) continue;
+    const m = d.experience.match(PLACE_LINE);
+    const name = m?.[2].split(/[·,(/]/)[0].trim().slice(0, 40);
+    if (!name || name.length < 2 || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, why: `내 글 ‘${(d.title.trim() || '제목 없는 글').slice(0, 20)}’`, reason: `직접 다녀와 블로그에 후기를 쓴 곳이에요(‘${(d.title.trim() || '후기').slice(0, 30)}’)` });
+  }
+  const twoMonths = new Date(Date.parse(`${today}T00:00:00Z`) - 60 * 86400000).toISOString().slice(0, 10);
+  for (const c of camps) {
+    const name = c.brand.trim();
+    if (c.status !== 'paid' || !c.paid_on || c.paid_on > twoMonths || !name || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, why: `${c.paid_on.slice(0, 7)} 함께함`, reason: '예전에 함께 진행했고 반응이 좋아 다시 제안드려요' });
+  }
+  return out.slice(0, 8);
+}
+function PitchTargets({ onPick }: { onPick: (t: Target) => void }) {
+  const [list, setList] = useState<Target[] | null>(null);
+  useEffect(() => {
+    const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+    Promise.all([
+      api<{ drafts: { id: string; title: string; status: string; experience: string }[] }>('/api/drafts'),
+      api<{ campaigns: { brand: string; status: string; paid_on?: string | null; draft_id?: string | null }[] }>('/api/campaigns'),
+    ]).then(([d, c]) => setList(pitchTargets(d.drafts, c.campaigns, today))).catch(() => setList([]));
+  }, []);
+  if (!list || !list.length) return list ? <p className="muted small" style={{ margin: 0 }}>후보가 아직 없어요. 협찬 없이 다녀온 곳을 글로 쓰면 여기에 제안 후보로 떠요.</p> : null;
+  return (
+    <div className="pitch-targets" role="group" aria-label="제안할 곳 후보">
+      <span className="small muted">내 기록에서 찾은 후보 · 누르면 채워져요</span>
+      <div className="chips-row">
+        {list.map(t => <button key={t.name} type="button" className="chip-btn" onClick={() => onPick(t)}><b>{t.name}</b> <span className="muted small">{t.why}</span></button>)}
+      </div>
+    </div>
   );
 }

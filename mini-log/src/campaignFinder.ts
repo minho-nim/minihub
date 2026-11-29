@@ -41,3 +41,9 @@ export const PLATFORMS: [string, string][] = [
   ['리뷰노트', 'https://www.reviewnote.co.kr/'],
   ['디너의여왕', 'https://dinnerqueen.net/'],
 ];
+
+/** 다른 화면에서 '체험단 찾기'를 펼쳐서 열게 한다(한 번만 쓰이는 표시, 이 탭에만) */
+const OPEN_FINDER = 'minilog.finder.open';
+export function openFinderNext() { try { sessionStorage.setItem(OPEN_FINDER, '1'); } catch { /* 못 하면 접힌 채로 */ } }
+export function takeOpenFinder() { try { const v = sessionStorage.getItem(OPEN_FINDER) === '1'; sessionStorage.removeItem(OPEN_FINDER); return v; } catch { return false; } }
+export function peekOpenFinder() { try { return sessionStorage.getItem(OPEN_FINDER) === '1'; } catch { return false; } }

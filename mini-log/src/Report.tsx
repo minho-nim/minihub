@@ -21,7 +21,7 @@ function Kpi({ label, now, before, unit = '', hint }: { label: string; now: numb
   );
 }
 
-export function ReportView({ user, onBack }: { user: string; onBack: () => void }) {
+export function ReportView({ user, onBack, onProposal }: { user: string; onBack: () => void; onProposal?: () => void }) {
   const [month, setMonth] = useState(thisMonthKst);
   const [report, setReport] = useState<MonthlyReport | null>(null);
   const [error, setError] = useState('');
@@ -53,10 +53,19 @@ export function ReportView({ user, onBack }: { user: string; onBack: () => void 
         </div>
       </div>
 
-      <section className="card step no-print" aria-label="PDF로 저장">
+      {/* 소유자: 필요한 건 제안용 PDF → 제안서(미디어킷)로 바로 가는 길을 먼저 */}
+      {onProposal && (
+        <section className="card step no-print report-pitch" aria-label="제안용 PDF">
+          <div className="publish-row" style={{ alignItems: 'center' }}>
+            <span style={{ flex: '1 1 220px' }}><b>업체에 보낼 제안용 PDF</b><br /><span className="small muted">내 블로그 소개·숫자·협찬 경험을 A4 한 장 제안서로 만들어요.</span></span>
+            <button className="btn primary" onClick={onProposal}>제안서 PDF 만들기 →</button>
+          </div>
+        </section>
+      )}
+      <section className="card step no-print" aria-label="월간 보고 PDF로 저장">
         <div className="publish-row" style={{ alignItems: 'center' }}>
-          <span className="small" style={{ flex: '1 1 220px' }}>광고 제안·보고용 A4 서식으로 저장해요. 인쇄 창에서 <b>"PDF로 저장"</b>을 고르세요.</span>
-          <button className="btn primary" onClick={() => window.print()} disabled={!report}>PDF로 저장</button>
+          <span className="small" style={{ flex: '1 1 220px' }}>이 달 기록을 A4 <b>월간 보고서</b>로 저장해요(내 기록·진행 중인 업체에 결과 보고용). 인쇄 창에서 <b>"PDF로 저장"</b>을 고르세요.</span>
+          <button className="btn" onClick={() => window.print()} disabled={!report}>월간 보고 PDF</button>
         </div>
         <div className="pdf-options">
           <label className="check"><input type="checkbox" checked={withRevenue} onChange={e => setWithRevenue(e.target.checked)} /> PDF에 수익 넣기</label>

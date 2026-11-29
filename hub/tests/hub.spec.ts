@@ -129,3 +129,18 @@ for (const [name, width] of [['PC', 1400], ['휴대폰', 400]] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test('개인 아이디로 로그인(미니로그와 같은 아이디), 긴 코드도 그대로', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('로그인 코드').fill(CODE_C);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page.getByRole('heading', { name: /C님/ })).toBeVisible();
+  expect(await page.evaluate(async () => (await fetch('/api/login-id', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'hub-c', password: 'secret1' }) })).status)).toBe(200);
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await page.getByRole('group', { name: '들어가는 방법' }).getByRole('button', { name: '아이디' }).click();
+  await page.getByLabel('아이디', { exact: true }).fill('hub-c');
+  await page.getByLabel('비밀번호').fill('secret1');
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page.getByRole('heading', { name: /C님/ })).toBeVisible();
+  await page.evaluate(async () => { await fetch('/api/login-id', { method: 'DELETE' }); localStorage.removeItem('hub.login.method'); });
+});

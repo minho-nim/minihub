@@ -1,200 +1,137 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { api } from '../../shared/client/api';
-import { fontFamily, listFonts, loadFont, type MyFont } from './myFonts';
+import { listFonts, loadFont, type MyFont } from './myFonts';
+import {
+  COLORS, PAPER_BOX, PAPER_COLORS, PHOTO, RATIOS, TEMPLATES, W, boxPx, cleanState, corners, drawThumb, fitCutBox, fitLayer, framed, height, imageRect, photoRect, reorder, toBox, uid,
+  type Align, type FontKey, type Hit, type Layer, type PhotoSrc, type Rect, type ThumbState, type ThumbText,
+} from './thumbDraw';
+import { autoMask, blankMask, brushLine, copyMask, cutFor, fitsImage, floodErase, loadMask, refreshCut, remeasure, saveMask, type Mask } from './thumbCutout';
+import { makeDrafts, type Draft } from './thumbDrafts';
+import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
 
-// 썸네일 만들기: 원고 사진 위에 글자를 얹어 블로그 대표 이미지(1:1·4:5·4:3)를 브라우저에서 만든다(그림 생성·서버 저장 없음).
-// 글자는 끌어서 옮기고, 여러 개 넣을 수 있다. 시작 틀 5개(아래 띠 / 가운데 큰 글씨 / T1 강조 3단 / T2 모눈 노트 / T4 포스터). T3 토몽이 말풍선은 화면에서 뺌(코드는 남김).
-// 강조 규칙: 제목은 크고 굵게, 설명은 작게, 가게 이름은 가장 작게. 색·글씨체는 핵심 단어 하나(강조 단어)에만.
-/** 글씨체: 기본·손글씨, 또는 내가 올린 글씨체('my:글씨체 id') */
-export type FontKey = 'sans' | 'hand' | 'serif' | `my:${string}`;
-export interface Layer {
-  id: string; text: string; x: number; y: number; size: number; color: string; bg: 'none' | 'band' | 'box' | 'bubble' | 'pill'; font: FontKey; bold: boolean;
-  /** 강조 단어(글자 안의 한 부분): 색·글씨체를 따로. 모눈 노트에서는 형광펜 밑줄 */
-  accent?: string; accentColor?: string; accentFont?: FontKey;
+// 썸네일 편집기: 내가 올린 사진 위에 글자를 얹어 블로그 대표 이미지(1:1·4:5·4:3)를 브라우저에서 만든다(그림 생성·서버 저장 없음).
+// 글자·사진을 눌러 고르고, 끌어 옮기고, 모서리 동그라미(또는 두 손가락)로 크기를 바꾼다. 되돌리기·다시, 가운데 맞춤선.
+// 배경 지우기: 자동 오려내기(이 기기 안 모델)·색 눌러 지우기·지우개/되살리기 붓. AI 시안: AI는 글자만, 배치는 디자인 공식(thumbDrafts).
+// 만들던 것은 이 기기에 남겨 다시 열면 이어서 고친다(글자·배치는 localStorage, 오려낸 모양은 IndexedDB).
+
+type Snap = { s: ThumbState; masks: Record<string, Mask> };
+type Tool = 'move' | 'wand' | 'erase' | 'restore';
+type Pt = { x: number; y: number };
+type Gesture =
+  | { kind: 'move'; id: string; p0: Pt; r0: Rect; s0: ThumbState }
+  | { kind: 'pan'; p0: Pt; ox: number; oy: number }
+  | { kind: 'resize'; id: string; anchor: Pt; d0: number; s0: ThumbState }
+  | { kind: 'pinch'; id: string | null; d0: number; s0: ThumbState }
+  | { kind: 'brush'; last: Pt; on: boolean }
+  /** 크게 편집에서 두 손가락: 화면 확대·이동(그림은 그대로) */
+  | { kind: 'view'; d0: number; mid0: Pt; r0: DOMRect; v0: View };
+/** 크게 편집 화면 확대(k)와 이동(x, y: 화면 px) */
+type View = { k: number; x: number; y: number };
+
+const KEY = 'minilog-thumb:';
+const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+const clampN = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** 단색 바탕으로 바꿀 때: 흰 글씨·띠는 흰 바탕에서 안 보이니 진한 글씨로 */
+function toSolid(s: ThumbState): ThumbState {
+  if (framed(s)) return s;
+  return { ...s, paper: 'poster', bgColor: s.bgColor ?? '#FFFFFF', box: undefined, dim: 0, photoAt: 0,
+    layers: s.layers.map(l => (l.bg === 'box' ? l : { ...l, color: l.color === '#FFFFFF' ? '#1C1C22' : l.color, bg: l.bg === 'band' ? 'none' : l.bg })) };
 }
-export type Ratio = '1:1' | '4:5' | '4:3';
-/** 바탕: photo(사진 꽉 채움) · grid(모눈 노트, 사진은 가운데 액자) · note(손글씨 종이 + 토몽이) */
-export type Paper = 'photo' | 'grid' | 'note' | 'poster';
-/** zoom 1~3, ox·oy -1~1: 사진을 꽉 채운 뒤 남는 만큼 어디를 보여 줄지(0이 가운데) */
-export interface ThumbState { photoId: string | null; ratio: Ratio; dim: number; zoom: number; ox: number; oy: number; guide: boolean; layers: Layer[]; paper?: Paper }
-export const RATIOS: [Ratio, string][] = [['1:1', '1:1 블로그·인스타'], ['4:5', '4:5 인스타 세로'], ['4:3', '4:3 가로']];
-
-const COLORS = ['#FFFFFF', '#2B2233', '#E37D12', '#F2493E', '#FFE07A', '#7C8CE0', '#2F7FC4'];
-const W = 1080;
-const height = (ratio: Ratio) => (ratio === '1:1' ? 1080 : ratio === '4:5' ? 1350 : 810);
-const uid = () => Math.random().toString(36).slice(2, 9);
-const FONT = { sans: '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', hand: '"Nanum Pen Script", "Gaegu", cursive',
-  serif: 'Georgia, "Noto Serif KR", "Nanum Myeongjo", AppleMyungjo, Batang, serif' };
-export const fontCss = (f: FontKey) => (f === 'sans' || f === 'hand' || f === 'serif' ? FONT[f] : `"${fontFamily(f.slice(3))}", ${FONT.sans}`);
-/** AI·사람이 정한 썸네일 글자(틀에 넣는 재료) */
-export interface ThumbText { title: string; accent: string; sub: string; brand: string; tip: string; bubble: string }
-/** 강조 단어가 없으면 제목에서 가장 긴 낱말을 고른다 */
-const guessAccent = (title: string) => (title.match(/[가-힣A-Za-z0-9]{2,}/g) ?? []).sort((a, b) => b.length - a.length)[0] ?? '';
-const fill = (title: string, t?: Partial<ThumbText>): ThumbText => {
-  const head = (t?.title || title).trim();
-  return { title: head, accent: t?.accent ?? guessAccent(head), sub: t?.sub ?? '솔직 후기', brand: t?.brand ?? '', tip: t?.tip ?? '', bubble: t?.bubble ?? '또 가고 싶어요!' };
-};
-
-/** hidden: 화면에서 뺀 틀(코드는 남김, 소유자 결정 2026-11-29: 토몽이 말풍선 빼기) */
-export const TEMPLATES: { name: string; hidden?: boolean; make: (title: string, t?: Partial<ThumbText>) => Pick<ThumbState, 'dim' | 'layers' | 'paper'> }[] = [
-  { name: '아래 띠', make: title => ({ dim: 0, paper: 'photo', layers: [{ id: uid(), text: title, x: 0.5, y: 0.86, size: 64, color: '#FFFFFF', bg: 'band', font: 'sans', bold: true }] }) },
-  { name: '가운데 큰 글씨', make: title => ({ dim: 0.35, paper: 'photo', layers: [
-    { id: uid(), text: title, x: 0.5, y: 0.5, size: 92, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true },
-    { id: uid(), text: '솔직 후기', x: 0.5, y: 0.66, size: 56, color: '#FFE07A', bg: 'none', font: 'hand', bold: false },
-  ] }) },
-  { name: 'T1 강조 3단', make: (title, t) => { const v = fill(title, t); return { dim: 0.45, paper: 'photo', layers: [
-    ...(v.brand ? [{ id: uid(), text: v.brand, x: 0.5, y: 0.09, size: 30, color: '#FFFFFF', bg: 'none' as const, font: 'sans' as const, bold: false }] : []),
-    { id: uid(), text: v.title, x: 0.5, y: 0.47, size: 108, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true, accent: v.accent, accentColor: '#FFE07A', accentFont: 'hand' },
-    { id: uid(), text: v.sub, x: 0.5, y: 0.72, size: 44, color: '#FFFFFF', bg: 'none', font: 'sans', bold: false },
-  ] }; } },
-  { name: 'T2 모눈 노트', make: (title, t) => { const v = fill(title, t); return { dim: 0, paper: 'grid', layers: [
-    { id: uid(), text: '01', x: 0.13, y: 0.1, size: 72, color: '#8A93A0', bg: 'none', font: 'sans', bold: false },
-    { id: uid(), text: v.title.replace(/\n/g, ' '), x: 0.5, y: 0.23, size: 92, color: '#1C1C22', bg: 'none', font: 'sans', bold: true, accent: v.accent, accentColor: '#1C1C22', accentFont: 'sans' },
-    { id: uid(), text: v.tip || v.sub, x: 0.5, y: 0.85, size: 64, color: '#2F7FC4', bg: 'none', font: 'hand', bold: false },
-    ...(v.brand ? [{ id: uid(), text: v.brand, x: 0.18, y: 0.95, size: 28, color: '#9AA2AE', bg: 'none' as const, font: 'sans' as const, bold: true }] : []),
-  ] }; } },
-  // T4 포스터(참고: 흰 바탕 디자인 공식): 위 작은 라벨 → 크고 굵은 명조 제목이 사진에 살짝 겹침 → 큰 사진 → 작은 설명 → 가장 작은 가게 이름
-  { name: 'T4 포스터', make: (title, t) => { const v = fill(title, t); return { dim: 0, paper: 'poster', layers: [
-    { id: uid(), text: '솔직 후기', x: 0.5, y: 0.07, size: 26, color: '#1C1C22', bg: 'pill', font: 'serif', bold: false },
-    { id: uid(), text: v.title, x: 0.5, y: 0.25, size: 112, color: '#1C1C22', bg: 'none', font: 'serif', bold: true },
-    { id: uid(), text: v.sub, x: 0.5, y: 0.86, size: 30, color: '#3A3A40', bg: 'none', font: 'serif', bold: false },
-    ...(v.brand ? [{ id: uid(), text: v.brand, x: 0.5, y: 0.93, size: 24, color: '#1C1C22', bg: 'none' as const, font: 'serif' as const, bold: true }] : []),
-  ] }; } },
-  { name: 'T3 토몽이 말풍선', hidden: true, make: (title, t) => { const v = fill(title, t); return { dim: 0, paper: 'note', layers: [
-    { id: uid(), text: v.title, x: 0.5, y: 0.16, size: 104, color: '#1C1C22', bg: 'none', font: 'hand', bold: false, accent: v.accent, accentColor: '#E37D12', accentFont: 'hand' },
-    { id: uid(), text: v.tip || v.sub, x: 0.5, y: 0.36, size: 58, color: '#1C1C22', bg: 'none', font: 'hand', bold: false },
-    { id: uid(), text: v.bubble, x: 0.32, y: 0.68, size: 56, color: '#1C1C22', bg: 'bubble', font: 'hand', bold: false },
-  ] }; } },
-];
-
-type Box = { id: string; x: number; y: number; w: number; h: number };
-
-/** 토몽이(손그림 캐릭터): 노트 바탕 오른쪽 아래 */
-function drawTomong(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
-  ctx.save();
-  ctx.lineWidth = r * 0.06; ctx.strokeStyle = '#1C1C22'; ctx.lineJoin = 'round';
-  ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.95, r * 0.65, r * 0.1, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#FFD9A8';
-  for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + side * r * 0.42, cy - r * 0.55); ctx.lineTo(cx + side * r * 0.55, cy - r * 0.98); ctx.lineTo(cx + side * r * 0.12, cy - r * 0.72); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.05, r * 0.66, r * 0.78, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#1C1C22';
-  for (const side of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + side * r * 0.22, cy - r * 0.05, r * 0.08, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = '#F2A08A';
-  for (const side of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + side * r * 0.36, cy + r * 0.15, r * 0.1, r * 0.06, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.beginPath(); ctx.moveTo(cx - r * 0.12, cy + r * 0.2); ctx.quadraticCurveTo(cx, cy + r * 0.34, cx + r * 0.12, cy + r * 0.2); ctx.stroke();
-  ctx.restore();
-}
-
-/** 그리기(미리보기·내보내기 공용). 글자마다 차지한 자리를 돌려준다(끌기용). */
-export function drawThumb(ctx: CanvasRenderingContext2D, img: CanvasImageSource | null, imgW: number, imgH: number, s: ThumbState, selected?: string | null): Box[] {
+/** 고른 것을 k배로(anchor가 있으면 그 점은 그대로) */
+function scaleAbout(s: ThumbState, id: string, k: number, anchor: Pt | null): ThumbState {
   const H = height(s.ratio);
-  const paper = s.paper ?? 'photo';
-  ctx.clearRect(0, 0, W, H);
-  // 사진을 상자(x,y,w,h) 안에 꽉 채운다(확대·옮김 반영)
-  const photoIn = (x: number, y: number, w: number, h: number) => {
-    if (!img || !imgW || !imgH) return;
-    const scale = Math.max(w / imgW, h / imgH) * s.zoom;
-    const dw = imgW * scale, dh = imgH * scale;
-    ctx.drawImage(img, x + (w - dw) / 2 - (s.ox * (dw - w)) / 2, y + (h - dh) / 2 - (s.oy * (dh - h)) / 2, dw, dh);
-  };
-  if (paper === 'grid') {
-    ctx.fillStyle = '#F7FBFF'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#DDE8F2'; ctx.lineWidth = 2;
-    for (let x = 0; x <= W; x += 54) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = 0; y <= H; y += 54) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    const fx = W * 0.08, fy = H * 0.34, fw = W * 0.84, fh = H * 0.4;
-    ctx.save(); ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 28); ctx.clip(); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(fx, fy, fw, fh); photoIn(fx, fy, fw, fh); ctx.restore();
-    ctx.lineWidth = 6; ctx.strokeStyle = '#1C1C22'; ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 28); ctx.stroke();
-  } else if (paper === 'poster') {
-    // 흰 종이 + 가운데 큰 사진(테두리 없이), 제목이 사진 윗부분에 겹친다
-    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
-    const px = W * 0.1, py = H * 0.3, pw = W * 0.8, ph = H * 0.48;
-    ctx.save(); ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 18); ctx.clip(); photoIn(px, py, pw, ph); ctx.restore();
-  } else if (paper === 'note') {
-    ctx.fillStyle = '#FFFDF8'; ctx.fillRect(0, 0, W, H);
-    drawTomong(ctx, W * 0.78, H * 0.74, W * 0.17);
-  } else {
-    ctx.fillStyle = '#E8E2DD'; ctx.fillRect(0, 0, W, H);
-    photoIn(0, 0, W, H);
+  if (id === PHOTO) {
+    if (!framed(s)) return { ...s, zoom: clampN(s.zoom * k, 1, 3) };
+    const r = boxPx(s);
+    const kk = clampN(k, (W * 0.06) / r.w, (W * 3) / r.w);
+    const a = anchor ?? { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    return { ...s, box: toBox({ x: a.x + (r.x - a.x) * kk, y: a.y + (r.y - a.y) * kk, w: r.w * kk, h: r.h * kk }, H) };
   }
-  if (s.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${s.dim})`; ctx.fillRect(0, 0, W, H); }
-  const boxes: Box[] = [];
-  for (const l of s.layers) {
-    const lines = (l.text || ' ').split('\n');
-    const base = `${l.bold ? 800 : 500} ${l.size}px ${fontCss(l.font)}`;
-    const accFont = l.accent ? `${l.bold ? 800 : 500} ${Math.round(l.size * ((l.accentFont ?? l.font) === 'hand' && l.font !== 'hand' ? 1.18 : 1))}px ${fontCss(l.accentFont ?? l.font)}` : base;
-    // 한 줄을 [앞, 강조, 뒤]로 나눠 너비를 잰다(강조 단어가 없으면 통째로)
-    const parts = (t: string) => {
-      const i = l.accent ? t.indexOf(l.accent) : -1;
-      const segs = i < 0 ? [{ t, acc: false }] : [{ t: t.slice(0, i), acc: false }, { t: l.accent!, acc: true }, { t: t.slice(i + l.accent!.length), acc: false }];
-      return segs.filter(g => g.t).map(g => { ctx.font = g.acc ? accFont : base; return { ...g, w: ctx.measureText(g.t).width }; });
-    };
-    const split = lines.map(parts);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    const lineH = l.size * 1.25;
-    const w = Math.max(...split.map(g => g.reduce((n, x) => n + x.w, 0)), 1);
-    const h = lineH * lines.length;
-    const cx = l.x * W, cy = l.y * H, pad = l.size * 0.35;
-    if (l.bg === 'band') { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, cy - h / 2 - pad, W, h + pad * 2); }
-    if (l.bg === 'box') {
-      ctx.fillStyle = l.color === '#FFFFFF' || l.color === '#FFE07A' ? 'rgba(43,34,51,0.85)' : 'rgba(255,255,255,0.9)';
-      const r = Math.min(24, pad);
-      ctx.beginPath(); ctx.roundRect(cx - w / 2 - pad, cy - h / 2 - pad * 0.7, w + pad * 2, h + pad * 1.4, r); ctx.fill();
-    }
-    if (l.bg === 'pill') {
-      ctx.save(); ctx.lineWidth = Math.max(2, l.size * 0.08); ctx.strokeStyle = l.color;
-      ctx.beginPath(); ctx.roundRect(cx - w / 2 - pad * 1.4, cy - h / 2 - pad * 0.6, w + pad * 2.8, h + pad * 1.2, (h + pad * 1.2) / 2); ctx.stroke(); ctx.restore();
-    }
-    if (l.bg === 'bubble') {
-      const rx = w / 2 + pad * 1.6, ry = h / 2 + pad * 1.3;
-      ctx.save(); ctx.lineWidth = Math.max(5, l.size * 0.1); ctx.strokeStyle = '#1C1C22'; ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath(); ctx.moveTo(cx + rx * 0.82, cy - ry * 0.15); ctx.lineTo(cx + rx + l.size * 0.7, cy); ctx.lineTo(cx + rx * 0.8, cy + ry * 0.25); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
-    }
-    if (l.bg === 'none' && paper === 'photo') { ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = l.size * 0.25; }
-    split.forEach((segs, i) => {
-      const total = segs.reduce((n, x) => n + x.w, 0);
-      let x = cx - total / 2;
-      const y = cy - h / 2 + lineH * (i + 0.5);
-      for (const g of segs) {
-        if (g.acc && paper === 'grid') { ctx.save(); ctx.shadowColor = 'transparent'; ctx.fillStyle = '#8FD6F0'; ctx.fillRect(x - 4, y + l.size * 0.02, g.w + 8, l.size * 0.42); ctx.restore(); }
-        ctx.font = g.acc ? accFont : base;
-        ctx.fillStyle = g.acc ? (l.accentColor ?? l.color) : l.color;
-        ctx.fillText(g.t, x, y);
-        x += g.w;
-      }
-    });
-    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
-    const box = { id: l.id, x: cx - w / 2 - pad, y: cy - h / 2 - pad, w: w + pad * 2, h: h + pad * 2 };
-    boxes.push(box);
-    if (selected === l.id) { ctx.setLineDash([12, 8]); ctx.strokeStyle = paper === 'photo' ? '#FFFFFF' : '#E37D12'; ctx.lineWidth = 4; ctx.strokeRect(box.x, box.y, box.w, box.h); ctx.setLineDash([]); }
+  return { ...s, layers: s.layers.map(l => {
+    if (l.id !== id) return l;
+    const size = Math.round(clampN(l.size * k, 16, 260)), kk = size / l.size;
+    if (!anchor) return { ...l, size };
+    return { ...l, size, x: (anchor.x + (l.x * W - anchor.x) * kk) / W, y: (anchor.y + (l.y * H - anchor.y) * kk) / H };
+  }) };
+}
+function moveBy(s: ThumbState, id: string, dx: number, dy: number): ThumbState {
+  const H = height(s.ratio);
+  if (id === PHOTO) {
+    if (!framed(s)) return s;
+    const b = s.box ?? PAPER_BOX[s.paper as 'grid' | 'poster'];
+    return { ...s, box: { ...b, cx: clampN(b.cx + dx / W, -0.5, 1.5), cy: clampN(b.cy + dy / H, -0.5, 1.5) } };
   }
-  // 목록 미리보기 영역: 블로그 목록·인스타 격자는 가운데 정사각형만 보여 준다(미리보기에서만, selected가 null이면 내보내기)
-  if (selected !== null && selected !== undefined && s.guide && s.ratio !== '1:1') {
-    const side = Math.min(W, H), gx = (W - side) / 2, gy = (H - side) / 2;
-    ctx.save(); ctx.setLineDash([16, 10]); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4; ctx.strokeRect(gx + 2, gy + 2, side - 4, side - 4);
-    ctx.font = `700 28px ${FONT.sans}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    const label = '목록·격자에 보이는 곳'; const tw = ctx.measureText(label).width;
-    ctx.fillRect(gx + 12, gy + 12, tw + 20, 40); ctx.fillStyle = '#fff'; ctx.fillText(label, gx + 22, gy + 18); ctx.restore();
-  }
-  return boxes;
+  const c = (v: number) => clampN(v, 0.02, 0.98);
+  return { ...s, layers: s.layers.map(l => (l.id === id ? { ...l, x: c(l.x + dx / W), y: c(l.y + dy / H) } : l)) };
 }
 
-export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null, draftId, canAi = false }: { photos: { id: string; name: string }[]; title: string; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void; initialPhotoId?: string | null; draftId?: string; canAi?: boolean }) {
-  const [state, setState] = useState<ThumbState>(() => ({ photoId: (initialPhotoId && photos.some(p => p.id === initialPhotoId) ? initialPhotoId : photos[0]?.id) ?? null, ratio: '1:1', zoom: 1, ox: 0, oy: 0, guide: true, ...TEMPLATES[0].make(title.trim() || '제목을 적어 주세요') }));
+export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null, draftId, canAi = false, onAddPhoto }: { photos: { id: string; name: string }[]; title: string; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void; initialPhotoId?: string | null; draftId?: string; canAi?: boolean;
+  /** 휴대폰 사진을 바로 골라 원고에 올린다(올린 사진을 돌려줌) */
+  onAddPhoto?: (file: File) => Promise<{ id: string } | null> }) {
+  const startTitle = title.trim() || '제목을 적어 주세요';
+  const [restored] = useState(() => {
+    const ids = photos.map(p => p.id);
+    let s: ThumbState | null = null;
+    try { const raw = draftId ? localStorage.getItem(KEY + draftId) : null; s = raw ? cleanState(JSON.parse(raw), ids) : null; } catch { s = null; }
+    if (s && initialPhotoId && ids.includes(initialPhotoId)) s = { ...s, photoId: initialPhotoId };
+    return s;
+  });
+  const fresh = (): ThumbState => ({ photoId: (initialPhotoId && photos.some(p => p.id === initialPhotoId) ? initialPhotoId : photos[0]?.id) ?? null, ratio: '1:1', zoom: 1, ox: 0, oy: 0, guide: true, ...TEMPLATES[0].make(startTitle) });
+  const [hist, setHist] = useState<{ past: Snap[]; now: Snap; future: Snap[] }>(() => ({ past: [], now: { s: restored ?? fresh(), masks: {} }, future: [] }));
+  const state = hist.now.s;
   const [selected, setSelected] = useState<string | null>(state.layers[0]?.id ?? null);
   const [img, setImg] = useState<{ el: HTMLImageElement; w: number; h: number } | null>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const boxes = useRef<Box[]>([]);
-  const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
-  const pan = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
-  const H = height(state.ratio);
+  /** 이 기기에 저장해 둔 오려낸 모양(되돌리기 기록 밖) */
+  const [base, setBase] = useState<Record<string, Mask>>({});
+  const [tool, setTool] = useState<Tool>('move');
+  const [brush, setBrush] = useState(36);
+  const [tol, setTol] = useState(36);
+  const [busy, setBusy] = useState('');
+  const [drafts, setDrafts] = useState<{ list: Draft[]; src: PhotoSrc | null } | null>(null);
+  const [withCut, setWithCut] = useState(false); // 배경 있는 사진도 괜찮다(소유자): 오려내기는 원할 때만
   const [tpl, setTpl] = useState(0);
   const [fonts, setFonts] = useState<MyFont[]>([]);
   const [aiText, setAiText] = useState<Partial<ThumbText> | null>(null);
-  const [aiBusy, setAiBusy] = useState(false);
   const [fontTick, setFontTick] = useState(0);
+  /** 크게 편집(전체 화면): 휴대폰에서 캔버스를 꽉 채우고 도구는 엄지 닿는 아래에 */
+  const [full, setFull] = useState(false);
+  const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
+  const viewRef = useRef(view); viewRef.current = view;
+  const screen = useRef(new Map<number, Pt>());
+  const frame = useRef(0);
+  const dirtyAll = useRef<Rect | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const hits = useRef<Hit[]>([]);
+  const gesture = useRef<Gesture | null>(null);
+  const gestureStart = useRef<Snap | null>(null);
+  const pointers = useRef(new Map<number, Pt>());
+  const guides = useRef<{ v: boolean; h: boolean } | null>(null);
+  const brushAt = useRef<{ x: number; y: number; r: number } | null>(null);
+  const work = useRef<Mask | null>(null);
+  const unit = useRef(2.6);
+  const lastKey = useRef<{ key: string; t: number } | null>(null);
+  const nowRef = useRef(hist.now); nowRef.current = hist.now;
+  const imgRef = useRef(img); imgRef.current = img;
+  const baseRef = useRef(base); baseRef.current = base;
+  const selRef = useRef(selected); selRef.current = selected;
+  const toolRef = useRef(tool); toolRef.current = tool;
+  const fullRef = useRef(full); fullRef.current = full;
+  const H = height(state.ratio);
+  const pid = state.photoId;
+  const mask = pid ? hist.now.masks[pid] ?? base[pid] : undefined;
+  const hasCut = framed(state) && !!state.cut && !!mask;
+
   useEffect(() => { void listFonts().then(setFonts); }, []);
+  // 크게 편집 중에는 뒤 화면이 스크롤되지 않게, Esc로 닫기
+  useEffect(() => {
+    if (!full) { setView({ k: 1, x: 0, y: 0 }); return; }
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    window.addEventListener('keydown', esc);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', esc); };
+  }, [full]);
   // 내 글씨체를 쓰는 글자가 있으면 먼저 불러온 뒤 다시 그린다(못 읽으면 기본 글씨)
   const usedFonts = [...new Set(state.layers.flatMap(l => [l.font, l.accentFont ?? l.font]).filter(f => f.startsWith('my:')).map(f => f.slice(3)))].join(',');
   useEffect(() => {
@@ -205,131 +142,547 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   }, [usedFonts, onMessage]);
 
   useEffect(() => {
-    if (!state.photoId) { setImg(null); return; }
+    if (!pid) { setImg(null); return; }
     const el = new Image();
     el.onload = () => setImg({ el, w: el.naturalWidth, h: el.naturalHeight });
     el.onerror = () => onMessage({ kind: 'error', text: '사진을 불러오지 못했어요.' });
-    el.src = `/api/photos/${state.photoId}`;
-  }, [state.photoId, onMessage]);
+    el.src = `/api/photos/${pid}`;
+  }, [pid, onMessage]);
+  // 열자마자 시안 6장(원고 제목으로, AI·모델 기다림 없이). 지난번 작업을 이어 보는 중이면 띄우지 않는다
+  const autoDrafts = useRef(!!restored);
   useEffect(() => {
+    if (!img || autoDrafts.current) return;
+    autoDrafts.current = true;
+    setDrafts({ list: makeDrafts(startTitle, null, nowRef.current.s.ratio, null), src: { img: img.el, w: img.w, h: img.h, cut: null } });
+  }, [img, startTitle]);
+  // 이 사진을 전에 오려 둔 모양이 있으면 불러온다
+  useEffect(() => {
+    if (!pid || !img || baseRef.current[pid] || nowRef.current.masks[pid]) return;
+    let alive = true;
+    void loadMask(pid).then(m => { if (alive && m && fitsImage(m, img.w, img.h)) setBase(b => ({ ...b, [pid]: m })); });
+    return () => { alive = false; };
+  }, [pid, img]);
+  // 저장: 글자·배치(localStorage), 고친 오려낸 모양(IndexedDB)
+  useEffect(() => {
+    if (!draftId) return;
+    const t = setTimeout(() => { try { localStorage.setItem(KEY + draftId, JSON.stringify(state)); } catch { /* 저장 공간이 없으면 이번에만 */ } }, 400);
+    return () => clearTimeout(t);
+  }, [state, draftId]);
+  const edited = pid ? hist.now.masks[pid] : undefined;
+  useEffect(() => {
+    if (!pid || !edited) return;
+    const t = setTimeout(() => { void saveMask(pid, edited); }, 600);
+    return () => clearTimeout(t);
+  }, [pid, edited]);
+
+  /** 지금 그릴 사진(붓질 중이면 고치는 중인 지도) */
+  const srcOf = useCallback((n: Snap, m?: Mask | null): PhotoSrc | null => {
+    const im = imgRef.current;
+    if (!im) return null;
+    const id = n.s.photoId;
+    const mm = m ?? (id ? n.masks[id] ?? baseRef.current[id] : undefined);
+    return { img: im.el, w: im.w, h: im.h, cut: mm && fitsImage(mm, im.w, im.h) ? cutFor(im.el, im.w, im.h, mm) : null };
+  }, []);
+  const drawNow = useCallback(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
-    const redraw = () => { boxes.current = drawThumb(ctx, img?.el ?? null, img?.w ?? 0, img?.h ?? 0, state, selected ?? ''); };
-    redraw();
-    void document.fonts?.ready.then(redraw); // 손글씨 글꼴이 늦게 오면 다시
-  }, [state, img, selected, H, fontTick]);
+    const n = nowRef.current;
+    hits.current = drawThumb(ctx, srcOf(n, work.current), n.s, { selected: selRef.current, editing: toolRef.current !== 'move', guides: guides.current, brush: brushAt.current, unit: unit.current });
+    // 고른 것의 자리(px): 시험·보조 기술이 읽는다
+    const sel = hits.current.find(h => h.id === selRef.current);
+    ctx.canvas.dataset.sel = sel ? [sel.x, sel.y, sel.w, sel.h].map(Math.round).join(',') : '';
+  }, [srcOf]);
+  useEffect(() => {
+    drawNow();
+    void document.fonts?.ready.then(drawNow); // 손글씨 글꼴이 늦게 오면 다시
+  }, [hist.now, img, base, selected, tool, fontTick, H, drawNow]);
 
-  const set = (patch: Partial<ThumbState>) => setState(s => ({ ...s, ...patch }));
+  /* ---------- 되돌리기 ---------- */
+  /** 바꾸기: 되돌리기 한 칸을 남긴다(같은 key로 0.8초 안에 또 바꾸면 한 칸으로 합침) */
+  const edit = (fn: (n: Snap) => Snap, key?: string) => {
+    const t = Date.now();
+    const merge = !!key && lastKey.current?.key === key && t - lastKey.current.t < 800;
+    lastKey.current = key ? { key, t } : null;
+    setHist(h => { const next = fn(h.now); return next === h.now ? h : { past: merge ? h.past : [...h.past.slice(-29), h.now], now: next, future: [] }; });
+  };
+  const live = (fn: (n: Snap) => Snap) => setHist(h => ({ ...h, now: fn(h.now) }));
+  const finish = () => {
+    const start = gestureStart.current;
+    gestureStart.current = null; lastKey.current = null;
+    if (start) setHist(h => (h.now === start ? h : { past: [...h.past.slice(-29), start], now: h.now, future: [] }));
+  };
+  const undo = () => setHist(h => (h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], future: [h.now, ...h.future] } : h));
+  const redo = () => setHist(h => (h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h));
+  const set = (patch: Partial<ThumbState>, key?: string) => edit(n => ({ ...n, s: { ...n.s, ...patch } }), key);
   const layer = state.layers.find(l => l.id === selected) ?? null;
-  const setLayer = (patch: Partial<Layer>) => setState(s => ({ ...s, layers: s.layers.map(l => (l.id === selected ? { ...l, ...patch } : l)) }));
+  const setLayer = (patch: Partial<Layer>, key?: string) => edit(n => ({ ...n, s: { ...n.s, layers: n.s.layers.map(l => (l.id === selected ? { ...l, ...patch } : l)) } }), key);
 
-  const point = (e: PointerEvent<HTMLCanvasElement>) => {
+  /* ---------- 배경 지우기 ---------- */
+  /** 오려낸 모양 켜기: 제품이 지금 사진 자리에 꽉 차게 상자를 맞춘다(사진 꽉 바탕이면 단색 바탕으로) */
+  const withMask = (n: Snap, m: Mask): Snap => {
+    const im = imgRef.current;
+    if (!im || !n.s.photoId) return n;
+    const wasCut = framed(n.s) && n.s.cut && !!srcOf(n)?.cut;
+    const s = toSolid(n.s);
+    const target = wasCut ? photoRect(s, srcOf(n)) : boxPx(s);
+    const box = fitCutBox(target, cutFor(im.el, im.w, im.h, m).bbox, im.w, im.h, height(s.ratio));
+    return { s: { ...s, cut: true, box, zoom: 1, ox: 0, oy: 0 }, masks: { ...n.masks, [n.s.photoId]: m } };
+  };
+  async function runAuto(): Promise<Mask | null> {
+    const im = imgRef.current;
+    if (!im || !pid) return null;
+    setBusy('제품만 오려내는 중… 처음 한 번은 모델(약 20MB)을 받아요');
+    try {
+      const m = await autoMask(im.el, im.w, im.h);
+      edit(n => withMask(n, m));
+      setSelected(PHOTO);
+      return m;
+    } catch {
+      onMessage({ kind: 'error', text: '자동 오려내기를 하지 못했어요. 색 눌러 지우기나 지우개로 지워 주세요.' });
+      return null;
+    } finally { setBusy(''); }
+  }
+  function pickTool(t: Tool) {
+    const im = imgRef.current;
+    if (t !== 'move' && im && pid && !hasCut) edit(n => withMask(n, mask ?? blankMask(im.w, im.h)));
+    setTool(t);
+    setSelected(PHOTO);
+  }
+  /** 캔버스 점 → 지도 칸 */
+  const toMask = (p: Pt, m: Mask) => {
+    const n = nowRef.current, src = srcOf(n);
+    if (!src) return null;
+    const r = imageRect(n.s, src);
+    return { x: ((p.x - r.x) / r.w) * m.w, y: ((p.y - r.y) / r.h) * m.h, k: m.w / r.w };
+  };
+
+  /* ---------- 캔버스 조작 ---------- */
+  const point = (e: PointerEvent<HTMLCanvasElement>): Pt => {
     const r = e.currentTarget.getBoundingClientRect();
+    unit.current = W / Math.max(1, r.width);
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
   };
   function down(e: PointerEvent<HTMLCanvasElement>) {
     const p = point(e);
-    const hit = [...boxes.current].reverse().find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
-    setSelected(hit?.id ?? null);
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (!hit) { pan.current = { x: p.x, y: p.y, ox: state.ox, oy: state.oy }; return; } // 글자 밖을 끌면 사진을 옮긴다
-    const l = state.layers.find(x => x.id === hit.id)!;
-    drag.current = { id: hit.id, dx: p.x - l.x * W, dy: p.y - l.y * H };
-  }
-  function move(e: PointerEvent<HTMLCanvasElement>) {
-    if (pan.current && img) {
-      const p = point(e), st = pan.current;
-      const scale = Math.max(W / img.w, H / img.h) * state.zoom;
-      const slackX = Math.max(1, img.w * scale - W), slackY = Math.max(1, img.h * scale - H);
-      const c = (v: number) => Math.min(1, Math.max(-1, v));
-      set({ ox: c(st.ox - ((p.x - st.x) * 2) / slackX), oy: c(st.oy - ((p.y - st.y) * 2) / slackY) });
+    pointers.current.set(e.pointerId, p);
+    screen.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const n = nowRef.current;
+    // 크게 편집: 지우는 중이거나 아무것도 안 골랐으면 두 손가락은 화면 확대·이동
+    if (pointers.current.size === 2 && fullRef.current && (toolRef.current !== 'move' || !selRef.current)) {
+      if (gesture.current?.kind === 'brush') { work.current = null; gestureStart.current = null; brushAt.current = null; drawNow(); } // 한 손가락으로 시작한 붓질은 버린다
+      else finish();
+      const [a, b] = [...screen.current.values()];
+      gesture.current = { kind: 'view', d0: Math.max(1, dist(a, b)), mid0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, r0: e.currentTarget.getBoundingClientRect(), v0: viewRef.current };
       return;
     }
-    if (!drag.current) return;
-    const p = point(e), d = drag.current;
-    const clamp = (v: number) => Math.min(0.98, Math.max(0.02, v));
-    setState(s => ({ ...s, layers: s.layers.map(l => (l.id === d.id ? { ...l, x: clamp((p.x - d.dx) / W), y: clamp((p.y - d.dy) / H) } : l)) }));
+    if (pointers.current.size === 2 && toolRef.current === 'move') {
+      const [a, b] = [...pointers.current.values()];
+      const id = selRef.current ?? (framed(n.s) ? null : PHOTO);
+      if (!gestureStart.current) gestureStart.current = n;
+      gesture.current = id ? { kind: 'pinch', id, d0: Math.max(1, dist(a, b)), s0: n.s } : null;
+      guides.current = null;
+      return;
+    }
+    if (pointers.current.size > 1) return;
+    const id = n.s.photoId;
+    const m = id ? n.masks[id] ?? baseRef.current[id] : undefined;
+    if (toolRef.current !== 'move') {
+      const im = imgRef.current;
+      if (!im || !id || !m) return;
+      const q = toMask(p, m);
+      if (!q) return;
+      if (toolRef.current === 'wand') {
+        const r = floodErase(im.el, m, q.x, q.y, tol);
+        if (r.count) edit(x => ({ ...x, masks: { ...x.masks, [id]: r.mask } }));
+        return;
+      }
+      gestureStart.current = n;
+      work.current = copyMask(m);
+      cutFor(im.el, im.w, im.h, work.current);
+      gesture.current = { kind: 'brush', last: p, on: toolRef.current === 'restore' };
+      paintTo(p);
+      return;
+    }
+    const u = unit.current;
+    const selHit = hits.current.find(h => h.id === selRef.current);
+    if (selHit && !(selHit.id === PHOTO && !framed(n.s))) {
+      const cs = corners(selHit);
+      const i = cs.findIndex(([x, y]) => dist(p, { x, y }) <= 24 * u);
+      if (i >= 0) {
+        const [ax, ay] = cs[(i + 2) % 4];
+        gestureStart.current = n;
+        gesture.current = { kind: 'resize', id: selHit.id, anchor: { x: ax, y: ay }, d0: Math.max(1, dist(p, { x: ax, y: ay })), s0: n.s };
+        return;
+      }
+    }
+    const hit = [...hits.current].reverse().find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+    setSelected(hit?.id ?? null);
+    if (!hit) return;
+    gestureStart.current = n;
+    gesture.current = hit.id === PHOTO && !framed(n.s)
+      ? { kind: 'pan', p0: p, ox: n.s.ox, oy: n.s.oy } // 사진 꽉 바탕: 끌면 사진이 보이는 곳을 옮긴다
+      : { kind: 'move', id: hit.id, p0: p, r0: hit, s0: n.s };
   }
-  const up = () => { drag.current = null; pan.current = null; };
+  function paintTo(p: Pt) {
+    const g = gesture.current, m = work.current, im = imgRef.current;
+    if (!g || g.kind !== 'brush' || !m || !im) return;
+    const a = toMask(g.last, m), b = toMask(p, m);
+    if (!a || !b) return;
+    const r = brush / viewRef.current.k; // 확대해 보면 붓도 그만큼 가늘게(세밀하게)
+    const d = brushLine(m, a.x, a.y, b.x, b.y, r * b.k, g.on);
+    g.last = p;
+    brushAt.current = { x: p.x, y: p.y, r };
+    // 휴대폰에서 버벅이지 않게: 고친 곳을 모아 화면 그리기 한 번에 한 번만 다시 칠한다
+    const q = dirtyAll.current;
+    dirtyAll.current = !q ? d : (() => { const x = Math.min(q.x, d.x), y = Math.min(q.y, d.y); return { x, y, w: Math.max(q.x + q.w, d.x + d.w) - x, h: Math.max(q.y + q.h, d.y + d.h) - y }; })();
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const mm = work.current, dd = dirtyAll.current;
+      dirtyAll.current = null;
+      if (mm && dd && imgRef.current) refreshCut(imgRef.current.el, imgRef.current.w, imgRef.current.h, mm, dd);
+      drawNow();
+    });
+  }
+  function move(e: PointerEvent<HTMLCanvasElement>) {
+    const p = point(e);
+    if (pointers.current.has(e.pointerId)) { pointers.current.set(e.pointerId, p); screen.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
+    const g = gesture.current;
+    if (g?.kind === 'view') {
+      const [a, b] = [...screen.current.values()];
+      if (!a || !b) return;
+      const k = clampN(g.v0.k * (dist(a, b) / g.d0), 1, 5), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      // 처음 두 손가락 가운데 있던 곳이 지금 손가락 가운데에 오게
+      const left = mid.x - (k * (g.mid0.x - g.r0.left)) / g.v0.k, top = mid.y - (k * (g.mid0.y - g.r0.top)) / g.v0.k;
+      setView({ k, x: k === 1 ? 0 : g.v0.x + left - g.r0.left, y: k === 1 ? 0 : g.v0.y + top - g.r0.top });
+      return;
+    }
+    if (!g) {
+      if (toolRef.current === 'erase' || toolRef.current === 'restore') { brushAt.current = { x: p.x, y: p.y, r: brush / viewRef.current.k }; drawNow(); }
+      return;
+    }
+    if (g.kind === 'brush') { paintTo(p); return; }
+    if (g.kind === 'pinch') {
+      const [a, b] = [...pointers.current.values()];
+      if (!a || !b) return;
+      const k = dist(a, b) / g.d0;
+      live(n => ({ ...n, s: scaleAbout(g.s0, g.id!, k, null) }));
+      return;
+    }
+    if (g.kind === 'pan') {
+      const im = imgRef.current;
+      if (!im) return;
+      const scale = Math.max(W / im.w, H / im.h) * nowRef.current.s.zoom;
+      const slackX = Math.max(1, im.w * scale - W), slackY = Math.max(1, im.h * scale - H);
+      const c = (v: number) => clampN(v, -1, 1);
+      live(n => ({ ...n, s: { ...n.s, ox: c(g.ox - ((p.x - g.p0.x) * 2) / slackX), oy: c(g.oy - ((p.y - g.p0.y) * 2) / slackY) } }));
+      return;
+    }
+    if (g.kind === 'resize') {
+      const k = dist(p, g.anchor) / g.d0;
+      live(n => ({ ...n, s: scaleAbout(g.s0, g.id, k, g.anchor) }));
+      return;
+    }
+    // 옮기기: 가운데에 가까우면 맞춤선에 붙인다
+    let dx = p.x - g.p0.x, dy = p.y - g.p0.y;
+    const snap = 8 * unit.current;
+    const cx = g.r0.x + g.r0.w / 2 + dx, cy = g.r0.y + g.r0.h / 2 + dy;
+    const v = Math.abs(cx - W / 2) < snap, h = Math.abs(cy - H / 2) < snap;
+    if (v) dx += W / 2 - cx;
+    if (h) dy += H / 2 - cy;
+    guides.current = v || h ? { v, h } : null;
+    live(n => ({ ...n, s: moveBy(g.s0, g.id, dx, dy) }));
+  }
+  function up(e: PointerEvent<HTMLCanvasElement>) {
+    pointers.current.delete(e.pointerId);
+    screen.current.delete(e.pointerId);
+    const g = gesture.current;
+    if (g?.kind === 'view') { if (!pointers.current.size) gesture.current = null; return; }
+    if (g?.kind === 'pinch' && pointers.current.size === 1) { gesture.current = null; return; }
+    if (pointers.current.size) return;
+    gesture.current = null;
+    guides.current = null;
+    if (g?.kind === 'brush' && work.current) {
+      if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0; }
+      if (dirtyAll.current && imgRef.current) { refreshCut(imgRef.current.el, imgRef.current.w, imgRef.current.h, work.current, dirtyAll.current); dirtyAll.current = null; }
+      const m = work.current, id = nowRef.current.s.photoId, start = gestureStart.current;
+      work.current = null; gestureStart.current = null;
+      remeasure(m);
+      if (id && start) setHist(h => ({ past: [...h.past.slice(-29), start], now: { ...h.now, masks: { ...h.now.masks, [id]: m } }, future: [] }));
+      return;
+    }
+    finish();
+    drawNow();
+  }
+  function leave() { if (brushAt.current && !gesture.current) { brushAt.current = null; drawNow(); } }
+  function key(e: KeyboardEvent<HTMLCanvasElement>) {
+    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+    if (e.key === 'Escape') { setTool('move'); setSelected(null); return; }
+    if (!selected) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selected !== PHOTO) { e.preventDefault(); removeLayer(); return; }
+    const step = e.shiftKey ? 40 : 6;
+    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (d) { e.preventDefault(); edit(n => ({ ...n, s: moveBy(n.s, selected, d[0], d[1]) }), 'nudge'); }
+  }
 
+  /* ---------- 글자·틀·시안 ---------- */
   function addText() {
-    const l: Layer = { id: uid(), text: '글자', x: 0.5, y: 0.2, size: 60, color: '#FFFFFF', bg: 'box', font: 'sans', bold: true };
-    setState(s => ({ ...s, layers: [...s.layers, l] }));
+    const l: Layer = { id: uid(), text: '글자', x: 0.5, y: 0.2, size: 60, color: framed(state) && state.bgColor !== '#1C1C22' ? '#1C1C22' : '#FFFFFF', bg: framed(state) ? 'none' : 'box', font: 'sans', bold: true };
+    edit(n => ({ ...n, s: { ...n.s, layers: [...n.s.layers, l], photoAt: n.s.photoAt } }));
     setSelected(l.id);
   }
-  function applyTemplate(i: number, text: Partial<ThumbText> | null = aiText) {
-    const t = TEMPLATES[i].make(title.trim() || '제목을 적어 주세요', text ?? undefined);
-    set({ ...t, zoom: 1, ox: 0, oy: 0 });
-    setTpl(i);
-    setSelected(t.layers.find(l => l.accent)?.id ?? t.layers[0]?.id ?? null);
+  function removeLayer() {
+    edit(n => {
+      const i = n.s.layers.findIndex(l => l.id === selected);
+      if (i < 0) return n;
+      return { ...n, s: { ...n.s, layers: n.s.layers.filter(l => l.id !== selected), photoAt: Math.max(0, (n.s.photoAt ?? 0) - (i < (n.s.photoAt ?? 0) ? 1 : 0)) } };
+    });
+    setSelected(null);
   }
-  // AI로 글자 짜기: 원고에서 제목(2줄)·강조 단어·설명·가게 이름·손글씨 한 줄·말풍선을 받아 지금 틀(아래 띠·가운데면 T1)에 넣는다
+  function duplicate() {
+    if (!layer) return;
+    const copy: Layer = { ...layer, id: uid(), x: Math.min(0.98, layer.x + 0.03), y: Math.min(0.98, layer.y + 0.04) };
+    edit(n => ({ ...n, s: { ...n.s, layers: [...n.s.layers, copy] } }));
+    setSelected(copy.id);
+  }
+  function applyTemplate(i: number, text: Partial<ThumbText> | null = aiText) {
+    const t = TEMPLATES[i].make(startTitle, text ?? undefined);
+    const layers = t.layers.map(l => fitLayer(l, W * 0.92));
+    edit(n => ({ ...n, s: { ...n.s, ...t, layers, zoom: 1, ox: 0, oy: 0, box: undefined, photoAt: 0, cut: t.paper === 'poster' ? n.s.cut : false } }));
+    setTpl(i);
+    setTool('move');
+    setSelected(layers.find(l => l.accent)?.id ?? layers[0]?.id ?? null);
+  }
+  // AI로 글자 짜기: 원고에서 제목(2줄)·강조 단어·설명·가게 이름을 받아 지금 틀(아래 띠·가운데면 T1)에 넣는다
   async function aiCompose() {
     if (!draftId) return;
-    setAiBusy(true);
+    setBusy('글자 짜는 중…');
     try {
       const r = await api<ThumbText>(`/api/drafts/${draftId}/thumb-text`, { body: {} });
       setAiText(r);
       applyTemplate(tpl >= 2 ? tpl : 2, r);
       onMessage({ kind: 'info', text: '글자를 짰어요. 누르면 고치고 끌어서 옮길 수 있어요.' });
     } catch (e) { onMessage({ kind: 'error', text: e instanceof Error ? e.message : '글자를 짜지 못했어요.' }); }
-    finally { setAiBusy(false); }
+    finally { setBusy(''); }
+  }
+  // 시안 6장: (원하면) 제품을 먼저 오려 내고, AI가 짠 글자를 디자인 공식대로 여러 배치에 넣는다
+  async function makeAll() {
+    setDrafts(null);
+    const im = imgRef.current;
+    let m = mask ?? null;
+    if (withCut && im && !m) m = await runAuto();
+    let text = aiText;
+    if (canAi && draftId) {
+      setBusy('AI가 글자 짜는 중…');
+      try { text = await api<ThumbText>(`/api/drafts/${draftId}/thumb-text`, { body: {} }); setAiText(text); }
+      catch (e) { onMessage({ kind: 'error', text: `${e instanceof Error ? e.message : '글자를 짜지 못했어요.'} 제목으로 시안을 만들었어요.` }); }
+      finally { setBusy(''); }
+    }
+    const cutInfo = withCut && im && m ? { bbox: cutFor(im.el, im.w, im.h, m).bbox, w: im.w, h: im.h } : null;
+    const src = im ? { img: im.el, w: im.w, h: im.h, cut: m ? cutFor(im.el, im.w, im.h, m) : null } : null;
+    setDrafts({ list: makeDrafts(startTitle, text, state.ratio, cutInfo), src });
+  }
+  function pickDraft(d: Draft) {
+    edit(n => ({ ...n, s: { ...n.s, ...d.s, layers: d.s.layers ?? n.s.layers } }));
+    setTool('move');
+    setSelected(d.s.layers?.find(l => l.size === Math.max(...d.s.layers!.map(x => x.size)))?.id ?? null);
+    onMessage({ kind: 'info', text: '시안을 넣었어요. 글자·사진을 눌러 직접 고쳐요.' });
+  }
+  const photoInput = useRef<HTMLInputElement>(null);
+  /** 휴대폰 앨범·카메라에서 바로 고른 사진을 올리고, 그 사진으로 시안을 다시 띄운다 */
+  async function addPhoto(files: FileList | File[] | null) {
+    const file = files?.[0];
+    if (photoInput.current) photoInput.current.value = '';
+    if (!file || !onAddPhoto) return;
+    setBusy('사진 올리는 중…');
+    try {
+      const p = await onAddPhoto(file);
+      if (!p) return;
+      setTool('move');
+      autoDrafts.current = false;
+      setDrafts(null);
+      set({ photoId: p.id, zoom: 1, ox: 0, oy: 0, cut: false });
+      setSelected(PHOTO);
+    } finally { setBusy(''); }
+  }
+  // 편집기가 열려 있을 때 복사한 사진(Ctrl+V)은 이 썸네일에 바로 쓴다(원고 사진에도 들어감)
+  const addPhotoRef = useRef(addPhoto); addPhotoRef.current = addPhoto;
+  useEffect(() => {
+    if (!onAddPhoto) return;
+    const onPaste = (e: ClipboardEvent) => { const files = imagesFromPaste(e); if (files.length) { e.preventDefault(); e.stopImmediatePropagation(); void addPhotoRef.current(files); } };
+    window.addEventListener('paste', onPaste, true);
+    return () => window.removeEventListener('paste', onPaste, true);
+  }, [onAddPhoto]);
+  async function pastePhoto() {
+    try {
+      const files = await readClipboardImages();
+      if (!files.length) { onMessage({ kind: 'error', text: '복사한 사진이 없어요. 사진을 길게 눌러 복사한 뒤 다시 눌러 주세요.' }); return; }
+      await addPhoto(files);
+    } catch { onMessage({ kind: 'error', text: '복사한 사진을 읽지 못했어요. 붙여넣기를 허용해 주세요.' }); }
+  }
+  const addPhotoButton = onAddPhoto && photos.length < 20 && (<>
+    <label className={`btn small${busy ? ' disabled' : ''}`}>
+      휴대폰 사진 고르기
+      <input ref={photoInput} type="file" accept="image/*" className="sr-only" onChange={e => { void addPhoto(e.target.files); }} />
+    </label>
+    {canReadClipboard() && <button type="button" className="btn small" disabled={!!busy} onClick={() => { void pastePhoto(); }}>복사한 사진 붙여넣기</button>}
+  </>);
+  function setPaper(paper: 'photo' | 'poster' | 'grid') {
+    edit(n => {
+      if (paper === 'poster') return { ...n, s: framed(n.s) ? { ...n.s, paper } : toSolid(n.s) };
+      if (paper === 'grid') return { ...n, s: { ...(framed(n.s) ? n.s : toSolid(n.s)), paper: 'grid' } };
+      return { ...n, s: { ...n.s, paper: 'photo', photoAt: 0 } };
+    });
   }
   const fontChoices: [FontKey, string][] = [['sans', '기본'], ['hand', '손글씨'], ['serif', '명조'], ...fonts.map(f => [`my:${f.id}` as FontKey, f.name] as [FontKey, string])];
-  async function exportJpg() {
+  const fileName = () => `minilog_thumbnail_${new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, '')}.jpg`;
+  async function makeJpg() {
     const out = document.createElement('canvas');
     out.width = W; out.height = H;
-    drawThumb(out.getContext('2d')!, img?.el ?? null, img?.w ?? 0, img?.h ?? 0, state, null);
-    const blob = await new Promise<Blob | null>(r => out.toBlob(r, 'image/jpeg', 0.92));
+    drawThumb(out.getContext('2d')!, srcOf(nowRef.current), nowRef.current.s, { export: true });
+    return new Promise<Blob | null>(r => out.toBlob(r, 'image/jpeg', 0.92));
+  }
+  /** 휴대폰: 공유 창에서 '이미지 저장'(사진 앱)이나 다른 앱으로 바로. 공유를 못 하는 기기는 내려받기 */
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && (() => { try { return navigator.canShare({ files: [new File([''], 'a.jpg', { type: 'image/jpeg' })] }); } catch { return false; } })();
+  /** 손가락으로 쓰는 기기이고 공유로 파일을 넘길 수 있으면 '사진 앱에 저장' */
+  const toPhotos = canShare && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  async function shareJpg() {
+    const blob = await makeJpg();
+    if (!blob) { onMessage({ kind: 'error', text: '그림을 만들지 못했어요.' }); return; }
+    try {
+      await navigator.share({ files: [new File([blob], fileName(), { type: 'image/jpeg' })] });
+      onMessage({ kind: 'info', text: "'이미지 저장'을 눌렀다면 사진 앱에 들어갔어요. 블로그 글의 첫 사진(대표 이미지)으로 올리세요." });
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      await exportJpg();
+    }
+  }
+  async function exportJpg() {
+    const blob = await makeJpg();
     if (!blob) { onMessage({ kind: 'error', text: '그림을 만들지 못했어요.' }); return; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `minilog_thumbnail_${new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, '')}.jpg`;
+    a.href = url; a.download = fileName();
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     onMessage({ kind: 'info', text: '썸네일을 받았어요. 블로그 글의 첫 사진(대표 이미지)으로 올리세요.' });
   }
+  const box = boxPx(state);
+  const paper = state.paper ?? 'photo';
 
   return (
-    <div className="thumb-maker">
+    <div className={full ? 'thumb-maker full' : 'thumb-maker'} role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? '썸네일 크게 편집' : undefined}>
       <div className="thumb-stage">
-        <canvas ref={canvas} width={W} height={H} role="img" aria-label={`썸네일 미리보기: ${state.layers.map(l => l.text).join(' / ')}`}
-          data-view={`${state.zoom.toFixed(2)},${state.ox.toFixed(2)},${state.oy.toFixed(2)}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ aspectRatio: `${W} / ${H}`, touchAction: 'none' }} />
-      </div>
-      <div className="thumb-tools">
-        <div className="ai-row" role="group" aria-label="시작 틀">
-          {TEMPLATES.map((t, i) => !t.hidden && <button key={t.name} type="button" className="btn small" aria-pressed={tpl === i} onClick={() => applyTemplate(i)}>틀: {t.name}</button>)}
-          <button type="button" className="btn small" onClick={addText}>+ 글자</button>
-          {canAi && draftId && <button type="button" className="btn small primary" onClick={() => { void aiCompose(); }} disabled={aiBusy}>{aiBusy ? '글자 짜는 중…' : 'AI로 글자 짜기'}</button>}
-        </div>
-        {photos.length > 1 && (
-          <div className="thumb-photos" role="group" aria-label="사진 고르기">
-            {photos.slice(0, 20).map((p, i) => (
-              <button key={p.id} type="button" aria-pressed={state.photoId === p.id} aria-label={`사진 ${i + 1}`} onClick={() => set({ photoId: p.id })}>
-                <img src={`/api/photos/${p.id}`} alt="" loading="lazy" />
-              </button>
-            ))}
+        {full && (
+          <div className="thumb-full-top">
+            <strong>크게 편집</strong>
+            {view.k > 1 && <button type="button" className="btn ghost small" onClick={() => setView({ k: 1, x: 0, y: 0 })}>화면 원래대로</button>}
+            <button type="button" className="btn primary small" onClick={() => { setTool('move'); setFull(false); }}>다 했어요</button>
           </div>
         )}
-        <div className="ai-row">
-          <div className="style-tabs" role="group" aria-label="비율">
-            {RATIOS.map(([r, label]) => <button key={r} type="button" aria-pressed={state.ratio === r} title={label} onClick={() => set({ ratio: r })}>{r}</button>)}
-          </div>
-          <label className="small thumb-range">확대<input type="range" min={1} max={3} step={0.05} value={state.zoom} onChange={e => set({ zoom: Number(e.target.value) })} /></label>
-          {state.ratio !== '1:1' && <label className="small check"><input type="checkbox" checked={state.guide} onChange={e => set({ guide: e.target.checked })} /> 목록 영역 보기</label>}
-          <button type="button" className="btn ghost small" onClick={() => set({ zoom: 1, ox: 0, oy: 0 })}>사진 가운데로</button>
-          <label className="small thumb-range">사진 어둡게<input type="range" min={0} max={0.7} step={0.05} value={state.dim} onChange={e => set({ dim: Number(e.target.value) })} /></label>
+        <div className="thumb-view">
+          <canvas ref={canvas} width={W} height={H} role="img" tabIndex={0} aria-label={`썸네일 미리보기: ${state.layers.map(l => l.text).join(' / ')}`}
+            aria-describedby="thumb-keys" data-view={`${state.zoom.toFixed(2)},${state.ox.toFixed(2)},${state.oy.toFixed(2)}`} data-cut={hasCut ? 'on' : 'off'} data-selected={selected ?? ''}
+            data-box={`${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.w)},${Math.round(box.h)}`} data-tool={tool}
+            className={tool === 'move' ? undefined : 'erasing'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={leave} onKeyDown={key}
+            onWheel={e => {
+              // PC 크게 편집: 휠로 화면 확대·축소(마우스 자리를 기준으로)
+              if (!full) return;
+              const v = viewRef.current, r = e.currentTarget.getBoundingClientRect();
+              const k = clampN(v.k * Math.exp(-e.deltaY * 0.0015), 1, 5);
+              const left = e.clientX - (k * (e.clientX - r.left)) / v.k, top = e.clientY - (k * (e.clientY - r.top)) / v.k;
+              setView(k === 1 ? { k: 1, x: 0, y: 0 } : { k, x: v.x + left - r.left, y: v.y + top - r.top });
+            }}
+            onDoubleClick={() => { if (selRef.current && selRef.current !== PHOTO) (document.getElementById(fullRef.current ? 'thumb-quick-text' : 'thumb-text') as HTMLTextAreaElement | null)?.focus(); }}
+            style={{ aspectRatio: `${W} / ${H}`, touchAction: 'none', transform: view.k > 1 ? `translate(${view.x}px, ${view.y}px) scale(${view.k})` : undefined }} />
         </div>
-        {layer ? (
+        <div className="thumb-history" role="group" aria-label="되돌리기">
+          <button type="button" className="btn ghost small" onClick={undo} disabled={!hist.past.length}>↶ 되돌리기</button>
+          <button type="button" className="btn ghost small" onClick={redo} disabled={!hist.future.length}>다시 ↷</button>
+          {!full && <button type="button" className="btn small" onClick={() => setFull(true)}>크게 편집</button>}
+          {!full && addPhotoButton}
+          {toPhotos && <button type="button" className="btn small primary" onClick={() => { void shareJpg(); }}>사진 앱에 저장</button>}
+          {busy && <span className="small muted" role="status">{busy}</span>}
+        </div>
+        {full && (
+          <div className="thumb-full-bar">
+            <div className="style-tabs" role="group" aria-label="편집 도구">
+              <button type="button" aria-pressed={tool === 'move'} onClick={() => setTool('move')}>옮기기</button>
+              {([['wand', '색 지우기'], ['erase', '지우개'], ['restore', '되살리기']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={tool === k} disabled={!img} onClick={() => pickTool(k)}>{v}</button>)}
+              <button type="button" disabled={!img || !!busy} onClick={() => { void runAuto(); }}>자동 오려내기</button>
+            </div>
+            {tool === 'wand' && <label className="small thumb-range">비슷한 색 범위<input type="range" min={8} max={100} value={tol} onChange={e => setTol(Number(e.target.value))} /></label>}
+            {(tool === 'erase' || tool === 'restore') && <label className="small thumb-range">붓 크기<input type="range" min={8} max={120} value={brush} onChange={e => setBrush(Number(e.target.value))} /></label>}
+            {tool === 'move' && layer && (
+              <div className="thumb-quick" role="group" aria-label="글자 빨리 고치기">
+                <textarea id="thumb-quick-text" className="textarea" aria-label="고른 글자 내용" rows={1} value={layer.text} maxLength={60} onChange={e => setLayer({ text: e.target.value }, 'text')} />
+                <div className="ai-row">
+                  <label className="small thumb-range">크기<input type="range" min={16} max={260} value={layer.size} onChange={e => setLayer({ size: Number(e.target.value) }, 'size')} /></label>
+                  <div className="thumb-colors" role="group" aria-label="고른 글자 색">
+                    {COLORS.map(c => <button key={c} type="button" aria-label={`글자 색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c })} />)}
+                  </div>
+                </div>
+              </div>
+            )}
+            {tool === 'move' && <div className="ai-row"><button type="button" className="btn small" onClick={addText}>+ 글자</button>{layer && <button type="button" className="btn ghost small" onClick={removeLayer}>글자 지우기</button>}</div>}
+          </div>
+        )}
+        <p id="thumb-keys" className={full && tool === 'move' ? 'visually-hidden' : 'muted small thumb-hint'}>
+          {tool === 'wand' ? '지울 배경을 누르세요. 비슷한 색으로 이어진 곳이 지워져요.' : tool === 'erase' ? '지울 곳을 문질러요. 흐린 부분이 지워진 곳이에요.' : tool === 'restore' ? '되살릴 곳을 문질러요.'
+            : '누르면 고르고, 끌면 옮겨요. 모서리 동그라미나 두 손가락으로 크기를 바꿔요. 가운데에 가까우면 분홍 선에 붙어요.'}
+          {full && tool !== 'move' && ' 두 손가락으로 벌리거나(휴대폰) 마우스 휠을 굴리면(PC) 화면이 커져 더 꼼꼼히 지울 수 있어요.'}
+        </p>
+      </div>
+      <div className="thumb-tools">
+        <div className="thumb-ai" role="group" aria-label="AI 시안">
+          <div className="ai-row">
+            <button type="button" className="btn small primary" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{canAi && draftId ? 'AI 시안 6장' : '시안 6장'}</button>
+            {drafts && <span className="small muted">마음에 드는 시안을 누르면 바로 들어가요.</span>}
+            <label className="small check"><input type="checkbox" checked={withCut} onChange={e => setWithCut(e.target.checked)} /> 제품만 오려서 넣기</label>
+            {canAi && draftId && <button type="button" className="btn small" onClick={() => { void aiCompose(); }} disabled={!!busy}>AI로 글자 짜기</button>}
+          </div>
+          {drafts && (
+            <div className="thumb-drafts" role="group" aria-label="시안 고르기">
+              {drafts.list.map((d, i) => <DraftCard key={d.name} draft={d} index={i} base={state} src={drafts.src} onPick={() => pickDraft(d)} />)}
+              <button type="button" className="btn ghost small" onClick={() => setDrafts(null)}>시안 닫기</button>
+            </div>
+          )}
+        </div>
+        {selected === PHOTO ? (
+          <div className="thumb-layer" role="group" aria-label="고른 사진">
+            <strong className="small">사진 · 배경 지우기</strong>
+            <p className="muted small" style={{ margin: 0 }}>사진은 그대로 두고 배경만 투명하게 해요. 사진은 이 기기 밖으로 나가지 않아요.{!framed(state) && ' 지우면 단색 바탕으로 바뀌어요.'}</p>
+            <div className="ai-row">
+              <button type="button" className="btn small primary" onClick={() => { void runAuto(); }} disabled={!!busy || !img}>자동 오려내기</button>
+              <div className="style-tabs" role="group" aria-label="지우기 도구">
+                {([['wand', '색 눌러 지우기'], ['erase', '지우개'], ['restore', '되살리기']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={tool === k} disabled={!img} onClick={() => pickTool(tool === k ? 'move' : k)}>{v}</button>)}
+              </div>
+              {tool !== 'move' && <button type="button" className="btn small" onClick={() => setTool('move')}>완료</button>}
+            </div>
+            {tool === 'wand' && <label className="small thumb-range">비슷한 색 범위<input type="range" min={8} max={100} value={tol} onChange={e => setTol(Number(e.target.value))} /></label>}
+            {(tool === 'erase' || tool === 'restore') && <label className="small thumb-range">붓 크기<input type="range" min={8} max={120} value={brush} onChange={e => setBrush(Number(e.target.value))} /></label>}
+            {mask && framed(state) && (
+              <div className="ai-row">
+                <label className="small check"><input type="checkbox" checked={!!state.cut} onChange={e => edit(n => (e.target.checked && mask ? withMask(n, mask) : { ...n, s: { ...n.s, cut: false } }))} /> 오려낸 모양 쓰기</label>
+                {hasCut && <label className="small check"><input type="checkbox" checked={!!state.shadow} onChange={e => set({ shadow: e.target.checked })} /> 그림자</label>}
+                {hasCut && img && <button type="button" className="btn ghost small" onClick={() => pid && edit(n => ({ ...n, masks: { ...n.masks, [pid]: blankMask(img.w, img.h) } }))}>지운 것 모두 되살리기</button>}
+              </div>
+            )}
+            {framed(state) && <Order onMove={dir => edit(n => ({ ...n, s: reorder(n.s, PHOTO, dir) }))} />}
+          </div>
+        ) : layer ? (
           <div className="thumb-layer" role="group" aria-label="고른 글자">
-            <textarea className="textarea" aria-label="글자 내용" rows={2} value={layer.text} maxLength={60} onChange={e => setLayer({ text: e.target.value })} />
-            <label className="small thumb-range">크기<input type="range" min={28} max={160} value={layer.size} onChange={e => setLayer({ size: Number(e.target.value) })} /></label>
+            <textarea id="thumb-text" className="textarea" aria-label="글자 내용" rows={2} value={layer.text} maxLength={60} onChange={e => setLayer({ text: e.target.value }, 'text')} />
+            <label className="small thumb-range">크기<input type="range" min={16} max={260} value={layer.size} onChange={e => setLayer({ size: Number(e.target.value) }, 'size')} /></label>
             <div className="thumb-colors" role="group" aria-label="글자 색">
               {COLORS.map(c => <button key={c} type="button" aria-label={`색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c })} />)}
             </div>
             <div className="thumb-accent" role="group" aria-label="강조 단어">
               <label className="small" htmlFor="thumb-accent">강조 단어 <span className="muted">(색·글씨체를 이 부분만 바꿔요)</span></label>
-              <input id="thumb-accent" className="input" maxLength={20} value={layer.accent ?? ''} placeholder="예) 소금빵" onChange={e => setLayer({ accent: e.target.value || undefined })} />
+              <input id="thumb-accent" className="input" maxLength={20} value={layer.accent ?? ''} placeholder="예) 소금빵" onChange={e => setLayer({ accent: e.target.value || undefined }, 'accent')} />
               {layer.accent && !layer.text.includes(layer.accent) && <span className="error small" role="status">글자 안에 이 단어가 없어요.</span>}
               {layer.accent && <>
                 <div className="thumb-colors" role="group" aria-label="강조 색">
@@ -342,19 +695,91 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
             </div>
             {fonts.length === 0 && <p className="muted small" style={{ margin: 0 }}>내 글씨체는 분석 &gt; 블로그 &gt; 세팅 점검에서 올리면 여기서 골라 쓸 수 있어요.</p>}
             <div className="ai-row">
+              {/* '말풍선' 바탕은 화면에서 뺌(소유자 결정 2026-11-29). 이미 들어간 글자는 그대로 그린다 */}
               <div className="style-tabs" role="group" aria-label="글자 바탕">
-                {([['none', '그림자'], ['box', '상자'], ['band', '띠'], ['pill', '테두리'], ['bubble', '말풍선']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={layer.bg === k} onClick={() => setLayer({ bg: k })}>{v}</button>)}
+                {([['none', layer.bg === 'none' && paper !== 'photo' ? '없음' : '그림자'], ['box', '상자'], ['band', '띠'], ['pill', '테두리']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={layer.bg === k} onClick={() => setLayer({ bg: k })}>{v}</button>)}
               </div>
               <div className="style-tabs thumb-fonts" role="group" aria-label="글꼴">
                 {fontChoices.map(([k, v]) => <button key={k} type="button" aria-pressed={layer.font === k} onClick={() => setLayer({ font: k })}>{v}</button>)}
                 <button type="button" aria-pressed={layer.bold} onClick={() => setLayer({ bold: !layer.bold })}>굵게</button>
               </div>
-              <button type="button" className="btn ghost small" onClick={() => { setState(s => ({ ...s, layers: s.layers.filter(l => l.id !== selected) })); setSelected(null); }}>글자 지우기</button>
+            </div>
+            <div className="ai-row">
+              <div className="style-tabs" role="group" aria-label="줄 맞춤">
+                {([['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽']] as [Align, string][]).map(([k, v]) => <button key={k} type="button" aria-pressed={(layer.align ?? 'center') === k} onClick={() => setLayer({ align: k === 'center' ? undefined : k })}>{v}</button>)}
+              </div>
+              <Order onMove={dir => edit(n => ({ ...n, s: reorder(n.s, layer.id, dir) }))} />
+              <button type="button" className="btn ghost small" onClick={duplicate}>복제</button>
+              <button type="button" className="btn ghost small" onClick={removeLayer}>글자 지우기</button>
             </div>
           </div>
-        ) : <p className="muted small" style={{ margin: 0 }}>글자를 누르면 고치고 끌어서 옮겨요. 글자 밖을 끌면 사진 위치가 바뀌어요.</p>}
-        <button type="button" className="btn primary" onClick={() => { void exportJpg(); }}>썸네일 받기(JPG)</button>
+        ) : <p className="muted small" style={{ margin: 0 }}>글자나 사진을 누르면 여기서 고쳐요. 사진을 누르면 배경 지우기가 나와요.</p>}
+        {restored && <p className="muted small" style={{ margin: 0 }}>지난번에 만들던 썸네일을 이어서 보여 줘요.</p>}
+        <div className="ai-row" role="group" aria-label="시작 틀">
+          {TEMPLATES.map((t, i) => !t.hidden && <button key={t.name} type="button" className="btn small" aria-pressed={tpl === i} onClick={() => applyTemplate(i)}>틀: {t.name}</button>)}
+          <button type="button" className="btn small" onClick={addText}>+ 글자</button>
+        </div>
+        {!photos.length && <p className="muted small" style={{ margin: 0 }}>아직 사진이 없어요. '휴대폰 사진 고르기'로 앨범이나 카메라에서 바로 골라요.</p>}
+        {photos.length > 1 && (
+          <div className="thumb-photos" role="group" aria-label="사진 고르기">
+            {photos.slice(0, 20).map((p, i) => (
+              <button key={p.id} type="button" aria-pressed={pid === p.id} aria-label={`사진 ${i + 1}`} onClick={() => { setTool('move'); set({ photoId: p.id }); }}>
+                <img src={`/api/photos/${p.id}`} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="ai-row">
+          <div className="style-tabs" role="group" aria-label="바탕">
+            {([['photo', '사진 꽉'], ['poster', '단색'], ['grid', '모눈']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={paper === k} onClick={() => setPaper(k)}>{v}</button>)}
+          </div>
+          {paper === 'poster' && (
+            <div className="thumb-colors" role="group" aria-label="바탕색">
+              {PAPER_COLORS.map(c => <button key={c} type="button" aria-label={`바탕색 ${c}`} aria-pressed={(state.bgColor ?? '#FFFFFF') === c} style={{ background: c }} onClick={() => set({ bgColor: c })} />)}
+            </div>
+          )}
+        </div>
+        <div className="ai-row">
+          <div className="style-tabs" role="group" aria-label="비율">
+            {RATIOS.map(([r, label]) => <button key={r} type="button" aria-pressed={state.ratio === r} title={label} onClick={() => set({ ratio: r })}>{r}</button>)}
+          </div>
+          <label className="small thumb-range">확대<input type="range" min={1} max={3} step={0.05} value={state.zoom} disabled={hasCut} onChange={e => set({ zoom: Number(e.target.value) }, 'zoom')} /></label>
+          {state.ratio !== '1:1' && <label className="small check"><input type="checkbox" checked={state.guide} onChange={e => set({ guide: e.target.checked })} /> 목록 영역 보기</label>}
+          <button type="button" className="btn ghost small" onClick={() => set({ zoom: 1, ox: 0, oy: 0, box: undefined })}>사진 가운데로</button>
+          <label className="small thumb-range">사진 어둡게<input type="range" min={0} max={0.7} step={0.05} value={state.dim} onChange={e => set({ dim: Number(e.target.value) }, 'dim')} /></label>
+        </div>
+        {/* 휴대폰: 바로 사진 앱으로(공유 창의 '이미지 저장'), PC: JPG 내려받기 */}
+        <button type="button" className="btn primary" onClick={() => { void (toPhotos ? shareJpg() : exportJpg()); }}>{toPhotos ? '사진 앱에 저장' : '썸네일 받기(JPG)'}</button>
       </div>
     </div>
+  );
+}
+
+function Order({ onMove }: { onMove: (dir: 1 | -1) => void }) {
+  return (
+    <div className="style-tabs" role="group" aria-label="겹치는 순서">
+      <button type="button" onClick={() => onMove(1)}>앞으로</button>
+      <button type="button" onClick={() => onMove(-1)}>뒤로</button>
+    </div>
+  );
+}
+
+/** 시안 한 장(작은 미리보기). 누르면 편집기에 넣는다 */
+function DraftCard({ draft, index, base, src, onPick }: { draft: Draft; index: number; base: ThumbState; src: PhotoSrc | null; onPick: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const s: ThumbState = { ...base, ...draft.s, layers: draft.s.layers ?? base.layers, guide: false };
+  const H = height(s.ratio), w = 240, h = Math.round((w * H) / W);
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx) return;
+    const draw = () => { ctx.setTransform(w / W, 0, 0, w / W, 0, 0); drawThumb(ctx, src, s, { export: true }); ctx.setTransform(1, 0, 0, 1, 0, 0); };
+    draw();
+    void document.fonts?.ready.then(draw);
+  });
+  return (
+    <button type="button" className="thumb-draft" aria-label={`시안 ${index + 1}: ${draft.name}`} onClick={onPick}>
+      <canvas ref={ref} width={w} height={h} aria-hidden="true" />
+      <span className="small">{draft.name}</span>
+    </button>
   );
 }
