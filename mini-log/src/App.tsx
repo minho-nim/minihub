@@ -30,6 +30,7 @@ import { Tomong, Signature } from './Tomong';
 import { renumberMarkers } from './photoMarkers';
 import { fullText, instaCheck, instagramText, photoFileName } from './publishKit';
 import { PhotoNotes } from './PhotoNotes';
+import { PhotoEdit } from './PhotoEdit';
 import { PhotoOrder } from './PhotoOrder';
 import { PhotoPicks } from './PhotoPicks';
 import { FixNote, FRESH_MS } from './FixNote';
@@ -70,7 +71,7 @@ interface Draft {
   /** 맨 앞 사진(캘린더 카드) */
   cover_id?: string | null;
 }
-interface Photo { id: string; name: string; size: number; position: number; expires_at: number | null; note?: string; capture?: number }
+interface Photo { id: string; name: string; size: number; position: number; expires_at: number | null; note?: string; capture?: number; edit?: string; has_orig?: number }
 const STATUS_LABEL: Record<Status, string> = { draft: '작성 중', approved: '승인됨', published: '게시됨' };
 /** 주간 리듬: 이번 주(월~일, 한국 시간)에 게시한 원고 수. 몰아서 올리기보다 주 3~5편이 꾸준해요 */
 function WeekRhythm({ drafts }: { drafts: Draft[] }) {
@@ -1015,6 +1016,14 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   useEffect(() => { if (photos) onPhotoCount(photos.length); }, [photos, onPhotoCount]);
 
   const [dropping, setDropping] = useState(false);
+  // 사진 고치기(같은 id에 덮어쓰기). 바꾼 뒤 브라우저에 남은 예전 그림을 새로 받는다
+  const [editPhoto, setEditPhoto] = useState<string | null>(null);
+  const [photoVer, setPhotoVer] = useState<Record<string, number>>({});
+  /** 사진 고치기에서 저장한 사진(여러 장 적용 포함): 목록 정보를 바꾸고 그림을 새로 받는다 */
+  function onPhotoEdited(saved: Record<string, unknown> & { id: string }) {
+    setPhotos(list => list?.map(p => (p.id === saved.id ? { ...p, ...(saved as Partial<Photo>) } : p)) ?? list);
+    setPhotoVer(v => ({ ...v, [saved.id]: Date.now() }));
+  }
   // 이 원고와 연결된 협찬(있으면 경험 칸에 업체·키워드·공정위 문구를 넣을 수 있게)
   const [sponsorSeed, setSponsorSeed] = useState<SponsorSeed | null>(null);
   useEffect(() => {
@@ -1450,10 +1459,11 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               <ol ref={photoList} className="photos" aria-label="올린 사진">
                 {photos.map((photo, index) => (
                   <li key={photo.id} className={`photo${dragPhoto === photo.id ? ' dragging' : ''}`}>
-                    <a href={`/api/photos/${photo.id}`} target="_blank" rel="noopener"><img src={`/api/photos/${photo.id}`} alt={`사진 ${index + 1}: ${photo.name}`} loading="lazy" /></a>
+                    <a href={`/api/photos/${photo.id}`} target="_blank" rel="noopener"><img src={`/api/photos/${photo.id}${photoVer[photo.id] ? `?v=${photoVer[photo.id]}` : ''}`} alt={`사진 ${index + 1}: ${photo.name}`} loading="lazy" /></a>
                     <span className="photo-n">사진 {index + 1}</span>
                     {photo.capture ? <span className="photo-cap" title="화면 캡처·내려받은 그림은 자르기·글자 넣기로 손봐 주세요">캡처</span> : null}
                     <button type="button" className="photo-grip" onPointerDown={e => photoDragStart(e, photo.id)} aria-label={`사진 ${index + 1} 끌어서 옮기기`} title="끌어서 옮기기">⠿</button>
+                    <button type="button" className="photo-edit-btn" onClick={() => setEditPhoto(photo.id)} aria-label={`사진 ${index + 1} 고치기`} title="자르기·돌리기·밝기">✎</button>
                     <button className="photo-x" onClick={() => removePhoto(photo, index)} aria-label={`사진 ${index + 1} 지우기`}>×</button>
                     <span className="photo-move">
                       <button onClick={() => movePhoto(index, -1)} disabled={index === 0} aria-label={`사진 ${index + 1} 앞으로`}>‹</button>
@@ -1463,6 +1473,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 ))}
               </ol>
             )}
+            {editPhoto && photos?.some(p => p.id === editPhoto) && <PhotoEdit photos={photos} startId={editPhoto} onClose={() => setEditPhoto(null)} onSaved={onPhotoEdited} />}
             {photos && <PhotoOrder draftId={draft.id} photos={photos} canAi={gemini} onError={text => setMessage({ kind: 'error', text })} onApply={async order => {
               const byId = new Map(photos.map(p => [p.id, p]));
               await saveOrder(photos, order.map(id => byId.get(id)!).filter(Boolean));
@@ -1516,10 +1527,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
           {aiBusy && <span className="ai-busy" role="status"><Tomong kind="minilog" size={36} bounce /><span className="hand">토몽이가 열심히 쓰고 있어요</span></span>}
           <button type="button" className="btn ghost ai-more" aria-expanded={aiMore} onClick={() => setAiMore(v => !v)}>자세히 설정 {aiMore ? '▴' : '▾'}</button>
         </div>
-        {aiMore ? (
-          <div className="ai-more-box">
+        {/* 소유자 요청(2026-11-29): 글 구조·문체는 '자세히 설정'에 숨기지 않고 늘 보이게 */}
+        <div className="write-picks">
             <div className="field">
-              <label htmlFor="structure-pick">글 구조</label>
+              <span className="label-row"><label htmlFor="structure-pick">글 구조</label> <Help short="글 짜임새예요">기본: 경험 순서대로 담백하게. 홈피드형: 궁금해지는 도입 → 문장형 소단락 3개 → 마무리 질문으로 끝까지 읽게 해요(사실은 적은 것만).</Help></span>
               <select id="structure-pick" className="input" value={structure} onChange={e => setStructure(isStructure(e.target.value) ? e.target.value : 'basic')}>
                 <option value="basic">기본</option>
                 <option value="homefeed">홈피드형(궁금해지는 도입·문장형 소제목 3개·마무리 질문)</option>
@@ -1534,10 +1545,13 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               <option value="none">문체 없이</option>
             </select>
           </div>
+        </div>
+        {aiMore ? (
+          <div className="ai-more-box">
           <DraftQuestions draftId={draft.id} experience={fields.experience} postType={fields.post_type} disabled={aiBusy} canGenerate={Boolean(gemini)}
             onReady={experience => { change({ experience }); if (gemini) void generate(experience); }} onError={text => setMessage({ kind: 'error', text })} />
           </div>
-        ) : <p className="muted small ai-more-sum" style={{ margin: 0 }}>구조: {STRUCTURES[structure].label} · 문체: {fields.style_id === 'mine' ? '내 문체' : fields.style_id === 'none' ? '문체 없이' : `참고: ${styleOptions.find(x => x.id === fields.style_id)?.name ?? ''}`} · 먼저 질문 받기는 '자세히 설정'에</p>}
+        ) : <p className="muted small ai-more-sum" style={{ margin: 0 }}>먼저 질문 받기(AI가 모자란 경험을 물어봐요)는 '자세히 설정'에</p>}
         {!gemini && <p className="muted small" style={{ margin: 0 }}>Gemini 키가 연결되면 쓸 수 있어요(hub 설정 참고).</p>}
       </section>
 

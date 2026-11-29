@@ -2,10 +2,17 @@
 import type { D1Database, R2Bucket } from '../../shared/server/d1';
 import type { UserName } from '../../shared/server/auth';
 
-export interface Photo { id: string; draft_id: string; name: string; content_type: string; size: number; position: number; created_at: number; expires_at: number | null; note: string; capture: number }
+export interface Photo { id: string; draft_id: string; name: string; content_type: string; size: number; position: number; created_at: number; expires_at: number | null; note: string; capture: number; edit: string; has_orig: number }
 
 export const PHOTO_LIMITS = { bytes: 5 * 1024 * 1024, perDraft: 20, forAi: 8, name: 120, note: 300 };
-const COLUMNS = "id, draft_id, name, content_type, size, position, created_at, expires_at, COALESCE(note, '') AS note, COALESCE(capture, 0) AS capture";
+const COLUMNS = "id, draft_id, name, content_type, size, position, created_at, expires_at, COALESCE(note, '') AS note, COALESCE(capture, 0) AS capture, COALESCE(edit, '') AS edit, COALESCE(has_orig, 0) AS has_orig";
+/** 고치기 전 원본이 있는 R2 자리 */
+export const origKey = (key: string) => `${key}.orig`;
+/** 고친 설정(JSON) 검사: 글자로 된 객체 하나, 12,000자까지. 그림을 그릴 때만 쓰고(캔버스 글자) HTML로 넣지 않는다 */
+export function cleanEdit(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 12000) return null;
+  try { const v = JSON.parse(value); return v && typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : null; } catch { return null; }
+}
 
 /** 사진 메모: 줄바꿈 말고 제어 문자를 빼고 300자까지. 글자가 아니면 null */
 export function cleanNote(value: unknown): string | null {
@@ -75,7 +82,7 @@ export async function addPhoto(db: D1Database, bucket: R2Bucket, user: UserName,
 
 export async function deletePhotos(db: D1Database, bucket: R2Bucket | undefined, rows: { id: string; r2_key: string }[], user: UserName) {
   if (rows.length === 0) return;
-  if (bucket) await bucket.delete(rows.map(r => r.r2_key));
+  if (bucket) await bucket.delete(rows.flatMap(r => [r.r2_key, origKey(r.r2_key)])); // 고치기 전 원본도 같이
   await db.batch(rows.map(r => db.prepare('DELETE FROM minilog_photos WHERE user = ? AND id = ?').bind(user, r.id)));
 }
 

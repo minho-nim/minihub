@@ -8,7 +8,8 @@ import { getBlog, parseRss, rssUrl } from './_blog';
 export const MAX_WATCH = 10;
 export const kstDay = (now = Date.now()) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
 
-export interface Idea { topic: string; title: string; reason: string; hashtags: string[]; source: string }
+/** shots: 이 글에 필요한 사진(장면) 목록, easy: 지금 바로 찍기 쉬운지(집·가까운 곳·이미 있는 물건) */
+export interface Idea { topic: string; title: string; reason: string; hashtags: string[]; source: string; shots?: string[] }
 export interface Season { label: string; from: string; to: string }
 
 // 블로그 글감용 1년 시기 달력(월-일). 매년 같은 날이 아닌 설·추석은 아래 표로.
@@ -96,7 +97,8 @@ export function ideasPrompt(input: { today: string; seasons: Season[]; watch: Wa
     `오늘은 ${input.today}(한국)이다. 다가오는 시기에 맞춰 미리 올리면 좋은 글감을 우선한다(시기 1~3주 전에 올리는 것이 좋다).`,
     input.search ? '구글 검색으로 요즘 한국에서 관심이 높은 주제(맛집·카페·여행·제품·생활 정보 등 블로그로 쓰기 좋은 것)를 찾아 함께 고려한다.' : '',
     `블로그 주인이 실제로 경험하고 쓸 수 있는 글감을 ${input.count}개 추천한다. 다른 블로그의 제목은 흐름만 참고하고 그대로 베끼지 않는다. 정치·사건사고·혐오·성인 주제는 빼고, 지어낸 사실은 넣지 않는다.`,
-    '답은 JSON 하나로만(다른 말 없이): {"ideas": [{"topic": "글감 한 줄", "title": "블로그 제목 예시(40자 이내)", "reason": "왜 지금 좋은지 한 줄(어떤 자료를 참고했는지)", "hashtags": ["#없이 5개 이내"], "source": "season|blogs|mine|search 중 하나"}]}',
+    '글마다 필요한 사진(장면)을 3~5개 적는다(예: "가게 입구", "메뉴판", "대표 메뉴 가까이"). 새로 가야만 찍을 수 있는 글감만 고르지 말고, 집·가까운 곳·이미 가진 물건이나 예전에 다녀온 곳의 사진으로 쓸 수 있는 글감도 절반 이상 섞는다.',
+    '답은 JSON 하나로만(다른 말 없이): {"ideas": [{"topic": "글감 한 줄", "title": "블로그 제목 예시(40자 이내)", "reason": "왜 지금 좋은지 한 줄(어떤 자료를 참고했는지)", "hashtags": ["#없이 5개 이내"], "source": "season|blogs|mine|search 중 하나", "shots": ["필요한 사진 장면(20자 이내) 3~5개"]}]}',
     '<자료>',
     `[다가오는 시기]\n${list(input.seasons.map(x => `${x.from.slice(5)}~${x.to.slice(5)} ${x.label}`))}`,
     `[참고 블로그 최근 글 제목]\n${list(input.watch.flatMap(w => w.titles.slice(0, 8).map(t => `${w.blog_id.replace(/^tistory:/, '')}: ${t}`)).slice(0, 40))}`,
@@ -127,6 +129,7 @@ export function readIdeas(text: string): Idea[] {
     return {
       topic: str(v.topic, 120), title: str(v.title, 80), reason: str(v.reason, 200),
       hashtags: Array.isArray(v.hashtags) ? v.hashtags.map(h => str(h, 30).replace(/^#+/, '').replace(/\s+/g, '')).filter(Boolean).slice(0, 5) : [],
+      shots: Array.isArray(v.shots) ? v.shots.map(h => str(h, 24)).filter(Boolean).slice(0, 5) : [],
       source: ['blogs', 'mine', 'season', 'search'].includes(String(v.source)) ? String(v.source) : v.source === 'trend' ? 'season' : 'mine',
     };
   }).filter(i => i.topic || i.title);

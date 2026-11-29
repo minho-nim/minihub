@@ -217,6 +217,44 @@ export interface DrawOpts {
   unit?: number;
 }
 
+/** 글자 한 덩이 그리기(썸네일·사진 고치기 공용). 좌표는 폭 1080 기준, H는 그 기준의 높이. 차지한 곳을 돌려준다 */
+export function drawTextLayer(ctx: CanvasRenderingContext2D, l: Layer, H: number, paper: Paper = 'photo'): Rect {
+    const m = layout(ctx, l);
+    const box = textBox(l, H, m);
+    const cy = l.y * H, bx = box.left + m.w / 2, pad = m.pad;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    if (l.bg === 'band') { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, cy - m.h / 2 - pad, W, m.h + pad * 2); }
+    if (l.bg === 'box') {
+      ctx.fillStyle = l.color === '#FFFFFF' || l.color === '#FFE07A' ? 'rgba(43,34,51,0.85)' : 'rgba(255,255,255,0.9)';
+      ctx.beginPath(); ctx.roundRect(bx - m.w / 2 - pad, cy - m.h / 2 - pad * 0.7, m.w + pad * 2, m.h + pad * 1.4, Math.min(24, pad)); ctx.fill();
+    }
+    if (l.bg === 'pill') {
+      ctx.save(); ctx.lineWidth = Math.max(2, l.size * 0.08); ctx.strokeStyle = l.color;
+      ctx.beginPath(); ctx.roundRect(bx - m.w / 2 - pad * 1.4, cy - m.h / 2 - pad * 0.6, m.w + pad * 2.8, m.h + pad * 1.2, (m.h + pad * 1.2) / 2); ctx.stroke(); ctx.restore();
+    }
+    if (l.bg === 'bubble') {
+      const rx = m.w / 2 + pad * 1.6, ry = m.h / 2 + pad * 1.3;
+      ctx.save(); ctx.lineWidth = Math.max(5, l.size * 0.1); ctx.strokeStyle = '#1C1C22'; ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath(); ctx.moveTo(bx + rx * 0.82, cy - ry * 0.15); ctx.lineTo(bx + rx + l.size * 0.7, cy); ctx.lineTo(bx + rx * 0.8, cy + ry * 0.25); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(bx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+    if (l.bg === 'none' && paper === 'photo') { ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = l.size * 0.25; }
+    m.split.forEach((segs, i) => {
+      const total = segs.reduce((n, x) => n + x.w, 0);
+      let x = l.align === 'left' ? box.left : l.align === 'right' ? box.left + m.w - total : bx - total / 2;
+      const y = cy - m.h / 2 + m.lineH * (i + 0.5);
+      for (const g of segs) {
+        if (g.acc && paper === 'grid') { ctx.save(); ctx.shadowColor = 'transparent'; ctx.fillStyle = '#8FD6F0'; ctx.fillRect(x - 4, y + l.size * 0.02, g.w + 8, l.size * 0.42); ctx.restore(); }
+        ctx.font = g.acc ? m.accFont : m.base;
+        ctx.fillStyle = g.acc ? (l.accentColor ?? l.color) : l.color;
+        ctx.fillText(g.t, x, y);
+        x += g.w;
+      }
+    });
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+    return { x: box.x, y: box.y, w: box.w, h: box.h };
+  }
+
 /** 그리기. 누를 수 있는 것(글자·사진)의 자리를 그린 순서대로 돌려준다 */
 export function drawThumb(ctx: CanvasRenderingContext2D, p: PhotoSrc | null, s: ThumbState, o: DrawOpts = {}): Hit[] {
   const H = height(s.ratio);
@@ -262,42 +300,7 @@ export function drawThumb(ctx: CanvasRenderingContext2D, p: PhotoSrc | null, s: 
     hits.push({ id: PHOTO, ...photoRect(s, p) });
   };
 
-  const drawText = (l: Layer) => {
-    const m = layout(ctx, l);
-    const box = textBox(l, H, m);
-    const cy = l.y * H, bx = box.left + m.w / 2, pad = m.pad;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    if (l.bg === 'band') { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, cy - m.h / 2 - pad, W, m.h + pad * 2); }
-    if (l.bg === 'box') {
-      ctx.fillStyle = l.color === '#FFFFFF' || l.color === '#FFE07A' ? 'rgba(43,34,51,0.85)' : 'rgba(255,255,255,0.9)';
-      ctx.beginPath(); ctx.roundRect(bx - m.w / 2 - pad, cy - m.h / 2 - pad * 0.7, m.w + pad * 2, m.h + pad * 1.4, Math.min(24, pad)); ctx.fill();
-    }
-    if (l.bg === 'pill') {
-      ctx.save(); ctx.lineWidth = Math.max(2, l.size * 0.08); ctx.strokeStyle = l.color;
-      ctx.beginPath(); ctx.roundRect(bx - m.w / 2 - pad * 1.4, cy - m.h / 2 - pad * 0.6, m.w + pad * 2.8, m.h + pad * 1.2, (m.h + pad * 1.2) / 2); ctx.stroke(); ctx.restore();
-    }
-    if (l.bg === 'bubble') {
-      const rx = m.w / 2 + pad * 1.6, ry = m.h / 2 + pad * 1.3;
-      ctx.save(); ctx.lineWidth = Math.max(5, l.size * 0.1); ctx.strokeStyle = '#1C1C22'; ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath(); ctx.moveTo(bx + rx * 0.82, cy - ry * 0.15); ctx.lineTo(bx + rx + l.size * 0.7, cy); ctx.lineTo(bx + rx * 0.8, cy + ry * 0.25); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(bx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
-    }
-    if (l.bg === 'none' && paper === 'photo') { ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = l.size * 0.25; }
-    m.split.forEach((segs, i) => {
-      const total = segs.reduce((n, x) => n + x.w, 0);
-      let x = l.align === 'left' ? box.left : l.align === 'right' ? box.left + m.w - total : bx - total / 2;
-      const y = cy - m.h / 2 + m.lineH * (i + 0.5);
-      for (const g of segs) {
-        if (g.acc && paper === 'grid') { ctx.save(); ctx.shadowColor = 'transparent'; ctx.fillStyle = '#8FD6F0'; ctx.fillRect(x - 4, y + l.size * 0.02, g.w + 8, l.size * 0.42); ctx.restore(); }
-        ctx.font = g.acc ? m.accFont : m.base;
-        ctx.fillStyle = g.acc ? (l.accentColor ?? l.color) : l.color;
-        ctx.fillText(g.t, x, y);
-        x += g.w;
-      }
-    });
-    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
-    hits.push({ id: l.id, x: box.x, y: box.y, w: box.w, h: box.h });
-  };
+  const drawText = (l: Layer) => { hits.push({ id: l.id, ...drawTextLayer(ctx, l, H, paper) }); };
 
   for (const item of drawOrder(s)) { if (item === PHOTO) drawPhoto(); else drawText(item); }
 

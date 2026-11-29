@@ -120,6 +120,8 @@ const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_photos', 'note', 'TEXT'], // 사진마다 적는 실제 경험 메모(AI 초안 재료)
   ['minilog_drafts', 'fix_note', 'TEXT'], // 게시 직후 고칠 것 메모(24시간 뒤 한 번에)
   ['minilog_photos', 'capture', 'INTEGER'], // 1이면 화면 캡처·내려받은 그림(점검에서 '손보세요' 안내)
+  ['minilog_photos', 'edit', 'TEXT'], // 앱에서 고친 설정(JSON: 자르기·보정·필터·글자). 원본에 다시 적용해 이어서 고친다
+  ['minilog_photos', 'has_orig', 'INTEGER'], // 1이면 R2 '{r2_key}.orig'에 고치기 전 원본이 있다
   ['minilog_campaigns', 'source_url', 'TEXT'], // 체험단 모집 공고 주소(직접 붙여 넣음, https만)
   ['minilog_campaigns', 'apply_by', 'TEXT'], // 신청 마감일 YYYY-MM-DD
   ['minilog_drafts', 'ai_body', 'TEXT'], // AI가 마지막으로 쓴 본문 원문('더 내 스타일로'에서 사람이 고친 최종본과 비교)

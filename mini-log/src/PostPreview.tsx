@@ -22,14 +22,20 @@ export function splitBody(body: string): Part[] {
 }
 
 /** 사진을 PNG로 바꿔 클립보드에 넣는다(브라우저 클립보드는 PNG만 받음). */
+/** 복사해 붙이는 사진의 가로(px): 휴대폰 블로그 앱이 올리는 크기와 비슷하게 */
+export const COPY_WIDTH = 960;
 async function copyImage(id: string) {
   const png = (async () => {
     const response = await fetch(`/api/photos/${id}`, { credentials: 'same-origin' });
     if (!response.ok) throw new Error('사진을 받지 못했어요.');
     const bitmap = await createImageBitmap(await response.blob());
+    // 소유자 요청(2026-11-29): 붙여 넣을 때 사진 크기를 휴대폰 기본 크기로 고정(가로 960px, 작으면 그대로)
+    const k = Math.min(1, COPY_WIDTH / bitmap.width);
     const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width; canvas.height = bitmap.height;
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+    canvas.width = Math.round(bitmap.width * k); canvas.height = Math.round(bitmap.height * k);
+    const ctx = canvas.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     return await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('사진을 바꾸지 못했어요.'))), 'image/png'));
   })();
   // Safari는 클릭 직후에 ClipboardItem을 만들어야 해서 Promise를 그대로 넘긴다
