@@ -6,13 +6,15 @@ import { composeUrl, THREADS_LIMIT, threadsText, X_LIMIT, xLength, xText } from 
 import { Modal } from './Modal';
 import { ThreadMock } from './PostMock';
 
-export function SocialPosts({ name = '나', draftId, title, body, hashtags, url, instagram, beforeAi, onMessage }: {
+export function SocialPosts({ name = '나', draftId, title, body, hashtags, url, instagram, beforeAi, onMessage, onShared }: {
   name?: string; draftId: string; title: string; body: string; hashtags: string[]; url: string;
   /** 인스타 칸의 지금 글('인스타에 올렸어요'를 누를 때 함께 저장) */
   instagram: string;
   /** AI 요청 전에 원고를 먼저 저장 */
   beforeAi: () => Promise<void>;
   onMessage: (m: { kind: 'info' | 'error'; text: string }) => void;
+  /** '올렸어요'를 바꾼 뒤(숫자 칸 새로 그리기) */
+  onShared?: () => void;
 }) {
   const link = /^https:\/\//.test(url.trim()) ? url.trim() : '';
   const [threads, setThreads] = useState<string | null>(null);
@@ -31,7 +33,7 @@ export function SocialPosts({ name = '나', draftId, title, body, hashtags, url,
     setShared(cur => { const next = { ...cur }; if (on) next[channel] = Date.now(); else delete next[channel]; return next; }); // 누르면 바로 바뀌고, 못 저장하면 되돌린다
     // 올린 글도 함께 저장해 '내 글'에서 다시 본다(열어 둔 칸이 있으면 그 글, 없으면 기본 글)
     const text = channel === 'threads' ? (threads ?? threadsText(title, body, hashtags, link)) : channel === 'x' ? (x ?? xText(title, body, hashtags, link)) : instagram;
-    try { const r = await api<{ channels: Record<string, number> }>(`/api/drafts/${draftId}/shares`, { method: 'PUT', body: { channel, shared: on, ...(on ? { text } : {}) } }); setShared(r.channels); }
+    try { const r = await api<{ channels: Record<string, number> }>(`/api/drafts/${draftId}/shares`, { method: 'PUT', body: { channel, shared: on, ...(on ? { text } : {}) } }); setShared(r.channels); onShared?.(); }
     catch (e) { setShared(before); onMessage({ kind: 'error', text: e instanceof Error ? e.message : '기록하지 못했어요.' }); }
   }
 

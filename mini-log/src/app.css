@@ -1643,3 +1643,42 @@ body { background: var(--page-bg); }
 .card-pick button[aria-pressed="true"] { border-color: var(--app); }
 .card-pick img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card-pick span { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--app); color: #fff; font-size: 0.7rem; font-weight: 800; display: grid; place-items: center; }
+/* 한 번에 만들기: 올릴 곳 고르기 → 검토 → 올리기 */
+.post-kit li.kit-more { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.og-open { white-space: nowrap; }
+.og-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.og-steps li { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2, #f3f0ea); font-size: 0.88rem; color: var(--muted); }
+.og-steps li[aria-current="step"] { background: var(--app-soft); color: var(--text); font-weight: 700; }
+.og-steps .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); font-size: 0.78rem; font-weight: 800; }
+.og-picks { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.og-picks legend { margin-bottom: 6px; }
+.og-pick { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.og-pick .muted { grid-column: 2; }
+.og-pick.on { border-color: var(--app); background: var(--app-soft); }
+.og-card { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
+.og-card.ok { border-color: var(--ok, #3BAA5C); }
+.og-review { font-weight: 700; }
+.og-post { flex-wrap: wrap; }
+@media (max-width: 600px) { .og-steps li { padding: 6px; font-size: 0.78rem; gap: 4px; } .og-steps .n { width: 18px; height: 18px; } }
+/* 올린 곳 숫자 넣기 · 글별 채널 성과 */
+.channel-stats { display: grid; gap: 8px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.cs-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.cs-ch { min-width: 44px; align-self: center; }
+.cs-field { display: grid; gap: 2px; width: 92px; }
+.cs-field .input { padding: 6px 8px; min-height: 36px; }
+.cs-on { align-self: center; }
+.perf-wrap { display: grid; gap: 8px; }
+.perf-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.perf-table th, .perf-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.perf-table tr.top td { background: var(--app-soft); }
+.pf-cell { display: grid; gap: 1px; }
+.pf-cell .muted { font-size: 0.78rem; }
+.pf-badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--app); color: #fff; font-size: 0.72rem; font-weight: 700; }
+@media (max-width: 700px) {
+  .perf-table thead { display: none; }
+  .perf-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .perf-table td { border: 0; padding: 2px 0; }
+  .perf-table td:first-child { grid-column: 1 / -1; }
+  .perf-table td::before { content: attr(data-label); display: block; font-size: 0.72rem; color: var(--muted); }
+  .perf-table td:first-child::before { content: none; }
+}

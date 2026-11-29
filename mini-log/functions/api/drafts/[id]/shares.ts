@@ -19,11 +19,39 @@ async function list(db: HubContext['env']['DB'], user: string, id: string) {
   const rows = await db!.prepare('SELECT channel, shared_at FROM minilog_shares WHERE user = ? AND draft_id = ?').bind(user, id).all<{ channel: string; shared_at: number }>();
   return Object.fromEntries(rows.results.map(r => [r.channel, r.shared_at]));
 }
+export type ShareStats = { views: number | null; likes: number | null; comments: number | null; saves: number | null; stats_on: string | null };
+async function stats(db: HubContext['env']['DB'], user: string, id: string) {
+  const rows = await db!.prepare('SELECT channel, views, likes, comments, saves, stats_on FROM minilog_shares WHERE user = ? AND draft_id = ?').bind(user, id).all<ShareStats & { channel: string }>();
+  return Object.fromEntries(rows.results.map(({ channel, ...rest }) => [channel, rest]));
+}
+/** 숫자 칸 검사: 빈칸은 null, 0 이상 10억 이하 정수만 */
+export function cleanStat(v: unknown): number | null | undefined {
+  if (v === null || v === '' || v === undefined) return null;
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(/[,\s]/g, '')) : NaN;
+  return Number.isInteger(n) && n >= 0 && n <= 1e9 ? n : undefined;
+}
 
 export const onRequestGet = async (ctx: HubContext) => {
   const r = await draftOf(ctx);
   if ('error' in r) return r.error;
-  return json({ channels: await list(r.auth.db, r.auth.session.user, r.id) });
+  return json({ channels: await list(r.auth.db, r.auth.session.user, r.id), stats: await stats(r.auth.db, r.auth.session.user, r.id) });
+};
+
+/** 올린 곳의 숫자 넣기(사람이 그 앱에서 보고 적음): PATCH { channel, views, likes, comments, saves } — 먼저 '올렸어요'가 있어야 한다 */
+export const onRequestPatch = async (ctx: HubContext) => {
+  const r = await draftOf(ctx);
+  if ('error' in r) return r.error;
+  const body = await readJson(ctx.request);
+  const channel = body?.channel as Channel;
+  if (!SHARE_CHANNELS.includes(channel)) return json({ error: '올린 곳을 다시 골라 주세요.' }, 400);
+  const vals = (['views', 'likes', 'comments', 'saves'] as const).map(k => cleanStat(body?.[k]));
+  if (vals.some(v => v === undefined)) return json({ error: '숫자는 0 이상 정수로 적어 주세요.' }, 400);
+  const { db, session: { user } } = r.auth;
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const res = await db.prepare('UPDATE minilog_shares SET views = ?, likes = ?, comments = ?, saves = ?, stats_on = ? WHERE user = ? AND draft_id = ? AND channel = ?')
+    .bind(vals[0], vals[1], vals[2], vals[3], today, user, r.id, channel).run();
+  if (!(res as { meta?: { changes?: number } }).meta?.changes) return json({ error: "먼저 '올렸어요'를 눌러 주세요." }, 409);
+  return json({ channels: await list(db, user, r.id), stats: await stats(db, user, r.id) });
 };
 
 export const onRequestPut = async (ctx: HubContext) => {

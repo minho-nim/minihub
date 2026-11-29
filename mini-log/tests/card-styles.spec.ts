@@ -58,3 +58,29 @@ test('카드뉴스 모양: 블로그형(흰 바탕+사진+아래 글, 첫 장 �
   await expect(page.getByRole('group', { name: '카드 2 사진' })).toHaveCount(0);
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
 });
+
+test('여행형 첫 장 음식 콜라주: 첫 사진은 배경, 나머지에서 음식만 오려(이 기기 안 모델) 정해 둔 자리에 흩어 붙인다', async ({ page }) => {
+  test.setTimeout(150000);
+  await login(page, CODE_C);
+  const id = await newDraft(page);
+  const bg = pngPixels(120, 120, () => [30, 40, 90]); // 남색 배경 사진
+  const food = pngPixels(240, 180, (x, y) => (Math.hypot(x - 120, y - 90) < 55 ? [235, 120, 30] : [255, 255, 255])); // 흰 바탕 위 주황 원(음식 대신)
+  await page.locator('input[type=file]').first().setInputFiles([{ name: 'bg.png', mimeType: 'image/png', buffer: bg }, { name: 'f1.png', mimeType: 'image/png', buffer: food }]);
+  await expect(page.getByRole('img', { name: /^사진 2:/ })).toBeVisible();
+  await page.getByLabel('제목').fill('상하이에서 먹고 온 것들');
+  await page.getByLabel('본문').fill('■ 판샤오샤오\n꼬치가 맛있어요.');
+  { const t = page.getByRole('button', { name: /다른 곳에도 올리기/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); }
+  await page.getByRole('button', { name: '카드뉴스 7장 만들기' }).click();
+  await page.getByRole('group', { name: '카드 모양' }).getByRole('button', { name: /여행형/ }).click();
+  // 첫 장에 음식 사진도 고른다(배경 → 음식 순서)
+  await page.getByRole('group', { name: '카드 1 사진' }).getByRole('button', { name: /^카드 1에 사진 2/ }).click();
+  // 오리기 전: 둘째 사진(흰 바탕)이 왼쪽 아래 상자로 → 콜라주 자리(오른쪽 위)는 아직 배경색
+  await expect.poll(async () => (await px(page, 0, 780, 470))[2]).toBeGreaterThan(60);
+  await page.getByRole('button', { name: '첫 장 음식 콜라주' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '음식·제품만 오려서' })).toBeVisible({ timeout: 120000 });
+  // 콜라주 첫 자리(오른쪽 위)에 주황 음식만, 흰 바탕은 없이(배경 남색이 그대로 보이는 곳이 있다)
+  await expect.poll(async () => { const c = await px(page, 0, 780, 470); return c[0] > 180 && c[2] < 90; }, { timeout: 10000 }).toBe(true);
+  const edge = await px(page, 0, 780 + 200, 470 - 140); // 자리 모서리 밖: 오려낸 흰 바탕이 아니라 배경
+  expect(edge[0] < 120 && edge[2] > 60).toBe(true);
+  await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
+});

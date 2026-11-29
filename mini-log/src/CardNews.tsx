@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { cardSlides } from './publishKit';
+import { autoMask, cutFor, fitsImage, loadMask, saveMask } from './thumbCutout';
+
+/** 오려낸 사진(배경 투명) + 제품이 차지한 곳(원본 px) */
+export type Cut = { img: CanvasImageSource; bbox: { x: number; y: number; w: number; h: number } };
 
 // 카드뉴스(4:5, 1080×1350): 원고에서 장마다 글을 뽑아 두고 고쳐 쓴 뒤 JPG로 받는다. 브라우저에서만 그린다(서버 저장·AI 비용 없음).
 // 모양 3가지(소유자 참고 2026-11-29, 인스타 게시물):
@@ -122,7 +126,7 @@ export function drawBlogCard(ctx: CanvasRenderingContext2D, text: string, index:
 }
 
 /** 여행형: 사진 꽉 + 반투명 말풍선 글 + 왼쪽 아래 번호 이름표 + 오른쪽 아래 작은 사진. 첫 장은 흰 상자 제목 */
-export function drawTripCard(ctx: CanvasRenderingContext2D, text: string, index: number, photos: Img[]) {
+export function drawTripCard(ctx: CanvasRenderingContext2D, text: string, index: number, photos: Img[], cuts: (Cut | null)[] = []) {
   const [a, b] = photos;
   ctx.fillStyle = '#1C1C22'; ctx.fillRect(0, 0, W, H);
   if (a) photoIn(ctx, a, 0, 0, W, H);
@@ -131,8 +135,11 @@ export function drawTripCard(ctx: CanvasRenderingContext2D, text: string, index:
   if (index === 0) {
     ctx.font = `800 60px ${FONT}`;
     const lines = wrap(t => ctx.measureText(t).width, (text || ' ').split('\n').join(' '), W - 220).slice(0, 3);
+    // 콜라주: 오려낸 음식들을 정해 둔 자리에 흩어 놓는다(살짝 기울이고 그림자). 오려낸 게 없으면 둘째 사진을 작게
+    const live = cuts.filter((c): c is Cut => !!c);
+    if (live.length) COLLAGE.slice(0, live.length).forEach((slot, i) => drawCut(ctx, live[i], slot));
+    else if (b) photoIn(ctx, b, 70, H - 500, 340, 420, 26);
     labelBox(ctx, lines, W - 70, 120, { size: 60, bg: '#FFFFFF', fg: '#111111', right: true, r: 4, pad: 22 });
-    if (b) photoIn(ctx, b, 70, H - 500, 340, 420, 26);
     return;
   }
   const [head, ...rest] = (text || ' ').split('\n');
@@ -154,6 +161,22 @@ export function drawTripCard(ctx: CanvasRenderingContext2D, text: string, index:
   if (nameLines.length) labelBox(ctx, nameLines, 70, H - 110 - (56 * 1.3 * nameLines.length + 56 * 0.55 * 1.2), { size: 56, bg: gray, fg: '#1C1C22', r: 14 });
 }
 
+/** 콜라주 자리(가운데 x·y, 가장 긴 변 크기, 기울기°): 오른쪽 위 → 오른쪽 가운데 → 아래 왼쪽 → 아래 가운데 → 아래 오른쪽 */
+export const COLLAGE: { x: number; y: number; size: number; rot: number }[] = [
+  { x: 780, y: 470, size: 430, rot: -8 }, { x: 880, y: 830, size: 380, rot: 6 }, { x: 230, y: 1130, size: 400, rot: 5 },
+  { x: 560, y: 1150, size: 360, rot: -4 }, { x: 870, y: 1180, size: 360, rot: 8 },
+];
+/** 오려낸 제품 부분(bbox)만 자리에 맞춰 그린다 */
+function drawCut(ctx: CanvasRenderingContext2D, c: Cut, slot: (typeof COLLAGE)[number]) {
+  const k = slot.size / Math.max(c.bbox.w, c.bbox.h, 1);
+  const w = c.bbox.w * k, h = c.bbox.h * k;
+  ctx.save();
+  ctx.translate(slot.x, slot.y); ctx.rotate((slot.rot * Math.PI) / 180);
+  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 28; ctx.shadowOffsetY = 12;
+  ctx.drawImage(c.img, c.bbox.x, c.bbox.y, c.bbox.w, c.bbox.h, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
 /** 장마다 쓸 사진 정하기(기본): 첫 장은 1번 사진, 다음 장은 2번부터 차례로 하나씩(모자라면 처음부터 다시) */
 export function defaultPicks(count: number, photoIds: string[]): string[][] {
   if (!photoIds.length) return Array.from({ length: count }, () => []);
@@ -166,6 +189,9 @@ export function CardNews({ title, body, photoIds, tags = [], onMessage }: { titl
   const [theme, setTheme] = useState(0);
   const [picks, setPicks] = useState<string[][]>(() => defaultPicks(slides.length, photoIds));
   const [imgs, setImgs] = useState<Record<string, HTMLImageElement>>({});
+  // 여행형 첫 장 콜라주: 사진마다 오려낸 모양(썸네일 편집기와 같은 기기 저장소를 같이 씀)
+  const [cuts, setCuts] = useState<Record<string, Cut>>({});
+  const [cutting, setCutting] = useState('');
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const key = photoIds.join(',');
   useEffect(() => {
@@ -182,14 +208,34 @@ export function CardNews({ title, body, photoIds, tags = [], onMessage }: { titl
       const c = canvases.current[i]?.getContext('2d'); if (!c) return;
       const ph = (picks[i] ?? []).map(id => imgs[id] ?? null);
       if (style === 'blog') drawBlogCard(c, t, i, ph, tags);
-      else if (style === 'trip') drawTripCard(c, t, i, ph);
+      else if (style === 'trip') drawTripCard(c, t, i, ph, i === 0 ? (picks[0] ?? []).slice(1).map(id => cuts[id] ?? null) : []);
       else drawCard(c, t, i, slides.length, THEMES[theme], i === 0 ? ph[0] ?? null : null);
     });
     draw(); void document.fonts?.ready.then(draw);
-  }, [slides, theme, style, picks, imgs, tags]);
+  }, [slides, theme, style, picks, imgs, tags, cuts]);
 
-  /** 장마다 사진 고르기: 누르면 넣고 다시 누르면 빼기(최대 2장, 고른 순서대로 큰 사진 → 둘째 사진) */
-  const togglePhoto = (i: number, id: string) => setPicks(p => p.map((x, k) => (k !== i ? x : x.includes(id) ? x.filter(v => v !== id) : [...x, id].slice(-2))));
+  /** 장마다 사진 고르기: 누르면 넣고 다시 누르면 빼기(최대 2장, 고른 순서대로 큰 사진 → 둘째 사진). 여행형 첫 장은 배경 + 콜라주 5장까지 */
+  const maxPick = (i: number) => (style === 'trip' && i === 0 ? 6 : 2);
+  const togglePhoto = (i: number, id: string) => setPicks(p => p.map((x, k) => (k !== i ? x : x.includes(id) ? x.filter(v => v !== id) : [...x, id].slice(-maxPick(i)))));
+
+  /** 첫 장 콜라주: 배경(첫 사진) 말고 고른 사진에서 음식·제품만 오려 낸다(이 기기 안에서, 한 번 오리면 기억) */
+  async function makeCollage() {
+    const ids = (picks[0] ?? []).slice(1).filter(id => !cuts[id]);
+    if (!ids.length) { onMessage({ kind: 'info', text: (picks[0] ?? []).length < 2 ? '첫 장에 사진을 2장 이상 골라 주세요(첫 사진은 배경, 나머지를 오려요).' : '이미 오려 두었어요.' }); return; }
+    try {
+      for (const [n, id] of ids.entries()) {
+        const img = imgs[id]; if (!img) continue;
+        setCutting(`사진 ${n + 1}/${ids.length} 오리는 중…`);
+        const w = img.naturalWidth, h = img.naturalHeight;
+        let m = await loadMask(id);
+        if (!m || !fitsImage(m, w, h)) { m = await autoMask(img, w, h); await saveMask(id, m); }
+        const c = cutFor(img, w, h, m);
+        setCuts(cur => ({ ...cur, [id]: { img: c.img, bbox: c.bbox } }));
+      }
+      onMessage({ kind: 'info', text: '음식·제품만 오려서 첫 장에 붙였어요. 마음에 안 들면 썸네일 편집기의 지우개·되살리기로 다듬은 뒤 카드뉴스를 다시 열면 반영돼요.' });
+    } catch { onMessage({ kind: 'error', text: '오려 내지 못했어요. 사진을 다시 골라 주세요.' }); }
+    finally { setCutting(''); }
+  }
 
   async function download() {
     const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
@@ -205,7 +251,7 @@ export function CardNews({ title, body, photoIds, tags = [], onMessage }: { titl
   }
 
   const hint = style === 'trip'
-    ? '첫 줄은 왼쪽 아래 번호 이름표(가게·장소), 둘째 줄부터는 사진 위 말풍선이에요. 사진을 2장 고르면 둘째 사진이 오른쪽 아래에 작게 들어가요.'
+    ? '첫 줄은 왼쪽 아래 번호 이름표(가게·장소), 둘째 줄부터는 사진 위 말풍선이에요. 사진을 2장 고르면 둘째 사진이 오른쪽 아래에 작게 들어가요. 첫 장에 사진을 여러 장 고르고 \'첫 장 음식 콜라주\'를 누르면 첫 사진을 배경으로 나머지에서 음식만 오려 붙여요.'
     : style === 'blog' ? '첫 장은 사진 위 태그·큰 제목, 다음 장은 사진 아래 가운데 글이에요. 사진을 2장 고르면 나란히 들어가요.'
     : '장마다 글을 고칠 수 있어요(첫 줄은 크게, 둘째 줄부터 작게).';
   return (
@@ -219,6 +265,9 @@ export function CardNews({ title, body, photoIds, tags = [], onMessage }: { titl
           <div role="group" aria-label="카드 색" style={{ display: 'flex', gap: 4 }}>
             {THEMES.map((t, i) => <button key={t.name} type="button" className={`btn small${theme === i ? ' primary' : ''}`} aria-pressed={theme === i} onClick={() => setTheme(i)}>{t.name}</button>)}
           </div>
+        )}
+        {style === 'trip' && photoIds.length > 1 && (
+          <button type="button" className="btn small" onClick={() => { void makeCollage(); }} disabled={!!cutting}>{cutting || '첫 장 음식 콜라주'}</button>
         )}
         <button type="button" className="btn small" onClick={() => { const s = cardSlides(title, body); setSlides(s); setPicks(defaultPicks(s.length, photoIds)); }}>원고에서 다시 뽑기</button>
         <button type="button" className="btn primary small" onClick={() => { void download(); }}>카드 {slides.length}장 받기</button>

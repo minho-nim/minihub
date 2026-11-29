@@ -42,6 +42,8 @@ import { DraftQuestions } from './DraftQuestions';
 import { OutlinePlanner, TitleIdeas, VersionHistory, type OutlineSection } from './Writing';
 import { SharedPhotos } from './SharedPhotos';
 import { SocialPosts } from './SocialPosts';
+import { OneGo } from './OneGo';
+import { ChannelStats } from './ChannelStats';
 import { ReviewCard } from './Review';
 import { MoreMenu } from './MoreMenu';
 import { showUndo, UndoToast } from './UndoToast';
@@ -1000,6 +1002,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   // 인스타 게시물 글: 처음엔 규칙으로 만든 글, 'AI로 인스타 글 쓰기'를 누르면 AI 글. 고친 내용은 이 화면에서만(저장 안 함)
   const [insta, setInsta] = useState<string | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
+  const [oneGo, setOneGo] = useState(false);
+  const [sharesVer, setSharesVer] = useState(0); // '올렸어요'가 바뀌면 숫자 칸을 새로
   const [instaBusy, setInstaBusy] = useState(false);
   const [published, setPublished] = useState({ url: draft.published_url, at: draft.published_at });
   // ③ 게시 뒤 24시간 안에는 제목·본문·해시태그를 잠근다('지금 고치기'로 풀 수 있음)
@@ -1699,6 +1703,9 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 <button type="button" className="btn ghost kit-more-toggle" aria-expanded={kitMore} onClick={() => setKitMore(v => !v)}>
                   다른 곳에도 올리기 <span className="muted small">인스타·카드뉴스·스레드·X</span> <span aria-hidden="true">{kitMore ? '▴' : '▾'}</span>
                 </button>
+                {/* 소유자 결정(2026-11-30): 올릴 곳을 내가 고르고 → 한 번에 만들고 → 검토하고 → 올리기 */}
+                <button type="button" className="btn small primary og-open" onClick={() => setOneGo(true)}>한 번에 만들기</button>
+                {oneGo && <OneGo draftId={draft.id} name={myName} title={fields.title} body={fields.body} hashtags={fields.hashtags} url={publishUrl} photoIds={(photos ?? []).map(p => p.id)} canAi={Boolean(gemini)} beforeAi={flush} onClose={() => { setOneGo(false); setSharesVer(v => v + 1); }} onMessage={setMessage} />}
               </li>
               {kitMore && (<>
               <li className="kit-wide">
@@ -1744,7 +1751,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               </li>
               <li className="kit-wide">
                 <span className="kit-label">스레드·X</span>
-                <SocialPosts name={myName} draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} url={publishUrl} instagram={insta ?? instagramText(fields.title, fields.body, fields.hashtags)} beforeAi={flush} onMessage={setMessage} />
+                <SocialPosts name={myName} draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} url={publishUrl} instagram={insta ?? instagramText(fields.title, fields.body, fields.hashtags)} beforeAi={flush} onMessage={setMessage} onShared={() => setSharesVer(v => v + 1)} />
               </li>
               </>)}
             </ol>
@@ -1754,6 +1761,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               <input id="published-url" className="input" type="url" inputMode="url" placeholder="올린 글 주소 https://blog.naver.com/… 또는 ○○.tistory.com/…" value={publishUrl} maxLength={500} onChange={e => setPublishUrl(e.target.value)} />
               <button className="btn primary" onClick={() => { void setPublish('published'); }} disabled={!publishUrl.trim()}>게시 완료</button>
             </div>
+            <ChannelStats key={sharesVer} draftId={draft.id} onMessage={setMessage} />
           </>
         )}
       </section>
