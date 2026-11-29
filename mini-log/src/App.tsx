@@ -71,7 +71,7 @@ interface Draft {
   /** 맨 앞 사진(캘린더 카드) */
   cover_id?: string | null;
 }
-interface Photo { id: string; name: string; size: number; position: number; expires_at: number | null; note?: string; capture?: number }
+interface Photo { id: string; name: string; size: number; position: number; expires_at: number | null; note?: string; capture?: number; edit?: string; has_orig?: number }
 const STATUS_LABEL: Record<Status, string> = { draft: '작성 중', approved: '승인됨', published: '게시됨' };
 /** 주간 리듬: 이번 주(월~일, 한국 시간)에 게시한 원고 수. 몰아서 올리기보다 주 3~5편이 꾸준해요 */
 function WeekRhythm({ drafts }: { drafts: Draft[] }) {
@@ -1019,17 +1019,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   // 사진 고치기(같은 id에 덮어쓰기). 바꾼 뒤 브라우저에 남은 예전 그림을 새로 받는다
   const [editPhoto, setEditPhoto] = useState<string | null>(null);
   const [photoVer, setPhotoVer] = useState<Record<string, number>>({});
-  async function saveEdited(id: string, blob: Blob) {
-    let response: Response;
-    try { response = await fetch(`/api/photos/${id}`, { method: 'PUT', body: blob, credentials: 'same-origin', headers: { 'content-type': 'image/jpeg' } }); }
-    catch { throw new Error('인터넷 연결을 확인해 주세요.'); }
-    const data = await response.json().catch(() => ({})) as { photo?: Photo; error?: string };
-    if (!response.ok || !data.photo) throw new Error(data.error ?? '사진을 바꾸지 못했어요.');
-    await fetch(`/api/photos/${id}`, { cache: 'reload', credentials: 'same-origin' }).catch(() => undefined);
-    setPhotos(list => list?.map(p => (p.id === id ? data.photo! : p)) ?? list);
-    setPhotoVer(v => ({ ...v, [id]: Date.now() }));
-    setEditPhoto(null);
-    setMessage({ kind: 'info', text: '고친 사진으로 바꿨어요.' });
+  /** 사진 고치기에서 저장한 사진(여러 장 적용 포함): 목록 정보를 바꾸고 그림을 새로 받는다 */
+  function onPhotoEdited(saved: Record<string, unknown> & { id: string }) {
+    setPhotos(list => list?.map(p => (p.id === saved.id ? { ...p, ...(saved as Partial<Photo>) } : p)) ?? list);
+    setPhotoVer(v => ({ ...v, [saved.id]: Date.now() }));
   }
   // 이 원고와 연결된 협찬(있으면 경험 칸에 업체·키워드·공정위 문구를 넣을 수 있게)
   const [sponsorSeed, setSponsorSeed] = useState<SponsorSeed | null>(null);
@@ -1480,7 +1473,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 ))}
               </ol>
             )}
-            {editPhoto && photos && (() => { const i = photos.findIndex(p => p.id === editPhoto); return i < 0 ? null : <PhotoEdit photoId={editPhoto} label={`사진 ${i + 1}`} onClose={() => setEditPhoto(null)} onSave={blob => saveEdited(editPhoto, blob)} />; })()}
+            {editPhoto && photos?.some(p => p.id === editPhoto) && <PhotoEdit photos={photos} startId={editPhoto} onClose={() => setEditPhoto(null)} onSaved={onPhotoEdited} />}
             {photos && <PhotoOrder draftId={draft.id} photos={photos} canAi={gemini} onError={text => setMessage({ kind: 'error', text })} onApply={async order => {
               const byId = new Map(photos.map(p => [p.id, p]));
               await saveOrder(photos, order.map(id => byId.get(id)!).filter(Boolean));

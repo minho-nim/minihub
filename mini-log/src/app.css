@@ -1545,21 +1545,65 @@ body { background: var(--page-bg); }
 .idea-shots { display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px; background: var(--app-soft); }
 .idea-shots ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .idea-shots .chip { background: var(--surface, #fff); font-weight: 500; }
-/* 사진 고치기(자르기·돌리기·밝기) */
+/* 사진 고치기(인스타 고치기처럼: 위 사진, 아래·옆 도구) */
 .photo-edit-btn { position: absolute; top: 4px; right: 40px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.92); color: #2B2233; font-size: 0.95rem; line-height: 1; cursor: pointer; }
 .photo-edit-btn:hover { background: #fff; outline: 2px solid var(--app); }
-.pe-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.pe-stage { display: grid; gap: 6px; justify-items: center; background: var(--surface-2, #f3f0ea); border-radius: 12px; padding: 10px; }
-.pe-stage canvas { max-width: 100%; max-height: min(56vh, 520px); width: auto; height: auto; border-radius: 6px; touch-action: none; }
+.modal.photo-edit { width: min(1180px, 100%); height: calc(100dvh - 32px); }
+.photo-edit .modal-body { overflow: hidden; grid-template-rows: auto minmax(0, 1fr); }
+.pe-bar { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; justify-content: space-between; gap: 6px; }
+.pe-nav { display: flex; gap: 4px; align-items: center; }
+.pe-nav .btn { min-width: 40px; font-size: 1.05rem; }
+.pe-bar .btn { white-space: nowrap; }
+.pe-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 16px; min-height: 0; height: 100%; }
+.pe-stage { position: relative; display: grid; place-items: center; min-height: 0; background: #1C1C22; border-radius: 12px; padding: 10px; overflow: hidden; }
+.pe-stage canvas { max-width: 100%; max-height: calc(100dvh - 190px); width: auto; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: default; }
 .pe-stage canvas.movable { cursor: grab; }
-.pe-tools { display: grid; gap: 12px; }
-.pe-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.pe-foot { justify-content: space-between; }
+.pe-stage > p { color: #fff; }
+.pe-tools { display: grid; gap: 12px; align-content: start; overflow: auto; min-height: 0; padding-right: 2px; }
+.pe-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.pe-tabs button { border: 0; background: none; font: inherit; font-weight: 700; color: var(--muted); padding: 10px 4px; min-height: 44px; cursor: pointer; border-bottom: 3px solid transparent; }
+.pe-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--app); }
+.pe-panel { display: grid; gap: 12px; }
+.pe-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pe-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.pe-tool { flex: none; display: grid; gap: 2px; justify-items: center; min-width: 72px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font: inherit; font-size: 0.82rem; cursor: pointer; }
+.pe-tool b { font-size: 0.8rem; color: var(--muted); }
+.pe-tool.on b { color: var(--app); }
+.pe-tool[aria-pressed="true"] { border-color: var(--app); box-shadow: inset 0 0 0 1px var(--app); }
+.pe-filter { flex: none; display: grid; gap: 4px; justify-items: center; width: 76px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.pe-filter img, .pe-filter-blank { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; background: var(--surface-2, #eee); border: 2px solid transparent; }
+.pe-filter[aria-pressed="true"] img, .pe-filter[aria-pressed="true"] .pe-filter-blank { border-color: var(--app); }
+.pe-filter[aria-pressed="true"] span { font-weight: 800; }
 .pe-slider { display: grid; gap: 2px; font-size: 0.9rem; }
 .pe-slider > span { display: flex; justify-content: space-between; }
-.pe-slider input { width: 100%; min-height: 32px; }
+.pe-slider input { width: 100%; min-height: 36px; accent-color: var(--app); }
+.pe-text-tools { display: grid; gap: 10px; }
+.pe-colors { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; }
+.pe-color { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(0,0,0,0.15); cursor: pointer; padding: 0; }
+.pe-color[aria-pressed="true"] { outline: 3px solid var(--app); outline-offset: 2px; }
+.pe-foot { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.pe-hint { margin: 0; }
+.pe-typing { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: auto 1fr auto; gap: 10px; padding: 12px; background: rgba(0, 0, 0, 0.62); }
+.pe-type-tools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.pe-type-tools .chip-btn { background: rgba(255,255,255,0.92); }
+.pe-typing textarea { align-self: center; width: 100%; background: transparent; border: 0; outline: none; resize: none; font-size: clamp(1.6rem, 5vw, 2.4rem); line-height: 1.25; text-shadow: 0 1px 6px rgba(0,0,0,0.45); }
+.pe-typing textarea::placeholder { color: rgba(255,255,255,0.6); }
+.pe-typing .pe-colors { justify-content: center; }
+.pe-batch .chip-check { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.85rem; cursor: pointer; }
+.pe-pick { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.pe-pick label { position: relative; display: grid; gap: 2px; font-size: 0.78rem; cursor: pointer; border-radius: 10px; padding: 3px; border: 2px solid transparent; }
+.pe-pick label.on { border-color: var(--app); }
+.pe-pick img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.pe-pick input { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; accent-color: var(--app); }
 @media (max-width: 700px) {
-  .pe-grid { grid-template-columns: minmax(0, 1fr); }
-  .pe-stage canvas { max-height: 42vh; }
+  .modal.photo-edit { height: 100dvh; max-height: 100dvh; border-radius: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
+  /* 사진은 위에 고정, 도구만 스크롤(버튼을 눌러도 사진이 화면 밖으로 안 나감) */
+  .photo-edit .modal-body { overflow: hidden; }
+  .pe-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+  .pe-stage { height: 42dvh; padding: 6px; }
+  .pe-stage canvas { max-height: calc(42dvh - 12px); }
+  .pe-tools { overflow: auto; gap: 10px; }
+  .pe-tools > .pe-hint:last-child { display: none; }
+  .pe-foot { position: sticky; bottom: 0; background: var(--surface); padding-top: 6px; z-index: 1; }
 }
 .label-row { display: inline-flex; align-items: center; gap: 4px; }

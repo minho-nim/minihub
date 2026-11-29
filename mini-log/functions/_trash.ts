@@ -99,7 +99,7 @@ export async function purgeTrash(db: D1Database, bucket: R2Bucket | undefined, u
   for (const t of old) {
     try {
       const d = JSON.parse(t.data) as { photos?: Row[]; photo?: Row };
-      for (const r of [...(d.photos ?? []), ...(d.photo ? [d.photo] : [])]) if (typeof r.r2_key === 'string') keys.push(r.r2_key);
+      for (const r of [...(d.photos ?? []), ...(d.photo ? [d.photo] : [])]) if (typeof r.r2_key === 'string') keys.push(r.r2_key, `${r.r2_key}.orig`);
     } catch { /* 깨진 행은 그냥 지운다 */ }
   }
   if (bucket && keys.length) await bucket.delete(keys);
