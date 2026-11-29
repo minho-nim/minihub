@@ -138,7 +138,7 @@ createServer((req, res) => {
     }
     if (prompt.includes('협찬 제안 메일을 다듬는')) {
       const brand = prompt.match(/\[업체\] (.+)/)?.[1] ?? '';
-      return ok({ subject: `[협찬 제안] ${brand}님께 (다듬음)`, body: `안녕하세요, ${brand} 담당자님. 다듬은 본문이에요. 블로그 소개서(PDF)를 첨부했어요.` });
+      return ok({ subject: `[협찬 제안] ${brand}님께 (다듬음)`, body: `안녕하세요, ${brand} 담당자님. 다듬은 본문이에요. 블로그 소개서(PDF)를 첨부했어요.${prompt.includes("비슷하게 시작하지 않는다") ? " (첫머리 피함)" : ""}` });
     }
     if (prompt.includes('블로그 글감을 추천')) {
       // 검색 모드(tools)면 JSON 앞뒤에 설명 글이 섞여 오는 것까지 흉내 낸다
@@ -211,7 +211,8 @@ createServer((req, res) => {
     }
     if (prompt.includes('블로그 썸네일에 넣을 글자를 짜는')) {
       // 강조 단어가 제목에 없으면 서버가 비운다 → 여기서는 있는 단어로
-      return ok({ title: '성수 소금빵\n오픈런 후기', accent: '소금빵', sub: '겉바속촉 버터 향 3,500원', brand: '구름베이커리 성수', tip: '아침 8시 반이 덜 붐벼요', bubble: '또 갈 거야!' });
+      return ok({ title: '성수 소금빵\n오픈런 후기', accent: '소금빵', sub: '겉바속촉 버터 향 3,500원', brand: '구름베이커리 성수', tip: '아침 8시 반이 덜 붐벼요', bubble: '또 갈 거야!',
+        kicker: '성수 빵집', info: '소금빵 3,500원 · 8시 오픈', tags: ['#겉바속촉', '웨이팅', '버터향', '주차', '다섯번째'], list: ['소금빵', '앙버터', '바게트'], question: '오픈런 할 만할까?', number: '99,999원' }); // 원고에 없는 숫자는 서버가 비운다
     }
     if (prompt.includes('네이버 블로그 소개글을 쓰는 도우미')) {
       return ok({ intros: ['성수·연남 맛집과 카페를\n직접 다녀와 솔직하게 적어요', '주말마다 다녀온 곳 기록\n<b>가격</b>·웨이팅까지 정리해요', '성수·연남 맛집과 카페를\n직접 다녀와 솔직하게 적어요', 7] }); // 중복·태그·숫자는 서버가 거른다
@@ -231,12 +232,14 @@ createServer((req, res) => {
     const outlined = prompt.match(/<개요>\n1\. ([^\n(]+)/)?.[1]?.trim(); // 사람이 고친 개요가 들어갔는지
     const guideIn = prompt.includes('<협찬 가이드>\n') ? '\n(가이드 반영)' : '';
     const habitIn = prompt.includes('작성자가 자주 지운 표현') ? '\n(버릇 반영)' : '';
+    // 경험 글에 '다양성시험'이 있으면 이번 글 방식·피할 것이 들어갔는지 본문에 드러낸다
+    const varietyIn = prompt.includes('다양성시험') ? `\n(방식: ${prompt.match(/- 전개: ([^\n]+)/)?.[1] ?? '없음'})${prompt.includes('이렇게 시작하지 않는다') ? '\n(첫 문장 피함)' : ''}${prompt.includes('되풀이된 표현') ? '\n(되풀이 피함)' : ''}` : '';
     const postType = prompt.match(/\[글 종류: ([^\]]+)\]/)?.[1]; // 글 종류 안내가 들어갔는지 시험에서 볼 수 있게
     const photoLines = images ? Array.from({ length: images }, (_, i) => `[사진 ${i + 1}]`).join('\n') : '[사진]';
     const avoided = prompt.includes('피하는 표현(') ? ' · 피하는 표현' : ''; // '더 내 스타일로'로 생긴 피하는 표현이 초안 프롬프트에 들어갔는지
     const styled = !prompt.includes('<문체>') ? '' : prompt.includes('다른 블로거의 쓰는 방식') ? (prompt.includes('남의표현') ? ' · 표현 샘' : ' · 참고 문체') : ' · 내 문체';
     const memo = prompt.match(/<사진 메모>\n([\s\S]*?)\n<\/사진 메모>/)?.[1]; // 사진 메모가 자료로 들어갔는지 시험에서 볼 수 있게
-    const draft = { title: (images ? `가짜 Gemini가 쓴 제목(사진 ${images}장)` : '가짜 Gemini가 쓴 제목') + styled + avoided, body: `첫 문단입니다.\n${photoLines}\n두 번째 문단입니다. [작성자 확인 필요]${postType ? `\n(글 종류: ${postType})` : ''}${prompt.includes('[글 구조: 홈피드형]') ? '\n(글 구조: 홈피드형)' : ''}${outlined ? `\n(개요 반영: ${outlined})` : ''}${guideIn}${habitIn}${memo ? `\n(메모 반영: ${memo.split('\n')[0]})\n가격은 9,900원이었어요.` : ''}`, hashtags: ['#시험', '미니로그', '시험'] };
+    const draft = { title: (images ? `가짜 Gemini가 쓴 제목(사진 ${images}장)` : '가짜 Gemini가 쓴 제목') + styled + avoided, body: `첫 문단입니다.\n${photoLines}\n두 번째 문단입니다. [작성자 확인 필요]${postType ? `\n(글 종류: ${postType})` : ''}${prompt.includes('[글 구조: 홈피드형]') ? '\n(글 구조: 홈피드형)' : ''}${outlined ? `\n(개요 반영: ${outlined})` : ''}${guideIn}${habitIn}${varietyIn}${memo ? `\n(메모 반영: ${memo.split('\n')[0]})\n가격은 9,900원이었어요.` : ''}`, hashtags: ['#시험', '미니로그', '시험'] };
     send(200, {
       candidates: [{ content: { parts: [{ text: JSON.stringify(draft) }] }, finishReason: 'STOP' }],
       usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 45, totalTokenCount: 165 },

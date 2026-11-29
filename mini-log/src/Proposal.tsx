@@ -3,7 +3,7 @@ import { Skeleton } from './Skeleton';
 import { api, formatNumber } from '../../shared/client/api';
 import { Tomong } from './Tomong';
 import { blogInfo } from './Blog';
-import { statsAge, bullets, defaultDm, defaultMail, EMPTY_PITCH, instagramDmHref, mailtoHref, priceLine, type Pitch, type ProposalForm, type ProposalStats } from './proposalKit';
+import { statsAge, bullets, defaultDm, defaultMail, EMPTY_PITCH, instagramDmHref, mailtoHref, priceLine, matchPosts, pickAngle, anglesFor, openingOf, ANGLES, type Angle, type PortfolioPost, type PortfolioCase, type Pitch, type ProposalForm, type ProposalStats } from './proposalKit';
 
 // 협찬 제안(먼저 연락하기): ① 어디에 제안할지 ② 메시지(기본 글 → 고치기 → AI 다듬기 → 메일 앱·인스타) ③ 제안서 PDF.
 // 내 소개(제안서 내용)는 한 번 써 두면 되니 접어 두고, 업체마다 바뀌는 것만 앞에 둔다.
@@ -32,6 +32,14 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
   const form = custom ?? base;
   const setForm = (next: ProposalForm | ((f: ProposalForm | null) => ProposalForm | null)) => (custom ? setCustom : setBase)(next as never);
   const [stats, setStats] = useState<ProposalStats | null>(null);
+  // 업체마다 다르게: 보여 줄 내 글(업체와 비슷한 글 먼저), 메일 시작 방식(최근 제안에 쓴 방식은 피함)
+  const [posts, setPosts] = useState<PortfolioPost[]>([]);
+  const [cases, setCases] = useState<PortfolioCase[]>([]);
+  const [recent, setRecent] = useState<{ brand: string; angle: string; opening: string }[]>([]);
+  const [picks, setPicks] = useState<string[]>([]);
+  const [picksTouched, setPicksTouched] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [angleSel, setAngleSel] = useState<'auto' | Angle>('auto');
   const [dirty, setDirty] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [busy, setBusy] = useState<'save' | 'draft' | 'mail' | null>(null);
@@ -44,8 +52,8 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
   const fail = (e: unknown, text: string) => setMessage({ kind: 'error', text: e instanceof Error ? e.message : text });
 
   useEffect(() => {
-    api<{ form: ProposalForm; stats: ProposalStats }>('/api/proposal').then(d => {
-      setBase(d.form); setStats(d.stats);
+    api<{ form: ProposalForm; stats: ProposalStats; posts?: PortfolioPost[]; cases?: PortfolioCase[]; recent?: { brand: string; angle: string; opening: string }[] }>('/api/proposal').then(d => {
+      setBase(d.form); setStats(d.stats); setPosts(d.posts ?? []); setCases(d.cases ?? []); setRecent(d.recent ?? []);
       if (!d.form.blog_name.trim()) setProfileOpen(true); // 처음이면 내 소개부터 펼쳐 둔다
     }).catch(e => fail(e, '불러오지 못했어요.'));
   }, []);
@@ -73,12 +81,25 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
     finally { setBusy(null); }
   }
 
+  // 업체와 비슷한 내 글: 업체·제품·이유·주제 낱말이 겹치는 글 먼저. 직접 고르기 전에는 위 3편을 자동으로
+  const ranked = useMemo(() => matchPosts(posts, `${pitch.brand} ${pitch.product} ${pitch.reason} ${form?.topic ?? ''}`), [posts, pitch.brand, pitch.product, pitch.reason, form?.topic]);
+  // 자동 고르기: 업체와 겹치는 글만(최대 3편). 겹치는 글이 없으면 조회수 높은 2편(관계없는 글을 억지로 넣지 않게)
+  useEffect(() => {
+    if (picksTouched) return;
+    const hit = ranked.filter(r => r.score > 0).slice(0, 3);
+    setPicks((hit.length ? hit : ranked.slice(0, 2)).map(r => r.post.key));
+  }, [ranked, picksTouched]);
+  const pickedPosts = picks.map(k => posts.find(p => p.key === k)).filter((p): p is PortfolioPost => !!p);
+  const togglePick = (key: string) => { setPicksTouched(true); setPicks(cur => (cur.includes(key) ? cur.filter(k => k !== key) : cur.length >= 6 ? cur : [...cur, key])); };
+  const angles = form && stats ? anglesFor(form, stats, pickedPosts) : ['reason' as Angle];
+  const angle: Angle = angleSel !== 'auto' && angles.includes(angleSel) ? angleSel : pickAngle(angles, recent.filter(r => r.brand.trim() !== pitch.brand.trim()).map(r => r.angle));
+
   // 업체 정보를 바꾸면, 아직 손대지 않은 메시지는 기본 글을 다시 채운다
   const draftText = useMemo(() => {
     if (!form || !stats) return null;
     const p = { brand: pitch.brand.trim(), product: pitch.product.trim(), reason: pitch.reason.trim(), schedule: pitch.schedule.trim() };
-    return channel === 'dm' ? { subject: '', body: defaultDm(form, stats, name, p) } : defaultMail(form, stats, name, p);
-  }, [form, stats, name, pitch, channel]);
+    return channel === 'dm' ? { subject: '', body: defaultDm(form, stats, name, p) } : defaultMail(form, stats, name, p, { angle, posts: pickedPosts });
+  }, [form, stats, name, pitch, channel, angle, picks]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (draftText && !mailTouched) setMail(m => ({ ...m, subject: draftText.subject, body: draftText.body })); }, [draftText, mailTouched]);
   function switchChannel(next: 'mail' | 'dm') { if (next === channel) return; setChannel(next); setMailTouched(false); }
 
@@ -100,7 +121,7 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
     setBusy('save'); setMessage(null);
     try {
       const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-      const log = { on: today, via: channel, reply: 'waiting' as const };
+      const log = { on: today, via: channel, reply: 'waiting' as const, angle: channel === 'mail' ? angle : 'dm', opening: openingOf(mail.body) };
       const { campaigns } = await api<{ campaigns: { id: string; kind: string; brand: string; status: string }[] }>('/api/campaigns');
       const same = campaigns.find(c => c.kind === 'sponsor' && c.brand.trim() === brand && c.status === 'proposed');
       if (same) await api(`/api/campaigns/${same.id}`, { method: 'PUT', body: { pitch: log } });
@@ -159,6 +180,23 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
                 <label htmlFor="m-schedule">가능한 일정(선택)</label>
                 <input id="m-schedule" className="input" value={pitch.schedule} maxLength={80} placeholder="예: 12월 둘째 주 방문, 2주 안에 게시" onChange={e => setP({ schedule: e.target.value })} />
               </div>
+              {posts.length > 0 && (
+                <div className="field pick-posts">
+                  <p className="pick-head"><b className="small">보여 줄 내 글 {picks.length}/6</b> <span className="muted small">업체와 비슷한 글 먼저 · 메일과 제안서에 들어가요</span></p>
+                  <ul aria-label="보여 줄 내 글">
+                    {(showAll ? ranked : ranked.slice(0, 6)).map(({ post, score }) => (
+                      <li key={post.key}>
+                        <label className={picks.includes(post.key) ? 'on' : ''}>
+                          <input type="checkbox" checked={picks.includes(post.key)} onChange={() => togglePick(post.key)} disabled={!picks.includes(post.key) && picks.length >= 6} />
+                          {post.cover ? <img src={`/api/photos/${post.cover}`} alt="" loading="lazy" /> : <span className="pp-blank" aria-hidden="true" />}
+                          <span className="pp-text"><b>{post.title}</b><span className="muted small">{[post.published_on?.slice(0, 10), post.views !== null ? `조회 ${formatNumber(post.views)}` : '', score > 0 ? '비슷해요' : ''].filter(Boolean).join(' · ')}</span></span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  {ranked.length > 6 && <button type="button" className="btn ghost small" onClick={() => setShowAll(v => !v)}>{showAll ? '접기' : `글 ${ranked.length}개 모두 보기`}</button>}
+                </div>
+              )}
             </section>
 
             <section className="card step" aria-labelledby="p-mail">
@@ -173,6 +211,15 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
                 <div className="pitch-meter-bar" aria-hidden="true"><span style={{ width: `${(done / Math.max(1, checks.length)) * 100}%` }} /></div>
                 <ul className="chips">{checks.map(c => <li key={c.label} className={`chip${c.ok ? ' ok' : ' warn'}`}>{c.ok ? '✓' : '·'} {c.label}</li>)}</ul>
               </div>
+              {channel === 'mail' && (
+                <div className="field angle-pick">
+                  <label htmlFor="m-angle">메일 시작 방식</label>
+                  <select id="m-angle" className="input" value={angleSel} onChange={e => { setAngleSel(e.target.value as 'auto' | Angle); setMailTouched(false); }}>
+                    <option value="auto">자동: {ANGLES[angle]}(최근 제안과 다르게)</option>
+                    {angles.map(a => <option key={a} value={a}>{ANGLES[a]}</option>)}
+                  </select>
+                </div>
+              )}
               {channel === 'mail'
                 ? <div className="field"><label htmlFor="m-to">업체 이메일</label><input id="m-to" className="input" type="email" value={mail.to} placeholder="partner@example.com" onChange={e => setMail(m => ({ ...m, to: e.target.value }))} /></div>
                 : <div className="field"><label htmlFor="m-ig">업체 인스타 아이디</label><input id="m-ig" className="input" value={mail.ig} placeholder="@cafe_example 또는 인스타 주소" autoCapitalize="none" spellCheck={false} onChange={e => setMail(m => ({ ...m, ig: e.target.value }))} /></div>}
@@ -269,16 +316,19 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
                   : null;
               })()}
               <div className="row-between no-print">
-                <p className="muted small" style={{ margin: 0 }}>인쇄 창에서 <b>"PDF로 저장"</b>을 고르세요(A4 한 장).</p>
+                <p className="muted small" style={{ margin: 0 }}>인쇄 창에서 <b>"PDF로 저장"</b>을 고르세요(A4, 글 카드가 많으면 두 장).</p>
                 <button className="btn primary small" onClick={() => window.print()}>PDF 만들기</button>
               </div>
               <div className="card proposal-doc">
                 <header className="pd-head">
-                  <p className="pd-kicker">협찬 제안서{form.topic ? ` · ${form.topic}` : ''}</p>
+                  <p className="pd-kicker">{pitch.brand.trim() ? `${pitch.brand.trim()} 협찬 제안서` : '협찬 제안서'}{form.topic ? ` · ${form.topic}` : ''}</p>
                   <h3 className="pd-name">{form.blog_name || '블로그 이름'}</h3>
                   {form.intro && <p className="pd-intro">{form.intro}</p>}
                   <p className="pd-links">{stats.blogs.map(b => blogInfo(b).home.replace('https://', '')).join(' · ')}</p>
                 </header>
+                {pitch.brand.trim() && (pitch.product.trim() || pitch.reason.trim()) && (
+                  <div className="pd-pitch"><b>{pitch.brand.trim()}{pitch.product.trim() ? ` · ${pitch.product.trim()}` : ''}</b>{pitch.reason.trim() && <span>{pitch.reason.trim()}</span>}{pitch.schedule.trim() && <span className="muted">일정: {pitch.schedule.trim()}</span>}</div>
+                )}
                 <div className="pd-nums">
                   <div><b>{stats.avg_views === null ? '—' : formatNumber(stats.avg_views)}</b><span>글 평균 조회수</span></div>
                   <div><b>{stats.posts_per_month}</b><span>한 달 평균 글</span></div>
@@ -287,9 +337,25 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
                 {form.about && <div className="pd-sec"><h4>블로그 소개</h4><p>{form.about}</p></div>}
                 {form.audience && <div className="pd-sec"><h4>주요 독자층</h4><p>{form.audience}</p></div>}
                 {form.strengths && <div className="pd-sec"><h4>협찬하면 좋은 점</h4><ul>{bullets(form.strengths).map(l => <li key={l}>{l}</li>)}</ul></div>}
-                {stats.top.length > 0 && <div className="pd-sec"><h4>대표 글</h4><ol>{stats.top.map(t => <li key={t.url}>{t.title} <span className="muted">· 조회 {formatNumber(t.views)}</span></li>)}</ol></div>}
+                {pickedPosts.length > 0 ? (
+                  <div className="pd-sec"><h4>{pitch.brand.trim() ? '이런 글을 썼어요' : '대표 글'}</h4>
+                    <ul className="pd-posts">{pickedPosts.map(p => (
+                      <li key={p.key}>
+                        {p.cover ? <img src={`/api/photos/${p.cover}`} alt="" /> : null}
+                        <div><b>{p.title}</b>
+                          {p.summary && <span className="pd-sum">{p.summary.length > 70 ? `${p.summary.slice(0, 70)}…` : p.summary}</span>}
+                          <span className="muted">{[p.published_on?.slice(0, 10).replace(/-/g, '.'), p.views !== null ? `조회 ${formatNumber(p.views)}` : '', p.likes ? `공감 ${formatNumber(p.likes)}` : ''].filter(Boolean).join(' · ')}</span>
+                          <span className="pd-url">{p.url.replace(/^https:\/\//, '')}</span>
+                        </div>
+                      </li>
+                    ))}</ul>
+                  </div>
+                ) : stats.top.length > 0 && <div className="pd-sec"><h4>대표 글</h4><ol>{stats.top.map(t => <li key={t.url}>{t.title} <span className="muted">· 조회 {formatNumber(t.views)}</span></li>)}</ol></div>}
                 {form.offers && <div className="pd-sec"><h4>협찬 방식</h4><ul>{bullets(form.offers).map(l => <li key={l}>{l}</li>)}</ul></div>}
-                {form.cases && <div className="pd-sec"><h4>진행 사례</h4><ul>{bullets(form.cases).map(l => <li key={l}>{l}</li>)}</ul></div>}
+                {(form.cases || cases.length > 0) && <div className="pd-sec"><h4>진행 사례</h4><ul>
+                  {cases.slice(0, 5).map(c => <li key={`${c.brand}-${c.title}`}><b>{c.brand}</b>{c.title ? ` · ${c.title}` : ''}{c.views ? <span className="muted"> · 조회 {formatNumber(c.views)}</span> : null}{c.url ? <span className="pd-url"> {c.url.replace(/^https:\/\//, '')}</span> : null}</li>)}
+                  {bullets(form.cases).filter(l => !cases.some(c => l.includes(c.brand))).map(l => <li key={l}>{l}</li>)}
+                </ul></div>}
                 {price && <div className="pd-sec"><h4>진행 비용</h4><p>{price}</p></div>}
                 <footer className="pd-foot">{name}{form.contact_email ? ` · ${form.contact_email}` : ''}{form.contact_extra ? ` · ${form.contact_extra}` : ''}</footer>
                 <p className="pd-note">조회수는 블로그 통계 기록(글 {stats.with_stats}개{stats.stats_on ? `, ${stats.stats_on.replace(/-/g, '.')} 기준` : ''})이에요.</p>

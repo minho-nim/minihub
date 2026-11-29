@@ -14,7 +14,7 @@ export interface Layer {
   /** x가 글자의 왼쪽·가운데·오른쪽 중 어디인지(기본 가운데) */
   align?: Align;
 }
-export type Ratio = '1:1' | '4:5' | '4:3';
+export type Ratio = '1:1' | '4:5' | '4:3' | '9:16';
 /** 바탕: photo(사진 꽉 채움) · grid(모눈 노트, 사진은 상자) · poster(단색, 사진은 상자) · note(손글씨 종이 + 토몽이, 화면에서 뺀 틀) */
 export type Paper = 'photo' | 'grid' | 'note' | 'poster';
 /** 사진 상자(단색·모눈 바탕): 가운데 cx·cy와 너비 w는 캔버스 폭·높이에 대한 비율 */
@@ -38,18 +38,19 @@ export type Hit = Rect & { id: string };
 /** 그릴 사진: 원본과(있으면) 오려낸 모양. bbox는 오려낸 제품이 차지한 곳(원본 px) */
 export interface PhotoSrc { img: CanvasImageSource; w: number; h: number; cut?: { img: CanvasImageSource; bbox: Rect } | null }
 
-export const RATIOS: [Ratio, string][] = [['1:1', '1:1 블로그·인스타'], ['4:5', '4:5 인스타 세로'], ['4:3', '4:3 가로']];
+export const RATIOS: [Ratio, string][] = [['1:1', '1:1 블로그·인스타'], ['4:5', '4:5 인스타 세로'], ['4:3', '4:3 가로'], ['9:16', '9:16 릴스 커버']];
 export const COLORS = ['#FFFFFF', '#2B2233', '#E37D12', '#F2493E', '#FFE07A', '#7C8CE0', '#2F7FC4'];
 export const PAPER_COLORS = ['#FFFFFF', '#FFF6EC', '#F3F1EC', '#FDE8EF', '#E8F1FB', '#1C1C22'];
 export const PHOTO = 'photo';
 export const W = 1080;
-export const height = (ratio: Ratio) => (ratio === '1:1' ? 1080 : ratio === '4:5' ? 1350 : 810);
+export const height = (ratio: Ratio) => (ratio === '1:1' ? 1080 : ratio === '4:5' ? 1350 : ratio === '9:16' ? 1920 : 810);
 export const uid = () => Math.random().toString(36).slice(2, 9);
 const FONT = { sans: '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', hand: '"Nanum Pen Script", "Gaegu", cursive',
   serif: 'Georgia, "Noto Serif KR", "Nanum Myeongjo", AppleMyungjo, Batang, serif' };
 export const fontCss = (f: FontKey) => (f === 'sans' || f === 'hand' || f === 'serif' ? FONT[f] : `"${fontFamily(f.slice(3))}", ${FONT.sans}`);
-/** AI·사람이 정한 썸네일 글자(틀에 넣는 재료) */
-export interface ThumbText { title: string; accent: string; sub: string; brand: string; tip: string; bubble: string }
+/** AI·사람이 정한 썸네일 글자(틀에 넣는 재료). 릴스 커버처럼 글씨가 여러 개일 때:
+ *  kicker 작은 머리말(지역·종류), info 정보 한 줄(가격·위치·시간), tags 짧은 태그 2~4개, list 목록 3개까지, question 질문 한 줄, number 크게 보일 숫자(원고에 있는 것) */
+export interface ThumbText { title: string; accent: string; sub: string; brand: string; tip: string; bubble: string; kicker?: string; info?: string; tags?: string[]; list?: string[]; question?: string; number?: string }
 /** 강조 단어가 없으면 제목에서 가장 긴 낱말을 고른다 */
 const guessAccent = (title: string) => (title.match(/[가-힣A-Za-z0-9]{2,}/g) ?? []).sort((a, b) => b.length - a.length)[0] ?? '';
 export const fill = (title: string, t?: Partial<ThumbText>): ThumbText => {
@@ -104,6 +105,8 @@ export function boxPx(s: ThumbState): Rect {
   return { x: (b.cx - b.w / 2) * W, y: (b.cy - b.h / 2) * H, w: b.w * W, h: b.h * H };
 }
 export const toBox = (r: Rect, H: number): PhotoBox => ({ cx: (r.x + r.w / 2) / W, cy: (r.y + r.h / 2) / H, w: r.w / W, h: r.h / H });
+/** 글자 뒤 사물: 사진 꽉 바탕인데 오려낸 모양을 쓰면, 오려낸 제품을 글자 위에 한 번 더 그린다 */
+export const behind = (s: ThumbState, p: PhotoSrc | null) => s.paper !== 'note' && !framed(s) && !!s.cut && !!p?.cut;
 /** 오려낸 모양으로 그릴지(단색·모눈 바탕이고 오려낸 모양이 있을 때만) */
 export const showCut = (s: ThumbState, p: PhotoSrc | null): p is PhotoSrc & { cut: NonNullable<PhotoSrc['cut']> } => framed(s) && !!s.cut && !!p?.cut;
 /** 사진(원본 전체)이 캔버스에 그려지는 곳. 오려낸 모양은 상자 안에 다 들어가게, 아니면 상자를 꽉 채우게(확대·옮김 반영) */
@@ -302,7 +305,14 @@ export function drawThumb(ctx: CanvasRenderingContext2D, p: PhotoSrc | null, s: 
 
   const drawText = (l: Layer) => { hits.push({ id: l.id, ...drawTextLayer(ctx, l, H, paper) }); };
 
-  for (const item of drawOrder(s)) { if (item === PHOTO) drawPhoto(); else drawText(item); }
+  // 글자 뒤 사물(사진 꽉 바탕 + 오려낸 모양): 사진은 맨 뒤, 오려낸 제품만 글자 위에 한 번 더 그려 글자가 뒤로 들어간 것처럼
+  const order: (Layer | typeof PHOTO | 'front')[] = drawOrder(s);
+  if (p && behind(s, p)) order.splice(1 + Math.max(0, Math.min(s.layers.length, s.photoAt ?? s.layers.length)), 0, 'front');
+  for (const item of order) {
+    if (item === PHOTO) drawPhoto();
+    else if (item === 'front') { if (p?.cut) { const r = imageRect(s, p); ctx.save(); if (s.shadow) { ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 24; } ctx.drawImage(p.cut.img, r.x, r.y, r.w, r.h); ctx.restore(); } }
+    else drawText(item);
+  }
 
   if (!o.export) {
     const u = o.unit ?? 2.6;
@@ -324,7 +334,17 @@ export function drawThumb(ctx: CanvasRenderingContext2D, p: PhotoSrc | null, s: 
     }
     if (o.brush) { ctx.save(); ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(2, u * 1.2); ctx.beginPath(); ctx.arc(o.brush.x, o.brush.y, o.brush.r, 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#1C1C22'; ctx.setLineDash([6, 6]); ctx.stroke(); ctx.restore(); }
     // 목록 미리보기 영역: 블로그 목록·인스타 격자는 가운데 정사각형만 보여 준다(미리보기에서만)
-    if (s.guide && s.ratio !== '1:1') {
+    if (s.guide && s.ratio === '9:16') {
+      // 릴스 커버: 위(메뉴)·아래(아이디·설명·버튼)는 가려질 수 있고, 프로필 격자에는 가운데 3:4만 보인다
+      ctx.save();
+      ctx.fillStyle = 'rgba(230,0,126,0.16)'; ctx.fillRect(0, 0, W, H * 0.12); ctx.fillRect(0, H * 0.78, W, H * 0.22);
+      const gh = W * 4 / 3, gy = (H - gh) / 2;
+      ctx.setLineDash([16, 10]); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4; ctx.strokeRect(2, gy + 2, W - 4, gh - 4);
+      ctx.font = `700 30px ${FONT.sans}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const tag = (label: string, x: number, y: number) => { const tw = ctx.measureText(label).width; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y, tw + 20, 44); ctx.fillStyle = '#fff'; ctx.fillText(label, x + 10, y + 7); };
+      tag('위: 메뉴에 가려질 수 있어요', 14, 14); tag('프로필 격자(3:4)에 보이는 곳', 14, gy + 14); tag('아래: 아이디·설명에 가려져요', 14, H * 0.78 + 14);
+      ctx.restore();
+    } else if (s.guide && s.ratio !== '1:1') {
       const side = Math.min(W, H), gx = (W - side) / 2, gy = (H - side) / 2;
       ctx.save(); ctx.setLineDash([16, 10]); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 4; ctx.strokeRect(gx + 2, gy + 2, side - 4, side - 4);
       ctx.font = `700 28px ${FONT.sans}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(0,0,0,0.55)';
