@@ -6,6 +6,8 @@ import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipbo
 import { passkeyLogin, passkeySupported } from './passkey';
 import { LoginSecurity } from './LoginSecurity';
 import { ExperienceFields, type SponsorSeed } from './ExperienceFields';
+import { Modal } from './Modal';
+import { InstaMock } from './PostMock';
 import { DraftCheck } from './DraftCheck';
 import { NavIcon } from './NavIcon';
 import { FirstSteps } from './FirstSteps';
@@ -485,7 +487,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         {view === 'proposal' || view === 'report' || view === 'mail' || view === 'ideas' || view === 'style' ? null
         : view === 'structure' ? <StructureView onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} />
         : view === 'blog' ? <BlogView onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} canAi={me.gemini.connected} />
-        : view === 'calendar' ? <CalendarView drafts={drafts ?? []} onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={date => { void create(date); }} onSaved={list => list.forEach(onSaved)} />
+        : view === 'calendar' ? <CalendarView drafts={drafts ?? []} onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={date => { void create(date); }} onSaved={list => list.forEach(onSaved)} onQuickAdd={async (date, title) => { const { draft } = await api<{ draft: Draft }>('/api/drafts', { body: { planned_on: date, title } }); setDrafts(list => [draft, ...(list ?? [])]); }} />
         : view === 'mine' ? <MineView drafts={drafts} onRefresh={() => { if (Date.now() - lastRefresh.current > 30000) void refresh(); }} creating={creating} onCreate={() => { void create(); }} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onMail={() => setView('mail')}
             pickBar={pickBar} picking={picking} picked={picked} onPick={id => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; })} olderButton={olderButton}
             rhythm={drafts && drafts.length > 0 ? <WeekRhythm drafts={drafts} /> : null} />
@@ -493,7 +495,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         : view === 'dashboard' ? <DashboardView onBack={() => setView('drafts')} onOpen={id => { setSelectedId(id); setView('drafts'); }} onCampaigns={() => setView('campaigns')} />
         : view === 'campaigns' ? <CampaignsView drafts={drafts ?? []} onCompose={seed => { setMailSeed(seed); setView('mail'); }} onDraftsChanged={() => { void refresh(); }} onProposal={() => setView('proposal')} onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} shared={shared} />
         : selected
-          ? <Editor key={selected.id} draft={selected} gemini={me.gemini.connected} otherTitles={(drafts ?? []).filter(d => d.id !== selected.id && d.title.trim()).map(d => d.title)} onSaved={onSaved} onCopied={copy => setDrafts(list => [copy, ...(list ?? [])])} onPhotoCount={onPhotoCount} onDeleted={onDeleted} onRestored={d => { setDrafts(list => [d, ...(list ?? []).filter(x => x.id !== d.id)]); setSelectedId(d.id); setView('drafts'); }} onBack={() => { setSelectedId(null); setView('mine'); }} />
+          ? <Editor key={selected.id} draft={selected} gemini={me.gemini.connected} myName={me.name} otherTitles={(drafts ?? []).filter(d => d.id !== selected.id && d.title.trim()).map(d => d.title)} onSaved={onSaved} onCopied={copy => setDrafts(list => [copy, ...(list ?? [])])} onPhotoCount={onPhotoCount} onDeleted={onDeleted} onRestored={d => { setDrafts(list => [d, ...(list ?? []).filter(x => x.id !== d.id)]); setSelectedId(d.id); setView('drafts'); }} onBack={() => { setSelectedId(null); setView('mine'); }} />
           : (
             <div className="stack">
             {!phone && <TodayBoard user={me.user} name={me.name} drafts={drafts ?? []} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={() => { void create(); }} onGo={t => go(t)} />}
@@ -977,7 +979,8 @@ type Fields = Pick<Draft, 'title' | 'body' | 'experience' | 'hashtags' | 'status
 
 const isPostTypeKey = (v: string): v is PostType => v in POST_TYPES;
 
-function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onRestored, onBack, otherTitles }: {
+function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onRestored, onBack, otherTitles, myName = '나' }: {
+  myName?: string;
   draft: Draft; gemini: boolean; otherTitles: string[]; onSaved: (d: Draft) => void; onCopied: (d: Draft) => void; onPhotoCount: (n: number) => void; onDeleted: (id: string) => void; onRestored: (draft: Draft) => void; onBack: () => void;
 }) {
   // 동시 수정 보호: 이 화면이 마지막으로 본 원고 수정 시각. 서버가 더 새것이면 덮어쓰지 않고 사본으로 남긴다.
@@ -1648,10 +1651,15 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 <span className="kit-label">인스타</span>
                 <div className="kit-buttons">
                   <button className="btn small" onClick={() => setInsta(v => (v === null ? instagramText(fields.title, fields.body, fields.hashtags) : null))} aria-expanded={insta !== null}>{insta === null ? '인스타 게시물 글 만들기' : '인스타 글 닫기'}</button>
-                  {insta !== null && <button className="btn small" onClick={() => { void aiInstagram(); }} disabled={instaBusy || fields.body.trim().length < 20}>{instaBusy ? '쓰는 중…' : 'AI로 인스타 글 쓰기'}</button>}
                   <span className="muted small">인스타는 앱이 대신 올릴 수 없어서 글을 복사해 올려요. 사진은 '번호 붙여 받기' 순서대로 최대 20장.</span>
                 </div>
                 {insta !== null && (
+                  // 소유자 결정(2026-11-29, 5-B): 실제 게시물 모양을 보며 고치는 팝업
+                  <Modal title="인스타 게시물" wide onClose={() => setInsta(null)}>
+                    <div className="post-edit">
+                      <InstaMock name={myName} text={insta} photoId={photos?.[0]?.id ?? null} />
+                      <div className="post-edit-side">
+                        <button className="btn small" onClick={() => { void aiInstagram(); }} disabled={instaBusy || fields.body.trim().length < 20}>{instaBusy ? '쓰는 중…' : 'AI로 인스타 글 쓰기'}</button>
                   <div className="insta-box">
                     <label htmlFor="insta-text" className="sr-only">인스타 게시물 글</label>
                     <textarea id="insta-text" className="textarea" rows={10} value={insta} onChange={e => setInsta(e.target.value)} />
@@ -1667,6 +1675,9 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                       </div>
                     ); })()}
                   </div>
+                      </div>
+                    </div>
+                  </Modal>
                 )}
               </li>
               <li className="kit-wide">
@@ -1679,7 +1690,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               </li>
               <li className="kit-wide">
                 <span className="kit-label">스레드·X</span>
-                <SocialPosts draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} url={publishUrl} instagram={insta ?? instagramText(fields.title, fields.body, fields.hashtags)} beforeAi={flush} onMessage={setMessage} />
+                <SocialPosts name={myName} draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} url={publishUrl} instagram={insta ?? instagramText(fields.title, fields.body, fields.hashtags)} beforeAi={flush} onMessage={setMessage} />
               </li>
               </>)}
             </ol>

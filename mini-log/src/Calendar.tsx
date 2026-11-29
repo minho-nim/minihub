@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '../../shared/client/api';
 import { Tomong } from './Tomong';
 import { CalendarFeed } from './CalendarFeed';
@@ -39,9 +39,14 @@ const shiftMonth = (month: string, delta: number) => {
   return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
 };
 
-export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDraft, onCreate, onSaved }: {
+export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDraft, onCreate, onSaved, onQuickAdd }: {
   drafts: D[]; onBack: () => void; onOpenDraft: (id: string) => void; onCreate: (date: string) => void; onSaved: (drafts: D[]) => void;
+  /** 빠른 추가: 이 날 게시할 원고를 제목만으로 만든다(달력에 그대로 머문다) */
+  onQuickAdd?: (date: string, title: string) => Promise<void>;
 }) {
+  // 빠른 추가 판(소유자 결정 2026-11-29, 6-A): 날짜를 두 번 누르거나 '+ 빠른 추가' → 그 옆에 제목만 묻는 작은 판
+  const [quick, setQuick] = useState<{ day: string; x: number; y: number } | null>(null);
+  const lastClick = useRef<{ day: string; t: number; switched: boolean } | null>(null);
   const today = todayKst();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
@@ -189,7 +194,17 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
               return (
                 <button key={day} role="gridcell" aria-selected={day === selected} aria-label={`${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일, 일정 ${list.length}개`}
                   className={`cal-day${out ? ' out' : ''}${day === today ? ' today' : ''}${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}${dropDay === day ? ' drop' : ''}`}
-                  onClick={() => { setSelected(day); if (out) setMonth(day.slice(0, 7)); }}
+                  onClick={() => {
+                    // 달이 막 바뀐 직후의 두 번째 누름(두 번 누르기)은 다른 칸에 떨어진 것이라 무시
+                    if (lastClick.current?.switched && Date.now() - lastClick.current.t < 600) return;
+                    lastClick.current = { day, t: Date.now(), switched: out }; setSelected(day); if (out) setMonth(day.slice(0, 7));
+                  }}
+                  onDoubleClick={e => {
+                    if (!onQuickAdd) return;
+                    // 다음·지난달 날짜는 첫 누름에 달이 바뀌어 두 번째 누름이 다른 칸에 떨어진다 → 첫 번째로 누른 날짜를 쓴다
+                    const first = lastClick.current && Date.now() - lastClick.current.t < 600 ? lastClick.current.day : day;
+                    const r = e.currentTarget.getBoundingClientRect(); setQuick({ day: first, x: r.left, y: r.bottom });
+                  }}
                   onDragOver={e => { if (e.dataTransfer.types.includes(DRAG_TYPE)) { e.preventDefault(); setDropDay(day); } }}
                   onDragLeave={() => setDropDay(d => (d === day ? null : d))}
                   onDrop={e => { e.preventDefault(); setDropDay(null); const id = e.dataTransfer.getData(DRAG_TYPE); if (id) { setSelected(day); void assign(id, day); } }}>
@@ -219,8 +234,12 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
       <section className="card step" aria-labelledby="cal-day-title">
         <div className="row-between">
           <h2 id="cal-day-title" className="step-title">{selectedLabel}{selected === today && <span className="step-sub">오늘</span>}</h2>
-          <button className="btn primary" onClick={() => onCreate(selected)}>이 날 게시할 원고 만들기</button>
+          <div className="ai-row">
+            {onQuickAdd && <button className="btn" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setQuick({ day: selected, x: r.left, y: r.bottom }); }}>+ 빠른 추가</button>}
+            <button className="btn primary" onClick={() => onCreate(selected)}>이 날 게시할 원고 만들기</button>
+          </div>
         </div>
+        {quick && onQuickAdd && <QuickAdd at={quick} label={dayLabel(quick.day)} onClose={() => setQuick(null)} onAdd={title => onQuickAdd(quick.day, title)} onOpen={() => { const d = quick.day; setQuick(null); onCreate(d); }} />}
         {items.length === 0 ? (
           <div className="profile"><Tomong kind="minilog" size={40} /><p className="muted small" style={{ margin: 0 }}>이 날은 비어 있어요.</p></div>
         ) : (
@@ -382,5 +401,43 @@ function Agenda({ byDay, today, unscheduled, onOpenDraft, onCreate, onMonth }: {
         </div>
       ))}
     </section>
+  );
+}
+
+const dayLabel = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`;
+/** 빠른 추가 판: 누른 날짜(또는 버튼) 바로 아래, 화면 밖으로 나가지 않게. 휴대폰은 아래에서 올라오는 판 */
+function QuickAdd({ at, label, onClose, onAdd, onOpen }: { at: { x: number; y: number }; label: string; onClose: () => void; onAdd: (title: string) => Promise<void>; onOpen: () => void }) {
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const box = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const down = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const t = window.setTimeout(() => document.addEventListener('mousedown', down), 0);
+    window.addEventListener('keydown', key);
+    return () => { window.clearTimeout(t); document.removeEventListener('mousedown', down); window.removeEventListener('keydown', key); };
+  }, [onClose]);
+  const W = 320;
+  const left = Math.max(12, Math.min(at.x, window.innerWidth - W - 12));
+  const top = Math.min(at.y + 6, window.innerHeight - 220);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) { setError('제목을 적어 주세요.'); return; }
+    setBusy(true); setError('');
+    try { await onAdd(title.trim()); onClose(); }
+    catch (err) { setError(err instanceof Error ? err.message : '만들지 못했어요.'); }
+    finally { setBusy(false); }
+  }
+  return (
+    <form ref={box} className="quick-add card" role="dialog" aria-label={`${label} 빠른 추가`} style={{ left, top, width: W }} onSubmit={e => { void submit(e); }}>
+      <b className="small">{label} · 게시할 원고</b>
+      <input className="input" aria-label="원고 제목" autoFocus maxLength={100} placeholder="예) 성수 소금빵 맛집 후기" value={title} onChange={e => setTitle(e.target.value)} />
+      {error && <p className="error small" role="alert" style={{ margin: 0 }}>{error}</p>}
+      <div className="ai-row">
+        <button type="button" className="btn ghost small" onClick={onOpen}>원고 열어 쓰기</button>
+        <button type="submit" className="btn primary small" disabled={busy}>{busy ? '추가하는 중…' : '추가'}</button>
+      </div>
+    </form>
   );
 }

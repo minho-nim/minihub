@@ -7,6 +7,7 @@ import { showUndo } from './UndoToast';
 import { api, formatNumber } from '../../shared/client/api';
 import { Tomong } from './Tomong';
 import { GuideChips, GuideFill, type Guide, type GuideResult } from './GuideFill';
+import { StepSheet, goStep } from './Modal';
 import { campaignsCsv, downloadCsv } from './csvExport';
 import { AD_SOURCE_LABEL, parseAdCsv, type AdSource } from './adsImport';
 import { loadPrefs, PLATFORMS, savePrefs, searchUrl, peekOpenFinder, takeOpenFinder, type Shared } from './campaignFinder';
@@ -266,18 +267,12 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
       {items && <MoneyBoard items={items} onOpen={startEdit} />}
 
       {editing && (
-        <form className="card step" onSubmit={save} aria-label={editing.id ? '캠페인 고치기' : '새 기록'}>
-          <div className="row-between">
-            <h2 className="step-title">{editing.id ? '기록 고치기' : editing.form.kind === 'sponsor' ? '새 협찬' : '새 수익'}</h2>
-            {editing.form.kind === 'sponsor' && <GuideFill onFill={fillFromGuide} initialUrl={!editing.id && editing.form.source_url === shareUrl ? shareUrl : ''} />}
-          </div>
-          {editing.form.kind === 'sponsor' && editing.form.guide && (
-            <div>
-              <GuideChips guide={editing.form.guide} />
-              <button type="button" className="btn ghost small" onClick={() => set({ guide: null })}>가이드 지우기</button>
-            </div>
-          )}
-          <div className="form-grid">
+        // 소유자 결정(2026-11-29, 2-B): 단계형 팝업. 단계 칸을 누르면 그 묶음으로 바로 이동(칸은 모두 한 판에 있어 숨기지 않음)
+        <CampaignSheet title={editing.id ? '기록 고치기' : editing.form.kind === 'sponsor' ? '새 협찬' : '새 수익'} sponsor={editing.form.kind === 'sponsor'} onClose={() => setEditing(null)}>
+        <form className="campaign-form" onSubmit={save} aria-label={editing.id ? '캠페인 고치기' : '새 기록'}>
+          <section id="cs-basic" className="cs-step" aria-label="기본">
+            <h3 className="cs-title"><span className="n">1</span>기본</h3>
+            <div className="form-grid">
             <div className="field">
               <label htmlFor="c-kind">종류</label>
               <select id="c-kind" className="input" value={editing.form.kind} onChange={e => set({ kind: e.target.value as Kind })}>
@@ -300,6 +295,18 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
               <input id="c-title" className="input" value={editing.form.title} maxLength={100} onChange={e => set({ title: e.target.value })} />
             </div>
             <div className="field">
+              <label htmlFor="c-draft">연결 원고(선택)</label>
+              <select id="c-draft" className="input" value={editing.form.draft_id ?? ''} onChange={e => set({ draft_id: e.target.value || null })}>
+                <option value="">없음</option>
+                {drafts.map(d => <option key={d.id} value={d.id}>{d.title.trim() || '제목 없는 원고'}</option>)}
+              </select>
+            </div>
+            </div>
+          </section>
+          <section id="cs-money" className="cs-step" aria-label="돈·일정">
+            <h3 className="cs-title"><span className="n">2</span>돈·일정</h3>
+            <div className="form-grid">
+            <div className="field">
               <label htmlFor="c-amount">금액(원)</label>
               <input id="c-amount" className="input" inputMode="numeric" value={editing.form.amount} placeholder="0" onChange={e => set({ amount: e.target.value })} />
             </div>
@@ -313,32 +320,37 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
                 <input id="c-paid" className="input" type="date" value={editing.form.paid_on ?? ''} onChange={e => set({ paid_on: e.target.value || null })} />
               </div>
             )}
-            <div className="field">
-              <label htmlFor="c-draft">연결 원고(선택)</label>
-              <select id="c-draft" className="input" value={editing.form.draft_id ?? ''} onChange={e => set({ draft_id: e.target.value || null })}>
-                <option value="">없음</option>
-                {drafts.map(d => <option key={d.id} value={d.id}>{d.title.trim() || '제목 없는 원고'}</option>)}
-              </select>
-            </div>
-          </div>
-          {editing.form.kind === 'sponsor' && (
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="c-source">모집 공고 주소(선택)</label>
-                <input id="c-source" className="input" type="url" inputMode="url" maxLength={500} placeholder="https://… 체험단 공고 페이지" value={editing.form.source_url} onChange={e => set({ source_url: e.target.value })} />
-              </div>
+              {editing.form.kind === 'sponsor' && (<>
               <div className="field">
                 <label htmlFor="c-apply">신청 기한(선택)</label>
                 <input id="c-apply" className="input" type="date" value={editing.form.apply_by ?? ''} onChange={e => set({ apply_by: e.target.value || null })} />
               </div>
+              </>)}
+            </div>
+          </section>
+          <section id="cs-guide" className="cs-step" aria-label={editing.form.kind === 'sponsor' ? '공고·가이드' : '메모'}>
+            <h3 className="cs-title"><span className="n">3</span>{editing.form.kind === 'sponsor' ? '공고·가이드' : '메모'}</h3>
+            {editing.form.kind === 'sponsor' && <GuideFill onFill={fillFromGuide} initialUrl={!editing.id && editing.form.source_url === shareUrl ? shareUrl : ''} />}
+          {editing.form.kind === 'sponsor' && editing.form.guide && (
+            <div>
+              <GuideChips guide={editing.form.guide} />
+              <button type="button" className="btn ghost small" onClick={() => set({ guide: null })}>가이드 지우기</button>
             </div>
           )}
-          {editing.form.kind === 'sponsor' && (
+            {editing.form.kind === 'sponsor' && (
+              <div className="form-grid">
+              <div className="field">
+                <label htmlFor="c-source">모집 공고 주소(선택)</label>
+                <input id="c-source" className="input" type="url" inputMode="url" maxLength={500} placeholder="https://… 체험단 공고 페이지" value={editing.form.source_url} onChange={e => set({ source_url: e.target.value })} />
+              </div>
+              </div>
+            )}
+            {editing.form.kind === 'sponsor' && (
             <div className="field">
               <label htmlFor="c-provided">제공 내용(선택)</label>
               <textarea id="c-provided" className="textarea" style={{ minHeight: 80 }} value={editing.form.provided} maxLength={500} placeholder="예: 2인 식사권, 원고료 10만 원, 사진 5장 이상" onChange={e => set({ provided: e.target.value })} />
             </div>
-          )}
+            )}
           {editing.form.pitch && (
             <div className="field">
               <label htmlFor="c-reply">답장 · {editing.form.pitch.on.slice(5).replace('-', '/')} {editing.form.pitch.via === 'mail' ? '메일' : 'DM'}로 제안</label>
@@ -355,12 +367,16 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
             <label htmlFor="c-memo">메모(선택)</label>
             <textarea id="c-memo" className="textarea" style={{ minHeight: 70 }} value={editing.form.memo} maxLength={1000} onChange={e => set({ memo: e.target.value })} />
           </div>
+          </section>
+          <div className="cs-foot">
           <div className="ai-row">
             <button className="btn primary" type="submit" disabled={busy}>{busy ? '저장하는 중…' : '저장'}</button>
             <button className="btn ghost" type="button" onClick={() => setEditing(null)}>취소</button>
             {editing.id && <button className="btn ghost" type="button" onClick={remove}>지우기</button>}
           </div>
+          </div>
         </form>
+        </CampaignSheet>
       )}
 
       <section className="card step" aria-labelledby="camp-list">
@@ -577,30 +593,49 @@ function AdImport({ onDone, onClose }: { onDone: () => void; onClose: () => void
     finally { setBusy(false); }
   }
 
+  // 소유자 결정(2026-11-29, 3-B): 마법사 팝업 ① 어디서 받나 → ② 파일 넣기 → ③ 확인·기록. 단계 칸을 누르면 이동
   return (
-    <section className="card step" aria-labelledby="ad-import-title">
-      <div className="row-between"><h2 id="ad-import-title" className="step-title">광고 수익 가져오기(CSV)</h2><button className="btn ghost small" onClick={onClose}>닫기</button></div>
-      <Help short={'애드센스·애드포스트에서 받은 CSV를 올리면 달마다 더해 적어요.'}>애드센스는 <b>보고서 → 날짜별 보고서 → 내보내기(CSV)</b>, 애드포스트는 <b>수입 내역 → 엑셀(CSV) 받기</b>로 받은 파일을 올리세요. 달마다 더해서 '광고 수익'으로 적어요. 같은 달을 다시 올리면 금액을 바꿔요.</Help>
-      <div className="publish-row" style={{ alignItems: 'center' }}>
+    <StepSheet title="광고 수익 가져오기(CSV)" onClose={onClose} steps={[['ad-where', '어디서 받나'], ['ad-file', '파일 넣기'], ['ad-check', '확인·기록']]}>
+      <section id="ad-where" className="cs-step" aria-label="어디서 받나">
+        <h3 className="cs-title"><span className="n">1</span>어디서 받나요?</h3>
+        <div className="wiz-pick" role="radiogroup" aria-label="광고 종류">
+          {(Object.keys(AD_SOURCE_LABEL) as AdSource[]).map(k => (
+            <button key={k} type="button" role="radio" aria-checked={source === k} className={`wiz-choice${source === k ? ' on' : ''}`} onClick={() => { setSource(k); goStep('ad-file'); }}>
+              <b>{AD_SOURCE_LABEL[k]}</b><span className="muted small">{k === 'adsense' ? '보고서 → 날짜별 보고서 → 내보내기(CSV)' : '수입 내역 → 엑셀(CSV) 받기'}</span>
+            </button>
+          ))}
+        </div>
         <label className="sr-only" htmlFor="ad-source">광고 종류</label>
-        <select id="ad-source" className="input" style={{ maxWidth: 160 }} value={source} onChange={e => setSource(e.target.value as AdSource)}>
+        <select id="ad-source" className="sr-only" value={source} onChange={e => setSource(e.target.value as AdSource)} tabIndex={-1}>
           {(Object.keys(AD_SOURCE_LABEL) as AdSource[]).map(k => <option key={k} value={k}>{AD_SOURCE_LABEL[k]}</option>)}
         </select>
-        <label className="btn">CSV 파일 고르기<input type="file" accept=".csv,.tsv,text/csv,text/plain" className="sr-only" onChange={e => { void read(e.target.files?.[0]); e.target.value = ''; }} /></label>
-      </div>
-      {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
-      {preview && (
-        <>
-          <table className="mini-table" aria-label="가져올 광고 수익">
-            <thead><tr><th>달</th><th>수익</th></tr></thead>
-            <tbody>{preview.months.map(m => <tr key={m.month}><td>{m.month.slice(0, 4)}년 {Number(m.month.slice(5))}월</td><td>{won(m.amount)}</td></tr>)}</tbody>
-          </table>
-          <p className="muted small" style={{ margin: 0 }}>{preview.rows}줄을 읽었어요{preview.skipped ? `(합계·빈 줄 ${preview.skipped}줄 제외)` : ''}. 달러 보고서는 원화로 바꿔 받아 주세요.</p>
-          <button className="btn primary" style={{ justifySelf: 'start' }} onClick={() => { void save(); }} disabled={busy}>{busy ? '기록하는 중…' : `${preview.months.length}달 기록하기`}</button>
-        </>
-      )}
-      <p className="muted small" style={{ margin: 0 }}>애드센스 자동 연결(매일 자동으로 가져오기)은 구글 앱 승인이 필요해서 준비 중이에요.</p>
-    </section>
+      </section>
+      <section id="ad-file" className="cs-step" aria-label="파일 넣기">
+        <h3 className="cs-title"><span className="n">2</span>받은 CSV 파일 넣기</h3>
+        <label className="dropzone pick"
+          onDragOver={e => { e.preventDefault(); }}
+          onDrop={e => { e.preventDefault(); void read(e.dataTransfer.files[0]).then(() => goStep('ad-check')); }}>
+          <input type="file" accept=".csv,.tsv,text/csv,text/plain" className="sr-only" onChange={e => { void read(e.target.files?.[0]).then(() => goStep('ad-check')); e.target.value = ''; }} />
+          <span><b>CSV 파일 고르기</b> · 끌어다 놓아도 돼요 · {AD_SOURCE_LABEL[source]}</span>
+        </label>
+        <p className="muted small" style={{ margin: 0 }}>같은 달을 다시 올리면 새로 만들지 않고 금액만 바꿔요. 달러 보고서는 원화로 바꿔 받아 주세요.</p>
+      </section>
+      <section id="ad-check" className="cs-step" aria-label="확인·기록">
+        <h3 className="cs-title"><span className="n">3</span>확인하고 기록하기</h3>
+        {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
+        {preview ? (
+          <>
+            <table className="mini-table" aria-label="가져올 광고 수익">
+              <thead><tr><th>달</th><th>수익</th></tr></thead>
+              <tbody>{preview.months.map(m => <tr key={m.month}><td>{m.month.slice(0, 4)}년 {Number(m.month.slice(5))}월</td><td>{won(m.amount)}</td></tr>)}</tbody>
+            </table>
+            <p className="muted small" style={{ margin: 0 }}>{preview.rows}줄을 읽었어요{preview.skipped ? `(합계·빈 줄 ${preview.skipped}줄 제외)` : ''}.</p>
+            <button className="btn primary" style={{ justifySelf: 'start' }} onClick={() => { void save(); }} disabled={busy}>{busy ? '기록하는 중…' : `${preview.months.length}달 기록하기`}</button>
+          </>
+        ) : !message && <p className="muted small" style={{ margin: 0 }}>파일을 넣으면 달마다 더한 금액이 여기 보여요.</p>}
+        <p className="muted small" style={{ margin: 0 }}>애드센스 자동 연결(매일 자동으로 가져오기)은 구글 앱 승인이 필요해서 준비 중이에요.</p>
+      </section>
+    </StepSheet>
   );
 }
 
@@ -634,4 +669,9 @@ function Finder({ savedUrls, onAdded }: { savedUrls: string[]; onAdded: (c: unkn
       <p className="muted small" style={{ margin: 0 }}>마음에 드는 공고는 주소를 복사해 '새 협찬 → ✨ 가이드로 채우기 → 링크'에 붙여 넣거나, 휴대폰에 설치한 미니로그로 공유하면 관심으로 담겨요. 신청은 그 사이트에서 직접 해요.</p>
     </details>
   );
+}
+
+/** 새 협찬·기록 고치기 팝업 */
+function CampaignSheet({ title, sponsor, onClose, children }: { title: string; sponsor: boolean; onClose: () => void; children: React.ReactNode }) {
+  return <StepSheet title={title} onClose={onClose} steps={[['cs-basic', '기본'], ['cs-money', '돈·일정'], ['cs-guide', sponsor ? '공고·가이드' : '메모']]}>{children}</StepSheet>;
 }

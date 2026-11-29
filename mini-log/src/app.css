@@ -1428,7 +1428,7 @@ body { background: var(--page-bg); }
 
 /* 팝업 */
 .modal-backdrop { position: fixed; inset: 0; z-index: 70; background: rgb(30 20 10 / 0.38); display: grid; place-items: center; padding: 16px; }
-.modal { width: min(560px, 100%); max-height: calc(100dvh - 32px); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 18px; overflow: hidden; }
+.modal { width: min(560px, 100%); max-height: calc(100dvh - 32px); display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 12px; padding: 18px; overflow: hidden; }
 .modal.wide { width: min(860px, 100%); }
 .modal:focus { outline: none; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1484,3 +1484,59 @@ body { background: var(--page-bg); }
 .modal .guide-fill { background: none; border: 0; padding: 0; }
 .pitch-targets { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
 .chips-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.modal .place-box { background: none; border: 0; padding: 0; }
+/* 새 협찬 팝업: 단계 칸(누르면 이동) */
+.cs-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cs-steps button { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+.cs-steps button[aria-current="step"] { background: var(--app); border-color: var(--app); color: #fff; }
+.cs-steps .n, .cs-title .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 0.75rem; }
+.campaign-form { display: grid; gap: 18px; }
+.cs-step { display: grid; gap: 10px; scroll-margin-top: 4px; }
+.cs-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; }
+.cs-foot { position: sticky; bottom: -1px; padding: 10px 0 2px; background: var(--card, var(--surface)); border-top: 1px solid var(--line); }
+/* 작은 판(팝오버) */
+.pop-anchor { position: relative; }
+.popover { position: absolute; top: calc(100% + 6px); left: 0; z-index: 65; width: max-content; min-width: min(420px, calc(100vw - 32px)); max-width: min(760px, calc(100vw - 32px)); max-height: min(70vh, 640px); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 12px 14px; border: 1.5px solid var(--app); box-shadow: 0 12px 28px rgb(43 34 51 / 0.16); }
+.pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pop-body { overflow: auto; min-height: 0; display: grid; gap: 8px; }
+.pop-backdrop { display: none; }
+.versions-open { font-weight: 700; display: inline-flex; gap: 6px; align-items: baseline; }
+@media (max-width: 600px) {
+  .pop-backdrop { display: block; position: fixed; inset: 0; z-index: 64; background: rgb(30 20 10 / 0.3); }
+  .popover { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; min-width: 0; max-width: none; max-height: 80dvh; border-radius: 18px 18px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: none !important; }
+}
+@media (prefers-reduced-motion: no-preference) { .popover { animation: pop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; } }
+/* 올리기 팝업: 실제 게시물 모양 + 고치는 칸 */
+.post-edit { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.post-edit-side { display: grid; gap: 8px; min-width: 0; }
+@media (max-width: 700px) { .post-edit { grid-template-columns: minmax(0, 1fr); } }
+.post-mock { margin: 0; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: #111; font-size: 14px; overflow: hidden; }
+.post-mock .muted { color: #8e8e8e; }
+.pm-avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; background: conic-gradient(from 200deg, #f9ce34, #ee2a7b, #6228d7, #f9ce34); display: inline-block; }
+.ig .pm-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.ig .pm-more { margin-left: auto; color: #555; }
+.ig .pm-photo { aspect-ratio: 1; background: #efefef; display: grid; place-items: center; }
+.ig .pm-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.post-mock .pm-icons { display: flex; gap: 14px; padding: 8px 10px 2px; font-size: 18px; }
+.ig .pm-save { margin-left: auto; }
+.ig .pm-cap { padding: 4px 10px 12px; white-space: pre-line; line-height: 1.45; overflow-wrap: anywhere; }
+.pm-tag { color: #00376b; }
+.tx { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; padding: 12px; }
+.tx .pm-avatar { width: 36px; height: 36px; background: #222; }
+.tx.x .pm-avatar { background: #1d9bf0; }
+.tx .pm-name { display: flex; gap: 6px; align-items: baseline; }
+.tx .pm-text { margin: 4px 0 0; white-space: pre-line; line-height: 1.45; overflow-wrap: anywhere; }
+.tx .pm-icons { padding: 8px 0 0; font-size: 15px; color: #666; }
+.modal .post-edit + .post-edit { border-top: 1px solid var(--line); padding-top: 14px; }
+.modal .insta-box { display: grid; gap: 8px; }
+.quick-add { position: fixed; z-index: 66; display: grid; gap: 8px; padding: 12px 14px; border: 1.5px solid var(--app); box-shadow: 0 12px 28px rgb(43 34 51 / 0.16); }
+.quick-add .ai-row { justify-content: flex-end; }
+@media (max-width: 600px) { .quick-add { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; border-radius: 18px 18px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); } }
+@media (prefers-reduced-motion: no-preference) { .quick-add { animation: pop-in 0.16s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; } }
+/* 번호 동그라미: 숫자를 가로·세로 가운데에(글꼴 기준선 때문에 살짝 위로 뜨던 것) */
+.step-title .n, .wiz-steps li .n, .wiz-howto .n, .cs-steps .n, .cs-title .n, .fc-n, .outline-n, .exp-check, .brief-n, .fs-dots button { display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-variant-numeric: tabular-nums; padding: 0; }
+/* 연결 창 단계 칸: 눌러서 이동 */
+.wiz-steps li { padding: 0; }
+.wiz-steps li button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 32px; }
+.wiz-steps li button:disabled { cursor: default; }
+.wiz-steps li:not(.now) button:not(:disabled):hover { background: color-mix(in srgb, var(--app) 14%, transparent); }

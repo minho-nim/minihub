@@ -138,7 +138,13 @@ function ConnectWizard({ start, canSave, onClose, onDone }: { start: Provider; c
     <div className="wiz-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="wiz card" role="dialog" aria-modal="true" aria-labelledby="wiz-title" tabIndex={-1} ref={box}>
         <ol className="wiz-steps" aria-label="연결 단계">
-          {STEP_NAMES.map((n, i) => <li key={n} className={i < step ? 'done' : i === step ? 'now' : ''} aria-current={i === step ? 'step' : undefined}><span className="n">{i + 1}</span>{n}{i < step ? ' ✓' : ''}</li>)}
+          {/* 단계 칸을 누르면 그 단계로 바로(연결 시험은 결과가 있을 때만) — 소유자 요청 2026-11-29 */}
+          {STEP_NAMES.map((n, i) => {
+            const can = i !== step && (i < 3 || !!result);
+            return <li key={n} className={i < step ? 'done' : i === step ? 'now' : ''} aria-current={i === step ? 'step' : undefined}>
+              <button type="button" disabled={!can && i !== step} onClick={() => { if (can) { setStep(i); if (i === 1) setSub(0); } }} aria-label={`${i + 1}단계 ${n}${i === step ? '(지금)' : ''}`}><span className="n">{i + 1}</span>{n}{i < step ? ' ✓' : ''}</button>
+            </li>;
+          })}
         </ol>
         <button type="button" className="btn ghost wiz-close" aria-label="연결 창 닫기" onClick={onClose}>✕</button>
 

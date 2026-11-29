@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Popover } from './Modal';
 import { api } from '../../shared/client/api';
 
 // 블로그 글쓰기 고도화 화면 조각: 개요 먼저 · 제목 후보 · 판 기록. (고른 부분 다시 쓰기는 BodyEditor, 사진 설명 후보는 PhotoNotes)
@@ -91,30 +92,37 @@ export function TitleIdeas({ draftId, body, title, disabled, onPick, onError }: 
     catch (e) { onError(e instanceof Error ? e.message : '제목 후보를 만들지 못했어요.'); }
     finally { setBusy(false); }
   }
+  // 소유자 결정(2026-11-29, 4): 후보는 버튼 바로 아래 작은 판에(넓어도 다 보이게), 고르면 들어가고 닫힌다
+  const [open, setOpen] = useState(false);
   return (
     <div className="title-ideas">
-      <button type="button" className="btn small ghost" onClick={() => { void load(); }} disabled={disabled || busy || body.trim().length < 50}>
-        {busy ? '제목 고르는 중…' : ideas ? '제목 후보 다시' : '제목 후보 5개'}
-      </button>
+      <div className="pop-anchor">
+        <button type="button" className="btn small ghost pop-trigger" onClick={() => { if (ideas && !busy) { setOpen(o => !o); return; } void load().then(() => setOpen(true)); }} disabled={disabled || busy || body.trim().length < 50}>
+          {busy ? '제목 고르는 중…' : ideas ? '제목 후보 보기' : '제목 후보 5개'}
+        </button>
+        <Popover open={open && !!ideas} onClose={() => setOpen(false)} label="제목 후보">
+          {ideas && (
+            <div className="title-list" aria-label="추천 후보 목록">
+              <ul>
+                {ideas.titles.map(t => (
+                  <li key={t.title}>
+                    <div className="title-text"><b>{t.title}</b>{t.reason && <span className="muted small">{t.reason}</span>}<span className="title-checks small">{t.checks.join(' · ')}</span></div>
+                    <button type="button" className="btn small" onClick={() => { onPick(t.title); setOpen(false); }}>이걸로</button>
+                  </li>
+                ))}
+              </ul>
+              {ideas.top.length > 0 && <p className="muted small" style={{ margin: 0 }}>비교: 내 인기 글 {ideas.top.map(t => `‘${t.title}’(${t.views.toLocaleString('ko-KR')}회)`).join(' · ')}</p>}
+              <button type="button" className="btn ghost small" onClick={() => { void load(); }} disabled={busy}>{busy ? '고르는 중…' : '후보 다시 만들기'}</button>
+            </div>
+          )}
+        </Popover>
+      </div>
       <details className="title-refs">
         <summary className="small">참고할 제목 붙여 넣기(선택)</summary>
         <label className="sr-only" htmlFor={`refs-${draftId}`}>참고할 다른 글 이름</label>
         <textarea id={`refs-${draftId}`} className="textarea" rows={3} maxLength={500} value={refs} onChange={e => setRefs(e.target.value)} placeholder={'줄마다 하나씩, 5개까지\n예) 성수동 빵지순례 코스 총정리'} />
         <span className="muted small">호기심을 끄는 방식만 참고하고 그대로 베끼지 않아요.</span>
       </details>
-      {ideas && (
-        <div className="title-list" aria-label="추천 후보 목록">
-          <ul>
-            {ideas.titles.map(t => (
-              <li key={t.title}>
-                <div className="title-text"><b>{t.title}</b>{t.reason && <span className="muted small">{t.reason}</span>}<span className="title-checks small">{t.checks.join(' · ')}</span></div>
-                <button type="button" className="btn small" onClick={() => onPick(t.title)}>이걸로</button>
-              </li>
-            ))}
-          </ul>
-          {ideas.top.length > 0 && <p className="muted small" style={{ margin: 0 }}>비교: 내 인기 글 {ideas.top.map(t => `‘${t.title}’(${t.views.toLocaleString('ko-KR')}회)`).join(' · ')}</p>}
-        </div>
-      )}
     </div>
   );
 }
@@ -131,24 +139,27 @@ export function VersionHistory({ draftId, onRestore, onError }: { draftId: strin
     try { setList((await api<{ versions: Version[] }>(`/api/drafts/${draftId}/versions`)).versions); }
     catch (e) { onError(e instanceof Error ? e.message : '판 기록을 불러오지 못했어요.'); setList([]); }
   }
+  const [open, setOpen] = useState(false);
   return (
-    <details className="versions" onToggle={e => { if ((e.target as HTMLDetailsElement).open) void load(); }}>
-      <summary>판 기록 <span className="muted small">AI 초안·고친 글·최종 비교, 되돌리기</span></summary>
-      {list === null ? <p className="muted small">불러오는 중…</p> : list.length === 0 ? <p className="muted small">아직 남은 판이 없어요. AI 초안을 만들거나 글을 고치면 쌓여요(원고마다 30개).</p> : (
-        <ol className="version-list">
-          {list.map(v => (
-            <li key={v.id}>
-              <div className="version-row">
-                <span className={`version-kind k-${v.kind}`}>{KIND[v.kind] ?? v.kind}</span>
-                <span className="muted small">{when(v.created_at)} · {v.body.replace(/\s/g, '').length.toLocaleString('ko-KR')}자</span>
-                <button type="button" className="btn small ghost" aria-expanded={shown === v.id} onClick={() => setShown(shown === v.id ? null : v.id)}>{shown === v.id ? '접기' : '보기'}</button>
-                <button type="button" className="btn small" onClick={() => { if (window.confirm(`'${KIND[v.kind]}'(${when(v.created_at)}) 판으로 제목·본문을 되돌릴까요? 지금 글은 되돌리기 알림에서 다시 불러올 수 있어요.`)) onRestore(v); }}>이 판으로</button>
-              </div>
-              {shown === v.id && <div className="version-body"><b>{v.title || '(제목 없음)'}</b><p>{v.body}</p></div>}
-            </li>
-          ))}
-        </ol>
-      )}
-    </details>
+    <div className="versions pop-anchor">
+      <button type="button" className="link-btn pop-trigger versions-open" aria-expanded={open} onClick={() => { if (!open) void load(); setOpen(o => !o); }}>판 기록 <span className="muted small">AI 초안·고친 글·최종 비교, 되돌리기</span></button>
+      <Popover open={open} onClose={() => setOpen(false)} label="판 기록">
+        {list === null ? <p className="muted small">불러오는 중…</p> : list.length === 0 ? <p className="muted small">아직 남은 판이 없어요. AI 초안을 만들거나 글을 고치면 쌓여요(원고마다 30개).</p> : (
+          <ol className="version-list">
+            {list.map(v => (
+              <li key={v.id}>
+                <div className="version-row">
+                  <span className={`version-kind k-${v.kind}`}>{KIND[v.kind] ?? v.kind}</span>
+                  <span className="muted small">{when(v.created_at)} · {v.body.replace(/\s/g, '').length.toLocaleString('ko-KR')}자</span>
+                  <button type="button" className="btn small ghost" aria-expanded={shown === v.id} onClick={() => setShown(shown === v.id ? null : v.id)}>{shown === v.id ? '접기' : '보기'}</button>
+                  <button type="button" className="btn small" onClick={() => { if (window.confirm(`'${KIND[v.kind]}'(${when(v.created_at)}) 판으로 제목·본문을 되돌릴까요? 지금 글은 되돌리기 알림에서 다시 불러올 수 있어요.`)) { onRestore(v); setOpen(false); } }}>이 판으로</button>
+                </div>
+                {shown === v.id && <div className="version-body"><b>{v.title || '(제목 없음)'}</b><p>{v.body}</p></div>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </Popover>
+    </div>
   );
 }

@@ -112,6 +112,7 @@ test('발행 칸: 인스타 캡션 점검(피드에 보이는 부분)과 카드�
   const check = page.getByLabel('인스타 캡션 점검');
   await expect(check).toContainText('피드에 보이는 부분');
   await expect(check).toContainText('해시태그 3~5개');
+  await page.getByRole('button', { name: '인스타 게시물 닫기' }).click(); // 소유자 결정(2026-11-29): 인스타 글은 팝업에서
   await page.getByRole('button', { name: '카드뉴스 7장 만들기' }).click();
   await expect(page.locator('.card-canvas')).toHaveCount(7);
   await expect(page.getByLabel('카드 2 글')).toHaveValue('위치\n성수역 3번 출구에서 5분이에요.');
