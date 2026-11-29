@@ -7,9 +7,11 @@ import { SourceSwitch, useSource } from './source';
 import { STATUS_LABEL as CAMPAIGN_STATUS, todayKst, type Campaign } from './Campaigns';
 
 // 콘텐츠 캘린더: 게시 예정 원고·게시 완료 원고·협찬 마감을 한 달 달력에(모두 본인 것, 날짜는 한국 시간)
-export interface CalendarDraft { id: string; title: string; status: 'draft' | 'approved' | 'published'; planned_on: string | null; published_at: number | null }
+export interface CalendarDraft { id: string; title: string; status: 'draft' | 'approved' | 'published'; planned_on: string | null; published_at: number | null; cover_id?: string | null }
 type Kind = 'planned' | 'published' | 'deadline' | 'google' | 'naver';
-type Item = { kind: Kind; id: string; label: string; sub?: string; draftId?: string };
+type Item = { kind: Kind; id: string; label: string; sub?: string; draftId?: string; cover?: string | null; approved?: boolean };
+/** D1 협찬 기간 띠: 시작(제안 받은 날·처음 적은 날)부터 마감일까지 */
+interface Band { id: string; label: string; from: string; to: string; late: boolean }
 interface GoogleEvent { day: string; title: string; start: string | null; end: string | null; location: string }
 interface GoogleCal { connected: boolean; masked?: string; events: GoogleEvent[]; error?: string }
 interface NaverCal { available: boolean; connected: boolean; account?: string; calendars?: { href: string; name: string; hidden: boolean }[]; events: (GoogleEvent & { calendar?: string })[]; error?: string }
@@ -93,8 +95,8 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
     const add = (day: string, item: Item) => { if (!off(item.kind)) map.set(day, [...(map.get(day) ?? []), item]); };
     for (const d of drafts) {
       const title = d.title.trim() || '제목 없는 원고';
-      if (d.status === 'published' && d.published_at) add(kstDate(d.published_at), { kind: 'published', id: `p${d.id}`, label: title, sub: '게시 완료', draftId: d.id });
-      else if (d.planned_on) add(d.planned_on, { kind: 'planned', id: `d${d.id}`, label: title, sub: d.status === 'approved' ? '승인됨 · 게시 예정' : '게시 예정', draftId: d.id });
+      if (d.status === 'published' && d.published_at) add(kstDate(d.published_at), { kind: 'published', id: `p${d.id}`, label: title, sub: '게시 완료', draftId: d.id, cover: d.cover_id });
+      else if (d.planned_on) add(d.planned_on, { kind: 'planned', id: `d${d.id}`, label: title, sub: d.status === 'approved' ? '승인됨 · 게시 예정' : '게시 예정', draftId: d.id, cover: d.cover_id, approved: d.status === 'approved' });
     }
     for (const c of campaigns) {
       if (c.deadline && ['proposed', 'in_progress', 'posted'].includes(c.status)) {
@@ -106,6 +108,12 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
     (ncal?.events ?? []).forEach((e, i) => add(e.day, { kind: 'naver', id: `n${i}`, label: e.title, sub: [`네이버 캘린더${e.calendar ? `(${e.calendar})` : ''}`, e.start ? `${e.start}${e.end ? `~${e.end}` : ''}` : '종일', e.location].filter(Boolean).join(' · ') }));
     return map;
   }, [drafts, campaigns, gcal, ncal, hidden, source]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bands = useMemo<Band[]>(() => off('deadline') ? [] : campaigns
+    .filter(c => c.deadline && ['proposed', 'in_progress', 'posted'].includes(c.status))
+    .map(c => {
+      const start = c.pitch?.on ?? kstDate(c.created_at);
+      return { id: c.id, label: c.brand, from: start < c.deadline! ? start : c.deadline!, to: c.deadline!, late: c.deadline! < today && c.status !== 'posted' };
+    }), [campaigns, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   const kinds: Kind[] = ['planned', 'published', 'deadline', ...(gcal?.connected && source !== 'naver' ? ['google' as const] : []), ...(ncal?.connected && source !== 'google' ? ['naver' as const] : [])];
 
   const days = monthDays(month);
@@ -119,7 +127,7 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
       <div className="editor-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost back" onClick={onBack}>← 목록</button>
-          <h1 id="cal-title" style={{ margin: 0, fontSize: '1.3rem', letterSpacing: '-0.02em' }}>캘린더</h1>
+          <h1 id="cal-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>캘린더</h1>
         </div>
         <div className="style-tabs" role="tablist" aria-label="캘린더 보기">
           <button role="tab" aria-selected={view === 'agenda'} onClick={() => setView('agenda')}>한눈에</button>
@@ -165,9 +173,17 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
       <div className="cal-center">
       <div className="card cal" role="grid" aria-label={`${y}년 ${m}월`}>
         <div className="cal-row cal-head" role="row">{WEEK.map((w, i) => <span key={w} role="columnheader" className={i === 0 ? 'sun' : i === 6 ? 'sat' : ''}>{w}</span>)}</div>
-        {Array.from({ length: 6 }, (_, week) => (
-          <div className="cal-row" role="row" key={week}>
-            {days.slice(week * 7, week * 7 + 7).map((day, i) => {
+        {Array.from({ length: 6 }, (_, week) => {
+          const wk = days.slice(week * 7, week * 7 + 7);
+          // 이 주에 걸친 협찬 띠(두 줄까지, 넘치면 그 칸 목록과 아래 날짜 목록에서 봐요)
+          const rowBands = bands.filter(b => b.from <= wk[6] && b.to >= wk[0]).slice(0, 2);
+          return (
+          <div className="cal-row" role="row" key={week} style={{ ['--bands' as string]: rowBands.length }}>
+            {rowBands.length > 0 && <span className="cal-bands" aria-hidden="true">{rowBands.map((b, n) => {
+              const a = Math.max(0, wk.indexOf(b.from < wk[0] ? wk[0] : b.from)), z = wk.indexOf(b.to > wk[6] ? wk[6] : b.to);
+              return <span key={b.id} className={`cal-band${b.late ? ' late' : ''}${b.from < wk[0] ? ' cont' : ''}${b.to > wk[6] ? ' more' : ''}`} style={{ gridColumn: `${a + 1} / ${z + 2}`, gridRow: n + 1 }}>{b.label}{b.to <= wk[6] ? ' 마감' : ''}</span>;
+            })}</span>}
+            {wk.map((day, i) => {
               const list = byDay.get(day) ?? [];
               const out = day.slice(0, 7) !== month;
               return (
@@ -179,15 +195,25 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
                   onDrop={e => { e.preventDefault(); setDropDay(null); const id = e.dataTransfer.getData(DRAG_TYPE); if (id) { setSelected(day); void assign(id, day); } }}>
                   <span className="cal-num">{Number(day.slice(8))}</span>
                   <span className="cal-items">
-                    {list.slice(0, 3).map(item => <span key={item.id} className={`cal-chip k-${item.kind}`}>{item.label}</span>)}
-                    {list.length > 3 && <span className="cal-more">+{list.length - 3}</span>}
+                    {(() => {
+                      // D1 원고 사진 카드: 사진 있는 원고 하나는 대표 사진이 큰 카드로, 나머지는 칩
+                      const card = list.find(it => it.cover && (it.kind === 'planned' || it.kind === 'published'));
+                      const rest = list.filter(it => it !== card);
+                      const room = card ? 2 : 3;
+                      return <>
+                        {card && <span className={`cal-card k-${card.kind}`}><img src={`/api/photos/${card.cover}`} alt="" loading="lazy" /><span className="cal-card-t">{card.kind === 'published' ? '✓ ' : card.approved ? '승인 · ' : ''}{card.label}</span></span>}
+                        {rest.slice(0, room).map(item => <span key={item.id} className={`cal-chip k-${item.kind}`}>{item.label}</span>)}
+                        {rest.length > room && <span className="cal-more">+{rest.length - room}</span>}
+                      </>;
+                    })()}
                   </span>
                   <span className="cal-dots" aria-hidden="true">{list.slice(0, 4).map(item => <i key={item.id} className={`k-${item.kind}`} />)}</span>
                 </button>
               );
             })}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <section className="card step" aria-labelledby="cal-day-title">

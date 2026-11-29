@@ -80,21 +80,28 @@ export function OutlinePlanner({ draftId, experience, postType, structure, disab
 }
 
 interface TitleIdea { title: string; reason: string; checks: string[] }
-/** 제목 후보 3개(이유·규칙 점검)와 내 인기 글 제목 비교 */
+/** 제목 후보 5개(25자 안쪽, 독자 궁금점·규칙 점검)와 내 인기 글 제목 비교, 붙여 넣은 참고 제목 */
 export function TitleIdeas({ draftId, body, title, disabled, onPick, onError }: { draftId: string; body: string; title: string; disabled: boolean; onPick: (t: string) => void; onError: (text: string) => void }) {
   const [ideas, setIdeas] = useState<{ titles: TitleIdea[]; top: { title: string; views: number }[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refs, setRefs] = useState('');
   async function load() {
     setBusy(true);
-    try { setIdeas(await api(`/api/drafts/${draftId}/titles`, { body: { body, title } })); }
+    try { setIdeas(await api(`/api/drafts/${draftId}/titles`, { body: { body, title, refs } })); }
     catch (e) { onError(e instanceof Error ? e.message : '제목 후보를 만들지 못했어요.'); }
     finally { setBusy(false); }
   }
   return (
     <div className="title-ideas">
       <button type="button" className="btn small ghost" onClick={() => { void load(); }} disabled={disabled || busy || body.trim().length < 50}>
-        {busy ? '제목 고르는 중…' : ideas ? '제목 후보 다시' : '제목 후보 3개'}
+        {busy ? '제목 고르는 중…' : ideas ? '제목 후보 다시' : '제목 후보 5개'}
       </button>
+      <details className="title-refs">
+        <summary className="small">참고할 제목 붙여 넣기(선택)</summary>
+        <label className="sr-only" htmlFor={`refs-${draftId}`}>참고할 다른 글 이름</label>
+        <textarea id={`refs-${draftId}`} className="textarea" rows={3} maxLength={500} value={refs} onChange={e => setRefs(e.target.value)} placeholder={'줄마다 하나씩, 5개까지\n예) 성수동 빵지순례 코스 총정리'} />
+        <span className="muted small">호기심을 끄는 방식만 참고하고 그대로 베끼지 않아요.</span>
+      </details>
       {ideas && (
         <div className="title-list" aria-label="추천 후보 목록">
           <ul>

@@ -131,15 +131,6 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
     return [...map.values()].sort((a, b) => b.paid - a.paid || b.count - a.count);
   }, [items]);
   const month = todayKst().slice(0, 7);
-  const summary = useMemo(() => {
-    const list = items ?? [];
-    const open = list.filter(c => OPEN.includes(c.status));
-    return {
-      openCount: open.length,
-      openAmount: open.reduce((n, c) => n + c.amount, 0),
-      paidThisMonth: list.filter(c => c.status === 'paid' && c.paid_on?.startsWith(month)).reduce((n, c) => n + c.amount, 0),
-    };
-  }, [items, month]);
 
   function startNew(kind: Kind = 'sponsor') {
     setMessage(null);
@@ -250,7 +241,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
       <div className="editor-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost back" onClick={onBack}>← 목록</button>
-          <h1 id="camp-title" style={{ margin: 0, fontSize: '1.3rem', letterSpacing: '-0.02em' }}>협찬·수익</h1>
+          <h1 id="camp-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>협찬·수익</h1>
         </div>
         {/* 힉의 법칙: 자주 쓰는 '새 협찬' 하나만 보이고, 가끔 쓰는 것은 ⋯ 안으로 */}
         <div className="actions">
@@ -271,11 +262,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
 
       {importing && <AdImport onClose={() => setImporting(false)} onDone={() => { api<{ campaigns: Campaign[] }>('/api/campaigns').then(d => setItems(d.campaigns)).catch(() => {}); }} />}
 
-      <div className="kpis three">
-        <div className="card kpi"><span className="label">진행 중</span><span className="value">{formatNumber(summary.openCount)}건</span><span className="hint">제안·진행·게시 완료</span></div>
-        <div className="card kpi"><span className="label">받을 금액</span><span className="value">{won(summary.openAmount)}</span><span className="hint">진행 중인 것의 합계</span></div>
-        <div className="card kpi"><span className="label">{Number(month.slice(5))}월 받은 금액</span><span className="value">{won(summary.paidThisMonth)}</span><span className="hint">정산 완료 기준</span></div>
-      </div>
+      {items && <MoneyBoard items={items} onOpen={startEdit} />}
 
       {editing && (
         <form className="card step" onSubmit={save} aria-label={editing.id ? '캠페인 고치기' : '새 기록'}>
@@ -458,6 +445,70 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
 
 /** 단계판(칸반): 관심 → 신청 → 제안 → 진행 → 게시 → 정산 칸. 카드를 끌어 놓거나 ‹ › 버튼으로 옮긴다(키보드·휴대폰은 버튼).
  *  정산 칸은 최근 것 8개만(오래된 것은 '정산 완료' 목록에서) */
+const prevMonth = (m: string) => { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; };
+const STEPS: [Status[], string][] = [[['proposed'], '제안'], [['in_progress'], '진행'], [['posted'], '게시'], [['paid'], '정산']];
+
+/** B1+B2+B3 돈 한눈에: 이번 달 돈 막대 한 줄 → 숫자 카드 4개(지난달보다 ▲▼) → 협찬별 진행 막대(마감 가까운 5개) */
+export function MoneyBoard({ items, onOpen }: { items: Campaign[]; onOpen: (c: Campaign) => void }) {
+  const month = todayKst().slice(0, 7), last = prevMonth(month);
+  const paidIn = (m: string) => items.filter(c => c.status === 'paid' && c.paid_on?.startsWith(m)).reduce((n, c) => n + c.amount, 0);
+  const paid = paidIn(month), paidLast = paidIn(last);
+  const waiting = items.filter(c => c.status === 'posted');
+  const going = items.filter(c => c.status === 'proposed' || c.status === 'in_progress');
+  const sum = (l: Campaign[]) => l.reduce((n, c) => n + c.amount, 0);
+  const waitSum = sum(waiting), goSum = sum(going), total = paid + waitSum + goSum;
+  const late = waiting.filter(c => c.posted_on && daysSince(c.posted_on) >= PAYMENT_DAYS);
+  const open = items.filter(c => OPEN.includes(c.status));
+  const next = open.filter(c => c.deadline && c.status !== 'posted').sort((a, b) => a.deadline!.localeCompare(b.deadline!))[0];
+  const diff = paid - paidLast;
+  const rows = items.filter(c => c.kind === 'sponsor' && OPEN.includes(c.status))
+    .sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999')).slice(0, 5);
+  const pct = (n: number) => (total ? `${(n / total) * 100}%` : '0');
+  return (
+    <section className="money" aria-label="돈 한눈에">
+      <div className="card money-bar-card">
+        <div className="row-between"><b className="small">{Number(month.slice(5))}월 돈 흐름</b><span className="muted small">모두 {won(total)}</span></div>
+        <div className="money-bar" role="img" aria-label={`받음 ${won(paid)}, 정산 기다림 ${won(waitSum)}, 진행 중 ${won(goSum)}`}>
+          {total > 0 ? <><span className="mb-paid" style={{ width: pct(paid) }} /><span className="mb-wait" style={{ width: pct(waitSum) }} /><span className="mb-go" style={{ width: pct(goSum) }} /></> : null}
+        </div>
+        <ul className="money-legend small">
+          <li><i className="mb-paid" />받음 {won(paid)}</li>
+          <li><i className="mb-wait" />정산 기다림 {won(waitSum)}</li>
+          <li><i className="mb-go" />진행 중 {won(goSum)}</li>
+        </ul>
+      </div>
+      <div className="kpis four">
+        <div className="card kpi"><span className="label">{Number(month.slice(5))}월 받은 금액</span><span className="value">{won(paid)}</span>
+          <span className={`hint${diff > 0 ? ' up' : diff < 0 ? ' down' : ''}`}>{diff > 0 ? `▲ ${won(diff)}` : diff < 0 ? `▼ ${won(-diff)}` : '지난달과 같아요'}{diff !== 0 && ' · 지난달보다'}</span></div>
+        <div className="card kpi"><span className="label">받을 금액</span><span className="value">{won(waitSum + goSum)}</span><span className="hint">진행 중 {formatNumber(open.length)}건의 합계</span></div>
+        <div className="card kpi"><span className="label">밀린 정산</span><span className={`value${late.length ? ' off' : ''}`}>{formatNumber(late.length)}건</span><span className="hint">{late.length ? `게시 ${PAYMENT_DAYS}일 넘음 · ${won(sum(late))}` : `게시 ${PAYMENT_DAYS}일 안에 들어와요`}</span></div>
+        <div className="card kpi"><span className="label">다음 마감</span><span className={`value${next && dDay(next.deadline!).includes('지남') ? ' off' : ''}`}>{next ? dDay(next.deadline!) : '—'}</span><span className="hint">{next ? `${next.brand} · ${next.deadline!.slice(5).replace('-', '/')}` : '마감 있는 협찬이 없어요'}</span></div>
+      </div>
+      {rows.length > 0 && (
+        <div className="card money-rows">
+          <b className="small">협찬별 진행</b>
+          <ul>
+            {rows.map(c => {
+              const at = STEPS.findIndex(([st]) => st.includes(c.status));
+              return (
+                <li key={c.id}>
+                  <button type="button" className="mr-open" onClick={() => onOpen(c)}>
+                    <span className="mr-name"><b>{c.brand}</b>{c.title && <span className="muted small"> {c.title}</span>}</span>
+                    <span className="mr-steps" aria-hidden="true">{STEPS.map(([, label], i) => <span key={label} className={i < at ? 'done' : i === at ? 'now' : ''}>{label}</span>)}</span>
+                    <span className="sr-only">{STEPS[at]?.[1]} 단계</span>
+                    <span className="mr-meta small">{c.amount ? won(c.amount) : '금액 —'}{c.deadline && c.status !== 'posted' && <span className={`dday${dDay(c.deadline).includes('지남') ? ' late' : ''}`}> · {dDay(c.deadline)}</span>}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {items.filter(c => c.kind === 'sponsor' && OPEN.includes(c.status)).length > 5 && <p className="muted small" style={{ margin: 0 }}>마감 가까운 5개만 보여요. 나머지는 아래 단계판에서 봐요.</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Board({ items, onMove, onOpen }: { items: Campaign[]; onMove: (c: Campaign, status: Status) => void; onOpen: (c: Campaign) => void }) {
   const [over, setOver] = useState<Status | null>(null);
   const sponsor = items.filter(c => c.kind === 'sponsor');

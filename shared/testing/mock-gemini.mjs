@@ -83,6 +83,10 @@ createServer((req, res) => {
     if (prompt.includes('RATE-LIMIT')) return send(429, { error: { message: 'Resource has been exhausted (e.g. check quota). per minute' } });
     if (prompt.includes('QUOTA-OVER')) return send(429, { error: { message: 'You exceeded your current quota. limit: 0 per day' } });
     const ok = text => send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(text) }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 45, totalTokenCount: 165 } });
+    if (prompt.includes('가게 정보를 칸으로 정리한다')) {
+      const hasImg = images > 0;
+      return ok({ name: hasImg ? '샹블랑제리 낙성대본점' : '구름카페 성수점', category: '베이커리', address: hasImg ? '서울 관악구 낙성대역길 8' : '서울 성동구 연무장길 12', transit: '낙성대역 4번 출구 도보 50m', parking: '주차장 없음', hours: '07:00 영업 시작', phone: '02-889-5170', link: 'javascript:alert(1)', menu: ['맘모스빵'], note: '<b>별점 4.44</b>' });
+    }
     if (prompt.includes('<글종류>')) {
       const label = prompt.match(/<글종류>([^<]*)<\/글종류>\s*$/)?.[1] ?? '';
       return ok({ outline: [`${label} 이름·위치`, '간 날짜·누구와', '좋았던 점', '아쉬운 점', '다시 할지'], guide: `${label}: 정보 → 경험 → 총평 순서` });
@@ -146,7 +150,7 @@ createServer((req, res) => {
     if (prompt.includes('블로그 초안을 쓰기 전에 작성자에게 물어볼 질문')) {
       // 초안 전 질문: 경험 글이 <경험> 안에 들어갔는지 첫 질문의 이유 칸에 앞부분을 돌려준다
       const exp = prompt.match(/<경험>\n([\s\S]*?)\n<\/경험>/)?.[1] ?? '';
-      return ok({ questions: [{ q: '소금빵 가격은 얼마였나요?', why: `경험: ${exp.slice(0, 12)}` }, { q: '아쉬웠던 점이 있었나요?', why: '솔직한 단점' }, { q: '', why: '빈 질문은 서버가 뺌' }] });
+      return ok({ questions: [{ part: '메뉴·가격', q: '소금빵 가격은 얼마였나요?', why: `경험: ${exp.slice(0, 12)}` }, { part: '아쉬운 점', q: '아쉬웠던 점이 있었나요?', why: '솔직한 단점' }, { q: '', why: '빈 질문은 서버가 뺌' }] });
     }
     if (prompt.includes('글(예약 문자·메일·공지) 속 일정을 찾는 도우미')) {
       // 글로 넣기 'AI로 다시 읽기': 붙여넣은 글이 <글> 안에 들어갔는지 근거 칸에 그대로 돌려준다
@@ -185,9 +189,29 @@ createServer((req, res) => {
       const mode = prompt.includes('더 짧고 간결하게') ? '짧게' : prompt.includes('정보(무엇') ? '정보' : prompt.includes('<문체>') ? '내 말투' : '생생';
       return ok({ text: part.includes('DROP-MARK') ? '표시를 뺀 글' : `(${mode}) ${part}` });
     }
-    if (prompt.includes('네이버 블로그 제목 후보를 만드는')) {
+    if (prompt.includes('제목 후보를 만드는 도우미')) {
       const top = prompt.includes('<내 인기 제목>') ? ' · 인기 제목 참고' : '';
       return ok({ titles: [{ title: '성수 소금빵 맛집 솔직 후기', reason: `핵심어가 앞에${top}` }, { title: '역대급 충격 빵집 다녀옴', reason: '과장 예시' }, { title: '성수 소금빵 맛집 솔직 후기', reason: '같은 제목(서버가 뺌)' }, { title: '주말 아침 성수동 빵집 산책, 소금빵 세 개', reason: '긴 제목' }] });
+    }
+    if (prompt.includes('같은 뜻으로 바꿔 쓸 수 있는 짧은 말')) {
+      const w = prompt.match(/핵심어 "([^"]+)"/)?.[1] ?? '';
+      return ok({ words: ['버터 롤', w, '<b>시오빵</b>', '이 빵', '버터 롤'] }); // 같은 말·중복·태그는 서버가 거른다
+    }
+    if (prompt.includes('블로그 썸네일에 넣을 글자를 짜는')) {
+      // 강조 단어가 제목에 없으면 서버가 비운다 → 여기서는 있는 단어로
+      return ok({ title: '성수 소금빵\n오픈런 후기', accent: '소금빵', sub: '겉바속촉 버터 향 3,500원', brand: '구름베이커리 성수', tip: '아침 8시 반이 덜 붐벼요', bubble: '또 갈 거야!' });
+    }
+    if (prompt.includes('네이버 블로그 소개글을 쓰는 도우미')) {
+      return ok({ intros: ['성수·연남 맛집과 카페를\n직접 다녀와 솔직하게 적어요', '주말마다 다녀온 곳 기록\n<b>가격</b>·웨이팅까지 정리해요', '성수·연남 맛집과 카페를\n직접 다녀와 솔직하게 적어요', 7] }); // 중복·태그·숫자는 서버가 거른다
+    }
+    if (prompt.includes('너는 블로그 사진을 고르는 도우미다')) {
+      const heads = [...(prompt.match(/<소제목>\n([\s\S]*?)\n<\/소제목>/)?.[1] ?? '').matchAll(/^- (.+)$/gm)].map(m => m[1]);
+      // 썸네일은 마지막 사진, 소제목은 뒤에서부터 · 없는 번호(99)는 서버가 0으로
+      return ok({ thumb: { photo: images, why: '빵이 크게 보여요' }, sections: [...heads.map((h, i) => ({ heading: h, photo: Math.max(1, images - i), why: `${h} 장면` })), { heading: '없는 소제목', photo: 99 }] });
+    }
+    if (prompt.includes('블로그 사진을 글 순서에 맞게 나누는')) {
+      const cycle = ['음식', '외관', '메뉴판', '실내', '이상한칸']; // 1번이 음식, 2번이 외관 → 추천은 2,4,3,1… · 모르는 칸은 '기타'
+      return ok({ photos: [...Array.from({ length: images }, (_, i) => ({ photo: i + 1, kind: cycle[i % cycle.length] })), { photo: 99, kind: '외관' }] });
     }
     if (prompt.includes('블로그 사진마다 "무엇이 찍혔는지"')) {
       return ok({ notes: [...Array.from({ length: images }, (_, i) => ({ photo: i + 1, note: `시험 사진 ${i + 1}: 빵과 커피` })), { photo: 99, note: '없는 사진' }] });

@@ -73,6 +73,10 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS minilog_tag_sets (id TEXT PRIMARY KEY, user TEXT NOT NULL, name TEXT NOT NULL, tags TEXT NOT NULL, created_at INTEGER NOT NULL)",
   // 글쓰기 설정(계정 기반): 원고 글 구조(기본·홈피드형). 자주 쓴 글 종류는 따로 저장하지 않고 원고에서 센다
   "CREATE TABLE IF NOT EXISTS minilog_prefs (user TEXT PRIMARY KEY, structure TEXT NOT NULL DEFAULT 'basic', updated_at INTEGER NOT NULL)",
+  // 블로그 세팅 점검 체크(본인 것만) · 내 글씨체(파일은 R2 MINILOG_PHOTOS의 user/fonts/id)
+  'CREATE TABLE IF NOT EXISTS minilog_setup (user TEXT PRIMARY KEY, checks TEXT NOT NULL, updated_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS minilog_fonts (id TEXT PRIMARY KEY, user TEXT NOT NULL, name TEXT NOT NULL, r2_key TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS minilog_fonts_user ON minilog_fonts (user, created_at)',
   // 휴지통: 지운 원고·사진을 10분 동안 되돌릴 수 있게 행 내용을 JSON으로 둔다(사진 파일은 10분 뒤 지움)
   "CREATE TABLE IF NOT EXISTS minilog_trash (user TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, deleted_at INTEGER NOT NULL, PRIMARY KEY (user, id))",
   // 게시 7일 뒤 돌아보기: 사람이 고른 평가(good·ok·low)와 메모(300자), 그때 조회수
@@ -102,6 +106,8 @@ const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_campaigns', 'guide', 'TEXT'], // 체험단 가이드 정리(JSON: 필수 키워드·사진 수·방문일 등)
   ['minilog_campaigns', 'pitch', 'TEXT'], // 먼저 제안한 기록(JSON: 보낸 날·메일/DM·답장)
   ['minilog_photos', 'note', 'TEXT'], // 사진마다 적는 실제 경험 메모(AI 초안 재료)
+  ['minilog_drafts', 'fix_note', 'TEXT'], // 게시 직후 고칠 것 메모(24시간 뒤 한 번에)
+  ['minilog_photos', 'capture', 'INTEGER'], // 1이면 화면 캡처·내려받은 그림(점검에서 '손보세요' 안내)
   ['minilog_campaigns', 'source_url', 'TEXT'], // 체험단 모집 공고 주소(직접 붙여 넣음, https만)
   ['minilog_campaigns', 'apply_by', 'TEXT'], // 신청 마감일 YYYY-MM-DD
   ['minilog_drafts', 'ai_body', 'TEXT'], // AI가 마지막으로 쓴 본문 원문('더 내 스타일로'에서 사람이 고친 최종본과 비교)

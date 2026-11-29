@@ -8,7 +8,7 @@ import type { UserName } from '../../shared/server/auth';
 import { todayExternal } from './_extCal';
 import { PAYMENT_DAYS } from './_sponsorFlow';
 
-export type BriefKind = 'deadline' | 'apply' | 'reply' | 'suggest' | 'post' | 'event' | 'payment';
+export type BriefKind = 'deadline' | 'apply' | 'reply' | 'suggest' | 'post' | 'event' | 'payment' | 'fix';
 export interface BriefItem { kind: BriefKind; title: string; sub: string; target: string; rank: number }
 export interface Brief { today: string; items: BriefItem[]; counts: { posted_week: number; receivable: number; waiting: number; suggest: number; events: number } }
 
@@ -54,6 +54,9 @@ export async function buildBrief(db: D1Database, user: UserName, now = Date.now(
   }
   const posts = (await db.prepare("SELECT title FROM minilog_drafts WHERE user = ? AND planned_on = ? AND status != 'published' LIMIT 5").bind(user, today).all<{ title: string }>()).results;
   for (const p of posts) items.push({ kind: 'post', title: `'${cut(p.title || '제목 없는 원고', 24)}' 올리기`, sub: '오늘 게시 예정', target: 'drafts', rank: 20 });
+  // 게시 직후 적어 둔 '고칠 것'은 24시간이 지나면 한 번에 고치도록 알린다
+  const fixes = (await db.prepare("SELECT title FROM minilog_drafts WHERE user = ? AND status = 'published' AND fix_note IS NOT NULL AND fix_note != '' AND published_at <= ? LIMIT 5").bind(user, now - DAY).all<{ title: string }>()).results;
+  for (const f of fixes) items.push({ kind: 'fix', title: `'${cut(f.title || '제목 없는 원고', 24)}' 한 번에 고치기`, sub: '게시 뒤 적어 둔 고칠 것', target: 'drafts', rank: 22 });
   const events = env ? await todayExternal(env, db, user, today).catch(() => []) : [];
   if (events.length) {
     const first = events.slice(0, 2).map(e => `${e.start ?? '종일'} ${cut(e.title, 14)}`).join(' · ');

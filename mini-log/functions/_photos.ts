@@ -2,10 +2,10 @@
 import type { D1Database, R2Bucket } from '../../shared/server/d1';
 import type { UserName } from '../../shared/server/auth';
 
-export interface Photo { id: string; draft_id: string; name: string; content_type: string; size: number; position: number; created_at: number; expires_at: number | null; note: string }
+export interface Photo { id: string; draft_id: string; name: string; content_type: string; size: number; position: number; created_at: number; expires_at: number | null; note: string; capture: number }
 
 export const PHOTO_LIMITS = { bytes: 5 * 1024 * 1024, perDraft: 20, forAi: 8, name: 120, note: 300 };
-const COLUMNS = "id, draft_id, name, content_type, size, position, created_at, expires_at, COALESCE(note, '') AS note";
+const COLUMNS = "id, draft_id, name, content_type, size, position, created_at, expires_at, COALESCE(note, '') AS note, COALESCE(capture, 0) AS capture";
 
 /** 사진 메모: 줄바꿈 말고 제어 문자를 빼고 300자까지. 글자가 아니면 null */
 export function cleanNote(value: unknown): string | null {
@@ -57,14 +57,15 @@ export async function getPhoto(db: D1Database, user: UserName, id: string) {
   return db.prepare(`SELECT ${COLUMNS}, r2_key FROM minilog_photos WHERE user = ? AND id = ?`).bind(user, id).first<Photo & { r2_key: string }>();
 }
 
-export async function addPhoto(db: D1Database, bucket: R2Bucket, user: UserName, draftId: string, bytes: Uint8Array, contentType: string, name: string, expiresAt: number | null) {
+/** capture: 화면 캡처·내려받은 그림으로 보이는 사진(브라우저가 줄이기 전 원본 형식·비율로 판단, 표시용) */
+export async function addPhoto(db: D1Database, bucket: R2Bucket, user: UserName, draftId: string, bytes: Uint8Array, contentType: string, name: string, expiresAt: number | null, capture = false) {
   const id = crypto.randomUUID();
   const key = `${user}/${draftId}/${id}`;
   const position = ((await db.prepare('SELECT COALESCE(MAX(position), -1) AS p FROM minilog_photos WHERE user = ? AND draft_id = ?').bind(user, draftId).first<{ p: number }>())?.p ?? -1) + 1;
   await bucket.put(key, bytes, { httpMetadata: { contentType } });
   try {
-    await db.prepare('INSERT INTO minilog_photos (id, user, draft_id, r2_key, name, content_type, size, position, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, user, draftId, key, name, contentType, bytes.byteLength, position, Date.now(), expiresAt).run();
+    await db.prepare('INSERT INTO minilog_photos (id, user, draft_id, r2_key, name, content_type, size, position, created_at, expires_at, capture) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, user, draftId, key, name, contentType, bytes.byteLength, position, Date.now(), expiresAt, capture ? 1 : 0).run();
   } catch (error) {
     await bucket.delete(key); // 정보 저장이 실패하면 파일도 지워 고아 파일을 남기지 않는다
     throw error;

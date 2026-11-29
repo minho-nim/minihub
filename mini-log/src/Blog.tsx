@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Help } from './Help';
 import { api, ApiError, formatNumber } from '../../shared/client/api';
 import { Tomong } from './Tomong';
+import { BlogSetup } from './BlogSetup';
 
 // 내 네이버 블로그: RSS로 글 목록, 통계는 캡처(AI가 읽음)나 손으로 기록
 export interface Post {
@@ -31,7 +32,8 @@ async function uploadStats(file: File) {
   return data as Blog & { matched: { title: string }[]; unmatched: string[] };
 }
 
-export function BlogView({ onBack, onOpenDraft }: { onBack: () => void; onOpenDraft: (id: string) => void }) {
+export function BlogView({ onBack, onOpenDraft, canAi = false }: { onBack: () => void; onOpenDraft: (id: string) => void; canAi?: boolean }) {
+  const [tab, setTab] = useState<'posts' | 'setup'>('posts');
   const [blog, setBlog] = useState<Blog | null>(null);
   const [blogId, setBlogId] = useState('');
   const [sort, setSort] = useState<Sort>('recent');
@@ -113,9 +115,14 @@ export function BlogView({ onBack, onOpenDraft }: { onBack: () => void; onOpenDr
       <div className="editor-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button className="btn ghost back" onClick={onBack}>← 목록</button>
-          <h1 id="blog-title" style={{ margin: 0, fontSize: '1.3rem', letterSpacing: '-0.02em' }}>내 블로그</h1>
+          <h1 id="blog-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>내 블로그</h1>
+        </div>
+        <div className="style-tabs" role="tablist" aria-label="블로그 보기">
+          <button role="tab" aria-selected={tab === 'posts'} onClick={() => setTab('posts')}>글·통계</button>
+          <button role="tab" aria-selected={tab === 'setup'} onClick={() => setTab('setup')}>세팅 점검</button>
         </div>
       </div>
+      {tab === 'setup' ? <BlogSetup canAi={canAi} /> : <>
       {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
 
       <SourceSwitch note={source === 'naver' ? '네이버 블로그 글만 보여요' : '구글 계정에 연결된 블로그는 없어요. 블로그 글은 전체·네이버에서 봐요'} />
@@ -209,6 +216,7 @@ export function BlogView({ onBack, onOpenDraft }: { onBack: () => void; onOpenDr
           )}
         </section>
       )}
+      </>}
     </article>
   );
 }
