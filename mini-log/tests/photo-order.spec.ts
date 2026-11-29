@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 import { orderByKind, photoOrderPrompt, readPhotoKinds } from '../functions/_photoOrder';
 
 test('사진 추천 순서 규칙: 모르는 칸·없는 번호는 기타, 같은 칸은 원래 순서, AI가 안 본 사진은 뒤에 그대로', () => {
@@ -13,7 +13,7 @@ test('사진 추천 순서 규칙: 모르는 칸·없는 번호는 기타, 같�
 
 test('사진 추천 순서 띠로 바꾸고, 손잡이를 끌어 옮기면 본문 [사진 n]도 맞춰지고 새로고침해도 유지, 남의 원고는 막힘', async ({ page, browser, request }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash)); // 새 원고 주소가 잡힌 뒤에 읽는다
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   expect((await request.post(`/api/drafts/${id}/photo-order`, { data: {} })).status()).toBe(401);

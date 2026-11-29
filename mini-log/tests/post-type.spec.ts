@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 import { POST_TYPES } from '../functions/_postTypes';
 
 test('글 종류: 고르면 경험 칸에 뼈대, 바꾸면 뼈대만 바뀌고 직접 쓴 글은 그대로, AI 초안에 종류 안내, 새로고침 유지', async ({ page }) => {
   expect(Object.values(POST_TYPES).map(t => t.label)).toEqual(['고르지 않음', '맛집', '카페', '제품 리뷰', '여행·나들이', '체험단·협찬', '뷰티', '패션', '정보', '일상']);
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   const types = page.getByRole('group', { name: '글 종류' });
   await types.getByRole('button', { name: '맛집' }).click();
   await expect(types.getByRole('button', { name: '맛집' })).toHaveAttribute('aria-pressed', 'true');

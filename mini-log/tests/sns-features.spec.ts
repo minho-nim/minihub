@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Post } from '../functions/_blog';
 import { CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 
 // 인기 SNS·블로그 관리 도구(Buffer·Later·Planoly·Canva·Metricool)에서 가져온 기능 중 규칙 부분
 
@@ -104,7 +104,7 @@ test('인스타 캡션 점검과 카드뉴스 7장 글 뽑기', async () => {
 
 test('발행 칸: 인스타 캡션 점검(피드에 보이는 부분)과 카드뉴스 7장 받기', async ({ page }) => {
   await login(page, CODE_D);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel('제목').fill('성수 소금빵 맛집 비교');
   await page.getByLabel('본문').fill('■ 위치\n성수역 3번 출구에서 5분이에요.\n버터 향이 정말 진해요.\n가격은 3,500원이에요.');
   { const t = page.getByRole('button', { name: /다른 곳에도 올리기/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다

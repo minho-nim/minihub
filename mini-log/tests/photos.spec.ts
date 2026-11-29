@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 
 const files = [
   { name: '빵집.png', mimeType: 'image/png', buffer: pngBytes(64, 48, [230, 120, 90]) },
@@ -9,7 +9,7 @@ const files = [
 
 test('사진 여러 장을 올리고, AI가 사진과 함께 초안을 쓰고, 사진을 지운다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.locator('input[type=file]').setInputFiles(files);
   await expect(page.getByRole('img', { name: /^사진 2:/ })).toBeVisible();
   await expect(page.getByText('2/20장')).toBeVisible();
@@ -46,7 +46,7 @@ test('사진 여러 장을 올리고, AI가 사진과 함께 초안을 쓰고, �
 
 test('게시 주소를 넣으면 게시 완료, 사진 삭제 예정이 보이고 취소할 수 있다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.locator('input[type=file]').setInputFiles(files[0]);
   await expect(page.getByText('1/20장')).toBeVisible();
   await page.getByLabel('게시한 글 주소').fill('javascript:alert(1)');

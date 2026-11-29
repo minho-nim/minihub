@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 
 test('해시태그 묶음 검사: 이름 20자, 태그는 # 빼고 겹침 없이 30개까지', async () => {
   const { readTagSet } = await import('../functions/_tagSets');
@@ -14,7 +14,7 @@ test('해시태그 묶음 검사: 이름 20자, 태그는 # 빼고 겹침 없이
 
 test('해시태그 묶음: 지금 태그를 저장하고, 다른 원고에서 눌러 넣고, 돌아보기 메모가 원고 화면에 보인다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel('해시태그').fill('#성수카페 #디저트');
   await page.getByRole('button', { name: '지금 태그를 묶음으로 저장' }).click();
   await page.getByLabel('묶음 이름').fill('성수 카페');
@@ -30,7 +30,7 @@ test('해시태그 묶음: 지금 태그를 저장하고, 다른 원고에서 �
   await other.close();
 
   // 새 원고에서 묶음을 누르면 태그가 더해진다(겹치는 건 한 번만)
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await expect(page.getByLabel('해시태그')).toHaveValue(''); // 새 원고 화면이 열린 뒤에 적는다
   await page.getByLabel('해시태그').fill('#디저트 #연남');
   await page.getByRole('button', { name: "'성수 카페' 묶음 태그 2개 넣기" }).click();
@@ -48,7 +48,7 @@ test('해시태그 묶음: 지금 태그를 저장하고, 다른 원고에서 �
       drafts: [{ id: i, title: '지난주 글', body: '', hashtags: [], experience: '', status: 'published', published_url: '', published_at: t, style_id: 'mine', planned_on: null, created_at: t, updated_at: t }] }) });
     await fetch('/api/reviews', { method: 'POST', body: JSON.stringify({ draft_id: i, verdict: 'low', note: '제목에 지역 이름을 넣자' }) });
   }, [version, pid, at] as const);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await expect(page.getByRole('complementary', { name: '지난 글에서 배운 점' })).toContainText('제목에 지역 이름을 넣자');
 
   await page.evaluate(async () => {

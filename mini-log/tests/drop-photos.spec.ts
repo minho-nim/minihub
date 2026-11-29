@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, pngPixels } from './helpers';
+import { login, pngPixels, newDraft } from './helpers';
 
 /** 화면의 한 요소 위로 파일 여러 개를 끌어 와 놓는다(진짜 끌기처럼 dragenter → dragover → drop) */
 async function dropFiles(page: Page, selector: string, files: { name: string; type: string; b64: string }[], release = true) {
@@ -17,7 +17,7 @@ const png = (rgb: [number, number, number]) => pngPixels(30, 30, () => rgb).toSt
 
 test('사진 끌어다 놓기: 화면 어디에 놓아도 여러 장이 한 번에(사진 아닌 파일은 빼고), 놓는 동안 크게 알리고, 사진 칸에 놓아도 한 번만 올라간다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
 

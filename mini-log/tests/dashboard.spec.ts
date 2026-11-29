@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 
 test('내 대시보드에 원고·AI·사진·삭제 예정이 본인 것만 보인다', async ({ page, browser }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.locator('input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: pngBytes(20, 20, [200, 100, 50]) });
   await expect(page.getByText('1/20장')).toBeVisible();
   await page.getByLabel(/직접 겪은 내용/).fill('대시보드 시험용 경험 글입니다. 충분히 길게.');

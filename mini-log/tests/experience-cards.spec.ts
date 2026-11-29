@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 
 // 경험 적기(소유자 요청 2026-11-29: 채팅창 같은 큰 칸 말고): 항목 카드 + 빠른 칩, 저장은 '항목: 내용' 글 그대로
 test('경험 항목 카드: 칸마다 적기·칩 누르기·채운 수, 저장은 항목 글, 휴대폰 폭', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   await page.getByRole('group', { name: '글 종류' }).getByRole('button', { name: '체험단·협찬' }).click();
@@ -34,7 +34,7 @@ test('경험 항목 카드: 칸마다 적기·칩 누르기·채운 수, 저장�
 
 test('협찬과 연결된 원고: 협찬 카드 내용 넣기 → 업체·제공·가이드 키워드·공정위 문구가 빈 칸에만', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   const camp = await page.evaluate(async id => (await (await fetch('/api/campaigns', { method: 'POST', body: JSON.stringify({ brand: '구름베이커리', provided: '소금빵 2개', status: 'in_progress', draft_id: id, guide: { keywords: ['성수 소금빵', '버터향'], hashtags: [], min_photos: null, min_chars: null, links: [], visit_on: null, notes: '', avoid: [] } }) })).json()).campaign?.id, id);

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 import { firstSentence, mostSimilar, overlap, pickVariety, repeatedPhrases, varietyBlock } from '../functions/_variety';
 
 test('원고 차별성 규칙: 최근 3편에 쓴 방식은 피하고, 첫 문장·되풀이 표현을 피할 것으로 넘기고, 겹침을 잰다', () => {
@@ -31,7 +31,7 @@ test('원고 차별성 규칙: 최근 3편에 쓴 방식은 피하고, 첫 문�
 
 test('AI 초안: 글 전개를 고르면 그 방식으로, 자동이면 글마다 다른 방식으로 쓰고 이번 방식·겹침을 알려 준다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel(/직접 겪은 내용/).first().fill('다양성시험 토요일에 동네 빵집에 갔어요. 소금빵이 따뜻했어요.');
   await page.getByLabel('글 전개').selectOption('qna');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
@@ -40,7 +40,7 @@ test('AI 초안: 글 전개를 고르면 그 방식으로, 자동이면 글마�
   const first = await page.evaluate(() => location.hash.split('/')[1]);
 
   // 두 번째 원고(자동): 바로 전 글의 전개는 피하고, 최근 원고의 첫 문장을 피하게 한다
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   // 새 원고 화면이 열린 뒤에 적는다(느린 기기에서 앞 원고 칸에 적히지 않게)
   await page.waitForFunction(id => { const now = location.hash.split('/')[1]; return !!now && now !== id; }, first);
   await expect(page.getByLabel('본문')).toHaveValue('');

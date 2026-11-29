@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 import { checkDraft } from '../src/DraftCheck';
 
 test('원고 점검 규칙: 가이드 키워드·해시태그·사진·글자 수를 본다', () => {
@@ -17,7 +17,7 @@ test('원고 점검 규칙: 가이드 키워드·해시태그·사진·글자 �
 
 test('가이드로 채우기: 붙여 넣은 글로 칸을 채우고, 연결한 원고에서 점검한다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel('제목').fill('성수 카페 다녀온 이야기');
   await page.getByLabel('본문').fill('소금빵이 맛있었어요.');
   await expect(page.getByText('저장됨')).toBeVisible();

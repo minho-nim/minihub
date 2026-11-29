@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
 import { POST_TYPES } from '../functions/_postTypes';
 import { TYPE_LABEL } from '../../shared/server/writing';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 
 test('미니허브와 같이 쓰는 글 종류 이름이 미니로그 이름과 같다', () => {
   for (const [key, t] of Object.entries(POST_TYPES)) if (key !== 'none') expect(TYPE_LABEL[key]).toBe(t.label);
@@ -25,7 +25,7 @@ test('글쓰기 설정은 계정 기반: 다른 기기에서도 글 구조가 �
 
   // 원고 화면: 자주 쓴 글 종류(여행·뷰티)가 먼저 보인다
   await page.reload();
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   const types = page.getByRole('group', { name: '글 종류' }).getByRole('button');
   await expect(types.nth(0)).toHaveText('여행·나들이');
   await expect(types.nth(1)).toHaveText('뷰티');
@@ -34,7 +34,7 @@ test('글쓰기 설정은 계정 기반: 다른 기기에서도 글 구조가 �
   await expect.poll(async () => (await page.evaluate(async () => (await (await fetch('/api/prefs')).json()).structure))).toBe('homefeed');
   const other = await (await browser.newContext()).newPage();
   await login(other, CODE_C);
-  await other.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(other);
   await expect(other.getByLabel('글 구조')).toHaveValue('homefeed');
   // 다른 사람(D)에게는 섞이지 않는다
   const d = await (await browser.newContext()).newPage();

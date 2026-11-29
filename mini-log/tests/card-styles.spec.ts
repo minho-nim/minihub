@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, pngPixels } from './helpers';
+import { login, pngPixels, newDraft } from './helpers';
 import { defaultPicks } from '../src/CardNews';
 
 test('카드뉴스 사진 나누기: 첫 장은 1번 사진, 다음 장부터 차례로(모자라면 처음부터), 마지막 맺음 장은 사진 없이', () => {
@@ -14,7 +14,7 @@ const px = (page: Page, i: number, x: number, y: number) => page.evaluate(([i, x
 
 test('카드뉴스 모양: 블로그형(흰 바탕+사진+아래 글, 첫 장 태그 칩·큰 제목)·여행형(사진 꽉+말풍선+번호 이름표+작은 사진), 장마다 사진 고르기', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   const red = pngPixels(60, 60, () => [210, 40, 40]), blue = pngPixels(60, 60, () => [40, 40, 210]);

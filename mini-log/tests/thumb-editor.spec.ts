@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, pngPixels } from './helpers';
+import { login, pngPixels, newDraft } from './helpers';
 
 // 썸네일 편집기(2026-11-29 소유자 요청: 실제로 쓸 수 있는 편집기 + 배경 지우기 + AI 시안).
 // 사진은 흰 바탕에 주황 원(제품 대신). 자동 오려내기는 실제 모델(u2netp)을 이 브라우저에서 돌린다.
@@ -33,7 +33,7 @@ test('썸네일 편집기: 자동 오려내기·색 눌러 지우기·붓·되�
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   await page.locator('input[type=file]').first().setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: product() });
@@ -139,7 +139,7 @@ test('AI 시안 7장(사진·태그·큰 제목 포함): 글자만 AI, 오려낸
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   await page.locator('input[type=file]').first().setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: product() });
@@ -198,7 +198,7 @@ test('AI 시안 7장(사진·태그·큰 제목 포함): 글자만 AI, 오려낸
 test('사진 없는 원고에서 썸네일 열기 → 휴대폰 사진 바로 고르기 → 시안 7장', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   await page.getByLabel('제목').fill('성수 소금빵 맛집');
@@ -216,7 +216,7 @@ test('사진 없는 원고에서 썸네일 열기 → 휴대폰 사진 바로 �
 
 test('복사한 사진 붙여넣기(Ctrl+V): 원고 사진으로 바로, 썸네일 편집기가 열려 있으면 그 사진으로 시안', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   await page.getByLabel('제목').fill('성수 소금빵 맛집');
@@ -240,7 +240,7 @@ test('복사한 사진 붙여넣기(Ctrl+V): 원고 사진으로 바로, 썸네�
 
 test('사진 끌어다 놓기: 사진 칸에 놓으면 원고 사진으로 올라간다(사진이 아닌 파일은 안내)', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   const b64 = product().toString('base64');

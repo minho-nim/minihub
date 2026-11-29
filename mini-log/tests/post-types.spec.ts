@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 import { cleanSettings, outlinePromptFor, readOutlineAnswer, resolveTypes, emptySettings } from '../functions/_typeSettings';
 
 test('글 종류 설정 규칙: 모르는 키·이름 없는 새 종류는 거절, 순서·숨김은 아는 키만, AI 뼈대 답 검사', () => {
@@ -51,7 +51,7 @@ test('글 종류 설정 화면: 새 종류 추가·AI 뼈대·맨 위로·숨기
   await expect(card.getByText('글 종류를 저장했어요.', { exact: false })).toBeVisible();
 
   // 원고 화면: 전시회가 맨 앞, 맛집은 처음 버튼에 없음, 누르면 내가 고친 뼈대
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   const types = page.getByRole('group', { name: '글 종류' });
   await expect(types.getByRole('button').first()).toHaveText('전시회');
   await expect(types.getByRole('button', { name: '맛집', exact: true })).toHaveCount(0);
