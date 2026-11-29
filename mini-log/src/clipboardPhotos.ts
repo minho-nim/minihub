@@ -19,3 +19,28 @@ export async function readClipboardImages(): Promise<File[]> {
   }
   return out;
 }
+
+// 끌어다 놓기: 사진 여러 장·폴더째로. 사진(이미지 파일)만 꺼내고, 폴더 안 폴더도 읽는다(최대 100개까지 살펴봄).
+type Entry = { isFile: boolean; isDirectory: boolean; name: string; file?: (ok: (f: File) => void, no: (e: unknown) => void) => void; createReader?: () => { readEntries: (ok: (list: Entry[]) => void, no: (e: unknown) => void) => void } };
+const isImage = (f: File) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(f.name);
+/** 끌어 온 것에 파일이 있나(글자·링크 끌기는 무시) */
+export const hasFiles = (dt: DataTransfer | null) => !!dt && [...dt.types].includes('Files');
+/** 끌어다 놓은 것에서 사진 파일만(폴더는 안까지, 이름 순서) */
+export async function imagesFromDrop(dt: DataTransfer): Promise<File[]> {
+  const entries = [...dt.items].map(it => (it.kind === 'file' && typeof (it as DataTransferItem & { webkitGetAsEntry?: () => Entry | null }).webkitGetAsEntry === 'function' ? (it as DataTransferItem & { webkitGetAsEntry: () => Entry | null }).webkitGetAsEntry() : null));
+  if (!entries.some(e => e?.isDirectory)) return [...dt.files].filter(isImage);
+  const out: File[] = [];
+  let seen = 0;
+  const walk = async (e: Entry): Promise<void> => {
+    if (++seen > 100) return;
+    if (e.isFile && e.file) { const f = await new Promise<File | null>(ok => e.file!(ok, () => ok(null))); if (f && isImage(f)) out.push(f); return; }
+    if (e.isDirectory && e.createReader) {
+      const reader = e.createReader();
+      const kids: Entry[] = [];
+      for (;;) { const part = await new Promise<Entry[]>(ok => reader.readEntries(ok, () => ok([]))); if (!part.length) break; kids.push(...part); }
+      for (const k of kids.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }))) await walk(k);
+    }
+  };
+  for (const e of entries) if (e) await walk(e);
+  return out;
+}

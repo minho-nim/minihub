@@ -2,7 +2,8 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useS
 import { Skeleton } from './Skeleton';
 import { AI_ERROR_LABEL, AI_TASK_LABEL } from '../../shared/client/aiLabels';
 import { shrinkPhoto } from './shrinkPhoto';
-import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
+import { canReadClipboard, hasFiles, imagesFromDrop, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
+import { createPortal } from 'react-dom';
 import { passkeyLogin, passkeySupported } from './passkey';
 import { LoginSecurity } from './LoginSecurity';
 import { ExperienceFields, type SponsorSeed } from './ExperienceFields';
@@ -1060,6 +1061,23 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
   }, []);
+  // 화면 어디에 끌어다 놓아도 사진 여러 장(폴더째도)을 한 번에 올린다. 팝업(사진 고치기·썸네일 크게 편집) 위는 그 팝업 몫
+  const [dragAll, setDragAll] = useState(false);
+  useEffect(() => {
+    let depth = 0;
+    const mine = (e: DragEvent) => hasFiles(e.dataTransfer) && !(e.target as HTMLElement | null)?.closest?.('.modal, .thumb-maker');
+    const enter = (e: DragEvent) => { if (!mine(e)) return; depth++; setDragAll(true); };
+    const over = (e: DragEvent) => { if (!mine(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; };
+    const leave = (e: DragEvent) => { if (!hasFiles(e.dataTransfer)) return; depth = Math.max(0, depth - 1); if (!depth) setDragAll(false); };
+    const drop = (e: DragEvent) => {
+      depth = 0; setDragAll(false);
+      if (!mine(e) || !e.dataTransfer || e.defaultPrevented) return;
+      e.preventDefault();
+      void imagesFromDrop(e.dataTransfer).then(files => { if (files.length) void addPhotosRef.current(files); else setMessage({ kind: 'error', text: '사진 파일만 넣을 수 있어요.' }); });
+    };
+    window.addEventListener('dragenter', enter); window.addEventListener('dragover', over); window.addEventListener('dragleave', leave); window.addEventListener('drop', drop);
+    return () => { window.removeEventListener('dragenter', enter); window.removeEventListener('dragover', over); window.removeEventListener('dragleave', leave); window.removeEventListener('drop', drop); };
+  }, []);
   async function pastePhotos() {
     try {
       const files = await readClipboardImages();
@@ -1485,15 +1503,19 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
             }} />}
             {photos && <PhotoPicks draftId={draft.id} photos={photos} canAi={gemini} onError={text => setMessage({ kind: 'error', text })}
               onThumb={id => { setThumbPhoto(id); setThumbOpen(true); setTimeout(() => document.getElementById('ed-thumb')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }} />}
-            {/* 사진 넣기: 누르기(앨범·카메라) · 끌어 놓기 · 복사한 사진 붙여넣기 */}
+            {dragAll && createPortal(
+              <div className="drop-all" role="status" aria-live="polite">
+                <div><b>여기에 놓으면 사진이 한 번에 올라가요</b><span>여러 장·폴더째로 놓아도 돼요 · 원고 하나에 20장까지(지금 {photos?.length ?? 0}장)</span></div>
+              </div>, document.body)}
+            {/* 사진 넣기: 누르기(앨범·카메라) · 끌어 놓기(화면 어디든, 여러 장·폴더) · 복사한 사진 붙여넣기 */}
             <label className={`dropzone pick${uploading ? ' busy' : ''}${dropping ? ' over' : ''}`}
               onDragOver={e => { if ([...e.dataTransfer.items].some(i => i.kind === 'file')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); } }}
               onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); }}
-              onDrop={e => { e.preventDefault(); setDropping(false); const files = [...e.dataTransfer.files].filter(f => f.type.startsWith('image/')); if (files.length) void addPhotos(files); else setMessage({ kind: 'error', text: '사진 파일만 넣을 수 있어요.' }); }}>
+              onDrop={e => { e.preventDefault(); setDropping(false); const dt = e.dataTransfer; void imagesFromDrop(dt).then(files => { if (files.length) void addPhotos(files); else setMessage({ kind: 'error', text: '사진 파일만 넣을 수 있어요.' }); }); }}>
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple className="sr-only" onChange={e => { void addPhotos(e.target.files); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20} />
               {uploading > 0
                 ? <span className="ai-busy" role="status"><Tomong kind="minilog" size={32} bounce /><span className="hand">사진 {uploading}장 올리는 중</span></span>
-                : <span>{dropping ? <b>여기에 놓으면 올라가요</b> : <><b>사진 고르기</b> · 끌어다 놓기 · 복사한 사진은 Ctrl+V · 여러 장 한 번에</>}</span>}
+                : <span>{dropping ? <b>여기에 놓으면 올라가요</b> : <><b>사진 고르기</b> · 화면 어디든 끌어다 놓기(여러 장·폴더) · 복사한 사진은 Ctrl+V</>}</span>}
             </label>
             {canReadClipboard() && <button type="button" className="btn small" onClick={() => { void pastePhotos(); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20}>복사한 사진 붙여넣기</button>}
             {published.at && photos && photos.length > 0 && <p className="muted small" style={{ margin: 0 }}>게시 후 30일이 지나면 사진이 지워져요({dayLabel(published.at + 30 * 86400000)} 예정). 필요한 사진은 미리 받아 두세요.</p>}

@@ -1632,3 +1632,8 @@ body { background: var(--page-bg); }
 .pd-posts li:not(:has(img)) { grid-template-columns: minmax(0, 1fr); }
 .pick-head { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
 .pick-head b { white-space: nowrap; }
+/* 화면 어디든 사진 끌어다 놓기: 놓을 수 있다고 크게 알림(누르기는 막지 않음) */
+.drop-all { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 24px; background: rgb(227 125 18 / 0.14); border: 4px dashed var(--app); pointer-events: none; }
+.drop-all > div { display: grid; gap: 6px; text-align: center; padding: 18px 24px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
+.drop-all b { font-size: 1.15rem; }
+.drop-all span { color: var(--muted); font-size: 0.9rem; }
