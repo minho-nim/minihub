@@ -2,14 +2,14 @@ import { expect, test } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 
 // 확인 창 대신 '되돌리기' 알림: 지운 원고·사진은 서버 휴지통에 10분 남고, 되돌리면 그대로 돌아온다.
 test('원고를 지우면 확인 창 없이 지워지고, 되돌리기로 사진까지 돌아온다', async ({ page }) => {
   await login(page, CODE_C);
   let asked = 0;
   page.on('dialog', d => { asked++; void d.dismiss(); });
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel('제목').fill('되돌리기 시험 원고');
   await page.locator('input[type=file]').setInputFiles([{ name: '빵.png', mimeType: 'image/png', buffer: pngBytes(40, 30, [200, 100, 80]) }]);
   await expect(page.getByRole('img', { name: /^사진 1:/ })).toBeVisible();
@@ -30,7 +30,7 @@ test('원고를 지우면 확인 창 없이 지워지고, 되돌리기로 사진
 
 test('사진을 지우고 되돌리면 사진과 본문 [사진] 표시가 돌아온다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel('제목').fill('사진 되돌리기');
   await page.locator('input[type=file]').setInputFiles([{ name: '빵.png', mimeType: 'image/png', buffer: pngBytes(40, 30, [90, 160, 80]) }]);
   await expect(page.getByRole('img', { name: /^사진 1:/ })).toBeVisible();
@@ -46,7 +46,7 @@ test('사진을 지우고 되돌리면 사진과 본문 [사진] 표시가 돌�
 
 test('남의 휴지통은 되돌릴 수 없다', async ({ page, browser }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel('제목').fill('C의 지운 원고');
   await expect(page.getByText('저장됨')).toBeVisible();
   await page.getByRole('button', { name: '원고 메뉴' }).click();
@@ -81,7 +81,7 @@ test('빈 화면은 할 일 하나와 저장되지 않는 예시를 보여 준�
 test('휴대폰에서는 ⋯ 메뉴가 아래 시트로 열리고 바깥을 누르면 닫힌다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await login(page, CODE_D);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByRole('button', { name: '원고 메뉴' }).click();
   const sheet = page.locator('.more-items');
   await expect(sheet).toBeVisible();
@@ -95,7 +95,7 @@ const D1_DIR = '.wrangler/test-state/v3/d1/miniflare-D1DatabaseObject';
 
 test('지운 지 10분이 지나면 되돌릴 수 없고(410), 원고 목록을 열 때 휴지통에서 정리된다', async ({ page }) => {
   await login(page, CODE_D);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel('제목').fill('10분 지난 원고');
   await expect(page.getByText('저장됨')).toBeVisible();
   const id = await page.evaluate(() => location.hash.split('/')[1]);

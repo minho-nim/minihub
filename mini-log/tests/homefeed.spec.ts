@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
 import { STRUCTURES } from '../functions/_postTypes';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 
 test('홈피드형 규칙: 지어내기 금지·빈 곳은 [작성자 확인 필요]·소제목 3개·마무리 질문이 들어 있다', () => {
   const g = STRUCTURES.homefeed.guide;
@@ -11,7 +11,7 @@ test('홈피드형 규칙: 지어내기 금지·빈 곳은 [작성자 확인 필
 
 test('글 구조: 원고 화면에서 바로 홈피드형을 고르면 AI 초안에 반영되고, 계정에 저장된다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel(/직접 겪은 내용/).fill('토요일에 성수 카페에 갔어요. 소금빵이 따뜻했고 줄이 길었어요.');
   // 소유자 요청(2026-11-29): 글 구조·문체는 '자세히 설정'을 열지 않아도 바로 고른다
   await expect(page.getByLabel('글 구조')).toHaveValue('basic');

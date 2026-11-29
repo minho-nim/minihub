@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 
 test('원고 편집 2단: 넓은 화면은 옆 칸(점검·미리보기·올리기)과 집중, 휴대폰은 아래 바로가기 막대', async ({ page }) => {
   await login(page, CODE_C);
   await page.setViewportSize({ width: 1400, height: 900 });
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel('제목').fill('2단 화면 시험');
   const side = page.getByRole('complementary', { name: '점검·미리보기·올리기' });
   await expect(side).toBeVisible();

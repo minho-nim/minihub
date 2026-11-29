@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 import { findIssues } from '../src/bodyIssues';
 import { cleanOutline, editHabits, mergeGuideTags, readRewrite, readTitles, titleChecks } from '../functions/_writing';
 
@@ -48,7 +48,7 @@ test('개요 먼저 → 고친 개요대로 본문, 고른 부분만 다시 쓰�
   await login(page, CODE_C);
   // 다른 시험(같은 사용자 C)이 함께 돌므로 이 시험이 만든 원고만 지운다
   const before: string[] = await page.evaluate(async () => (await (await fetch('/api/drafts')).json()).drafts.map((d: { id: string }) => d.id));
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.locator('input[type=file]').setInputFiles(files);
   await expect(page.getByRole('img', { name: /^사진 2:/ })).toBeVisible();
 

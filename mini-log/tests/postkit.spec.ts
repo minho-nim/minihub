@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 import { fullText, instagramText, pasteBody, photoFileName } from '../src/publishKit';
 import { eulReul, splitBody } from '../src/PostPreview';
 
@@ -29,7 +29,7 @@ test('인스타 글(규칙): 사진 표시 빼기·해시태그 30개·2,200자'
 test('올리기 보조: 한 번에·따로 복사, 사진 번호 붙여 받기, 주소 넣어 게시 완료', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.locator('input[type=file]').setInputFiles([
     { name: 'a.png', mimeType: 'image/png', buffer: pngBytes(40, 30, [200, 90, 80]) },
     { name: 'b.png', mimeType: 'image/png', buffer: pngBytes(30, 40, [90, 200, 80]) },

@@ -29,6 +29,15 @@ export async function login(page: Page, code: string) {
   await expect(page.getByRole('button', { name: '새 원고' })).toBeVisible();
 }
 
+/** '새 원고'를 누르고 새 원고 화면이 다 열린 뒤에 돌려준다(느린 CI에서 앞 원고 칸에 적거나 화면이 뜨기 전에 쓰지 않게). 새 원고 id */
+export async function newDraft(page: Page) {
+  const before = await page.evaluate(() => location.hash.split('/')[1] ?? '');
+  await page.getByRole('button', { name: '새 원고' }).click();
+  await page.waitForFunction(prev => { const id = location.hash.split('/')[1] ?? ''; return /^[0-9a-f-]{36}$/.test(id) && id !== prev; }, before, { timeout: 30000 });
+  await expect(page.locator('#title')).toHaveValue('', { timeout: 30000 });
+  return page.evaluate(() => location.hash.split('/')[1]);
+}
+
 /** 캘린더를 예전처럼 '달력' 보기·인스타 격자 펼침으로(캘린더 기본은 '한눈에'). 이 기기 기억 값을 미리 넣는다 */
 export async function useMonthView(page: Page) {
   await page.evaluate(() => { localStorage.setItem('minilog.calendar.view', 'month'); localStorage.setItem('minilog.calendar.grid', 'open'); });

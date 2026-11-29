@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngPixels } from './helpers';
+import { login, pngPixels, newDraft } from './helpers';
 import { applyTone, cropGeom, effectiveTone, mergeEdit, NO_TONE, readEdit, START } from '../src/photoEditCore';
 
 test('사진 고치기 계산: 비율 자르기·돌리기·기울기·확대·보정·필터·설정 검사·여러 장 합치기', () => {
@@ -57,7 +57,7 @@ const sizeOf = (page: Page, id: string, orig = false) => page.evaluate(async ({ 
 
 test('사진 고치기: 돌리고 잘라 글자를 넣어 저장 → 원본이 남고 다시 열면 이어서, 여러 장 골라 적용, 원본으로 되돌리기', async ({ page, browser }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   const wide = pngPixels(80, 40, x => (x < 40 ? [220, 30, 30] : [30, 30, 220]));
   await page.locator('input[type=file]').setInputFiles([
     { name: '가로.png', mimeType: 'image/png', buffer: wide },

@@ -18,7 +18,7 @@ export default defineConfig({
   testDir: './tests',
   workers: 1,
   timeout: 60000,
-  use: { baseURL: `http://127.0.0.1:${PORT}`, channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome', serviceWorkers: 'block', viewport: { width: 1280, height: 900 }, trace: 'retain-on-failure' },
+  use: { baseURL: `http://127.0.0.1:${PORT}`, channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome', serviceWorkers: 'block', viewport: { width: 1280, height: 900 }, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   webServer: [
     { command: `node ../shared/testing/mock-gemini.mjs ${MOCK}`, url: `http://127.0.0.1:${MOCK}/health`, reuseExistingServer: false },
     // 가짜 네이버 메일(IMAP 8903·SMTP 8904·조작 8905). 사용자 C만 메일이 연결된 상태로 시험한다

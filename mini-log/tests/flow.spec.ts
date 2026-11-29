@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 
 test('시작하기 체크리스트: 남은 일에 바로가기 버튼, 그만 보기는 이 기기에 기억', async ({ page }) => {
   await login(page, CODE_D);
@@ -20,7 +20,7 @@ test('시작하기 체크리스트: 남은 일에 바로가기 버튼, 그만 �
 
 test('다음 할 일 알림: 원고를 승인하면 이어서 할 일과 그 칸으로 가는 버튼', async ({ page }) => {
   await login(page, CODE_D);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel('제목').fill('다음 할 일 시험');
   await expect(page.getByText('저장됨')).toBeVisible();
   await page.getByRole('button', { name: '원고 승인' }).click();

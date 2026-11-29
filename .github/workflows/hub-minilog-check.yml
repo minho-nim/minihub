@@ -37,3 +37,12 @@ jobs:
       - run: npm test -- --trace off
         env:
           PLAYWRIGHT_CHANNEL: chromium
+      # 시험이 실패하면 그 순간의 화면(스크린샷)·페이지 상태(error-context)를 남겨 원인을 바로 찾는다(7일 보관)
+      - name: 실패한 시험 기록 남기기
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results-${{ matrix.app }}-${{ github.run_attempt }}
+          path: ${{ matrix.app }}/test-results
+          retention-days: 7
+          if-no-files-found: ignore

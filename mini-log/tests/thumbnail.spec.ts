@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
 import { readFile } from 'node:fs/promises';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 
 /** JPG 머리(SOF)에서 가로·세로 읽기 */
 function jpegSize(b: Buffer): [number, number] {
@@ -16,7 +16,7 @@ function jpegSize(b: Buffer): [number, number] {
 
 test('썸네일: 틀 2개·글자 더하기·끌어 옮기기·비율 바꾸기 → JPG 받기(1080 폭)', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.locator('input[type=file]').first().setInputFiles([
     { name: 'a.png', mimeType: 'image/png', buffer: pngBytes(80, 60, [200, 120, 80]) },
     { name: 'b.png', mimeType: 'image/png', buffer: pngBytes(60, 80, [80, 160, 200]) },

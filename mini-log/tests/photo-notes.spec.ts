@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 import { factCheck, qualityCheck } from '../src/DraftCheck';
 import { emptyOutline } from '../src/PhotoNotes';
 
@@ -37,7 +37,7 @@ test('작성 품질 점검: 핵심어 반복·긴 문단·사진 자리·상투 
 
 test('사진마다 메모를 적으면 AI 초안 재료로 들어가고, 근거 없는 숫자는 사실 확인에 뜬다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.locator('input[type=file]').setInputFiles(files);
   await expect(page.getByRole('img', { name: /^사진 2:/ })).toBeVisible();
   const memo = page.getByLabel('사진 1 메모');

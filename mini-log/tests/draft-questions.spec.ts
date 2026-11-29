@@ -1,3 +1,4 @@
+import { newDraft } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
 import { appendAnswers, readQuestions, ruleQuestions, questionPrompt } from '../functions/_questions';
@@ -24,7 +25,7 @@ test('초안 전 질문(서버 규칙): AI 답은 칸마다 검사, 규칙 질�
 
 test('먼저 질문 받기: AI 질문에 답한 것만 경험 글에 붙여 초안을 만들고, 키가 없으면 기본 질문으로 묻는다', async ({ page, browser }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel(/직접 겪은 내용/).fill('토요일 오후에 동네 빵집에 다녀왔어요. 소금빵이 맛있었어요.');
   { const t = page.getByRole('button', { name: /자세히 설정/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await page.getByRole('button', { name: '먼저 질문 받기' }).click();
@@ -45,7 +46,7 @@ test('먼저 질문 받기: AI 질문에 답한 것만 경험 글에 붙여 초�
   // D는 Gemini 키가 없음 → 서버가 기본 질문으로 대신(크레딧 없음), 답은 경험 글에만 넣는다
   const other = await browser.newPage();
   await login(other, CODE_D);
-  await other.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(other);
   await other.getByLabel(/직접 겪은 내용/).fill('카페에 다녀왔어요. 라떼 가격은 5,000원이었어요.');
   { const t = other.getByRole('button', { name: /자세히 설정/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await other.getByRole('button', { name: '먼저 질문 받기' }).click();

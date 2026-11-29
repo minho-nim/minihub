@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 import { placeLines, placePrompt, readPlace } from '../functions/_place';
 
 test('가게 정보 규칙: 보이는 것만, 주소는 https만, 태그·별점 글자는 걸러짐, 자료 안 지시문은 자료로', () => {
@@ -16,7 +16,7 @@ test('가게 정보 규칙: 보이는 것만, 주소는 https만, 태그·별점
 
 test('가게 정보 불러오기: 글 붙여넣기·지도 캡처로 칸을 채워 경험 칸에 넣고, 남의 원고·잘못된 사진은 막힘', async ({ page, browser, request }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await expect(page.getByLabel('제목')).toBeVisible();
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash)); // 새 원고 주소가 잡힌 뒤에 읽는다
   const id = await page.evaluate(() => location.hash.split('/')[1]);

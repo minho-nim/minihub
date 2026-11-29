@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { CODE_D } from '../playwright.config';
 import { findIssues } from '../src/bodyIssues';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 
 test('본문 문제 위치: 확인 필요·지어낸 숫자·상투 표현·긴 문장을 자리째 찾고, 겹치면 급한 것만 남긴다', () => {
   const body = '성수동 소금빵 가게에 다녀왔어요. 가격은 4,500원이었어요.\n[작성자 확인 필요]\n결론적으로 정말 좋았어요. 이 가게는 골목 안쪽에 있어서 처음 가는 사람은 지도를 보고도 한참을 헤맬 수 있는데 저도 두 바퀴를 돌았어요.';
@@ -20,7 +20,7 @@ test('본문 문제 위치: 확인 필요·지어낸 숫자·상투 표현·긴 
 
 test('원고 본문에 밑줄이 그어지고, 다음 문제를 누르면 그 부분이 골라진다', async ({ page }) => {
   await login(page, CODE_D);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   const body = page.getByLabel('본문');
   await body.fill('첫 문장이에요.\n[작성자 확인 필요]\n결론적으로 좋았어요.');
   await expect(page.getByText('본문에 살펴볼 곳')).toContainText('2');
@@ -42,7 +42,7 @@ test('원고 본문에 밑줄이 그어지고, 다음 문제를 누르면 그 �
   const other = await page.context().browser()!.newContext();
   const phone = await other.newPage();
   await login(phone, CODE_D);
-  await phone.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(phone);
   await expect(phone.getByRole('button', { name: '밑줄 켜기' })).toBeVisible();
   await other.close();
   await page.getByRole('button', { name: '밑줄 켜기' }).click();
@@ -51,7 +51,7 @@ test('원고 본문에 밑줄이 그어지고, 다음 문제를 누르면 그 �
 
 test('겹쳐 그린 글이 본문 칸과 같은 자리에 놓인다(밑줄이 글자 아래에 맞음)', async ({ page }) => {
   await login(page, CODE_D);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 860 });
     const long = Array.from({ length: 40 }, (_, i) => `${i + 1}번째 줄 결론적으로 이어지는 글이에요.`).join('\n');

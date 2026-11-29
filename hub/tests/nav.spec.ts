@@ -41,8 +41,12 @@ test('휴대폰: 아래 탭 4개와 톱니로 이동하고, 사람별 표는 사
 
 test('빠른 찾기(Ctrl K): 글자로 화면을 찾아 Enter로 가고, 보는 범위도 바꾼다', async ({ page }) => {
   await login(page);
-  await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog', { name: '빠른 찾기' });
+  // 화면이 막 떴을 때는 단축키를 받을 준비(키 듣기)가 아직일 수 있어, 창이 열릴 때까지 다시 누른다(열려 있으면 누르지 않음)
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await page.keyboard.press('Control+k');
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
   await dialog.getByLabel('빠른 찾기 글자').fill('월간');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#monthly$/);

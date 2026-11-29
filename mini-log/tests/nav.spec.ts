@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 
 test('넓은 화면 메뉴: 묶음 이름 아래 한 줄에 하나, 지금 화면 표시, 블로그 안에서 구조로 바꿔 보기, 설정은 맨 아래', async ({ page }) => {
   await login(page, CODE_D);
@@ -35,7 +35,7 @@ test('휴대폰 메뉴: 아래 탭 4개·묶음 안 칩·새 원고 둥근 버�
   await page.getByRole('button', { name: '설정' }).click();
   await expect(page).toHaveURL(/#settings$/);
   await tabs.getByRole('button', { name: '쓰기 묶음' }).click();
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await expect(page.getByLabel('제목')).toBeVisible();
   await expect(tabs).toBeHidden();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -44,7 +44,7 @@ test('휴대폰 메뉴: 아래 탭 4개·묶음 안 칩·새 원고 둥근 버�
 
 test('빠른 찾기(Ctrl K): 글자로 화면·원고를 찾아 Enter로 열고, Esc로 닫는다', async ({ page }) => {
   await login(page, CODE_D);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.getByLabel('제목').fill('소금빵 가게 후기');
   await expect(page.getByText('저장됨')).toBeVisible();
   await page.keyboard.press('Control+k');

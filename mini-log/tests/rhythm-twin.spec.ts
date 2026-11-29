@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 import { similarTitle } from '../src/DraftCheck';
 
 test('재탕 경고: 낱말이 많이 겹치는 다른 원고 제목만 찾는다', () => {
@@ -12,7 +12,7 @@ test('재탕 경고: 낱말이 많이 겹치는 다른 원고 제목만 찾는�
 test('원고 점검에 재탕 경고가 뜨고, 목록 위에 이번 주 게시 수가 보인다', async ({ page }) => {
   await login(page, CODE_C);
   for (const [i, title] of ['동네 빵집 소금빵 솔직 후기', '동네 빵집 소금빵 후기 2편'].entries()) {
-    await page.getByRole('button', { name: '새 원고' }).click(); // 새 원고 화면으로 바뀐 것은 아래 빈 제목으로 확인(앞 원고에 적히지 않게)
+    await newDraft(page); // 새 원고 화면으로 바뀐 것은 아래 빈 제목으로 확인(앞 원고에 적히지 않게)
     await expect(page.getByLabel('제목')).toHaveValue('');
     await page.getByLabel('제목').fill(title);
     await expect(page.getByText('저장됨')).toBeVisible();

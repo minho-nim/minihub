@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 import { keywordRange, qualityCheck } from '../src/DraftCheck';
 import { readSynonyms, synonymPrompt } from '../functions/_synonyms';
 import { cleanRefTitles, readTitles, titlesPrompt } from '../functions/_writing';
@@ -39,7 +39,7 @@ test('블로그 규칙: 핵심어 1,500자당 3~5번(7번부터 스팸), 제휴�
 
 test('원고 화면: 캡처 사진 표시·직접 찍은 사진 점검, 유의어 후보, 소제목별 사진·썸네일 추천, 게시 뒤 24시간 잠금과 고칠 것 메모, 남의 원고는 막힘', async ({ page, browser, request }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   for (const path of ['synonyms', 'photo-picks']) expect((await request.post(`/api/drafts/${id}/${path}`, { data: {} })).status()).toBe(401);

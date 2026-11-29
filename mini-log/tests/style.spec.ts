@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, newDraft } from './helpers';
 
 const post = '토요일에 다녀온 동네 빵집 후기예요. 진짜 오랜만에 소금빵을 먹었는데 완전 추천이에요 ㅎㅎ '.repeat(4);
 const other = '이번에 방문한 카페를 정리합니다. 메뉴와 가격, 주차 정보를 순서대로 알려 드릴게요. '.repeat(5);
@@ -22,7 +22,7 @@ test('내 문체를 분석하고, AI 초안이 기본으로 내 문체를 쓴다
   await expect(page.getByText('친근한 존댓말로 짧게 끊어 쓰는 문체예요')).toBeVisible();
   await expect(page.getByLabel('글 2')).toHaveValue('두 번째 글입니다.');
 
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   { const t = page.getByRole('button', { name: /자세히 설정/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await expect(page.getByLabel('어떤 문체로 쓸까요?')).toHaveValue('mine');
   await page.getByLabel(/직접 겪은 내용/).fill('토요일 오후에 동네 빵집에 다녀왔어요.');
@@ -50,7 +50,7 @@ test('참고 블로그 문체를 추가·분석하고 원고에서 고르면 쓰
   await expect(page.getByText('참고 블로거는 정보를 표로 정리하고 담백하게 써요')).toBeVisible();
   await expect(page.getByLabel('자주 쓰는 표현')).toHaveCount(0); // 참고 문체는 표현 목록을 보여 주지도, AI에 보내지도 않음
 
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   const id = await page.evaluate(async () => (await (await fetch('/api/styles')).json()).styles.find((s: { kind: string }) => s.kind === 'reference').id as string);
   { const t = page.getByRole('button', { name: /자세히 설정/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await page.getByLabel('어떤 문체로 쓸까요?').selectOption(id);
@@ -92,7 +92,7 @@ test('더 내 스타일로: 고쳐서 승인한 원고만 모아 문체를 다�
   const before = await ready();
 
   // ① AI 초안을 조금 고쳐 승인 → 센다
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await expect(page.getByLabel('제목')).toHaveValue('');
   await page.getByLabel(/직접 겪은 내용/).fill('토요일 오후에 동네 빵집에 다녀왔어요. 소금빵이 맛있었어요.');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
@@ -107,7 +107,7 @@ test('더 내 스타일로: 고쳐서 승인한 원고만 모아 문체를 다�
   expect(JSON.stringify(drafts)).not.toContain('ai_body');
 
   // ② AI 초안을 통째로 새로 써서 승인 → 세지 않는다(문체 비교에 쓸 수 없음)
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await expect(page.getByLabel('제목')).toHaveValue('');
   await page.getByLabel(/직접 겪은 내용/).fill('일요일에 공원 산책을 했어요. 단풍이 예뻤어요.');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
@@ -140,7 +140,7 @@ test('더 내 스타일로: 고쳐서 승인한 원고만 모아 문체를 다�
   await page.getByRole('button', { name: '문체 분석하기' }).click();
   await expect(page.getByText('친근한 존댓말로 짧게 끊어 쓰는 문체예요')).toBeVisible();
   await expect(page.getByLabel('피하는 표현')).toContainText('정말 강력 추천');
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await expect(page.getByLabel('제목')).toHaveValue('');
   await page.getByLabel(/직접 겪은 내용/).fill('평일 저녁에 동네 국숫집에 다녀왔어요.');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();

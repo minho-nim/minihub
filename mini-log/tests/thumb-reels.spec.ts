@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, pngPixels } from './helpers';
+import { login, pngPixels, newDraft } from './helpers';
 import { makeReelsDrafts } from '../src/thumbDrafts';
 import { behind, height } from '../src/thumbDraw';
 import { readThumbText } from '../functions/_thumbText';
@@ -43,7 +43,7 @@ test('썸네일: 릴스 커버·글씨 여러 개 → AI가 짠 머리말·정�
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   await page.locator('input[type=file]').first().setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: product() });

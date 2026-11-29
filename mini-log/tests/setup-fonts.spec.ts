@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, newDraft } from './helpers';
 import { cleanChecks, cleanFontName, fontHint, readIntros, sniffFont, templateText } from '../functions/_setup';
 import { readThumbText } from '../functions/_thumbText';
 
@@ -66,7 +66,7 @@ test('세팅 점검 탭: 체크 저장·새로고침 유지, AI 소개글 3안(�
 
 test('썸네일 T1·T2 틀(T3는 숨김)과 AI로 글자 짜기: 강조 단어·글자 바탕(말풍선 버튼 없음)·글꼴 고르기, JPG 받기', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '새 원고' }).click();
+  await newDraft(page);
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
   const id = await page.evaluate(() => location.hash.split('/')[1]);
   await page.locator('input[type=file]').first().setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: pngBytes(80, 60, [200, 120, 80]) });
