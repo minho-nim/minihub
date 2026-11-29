@@ -3,7 +3,7 @@ import { api } from '../../shared/client/api';
 import { fontFamily, listFonts, loadFont, type MyFont } from './myFonts';
 
 // 썸네일 만들기: 원고 사진 위에 글자를 얹어 블로그 대표 이미지(1:1·4:5·4:3)를 브라우저에서 만든다(그림 생성·서버 저장 없음).
-// 글자는 끌어서 옮기고, 여러 개 넣을 수 있다. 시작 틀 5개(아래 띠 / 가운데 큰 글씨 / T1 강조 3단 / T2 모눈 노트 / T3 토몽이 말풍선).
+// 글자는 끌어서 옮기고, 여러 개 넣을 수 있다. 시작 틀 4개(아래 띠 / 가운데 큰 글씨 / T1 강조 3단 / T2 모눈 노트). T3 토몽이 말풍선은 화면에서 뺌(코드는 남김).
 // 강조 규칙: 제목은 크고 굵게, 설명은 작게, 가게 이름은 가장 작게. 색·글씨체는 핵심 단어 하나(강조 단어)에만.
 /** 글씨체: 기본·손글씨, 또는 내가 올린 글씨체('my:글씨체 id') */
 export type FontKey = 'sans' | 'hand' | `my:${string}`;
@@ -34,7 +34,8 @@ const fill = (title: string, t?: Partial<ThumbText>): ThumbText => {
   return { title: head, accent: t?.accent ?? guessAccent(head), sub: t?.sub ?? '솔직 후기', brand: t?.brand ?? '', tip: t?.tip ?? '', bubble: t?.bubble ?? '또 가고 싶어요!' };
 };
 
-export const TEMPLATES: { name: string; make: (title: string, t?: Partial<ThumbText>) => Pick<ThumbState, 'dim' | 'layers' | 'paper'> }[] = [
+/** hidden: 화면에서 뺀 틀(코드는 남김, 소유자 결정 2026-11-29: 토몽이 말풍선 빼기) */
+export const TEMPLATES: { name: string; hidden?: boolean; make: (title: string, t?: Partial<ThumbText>) => Pick<ThumbState, 'dim' | 'layers' | 'paper'> }[] = [
   { name: '아래 띠', make: title => ({ dim: 0, paper: 'photo', layers: [{ id: uid(), text: title, x: 0.5, y: 0.86, size: 64, color: '#FFFFFF', bg: 'band', font: 'sans', bold: true }] }) },
   { name: '가운데 큰 글씨', make: title => ({ dim: 0.35, paper: 'photo', layers: [
     { id: uid(), text: title, x: 0.5, y: 0.5, size: 92, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true },
@@ -51,7 +52,7 @@ export const TEMPLATES: { name: string; make: (title: string, t?: Partial<ThumbT
     { id: uid(), text: v.tip || v.sub, x: 0.5, y: 0.85, size: 64, color: '#2F7FC4', bg: 'none', font: 'hand', bold: false },
     ...(v.brand ? [{ id: uid(), text: v.brand, x: 0.18, y: 0.95, size: 28, color: '#9AA2AE', bg: 'none' as const, font: 'sans' as const, bold: true }] : []),
   ] }; } },
-  { name: 'T3 토몽이 말풍선', make: (title, t) => { const v = fill(title, t); return { dim: 0, paper: 'note', layers: [
+  { name: 'T3 토몽이 말풍선', hidden: true, make: (title, t) => { const v = fill(title, t); return { dim: 0, paper: 'note', layers: [
     { id: uid(), text: v.title, x: 0.5, y: 0.16, size: 104, color: '#1C1C22', bg: 'none', font: 'hand', bold: false, accent: v.accent, accentColor: '#E37D12', accentFont: 'hand' },
     { id: uid(), text: v.tip || v.sub, x: 0.5, y: 0.36, size: 58, color: '#1C1C22', bg: 'none', font: 'hand', bold: false },
     { id: uid(), text: v.bubble, x: 0.32, y: 0.68, size: 56, color: '#1C1C22', bg: 'bubble', font: 'hand', bold: false },
@@ -280,7 +281,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
       </div>
       <div className="thumb-tools">
         <div className="ai-row" role="group" aria-label="시작 틀">
-          {TEMPLATES.map((t, i) => <button key={t.name} type="button" className="btn small" aria-pressed={tpl === i} onClick={() => applyTemplate(i)}>틀: {t.name}</button>)}
+          {TEMPLATES.map((t, i) => !t.hidden && <button key={t.name} type="button" className="btn small" aria-pressed={tpl === i} onClick={() => applyTemplate(i)}>틀: {t.name}</button>)}
           <button type="button" className="btn small" onClick={addText}>+ 글자</button>
           {canAi && draftId && <button type="button" className="btn small primary" onClick={() => { void aiCompose(); }} disabled={aiBusy}>{aiBusy ? '글자 짜는 중…' : 'AI로 글자 짜기'}</button>}
         </div>
