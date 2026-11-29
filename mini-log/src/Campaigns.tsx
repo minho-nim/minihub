@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Skeleton } from './Skeleton';
 import { Help } from './Help';
 import { MoreMenu } from './MoreMenu';
@@ -9,7 +9,7 @@ import { Tomong } from './Tomong';
 import { GuideChips, GuideFill, type Guide, type GuideResult } from './GuideFill';
 import { campaignsCsv, downloadCsv } from './csvExport';
 import { AD_SOURCE_LABEL, parseAdCsv, type AdSource } from './adsImport';
-import { loadPrefs, PLATFORMS, savePrefs, searchUrl, type Shared } from './campaignFinder';
+import { loadPrefs, PLATFORMS, savePrefs, searchUrl, peekOpenFinder, takeOpenFinder, type Shared } from './campaignFinder';
 import { CampaignFeed } from './CampaignFeed';
 
 // 협찬·광고 캠페인과 수익 기록(본인만 보는 계약 정보)
@@ -95,7 +95,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
   const [moreHidden, setMoreHidden] = useState(false);
   const [importing, setImporting] = useState(false);
   // 단계판으로 보던 기기는 다음에도 단계판으로(이 기기에만 기억)
-  const [filter, setFilterState] = useState<Filter>(() => { try { return localStorage.getItem('minilog.campaigns.view') === 'board' ? 'board' : 'open'; } catch { return 'open'; } });
+  const [filter, setFilterState] = useState<Filter>(() => { if (peekOpenFinder()) return 'wish'; try { return localStorage.getItem('minilog.campaigns.view') === 'board' ? 'board' : 'open'; } catch { return 'open'; } });
   const setFilter = (f: Filter) => { setFilterState(f); try { localStorage.setItem('minilog.campaigns.view', f === 'board' ? 'board' : 'list'); } catch { /* 기억만 못 함 */ } };
   const [editing, setEditing] = useState<{ id: string | null; form: Form } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -608,10 +608,13 @@ function AdImport({ onDone, onClose }: { onDone: () => void; onClose: () => void
 function Finder({ savedUrls, onAdded }: { savedUrls: string[]; onAdded: (c: unknown) => void }) {
   const [prefs, setPrefs] = useState(loadPrefs);
   // 처음 열 때만 정한다(지역을 치는 순간 접히지 않게): 아직 정한 게 없으면 펼쳐 둔다
-  const [startOpen] = useState(() => !prefs.region && !prefs.topic);
+  const [jump] = useState(takeOpenFinder);
+  const [startOpen] = useState(() => jump || (!prefs.region && !prefs.topic));
+  const box = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { if (jump) setTimeout(() => box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 100); }, [jump]);
   const set = (patch: Partial<typeof prefs>) => setPrefs(p => { const next = { ...p, ...patch }; savePrefs(next); return next; });
   return (
-    <details className="finder" open={startOpen}>
+    <details ref={box} className="finder" open={startOpen}>
       <summary>체험단 찾기 <span className="muted small">{[prefs.region, prefs.topic].filter(Boolean).join(' · ') || '지역·분야를 정해 두세요'}</span></summary>
       <div className="form-grid">
         <div className="field">

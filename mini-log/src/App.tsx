@@ -452,7 +452,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           <button className="btn ghost small" onClick={logout}>로그아웃</button>
         </div>
       </aside>
-      <main className="main" key={`${view}-${selected ? selected.id : ''}`} data-motion="enter">
+      <main className="main" key={`${view}-${selected ? selected.id : ''}`} data-motion={selected ? undefined : 'enter'}>
         {/* 위 막대(넓은 화면): 찾기·화면 이동과 빠른 추가 */}
         {!phone && !selected && (
           <div className="top-bar">

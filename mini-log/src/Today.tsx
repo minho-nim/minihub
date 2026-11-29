@@ -5,6 +5,8 @@ import { todayKst, won, type Campaign } from './Campaigns';
 import { SourceSwitch, mailInSource, useSource } from './source';
 import { Skeleton } from './Skeleton';
 import { FirstCheck } from './FirstCheck';
+import { matchFeed, type FeedItem } from '../functions/_campaignFeed';
+import { loadPrefs, openFinderNext } from './campaignFinder';
 
 // 오늘 보드(첫 화면): 지금 할 일 · 다가오는 7일 · 답장할 메일 · 진행 흐름(협찬·내 글 한 줄씩) · 블로그/받을 돈/연결 계정.
 // 기능을 이어서 보여 주고, 누르면 그 화면으로 간다. 보는 계정(전체·네이버·구글)으로 일정·메일을 거른다.
@@ -148,11 +150,30 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
           <div className="row-between"><h2 id="t-money" className="step-title">받을 돈</h2><button type="button" className="link-btn small" onClick={() => onGo('campaigns')}>협찬 →</button></div>
           <p className="small" style={{ margin: 0 }}>정산 대기 <b>{won(brief?.counts.receivable ?? 0)}</b> · {Number(today.slice(5, 7))}월 받음 <b>{won(paidMonth)}</b></p>
         </section>
+        <NewFeedCard onGo={() => { openFinderNext(); onGo('campaigns'); }} />
         <section className="card step" aria-labelledby="t-acc">
           <div className="row-between"><h2 id="t-acc" className="step-title">연결 계정</h2><button type="button" className="link-btn small" onClick={() => onGo('settings')}>설정 →</button></div>
           <p className="small" style={{ margin: 0 }}>{mail === null || gcal === null ? '확인하는 중…' : links.map(([n, on]) => `${n} ${on ? '✓' : '✕'}`).join(' · ')}</p>
         </section>
       </div>
     </div>
+  );
+}
+
+/** 오늘 보드: 새 체험단 공고(디너의여왕 공개 목록·알림 메일, 서버가 6시간마다 자동으로 모음) 수와 내 지역·분야에 맞는 수 */
+function NewFeedCard({ onGo }: { onGo: () => void }) {
+  const [feed, setFeed] = useState<{ items: FeedItem[]; error?: string } | null>(null);
+  useEffect(() => { api<{ items: FeedItem[]; error?: string }>('/api/campaigns/feed').then(setFeed).catch(() => setFeed({ items: [], error: 'x' })); }, []);
+  const prefs = loadPrefs();
+  const mine = feed ? matchFeed(feed.items, prefs.region, prefs.topic) : [];
+  const soon = mine.filter(i => i.days_left !== null && i.days_left <= 2).length;
+  return (
+    <section className="card step" aria-labelledby="t-feed">
+      <div className="row-between"><h2 id="t-feed" className="step-title">새 공고</h2><button type="button" className="link-btn small" onClick={onGo}>보러 가기 →</button></div>
+      <p className="small" style={{ margin: 0 }}>
+        {feed === null ? '불러오는 중…' : feed.error && !feed.items.length ? '지금은 불러오지 못했어요.'
+          : prefs.region || prefs.topic ? <>내 조건 <b>{mine.length}개</b>{soon ? <> · 곧 마감 <b>{soon}</b></> : null} · 전체 {feed.items.length}개</> : <>전체 <b>{feed.items.length}개</b> · 지역·분야를 정하면 골라 줘요</>}
+      </p>
+    </section>
   );
 }
