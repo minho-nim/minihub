@@ -10,13 +10,16 @@ const te = new TextEncoder(), td = new TextDecoder();
 const toB64 = (u: Uint8Array) => { let s = ''; for (const b of u) s += String.fromCharCode(b); return btoa(s); };
 const fromB64 = (s: string) => { try { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); } catch { return null; } };
 
-// 암호화 키: CRED_KEY가 있으면 그것. 없으면 이미 운영에 있는 서버 비밀값(MAIL_CRON_TOKEN)에서 HKDF로 뽑는다(소유자 결정 2026-11-28:
+// 암호화 키: CRED_KEY가 있으면 그것. 없으면 이미 운영에 있는 서버 비밀값(MAIL_CRON_TOKEN → USER_CODE_HASHES)에서 HKDF로 뽑는다(소유자 결정 2026-11-28:
 // '미노피아처럼 Cloudflare에 따로 넣지 않아도 바로 켜지게'). 그 비밀값을 바꾸면 저장된 연결·알림 키를 다시 만들어야 한다.
 async function key(env: HubEnv): Promise<CryptoKey | null> {
   const raw = typeof env.CRED_KEY === 'string' ? fromB64(env.CRED_KEY.trim()) : null;
   if (raw && raw.length === 32) return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-  const seed = typeof env.MAIL_CRON_TOKEN === 'string' ? env.MAIL_CRON_TOKEN.trim() : '';
-  if (seed.length < 16) return null;
+  // 그다음 MAIL_CRON_TOKEN, 그것도 없으면 로그인에 쓰는 USER_CODE_HASHES(운영에 늘 있음, 소유자 요청 2026-11-29: '미노피아처럼 알림이 바로').
+  // 시드가 바뀌면(사용자 코드를 바꾸면) 화면에서 넣은 연결은 다시 하고, 알림 키는 새로 만들어진다(알림은 다시 켜기).
+  const pick = (v: unknown) => (typeof v === 'string' && v.trim().length >= 16 ? v.trim() : '');
+  const seed = pick(env.MAIL_CRON_TOKEN) || pick(env.USER_CODE_HASHES);
+  if (!seed) return null;
   const base = await crypto.subtle.importKey('raw', te.encode(seed), 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('minilog-cred-v1'), info: te.encode('creds+vapid') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }

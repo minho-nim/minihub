@@ -96,7 +96,12 @@ export async function vapidKeysFor(env: HubEnv, db: D1Database): Promise<{ pub: 
   if (fixed) return fixed;
   if (!(await credReady(env))) return null;
   const row = await db.prepare("SELECT pub, secret FROM minilog_keys WHERE name = 'vapid'").first<{ pub: string; secret: string }>();
-  if (row) { const priv = await unsealWith(env, 'app:vapid', row.secret); return priv ? { pub: row.pub, priv } : null; }
+  if (row) {
+    const priv = await unsealWith(env, 'app:vapid', row.secret);
+    if (priv) return { pub: row.pub, priv };
+    // 암호화 키가 바뀌어 예전 알림 키를 못 풀면 새로 만든다(예전 구독은 더 안 오니 화면에서 알림을 다시 켜면 된다)
+    await db.prepare("DELETE FROM minilog_keys WHERE name = 'vapid' AND secret = ?").bind(row.secret).run();
+  }
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
   const pub = b64url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey) as ArrayBuffer));
   const priv = (await crypto.subtle.exportKey('jwk', pair.privateKey) as JsonWebKey).d ?? '';
