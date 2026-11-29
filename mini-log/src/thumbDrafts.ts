@@ -81,6 +81,18 @@ export function makeDrafts(title: string, text: Partial<ThumbText> | null, ratio
     ]);
     drafts.push({ name: '라벨·아래 제목', s: { paper: 'poster', bgColor: '#F3F1EC', dim: 0, shadow: true, layers, ...place(0.14, 0.14, 0.86, 0.65, false, 0) } });
   }
+  // 7) 사진 + 태그 칩 + 큰 제목(소유자 참고 2026-11-29: 인스타 게시물 첫 장): 사진 꽉, 아래만 어둡게, 왼쪽 줄에 흰 태그 칩 → 큰 흰 제목
+  {
+    const tags = (text?.tags?.length ? text.tags : [text?.kicker, v.brand].filter((x): x is string => !!x)).slice(0, 3);
+    const t = titleAt(0.8 - (sz(96) * 1.25 * lines) / H, sz(96));
+    let x = 0.075;
+    const chips = tags.map(tag => { const l = L({ text: `#${tag.replace(/\s+/g, '')}`, x, y: t.y - (sz(96) * 1.25 * lines) / H / 2 - 0.05, size: sz(30), color: '#1C1C22', bg: 'chip', font: 'sans', bold: true, align: 'left' }); x += (tag.length + 1.6) * sz(30) / W + 0.04; return l; });
+    const layers = fit([
+      ...chips.filter(c => c.x < 0.8),
+      L({ text: v.title, x: 0.075, y: t.y, size: sz(96), color: '#FFFFFF', bg: 'none', font: 'sans', bold: true, align: 'left' }),
+    ]);
+    drafts.push({ name: '사진·태그·큰 제목', s: { paper: 'photo', dim: 0, fade: true, layers, cut: false, photoAt: 0, zoom: 1, ox: 0, oy: 0 } });
+  }
   return drafts;
 }
 

@@ -133,7 +133,7 @@ test('썸네일 편집기: 자동 오려내기·색 눌러 지우기·붓·되�
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
 });
 
-test('AI 시안 6장: 글자만 AI, 오려낸 제품으로 배치 → 골라서 고치기, 휴대폰 폭', async ({ page }) => {
+test('AI 시안 7장(사진·태그·큰 제목 포함): 글자만 AI, 오려낸 제품으로 배치 → 골라서 고치기, 휴대폰 폭', async ({ page }) => {
   test.setTimeout(150000);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -148,14 +148,14 @@ test('AI 시안 6장: 글자만 AI, 오려낸 제품으로 배치 → 골라서 
   await expect(page.getByText('저장됨')).toBeVisible();
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
   const preview = page.getByRole('img', { name: /^썸네일 미리보기/ });
-  // 열자마자 시안 6장(원고 제목, AI·모델 기다림 없음). 오려내기는 기본으로 꺼짐(배경 있는 사진도 괜찮음)
+  // 열자마자 시안 7장(원고 제목, AI·모델 기다림 없음). 오려내기는 기본으로 꺼짐(배경 있는 사진도 괜찮음)
   const cards = page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ });
-  await expect(cards).toHaveCount(6);
+  await expect(cards).toHaveCount(7);
   await expect(preview).toHaveAttribute('data-cut', 'off');
   await expect(page.getByLabel('제품만 오려서 넣기')).not.toBeChecked();
   await page.getByLabel('제품만 오려서 넣기').check();
-  await page.getByRole('button', { name: 'AI 시안 6장' }).click();
-  await expect(cards).toHaveCount(6, { timeout: 90000 });
+  await page.getByRole('button', { name: 'AI 시안 7장' }).click();
+  await expect(cards).toHaveCount(7, { timeout: 90000 });
   await expect(preview).toHaveAttribute('data-cut', 'on');
   await page.screenshot({ path: 'test-results/thumb-drafts-390.png', fullPage: false });
   await page.getByRole('button', { name: '시안 1: 포스터 명조' }).click();
@@ -195,7 +195,7 @@ test('AI 시안 6장: 글자만 AI, 오려낸 제품으로 배치 → 골라서 
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
 });
 
-test('사진 없는 원고에서 썸네일 열기 → 휴대폰 사진 바로 고르기 → 시안 6장', async ({ page }) => {
+test('사진 없는 원고에서 썸네일 열기 → 휴대폰 사진 바로 고르기 → 시안 7장', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, CODE_C);
   await page.getByRole('button', { name: '새 원고' }).click();
@@ -206,7 +206,7 @@ test('사진 없는 원고에서 썸네일 열기 → 휴대폰 사진 바로 �
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
   await expect(page.getByText("아직 사진이 없어요. '휴대폰 사진 고르기'로 앨범이나 카메라에서 바로 골라요.")).toBeVisible();
   await page.locator('.thumb-history input[type=file]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: product() });
-  await expect(page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ })).toHaveCount(6);
+  await expect(page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ })).toHaveCount(7);
   await expect(page.getByRole('img', { name: /^썸네일 미리보기/ })).toHaveAttribute('data-selected', 'photo');
   // 원고 사진에도 들어갔다
   expect(await page.evaluate(async id => (await (await fetch(`/api/drafts/${id}/photos`)).json()).photos.length, id)).toBe(1);
@@ -231,7 +231,7 @@ test('복사한 사진 붙여넣기(Ctrl+V): 원고 사진으로 바로, 썸네�
   await paste();
   await expect(page.getByRole('img', { name: /^사진 1:/ })).toBeVisible();
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
-  await expect(page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ })).toHaveCount(6);
+  await expect(page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ })).toHaveCount(7);
   await paste();
   await expect(page.getByRole('group', { name: '사진 고르기' }).getByRole('button', { name: '사진 2' })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(async id => (await (await fetch(`/api/drafts/${id}/photos`)).json()).photos.length, id)).toBe(2);

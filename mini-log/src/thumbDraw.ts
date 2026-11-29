@@ -6,7 +6,7 @@ import { fontFamily } from './myFonts';
 export type FontKey = 'sans' | 'hand' | 'serif' | `my:${string}`;
 export type Align = 'left' | 'center' | 'right';
 /** 글자 바탕. bubble(말풍선)은 화면 버튼에서 뺐고(소유자 결정 2026-11-29) 이미 들어간 글자만 그린다 */
-export type TextBg = 'none' | 'band' | 'box' | 'bubble' | 'pill';
+export type TextBg = 'none' | 'band' | 'box' | 'bubble' | 'pill' | 'chip';
 export interface Layer {
   id: string; text: string; x: number; y: number; size: number; color: string; bg: TextBg; font: FontKey; bold: boolean;
   /** 강조 단어(글자 안의 한 부분): 색·글씨체를 따로. 모눈 노트에서는 형광펜 밑줄 */
@@ -32,6 +32,8 @@ export interface ThumbState {
   photoAt?: number;
   /** 단색 바탕 색 */
   bgColor?: string;
+  /** 사진 꽉 바탕에서 아래쪽만 점점 어둡게(글자가 아래에 있을 때) */
+  fade?: boolean;
 }
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Hit = Rect & { id: string };
@@ -231,6 +233,10 @@ export function drawTextLayer(ctx: CanvasRenderingContext2D, l: Layer, H: number
       ctx.fillStyle = l.color === '#FFFFFF' || l.color === '#FFE07A' ? 'rgba(43,34,51,0.85)' : 'rgba(255,255,255,0.9)';
       ctx.beginPath(); ctx.roundRect(bx - m.w / 2 - pad, cy - m.h / 2 - pad * 0.7, m.w + pad * 2, m.h + pad * 1.4, Math.min(24, pad)); ctx.fill();
     }
+    if (l.bg === 'chip') { // 꽉 찬 흰 알약(해시태그 칩)
+      ctx.save(); ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      ctx.beginPath(); ctx.roundRect(box.left - pad * 1.2, cy - m.h / 2 - pad * 0.55, m.w + pad * 2.4, m.h + pad * 1.1, (m.h + pad * 1.1) / 2); ctx.fill(); ctx.restore();
+    }
     if (l.bg === 'pill') {
       ctx.save(); ctx.lineWidth = Math.max(2, l.size * 0.08); ctx.strokeStyle = l.color;
       ctx.beginPath(); ctx.roundRect(bx - m.w / 2 - pad * 1.4, cy - m.h / 2 - pad * 0.6, m.w + pad * 2.8, m.h + pad * 1.2, (m.h + pad * 1.2) / 2); ctx.stroke(); ctx.restore();
@@ -299,6 +305,7 @@ export function drawThumb(ctx: CanvasRenderingContext2D, p: PhotoSrc | null, s: 
     } else {
       if (p) { const r = imageRect(s, p); ctx.drawImage(p.img, r.x, r.y, r.w, r.h); }
       if (s.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${s.dim})`; ctx.fillRect(0, 0, W, H); }
+      if (s.fade) { const g = ctx.createLinearGradient(0, H * 0.4, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.82)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     }
     hits.push({ id: PHOTO, ...photoRect(s, p) });
   };
@@ -373,7 +380,7 @@ export function cleanState(raw: unknown, photoIds: string[]): ThumbState | null 
   const layers: Layer[] = (v.layers as unknown[]).slice(0, 12).flatMap(x => {
     if (!x || typeof x !== 'object') return [];
     const l = x as Record<string, unknown>;
-    const bg = ['none', 'band', 'box', 'bubble', 'pill'].includes(l.bg as string) ? l.bg as TextBg : 'none';
+    const bg = ['none', 'band', 'box', 'bubble', 'pill', 'chip'].includes(l.bg as string) ? l.bg as TextBg : 'none';
     const out: Layer = { id: str(l.id, 20) || uid(), text: str(l.text, 60), x: num(l.x, -0.5, 1.5, 0.5), y: num(l.y, -0.5, 1.5, 0.5), size: num(l.size, 16, 260, 60),
       color: HEX.test(l.color as string) ? l.color as string : '#1C1C22', bg, font: font(l.font) ?? 'sans', bold: l.bold === true };
     if (typeof l.accent === 'string' && l.accent) out.accent = str(l.accent, 20);
@@ -387,6 +394,6 @@ export function cleanState(raw: unknown, photoIds: string[]): ThumbState | null 
   return {
     photoId: typeof v.photoId === 'string' && photoIds.includes(v.photoId) ? v.photoId : photoIds[0] ?? null,
     ratio, paper, layers, box, dim: num(v.dim, 0, 0.7, 0), zoom: num(v.zoom, 1, 3, 1), ox: num(v.ox, -1, 1, 0), oy: num(v.oy, -1, 1, 0), guide: v.guide !== false,
-    cut: v.cut === true, shadow: v.shadow === true, photoAt: Math.round(num(v.photoAt, 0, 12, 0)), bgColor: HEX.test(v.bgColor as string) ? v.bgColor as string : undefined,
+    cut: v.cut === true, shadow: v.shadow === true, fade: v.fade === true, photoAt: Math.round(num(v.photoAt, 0, 12, 0)), bgColor: HEX.test(v.bgColor as string) ? v.bgColor as string : undefined,
   };
 }
