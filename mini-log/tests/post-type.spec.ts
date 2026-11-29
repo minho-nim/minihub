@@ -10,6 +10,7 @@ test('글 종류: 고르면 경험 칸에 뼈대, 바꾸면 뼈대만 바뀌고 
   const types = page.getByRole('group', { name: '글 종류' });
   const exp = page.getByLabel(/직접 겪은 내용/);
   await types.getByRole('button', { name: '맛집' }).click();
+  await page.getByRole('group', { name: '경험 적는 방식' }).getByRole('button', { name: '한 번에 쓰기' }).click(); // 소유자 결정(2026-11-29): 기본은 항목 카드, 이 시험은 한 칸 글로
   await expect(types.getByRole('button', { name: '맛집' })).toHaveAttribute('aria-pressed', 'true');
   await expect(exp).toHaveValue(outlineText('food'));
   await types.getByRole('button', { name: '카페' }).click();

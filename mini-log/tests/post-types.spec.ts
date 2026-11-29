@@ -56,6 +56,7 @@ test('글 종류 설정 화면: 새 종류 추가·AI 뼈대·맨 위로·숨기
   await expect(types.getByRole('button').first()).toHaveText('전시회');
   await expect(types.getByRole('button', { name: '맛집', exact: true })).toHaveCount(0);
   await types.getByRole('button', { name: '전시회' }).click();
+  await page.getByRole('group', { name: '경험 적는 방식' }).getByRole('button', { name: '한 번에 쓰기' }).click(); // 소유자 결정(2026-11-29): 기본은 항목 카드, 이 시험은 한 칸 글로
   const exp = page.getByLabel(/직접 겪은 내용/);
   await expect(exp).toHaveValue('전시 이름·장소: \n본 날짜: \n인상 깊은 작품: ');
   await exp.fill('전시 이름·장소: 성수 토몽 갤러리\n본 날짜: 11월 첫 주\n인상 깊은 작품: 파란 고양이 그림');
