@@ -107,6 +107,21 @@ test('썸네일 편집기: 자동 오려내기·색 눌러 지우기·붓·되�
   await page.keyboard.press('Control+z');
   await expect(preview).toHaveAttribute('aria-label', /12월 신메뉴 \/ 12월 신메뉴$/);
 
+  // PC 크게 편집: 왼쪽 큰 캔버스 + 오른쪽 모든 도구, 휠로 화면 확대
+  await page.getByRole('button', { name: '크게 편집' }).click();
+  const dialog = page.getByRole('dialog', { name: '썸네일 크게 편집' });
+  await expect(dialog).toBeVisible();
+  const cv = (await preview.boundingBox())!;
+  expect(cv.width).toBeGreaterThan(600);
+  await expect(dialog.getByRole('group', { name: '시작 틀' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '썸네일 받기(JPG)' })).toBeVisible();
+  await page.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2);
+  await page.mouse.wheel(0, -400);
+  await expect(preview).toHaveAttribute('style', /scale\(/);
+  await page.screenshot({ path: 'test-results/thumb-full-1280.png' });
+  await dialog.getByRole('button', { name: '화면 원래대로' }).click();
+  await dialog.getByRole('button', { name: '다 했어요' }).click();
+  await expect(dialog).toHaveCount(0);
   // 닫았다 다시 열면 이어서(오려낸 모양은 이 기기에 저장)
   await page.waitForTimeout(800);
   await page.reload();
@@ -133,9 +148,13 @@ test('AI 시안 6장: 글자만 AI, 오려낸 제품으로 배치 → 골라서 
   await expect(page.getByText('저장됨')).toBeVisible();
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
   const preview = page.getByRole('img', { name: /^썸네일 미리보기/ });
-  await expect(page.getByLabel('제품만 오려서 넣기')).toBeChecked();
-  await page.getByRole('button', { name: 'AI 시안 6장' }).click();
+  // 열자마자 시안 6장(원고 제목, AI·모델 기다림 없음). 오려내기는 기본으로 꺼짐(배경 있는 사진도 괜찮음)
   const cards = page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ });
+  await expect(cards).toHaveCount(6);
+  await expect(preview).toHaveAttribute('data-cut', 'off');
+  await expect(page.getByLabel('제품만 오려서 넣기')).not.toBeChecked();
+  await page.getByLabel('제품만 오려서 넣기').check();
+  await page.getByRole('button', { name: 'AI 시안 6장' }).click();
   await expect(cards).toHaveCount(6, { timeout: 90000 });
   await expect(preview).toHaveAttribute('data-cut', 'on');
   await page.screenshot({ path: 'test-results/thumb-drafts-390.png', fullPage: false });
@@ -148,15 +167,19 @@ test('AI 시안 6장: 글자만 AI, 오려낸 제품으로 배치 → 골라서 
   await page.getByRole('button', { name: '크게 편집' }).click();
   const dialog = page.getByRole('dialog', { name: '썸네일 크게 편집' });
   await expect(dialog).toBeVisible();
+  // 크게 편집에서도 글자를 바로 고친다(고른 제목)
+  await dialog.getByLabel('고른 글자 내용').fill('성수 소금빵\n오픈런 후기!');
+  await expect(preview).toHaveAttribute('aria-label', /오픈런 후기!/);
   const big = (await preview.boundingBox())!;
   expect(big.width).toBeGreaterThanOrEqual(small.width - 1);
   const bar = dialog.getByRole('group', { name: '편집 도구' });
   for (const b of await bar.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await bar.getByRole('button', { name: '지우개' }).click();
+  const big2 = (await preview.boundingBox())!;
   const [sx, sy, sw, sh] = (await preview.getAttribute('data-sel'))!.split(',').map(Number);
   const cx = sx + sw / 2, cy = sy + sh / 2;
   const before = await page.evaluate(([x, y]) => [...(document.querySelector('.thumb-stage canvas') as HTMLCanvasElement).getContext('2d')!.getImageData(x, y, 1, 1).data].slice(0, 3), [cx, cy]);
-  const a = { x: big.x + ((cx - 60) / 1080) * big.width, y: big.y + (cy / 1080) * big.height }, b = { x: big.x + ((cx + 60) / 1080) * big.width, y: a.y };
+  const a = { x: big2.x + ((cx - 60) / 1080) * big2.width, y: big2.y + (cy / 1080) * big2.height }, b = { x: big2.x + ((cx + 60) / 1080) * big2.width, y: a.y };
   await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 8 }); await page.mouse.up();
   await expect.poll(() => page.evaluate(([x, y]) => [...(document.querySelector('.thumb-stage canvas') as HTMLCanvasElement).getContext('2d')!.getImageData(x, y, 1, 1).data].slice(0, 3).join(), [cx, cy])).not.toBe(before.join());
   await page.screenshot({ path: 'test-results/thumb-full-390.png' });

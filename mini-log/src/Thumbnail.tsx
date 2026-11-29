@@ -86,7 +86,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   const [tol, setTol] = useState(36);
   const [busy, setBusy] = useState('');
   const [drafts, setDrafts] = useState<{ list: Draft[]; src: PhotoSrc | null } | null>(null);
-  const [withCut, setWithCut] = useState(true);
+  const [withCut, setWithCut] = useState(false); // 배경 있는 사진도 괜찮다(소유자): 오려내기는 원할 때만
   const [tpl, setTpl] = useState(0);
   const [fonts, setFonts] = useState<MyFont[]>([]);
   const [aiText, setAiText] = useState<Partial<ThumbText> | null>(null);
@@ -96,6 +96,8 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
   const viewRef = useRef(view); viewRef.current = view;
   const screen = useRef(new Map<number, Pt>());
+  const frame = useRef(0);
+  const dirtyAll = useRef<Rect | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hits = useRef<Hit[]>([]);
   const gesture = useRef<Gesture | null>(null);
@@ -143,6 +145,13 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     el.onerror = () => onMessage({ kind: 'error', text: '사진을 불러오지 못했어요.' });
     el.src = `/api/photos/${pid}`;
   }, [pid, onMessage]);
+  // 열자마자 시안 6장(원고 제목으로, AI·모델 기다림 없이). 지난번 작업을 이어 보는 중이면 띄우지 않는다
+  const autoDrafts = useRef(!!restored);
+  useEffect(() => {
+    if (!img || autoDrafts.current) return;
+    autoDrafts.current = true;
+    setDrafts({ list: makeDrafts(startTitle, null, nowRef.current.s.ratio, null), src: { img: img.el, w: img.w, h: img.h, cut: null } });
+  }, [img, startTitle]);
   // 이 사진을 전에 오려 둔 모양이 있으면 불러온다
   useEffect(() => {
     if (!pid || !img || baseRef.current[pid] || nowRef.current.masks[pid]) return;
@@ -318,11 +327,20 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     const a = toMask(g.last, m), b = toMask(p, m);
     if (!a || !b) return;
     const r = brush / viewRef.current.k; // 확대해 보면 붓도 그만큼 가늘게(세밀하게)
-    const dirty = brushLine(m, a.x, a.y, b.x, b.y, r * b.k, g.on);
-    refreshCut(im.el, im.w, im.h, m, dirty);
+    const d = brushLine(m, a.x, a.y, b.x, b.y, r * b.k, g.on);
     g.last = p;
     brushAt.current = { x: p.x, y: p.y, r };
-    drawNow();
+    // 휴대폰에서 버벅이지 않게: 고친 곳을 모아 화면 그리기 한 번에 한 번만 다시 칠한다
+    const q = dirtyAll.current;
+    dirtyAll.current = !q ? d : (() => { const x = Math.min(q.x, d.x), y = Math.min(q.y, d.y); return { x, y, w: Math.max(q.x + q.w, d.x + d.w) - x, h: Math.max(q.y + q.h, d.y + d.h) - y }; })();
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const mm = work.current, dd = dirtyAll.current;
+      dirtyAll.current = null;
+      if (mm && dd && imgRef.current) refreshCut(imgRef.current.el, imgRef.current.w, imgRef.current.h, mm, dd);
+      drawNow();
+    });
   }
   function move(e: PointerEvent<HTMLCanvasElement>) {
     const p = point(e);
@@ -383,6 +401,8 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     gesture.current = null;
     guides.current = null;
     if (g?.kind === 'brush' && work.current) {
+      if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0; }
+      if (dirtyAll.current && imgRef.current) { refreshCut(imgRef.current.el, imgRef.current.w, imgRef.current.h, work.current, dirtyAll.current); dirtyAll.current = null; }
       const m = work.current, id = nowRef.current.s.photoId, start = gestureStart.current;
       work.current = null; gestureStart.current = null;
       remeasure(m);
@@ -476,15 +496,32 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     });
   }
   const fontChoices: [FontKey, string][] = [['sans', '기본'], ['hand', '손글씨'], ['serif', '명조'], ...fonts.map(f => [`my:${f.id}` as FontKey, f.name] as [FontKey, string])];
-  async function exportJpg() {
+  const fileName = () => `minilog_thumbnail_${new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, '')}.jpg`;
+  async function makeJpg() {
     const out = document.createElement('canvas');
     out.width = W; out.height = H;
     drawThumb(out.getContext('2d')!, srcOf(nowRef.current), nowRef.current.s, { export: true });
-    const blob = await new Promise<Blob | null>(r => out.toBlob(r, 'image/jpeg', 0.92));
+    return new Promise<Blob | null>(r => out.toBlob(r, 'image/jpeg', 0.92));
+  }
+  /** 휴대폰: 공유 창에서 '이미지 저장'(사진 앱)이나 다른 앱으로 바로. 공유를 못 하는 기기는 내려받기 */
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && (() => { try { return navigator.canShare({ files: [new File([''], 'a.jpg', { type: 'image/jpeg' })] }); } catch { return false; } })();
+  async function shareJpg() {
+    const blob = await makeJpg();
+    if (!blob) { onMessage({ kind: 'error', text: '그림을 만들지 못했어요.' }); return; }
+    try {
+      await navigator.share({ files: [new File([blob], fileName(), { type: 'image/jpeg' })] });
+      onMessage({ kind: 'info', text: "공유 창에서 '이미지 저장'을 누르면 사진 앱에 들어가요." });
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      await exportJpg();
+    }
+  }
+  async function exportJpg() {
+    const blob = await makeJpg();
     if (!blob) { onMessage({ kind: 'error', text: '그림을 만들지 못했어요.' }); return; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `minilog_thumbnail_${new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, '')}.jpg`;
+    a.href = url; a.download = fileName();
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     onMessage({ kind: 'info', text: '썸네일을 받았어요. 블로그 글의 첫 사진(대표 이미지)으로 올리세요.' });
@@ -493,8 +530,8 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   const paper = state.paper ?? 'photo';
 
   return (
-    <div className="thumb-maker">
-      <div className={full ? 'thumb-stage full' : 'thumb-stage'} role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? '썸네일 크게 편집' : undefined}>
+    <div className={full ? 'thumb-maker full' : 'thumb-maker'} role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? '썸네일 크게 편집' : undefined}>
+      <div className="thumb-stage">
         {full && (
           <div className="thumb-full-top">
             <strong>크게 편집</strong>
@@ -507,12 +544,22 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
             aria-describedby="thumb-keys" data-view={`${state.zoom.toFixed(2)},${state.ox.toFixed(2)},${state.oy.toFixed(2)}`} data-cut={hasCut ? 'on' : 'off'} data-selected={selected ?? ''}
             data-box={`${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.w)},${Math.round(box.h)}`} data-tool={tool}
             className={tool === 'move' ? undefined : 'erasing'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={leave} onKeyDown={key}
+            onWheel={e => {
+              // PC 크게 편집: 휠로 화면 확대·축소(마우스 자리를 기준으로)
+              if (!full) return;
+              const v = viewRef.current, r = e.currentTarget.getBoundingClientRect();
+              const k = clampN(v.k * Math.exp(-e.deltaY * 0.0015), 1, 5);
+              const left = e.clientX - (k * (e.clientX - r.left)) / v.k, top = e.clientY - (k * (e.clientY - r.top)) / v.k;
+              setView(k === 1 ? { k: 1, x: 0, y: 0 } : { k, x: v.x + left - r.left, y: v.y + top - r.top });
+            }}
+            onDoubleClick={() => { if (selRef.current && selRef.current !== PHOTO) (document.getElementById(fullRef.current ? 'thumb-quick-text' : 'thumb-text') as HTMLTextAreaElement | null)?.focus(); }}
             style={{ aspectRatio: `${W} / ${H}`, touchAction: 'none', transform: view.k > 1 ? `translate(${view.x}px, ${view.y}px) scale(${view.k})` : undefined }} />
         </div>
         <div className="thumb-history" role="group" aria-label="되돌리기">
           <button type="button" className="btn ghost small" onClick={undo} disabled={!hist.past.length}>↶ 되돌리기</button>
           <button type="button" className="btn ghost small" onClick={redo} disabled={!hist.future.length}>다시 ↷</button>
           {!full && <button type="button" className="btn small" onClick={() => setFull(true)}>크게 편집</button>}
+          {canShare && <button type="button" className="btn small primary" onClick={() => { void shareJpg(); }}>휴대폰에 저장</button>}
           {busy && <span className="small muted" role="status">{busy}</span>}
         </div>
         {full && (
@@ -524,15 +571,41 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
             </div>
             {tool === 'wand' && <label className="small thumb-range">비슷한 색 범위<input type="range" min={8} max={100} value={tol} onChange={e => setTol(Number(e.target.value))} /></label>}
             {(tool === 'erase' || tool === 'restore') && <label className="small thumb-range">붓 크기<input type="range" min={8} max={120} value={brush} onChange={e => setBrush(Number(e.target.value))} /></label>}
+            {tool === 'move' && layer && (
+              <div className="thumb-quick" role="group" aria-label="글자 빨리 고치기">
+                <textarea id="thumb-quick-text" className="textarea" aria-label="고른 글자 내용" rows={1} value={layer.text} maxLength={60} onChange={e => setLayer({ text: e.target.value }, 'text')} />
+                <div className="ai-row">
+                  <label className="small thumb-range">크기<input type="range" min={16} max={260} value={layer.size} onChange={e => setLayer({ size: Number(e.target.value) }, 'size')} /></label>
+                  <div className="thumb-colors" role="group" aria-label="고른 글자 색">
+                    {COLORS.map(c => <button key={c} type="button" aria-label={`글자 색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c })} />)}
+                  </div>
+                </div>
+              </div>
+            )}
+            {tool === 'move' && <div className="ai-row"><button type="button" className="btn small" onClick={addText}>+ 글자</button>{layer && <button type="button" className="btn ghost small" onClick={removeLayer}>글자 지우기</button>}</div>}
           </div>
         )}
-        <p id="thumb-keys" className="muted small thumb-hint">
+        <p id="thumb-keys" className={full && tool === 'move' ? 'visually-hidden' : 'muted small thumb-hint'}>
           {tool === 'wand' ? '지울 배경을 누르세요. 비슷한 색으로 이어진 곳이 지워져요.' : tool === 'erase' ? '지울 곳을 문질러요. 흐린 부분이 지워진 곳이에요.' : tool === 'restore' ? '되살릴 곳을 문질러요.'
             : '누르면 고르고, 끌면 옮겨요. 모서리 동그라미나 두 손가락으로 크기를 바꿔요. 가운데에 가까우면 분홍 선에 붙어요.'}
-          {full && tool !== 'move' && ' 두 손가락으로 벌리면 화면이 커져 더 꼼꼼히 지울 수 있어요.'}
+          {full && tool !== 'move' && ' 두 손가락으로 벌리거나(휴대폰) 마우스 휠을 굴리면(PC) 화면이 커져 더 꼼꼼히 지울 수 있어요.'}
         </p>
       </div>
       <div className="thumb-tools">
+        <div className="thumb-ai" role="group" aria-label="AI 시안">
+          <div className="ai-row">
+            <button type="button" className="btn small primary" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{canAi && draftId ? 'AI 시안 6장' : '시안 6장'}</button>
+            {drafts && <span className="small muted">마음에 드는 시안을 누르면 바로 들어가요.</span>}
+            <label className="small check"><input type="checkbox" checked={withCut} onChange={e => setWithCut(e.target.checked)} /> 제품만 오려서 넣기</label>
+            {canAi && draftId && <button type="button" className="btn small" onClick={() => { void aiCompose(); }} disabled={!!busy}>AI로 글자 짜기</button>}
+          </div>
+          {drafts && (
+            <div className="thumb-drafts" role="group" aria-label="시안 고르기">
+              {drafts.list.map((d, i) => <DraftCard key={d.name} draft={d} index={i} base={state} src={drafts.src} onPick={() => pickDraft(d)} />)}
+              <button type="button" className="btn ghost small" onClick={() => setDrafts(null)}>시안 닫기</button>
+            </div>
+          )}
+        </div>
         {selected === PHOTO ? (
           <div className="thumb-layer" role="group" aria-label="고른 사진">
             <strong className="small">사진 · 배경 지우기</strong>
@@ -557,7 +630,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
           </div>
         ) : layer ? (
           <div className="thumb-layer" role="group" aria-label="고른 글자">
-            <textarea className="textarea" aria-label="글자 내용" rows={2} value={layer.text} maxLength={60} onChange={e => setLayer({ text: e.target.value }, 'text')} />
+            <textarea id="thumb-text" className="textarea" aria-label="글자 내용" rows={2} value={layer.text} maxLength={60} onChange={e => setLayer({ text: e.target.value }, 'text')} />
             <label className="small thumb-range">크기<input type="range" min={16} max={260} value={layer.size} onChange={e => setLayer({ size: Number(e.target.value) }, 'size')} /></label>
             <div className="thumb-colors" role="group" aria-label="글자 색">
               {COLORS.map(c => <button key={c} type="button" aria-label={`색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c })} />)}
@@ -597,19 +670,6 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
           </div>
         ) : <p className="muted small" style={{ margin: 0 }}>글자나 사진을 누르면 여기서 고쳐요. 사진을 누르면 배경 지우기가 나와요.</p>}
         {restored && <p className="muted small" style={{ margin: 0 }}>지난번에 만들던 썸네일을 이어서 보여 줘요.</p>}
-        <div className="thumb-ai" role="group" aria-label="AI 시안">
-          <div className="ai-row">
-            <button type="button" className="btn small primary" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{canAi && draftId ? 'AI 시안 6장' : '시안 6장'}</button>
-            <label className="small check"><input type="checkbox" checked={withCut} onChange={e => setWithCut(e.target.checked)} /> 제품만 오려서 넣기</label>
-            {canAi && draftId && <button type="button" className="btn small" onClick={() => { void aiCompose(); }} disabled={!!busy}>AI로 글자 짜기</button>}
-          </div>
-          {drafts && (
-            <div className="thumb-drafts" role="group" aria-label="시안 고르기">
-              {drafts.list.map((d, i) => <DraftCard key={d.name} draft={d} index={i} base={state} src={drafts.src} onPick={() => pickDraft(d)} />)}
-              <button type="button" className="btn ghost small" onClick={() => setDrafts(null)}>시안 닫기</button>
-            </div>
-          )}
-        </div>
         <div className="ai-row" role="group" aria-label="시작 틀">
           {TEMPLATES.map((t, i) => !t.hidden && <button key={t.name} type="button" className="btn small" aria-pressed={tpl === i} onClick={() => applyTemplate(i)}>틀: {t.name}</button>)}
           <button type="button" className="btn small" onClick={addText}>+ 글자</button>
