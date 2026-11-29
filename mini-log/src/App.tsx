@@ -427,7 +427,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         )}
         {view === 'proposal' || view === 'report' || view === 'mail' || view === 'ideas' || view === 'style' ? null
         : view === 'structure' ? <StructureView onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} />
-        : view === 'blog' ? <BlogView onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} />
+        : view === 'blog' ? <BlogView onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} canAi={me.gemini.connected} />
         : view === 'calendar' ? <CalendarView drafts={drafts ?? []} onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={date => { void create(date); }} onSaved={list => list.forEach(onSaved)} />
         : view === 'mine' ? <MineView drafts={drafts} onRefresh={() => { if (Date.now() - lastRefresh.current > 30000) void refresh(); }} creating={creating} onCreate={() => { void create(); }} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onMail={() => setView('mail')}
             pickBar={pickBar} picking={picking} picked={picked} onPick={id => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; })} olderButton={olderButton}
@@ -1528,7 +1528,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                   <button className="btn small" aria-expanded={thumbOpen} onClick={() => setThumbOpen(v => !v)} disabled={!photos?.length}>{thumbOpen ? '썸네일 닫기' : '썸네일 만들기'}</button>
                   <span className="muted small">{photos?.length ? '사진 위에 제목을 얹어 대표 이미지(1:1·4:3)로' : '사진을 올리면 만들 수 있어요.'}</span>
                 </div>
-                {thumbOpen && photos && photos.length > 0 && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker key={thumbPhoto ?? 'first'} photos={photos} title={fields.title} onMessage={setMessage} initialPhotoId={thumbPhoto} /></Suspense>}
+                {thumbOpen && photos && photos.length > 0 && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker key={thumbPhoto ?? 'first'} photos={photos} title={fields.title} onMessage={setMessage} initialPhotoId={thumbPhoto} draftId={draft.id} canAi={gemini} /></Suspense>}
               </li>
               <li>
                 <span className="kit-label">사진 받기</span>

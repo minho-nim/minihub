@@ -73,6 +73,10 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS minilog_tag_sets (id TEXT PRIMARY KEY, user TEXT NOT NULL, name TEXT NOT NULL, tags TEXT NOT NULL, created_at INTEGER NOT NULL)",
   // 글쓰기 설정(계정 기반): 원고 글 구조(기본·홈피드형). 자주 쓴 글 종류는 따로 저장하지 않고 원고에서 센다
   "CREATE TABLE IF NOT EXISTS minilog_prefs (user TEXT PRIMARY KEY, structure TEXT NOT NULL DEFAULT 'basic', updated_at INTEGER NOT NULL)",
+  // 블로그 세팅 점검 체크(본인 것만) · 내 글씨체(파일은 R2 MINILOG_PHOTOS의 user/fonts/id)
+  'CREATE TABLE IF NOT EXISTS minilog_setup (user TEXT PRIMARY KEY, checks TEXT NOT NULL, updated_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS minilog_fonts (id TEXT PRIMARY KEY, user TEXT NOT NULL, name TEXT NOT NULL, r2_key TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS minilog_fonts_user ON minilog_fonts (user, created_at)',
   // 휴지통: 지운 원고·사진을 10분 동안 되돌릴 수 있게 행 내용을 JSON으로 둔다(사진 파일은 10분 뒤 지움)
   "CREATE TABLE IF NOT EXISTS minilog_trash (user TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, deleted_at INTEGER NOT NULL, PRIMARY KEY (user, id))",
   // 게시 7일 뒤 돌아보기: 사람이 고른 평가(good·ok·low)와 메모(300자), 그때 조회수
