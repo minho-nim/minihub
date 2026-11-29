@@ -59,6 +59,8 @@ export default defineConfig({
       },
     }),
   ],
+  // 썸네일 자동 오려내기 워커가 모델 실행기(onnxruntime-web)를 ES 모듈로 불러온다.
+  worker: { format: 'es' },
   // ../shared 폴더(공통 코드)를 개발 서버에서 읽을 수 있게 한다.
   server: { fs: { allow: ['..'] } },
 });

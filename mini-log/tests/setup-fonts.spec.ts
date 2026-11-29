@@ -64,7 +64,7 @@ test('세팅 점검 탭: 체크 저장·새로고침 유지, AI 소개글 3안(�
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
 });
 
-test('썸네일 T1·T2 틀(T3는 숨김)과 AI로 글자 짜기: 강조 단어·말풍선·글꼴 고르기, JPG 받기', async ({ page }) => {
+test('썸네일 T1·T2 틀(T3는 숨김)과 AI로 글자 짜기: 강조 단어·글자 바탕(말풍선 버튼 없음)·글꼴 고르기, JPG 받기', async ({ page }) => {
   await login(page, CODE_C);
   await page.getByRole('button', { name: '새 원고' }).click();
   await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
@@ -95,7 +95,9 @@ test('썸네일 T1·T2 틀(T3는 숨김)과 AI로 글자 짜기: 강조 단어·
   await expect(page.getByRole('group', { name: '강조 단어' })).toContainText('글자 안에 이 단어가 없어요');
   await page.locator('#thumb-accent').fill('오픈런');
   await page.getByRole('group', { name: '강조 글꼴' }).getByRole('button', { name: '기본' }).click();
-  await page.getByRole('group', { name: '글자 바탕' }).getByRole('button', { name: '말풍선' }).click();
+  await page.getByRole('group', { name: '글자 바탕' }).getByRole('button', { name: '테두리' }).click();
+  // 소유자 결정(2026-11-29): 글자 바탕 '말풍선' 버튼은 화면에서 뺌
+  await expect(page.getByRole('group', { name: '글자 바탕' }).getByRole('button', { name: '말풍선' })).toHaveCount(0);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '썸네일 받기(JPG)' }).click()]);
   expect(download.suggestedFilename()).toMatch(/^minilog_thumbnail_\d{8}\.jpg$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

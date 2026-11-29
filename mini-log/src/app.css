@@ -450,8 +450,18 @@ select.input { appearance: auto; }
 .chip-btn { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; min-height: 32px; }
 .chip-btn[aria-pressed="true"] { background: var(--app); border-color: var(--app); color: #fff; font-weight: 700; }
 .thumb-maker { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
-@media (min-width: 840px) { .thumb-maker { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: start; } }
 .thumb-stage canvas { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); cursor: grab; background: var(--surface-2); }
+.thumb-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; align-content: start; }
+.thumb-stage canvas { max-height: 64vh; width: auto; max-width: 100%; margin: 0 auto; }
+.thumb-stage canvas.erasing { cursor: crosshair; }
+.thumb-stage canvas:focus-visible { outline: 3px solid var(--app); outline-offset: 2px; }
+.thumb-history { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.thumb-hint { margin: 0; }
+.thumb-ai { display: grid; gap: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); }
+.thumb-drafts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.thumb-draft { display: grid; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; min-width: 0; }
+.thumb-draft:hover, .thumb-draft:focus-visible { border-color: var(--app); }
+.thumb-draft canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
 .thumb-tools { display: grid; gap: 10px; min-width: 0; }
 .thumb-photos { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .thumb-photos button { flex: 0 0 52px; height: 52px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: none; cursor: pointer; }
