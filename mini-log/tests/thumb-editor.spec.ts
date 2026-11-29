@@ -143,6 +143,26 @@ test('AI 시안 6장: 글자만 AI, 오려낸 제품으로 배치 → 골라서 
   await expect(preview).toHaveAttribute('aria-label', '썸네일 미리보기: 솔직 후기 / 성수 소금빵\n오픈런 후기 / 겉바속촉 버터 향 3,500원 / 구름베이커리 성수');
   // 고른 시안도 바로 고친다: 제목을 누르면 글자 칸
   await expect(page.getByLabel('글자 내용')).toHaveValue('성수 소금빵\n오픈런 후기');
+  // 휴대폰: 크게 편집(전체 화면) → 아래 도구 줄의 지우개로 제품 가운데를 지우고 '다 했어요'
+  const small = (await preview.boundingBox())!;
+  await page.getByRole('button', { name: '크게 편집' }).click();
+  const dialog = page.getByRole('dialog', { name: '썸네일 크게 편집' });
+  await expect(dialog).toBeVisible();
+  const big = (await preview.boundingBox())!;
+  expect(big.width).toBeGreaterThanOrEqual(small.width - 1);
+  const bar = dialog.getByRole('group', { name: '편집 도구' });
+  for (const b of await bar.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await bar.getByRole('button', { name: '지우개' }).click();
+  const [sx, sy, sw, sh] = (await preview.getAttribute('data-sel'))!.split(',').map(Number);
+  const cx = sx + sw / 2, cy = sy + sh / 2;
+  const before = await page.evaluate(([x, y]) => [...(document.querySelector('.thumb-stage canvas') as HTMLCanvasElement).getContext('2d')!.getImageData(x, y, 1, 1).data].slice(0, 3), [cx, cy]);
+  const a = { x: big.x + ((cx - 60) / 1080) * big.width, y: big.y + (cy / 1080) * big.height }, b = { x: big.x + ((cx + 60) / 1080) * big.width, y: a.y };
+  await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 8 }); await page.mouse.up();
+  await expect.poll(() => page.evaluate(([x, y]) => [...(document.querySelector('.thumb-stage canvas') as HTMLCanvasElement).getContext('2d')!.getImageData(x, y, 1, 1).data].slice(0, 3).join(), [cx, cy])).not.toBe(before.join());
+  await page.screenshot({ path: 'test-results/thumb-full-390.png' });
+  await dialog.getByRole('button', { name: '다 했어요' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(preview).toHaveAttribute('data-tool', 'move');
   await page.getByRole('button', { name: '시안 4: 사진 꽉 채우기' }).click();
   await expect(page.getByRole('group', { name: '바탕' }).getByRole('button', { name: '사진 꽉' })).toHaveAttribute('aria-pressed', 'true');
   await expect(preview).toHaveAttribute('data-cut', 'off');

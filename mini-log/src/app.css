@@ -455,6 +455,20 @@ select.input { appearance: auto; }
 .thumb-stage canvas { max-height: 64vh; width: auto; max-width: 100%; margin: 0 auto; }
 .thumb-stage canvas.erasing { cursor: crosshair; }
 .thumb-stage canvas:focus-visible { outline: 3px solid var(--app); outline-offset: 2px; }
+.thumb-view { display: grid; min-width: 0; }
+/* 크게 편집(전체 화면): 캔버스는 가운데 꽉, 도구는 엄지가 닿는 아래 */
+.thumb-stage.full { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 0; background: #16141A; padding-top: env(safe-area-inset-top, 0px); }
+.thumb-full-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: #fff; }
+.thumb-full-top strong { flex: 1; }
+.thumb-stage.full .thumb-view { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 8px; touch-action: none; }
+.thumb-stage.full canvas { max-height: 100%; max-width: 100%; width: auto; height: auto; transform-origin: 0 0; border: 0; border-radius: 4px; }
+.thumb-stage.full .thumb-history, .thumb-stage.full .thumb-hint, .thumb-full-bar { background: var(--surface); padding: 6px 12px; margin: 0; }
+.thumb-stage.full .thumb-hint { padding-bottom: 4px; }
+.thumb-full-bar { display: grid; gap: 8px; padding-bottom: 4px; }
+.thumb-stage.full > :last-child { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.thumb-stage.full .style-tabs button, .thumb-stage.full .btn { min-height: 44px; }
+/* 휴대폰: 썸네일 편집 버튼·색은 손가락 크기(44px) */
+@media (max-width: 600px) { .thumb-maker .btn.small, .thumb-maker .style-tabs button { min-height: 44px; } .thumb-colors button { width: 36px; height: 36px; } .thumb-colors { flex-wrap: wrap; } }
 .thumb-history { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .thumb-hint { margin: 0; }
 .thumb-ai { display: grid; gap: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); }

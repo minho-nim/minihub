@@ -21,7 +21,11 @@ type Gesture =
   | { kind: 'pan'; p0: Pt; ox: number; oy: number }
   | { kind: 'resize'; id: string; anchor: Pt; d0: number; s0: ThumbState }
   | { kind: 'pinch'; id: string | null; d0: number; s0: ThumbState }
-  | { kind: 'brush'; last: Pt; on: boolean };
+  | { kind: 'brush'; last: Pt; on: boolean }
+  /** 크게 편집에서 두 손가락: 화면 확대·이동(그림은 그대로) */
+  | { kind: 'view'; d0: number; mid0: Pt; r0: DOMRect; v0: View };
+/** 크게 편집 화면 확대(k)와 이동(x, y: 화면 px) */
+type View = { k: number; x: number; y: number };
 
 const KEY = 'minilog-thumb:';
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -87,6 +91,11 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   const [fonts, setFonts] = useState<MyFont[]>([]);
   const [aiText, setAiText] = useState<Partial<ThumbText> | null>(null);
   const [fontTick, setFontTick] = useState(0);
+  /** 크게 편집(전체 화면): 휴대폰에서 캔버스를 꽉 채우고 도구는 엄지 닿는 아래에 */
+  const [full, setFull] = useState(false);
+  const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
+  const viewRef = useRef(view); viewRef.current = view;
+  const screen = useRef(new Map<number, Pt>());
   const canvas = useRef<HTMLCanvasElement>(null);
   const hits = useRef<Hit[]>([]);
   const gesture = useRef<Gesture | null>(null);
@@ -102,12 +111,22 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   const baseRef = useRef(base); baseRef.current = base;
   const selRef = useRef(selected); selRef.current = selected;
   const toolRef = useRef(tool); toolRef.current = tool;
+  const fullRef = useRef(full); fullRef.current = full;
   const H = height(state.ratio);
   const pid = state.photoId;
   const mask = pid ? hist.now.masks[pid] ?? base[pid] : undefined;
   const hasCut = framed(state) && !!state.cut && !!mask;
 
   useEffect(() => { void listFonts().then(setFonts); }, []);
+  // 크게 편집 중에는 뒤 화면이 스크롤되지 않게, Esc로 닫기
+  useEffect(() => {
+    if (!full) { setView({ k: 1, x: 0, y: 0 }); return; }
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    window.addEventListener('keydown', esc);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', esc); };
+  }, [full]);
   // 내 글씨체를 쓰는 글자가 있으면 먼저 불러온 뒤 다시 그린다(못 읽으면 기본 글씨)
   const usedFonts = [...new Set(state.layers.flatMap(l => [l.font, l.accentFont ?? l.font]).filter(f => f.startsWith('my:')).map(f => f.slice(3)))].join(',');
   useEffect(() => {
@@ -235,7 +254,16 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     const p = point(e);
     e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, p);
+    screen.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const n = nowRef.current;
+    // 크게 편집: 지우는 중이거나 아무것도 안 골랐으면 두 손가락은 화면 확대·이동
+    if (pointers.current.size === 2 && fullRef.current && (toolRef.current !== 'move' || !selRef.current)) {
+      if (gesture.current?.kind === 'brush') { work.current = null; gestureStart.current = null; brushAt.current = null; drawNow(); } // 한 손가락으로 시작한 붓질은 버린다
+      else finish();
+      const [a, b] = [...screen.current.values()];
+      gesture.current = { kind: 'view', d0: Math.max(1, dist(a, b)), mid0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, r0: e.currentTarget.getBoundingClientRect(), v0: viewRef.current };
+      return;
+    }
     if (pointers.current.size === 2 && toolRef.current === 'move') {
       const [a, b] = [...pointers.current.values()];
       const id = selRef.current ?? (framed(n.s) ? null : PHOTO);
@@ -289,18 +317,28 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     if (!g || g.kind !== 'brush' || !m || !im) return;
     const a = toMask(g.last, m), b = toMask(p, m);
     if (!a || !b) return;
-    const dirty = brushLine(m, a.x, a.y, b.x, b.y, brush * b.k, g.on);
+    const r = brush / viewRef.current.k; // 확대해 보면 붓도 그만큼 가늘게(세밀하게)
+    const dirty = brushLine(m, a.x, a.y, b.x, b.y, r * b.k, g.on);
     refreshCut(im.el, im.w, im.h, m, dirty);
     g.last = p;
-    brushAt.current = { x: p.x, y: p.y, r: brush };
+    brushAt.current = { x: p.x, y: p.y, r };
     drawNow();
   }
   function move(e: PointerEvent<HTMLCanvasElement>) {
     const p = point(e);
-    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, p);
+    if (pointers.current.has(e.pointerId)) { pointers.current.set(e.pointerId, p); screen.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); }
     const g = gesture.current;
+    if (g?.kind === 'view') {
+      const [a, b] = [...screen.current.values()];
+      if (!a || !b) return;
+      const k = clampN(g.v0.k * (dist(a, b) / g.d0), 1, 5), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      // 처음 두 손가락 가운데 있던 곳이 지금 손가락 가운데에 오게
+      const left = mid.x - (k * (g.mid0.x - g.r0.left)) / g.v0.k, top = mid.y - (k * (g.mid0.y - g.r0.top)) / g.v0.k;
+      setView({ k, x: k === 1 ? 0 : g.v0.x + left - g.r0.left, y: k === 1 ? 0 : g.v0.y + top - g.r0.top });
+      return;
+    }
     if (!g) {
-      if (toolRef.current === 'erase' || toolRef.current === 'restore') { brushAt.current = { x: p.x, y: p.y, r: brush }; drawNow(); }
+      if (toolRef.current === 'erase' || toolRef.current === 'restore') { brushAt.current = { x: p.x, y: p.y, r: brush / viewRef.current.k }; drawNow(); }
       return;
     }
     if (g.kind === 'brush') { paintTo(p); return; }
@@ -337,7 +375,9 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   }
   function up(e: PointerEvent<HTMLCanvasElement>) {
     pointers.current.delete(e.pointerId);
+    screen.current.delete(e.pointerId);
     const g = gesture.current;
+    if (g?.kind === 'view') { if (!pointers.current.size) gesture.current = null; return; }
     if (g?.kind === 'pinch' && pointers.current.size === 1) { gesture.current = null; return; }
     if (pointers.current.size) return;
     gesture.current = null;
@@ -454,20 +494,42 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
 
   return (
     <div className="thumb-maker">
-      <div className="thumb-stage">
-        <canvas ref={canvas} width={W} height={H} role="img" tabIndex={0} aria-label={`썸네일 미리보기: ${state.layers.map(l => l.text).join(' / ')}`}
-          aria-describedby="thumb-keys" data-view={`${state.zoom.toFixed(2)},${state.ox.toFixed(2)},${state.oy.toFixed(2)}`} data-cut={hasCut ? 'on' : 'off'} data-selected={selected ?? ''}
-          data-box={`${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.w)},${Math.round(box.h)}`} data-tool={tool}
-          className={tool === 'move' ? undefined : 'erasing'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={leave} onKeyDown={key}
-          style={{ aspectRatio: `${W} / ${H}`, touchAction: 'none' }} />
+      <div className={full ? 'thumb-stage full' : 'thumb-stage'} role={full ? 'dialog' : undefined} aria-modal={full || undefined} aria-label={full ? '썸네일 크게 편집' : undefined}>
+        {full && (
+          <div className="thumb-full-top">
+            <strong>크게 편집</strong>
+            {view.k > 1 && <button type="button" className="btn ghost small" onClick={() => setView({ k: 1, x: 0, y: 0 })}>화면 원래대로</button>}
+            <button type="button" className="btn primary small" onClick={() => { setTool('move'); setFull(false); }}>다 했어요</button>
+          </div>
+        )}
+        <div className="thumb-view">
+          <canvas ref={canvas} width={W} height={H} role="img" tabIndex={0} aria-label={`썸네일 미리보기: ${state.layers.map(l => l.text).join(' / ')}`}
+            aria-describedby="thumb-keys" data-view={`${state.zoom.toFixed(2)},${state.ox.toFixed(2)},${state.oy.toFixed(2)}`} data-cut={hasCut ? 'on' : 'off'} data-selected={selected ?? ''}
+            data-box={`${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.w)},${Math.round(box.h)}`} data-tool={tool}
+            className={tool === 'move' ? undefined : 'erasing'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={leave} onKeyDown={key}
+            style={{ aspectRatio: `${W} / ${H}`, touchAction: 'none', transform: view.k > 1 ? `translate(${view.x}px, ${view.y}px) scale(${view.k})` : undefined }} />
+        </div>
         <div className="thumb-history" role="group" aria-label="되돌리기">
           <button type="button" className="btn ghost small" onClick={undo} disabled={!hist.past.length}>↶ 되돌리기</button>
           <button type="button" className="btn ghost small" onClick={redo} disabled={!hist.future.length}>다시 ↷</button>
+          {!full && <button type="button" className="btn small" onClick={() => setFull(true)}>크게 편집</button>}
           {busy && <span className="small muted" role="status">{busy}</span>}
         </div>
+        {full && (
+          <div className="thumb-full-bar">
+            <div className="style-tabs" role="group" aria-label="편집 도구">
+              <button type="button" aria-pressed={tool === 'move'} onClick={() => setTool('move')}>옮기기</button>
+              {([['wand', '색 지우기'], ['erase', '지우개'], ['restore', '되살리기']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={tool === k} disabled={!img} onClick={() => pickTool(k)}>{v}</button>)}
+              <button type="button" disabled={!img || !!busy} onClick={() => { void runAuto(); }}>자동 오려내기</button>
+            </div>
+            {tool === 'wand' && <label className="small thumb-range">비슷한 색 범위<input type="range" min={8} max={100} value={tol} onChange={e => setTol(Number(e.target.value))} /></label>}
+            {(tool === 'erase' || tool === 'restore') && <label className="small thumb-range">붓 크기<input type="range" min={8} max={120} value={brush} onChange={e => setBrush(Number(e.target.value))} /></label>}
+          </div>
+        )}
         <p id="thumb-keys" className="muted small thumb-hint">
           {tool === 'wand' ? '지울 배경을 누르세요. 비슷한 색으로 이어진 곳이 지워져요.' : tool === 'erase' ? '지울 곳을 문질러요. 흐린 부분이 지워진 곳이에요.' : tool === 'restore' ? '되살릴 곳을 문질러요.'
             : '누르면 고르고, 끌면 옮겨요. 모서리 동그라미나 두 손가락으로 크기를 바꿔요. 가운데에 가까우면 분홍 선에 붙어요.'}
+          {full && tool !== 'move' && ' 두 손가락으로 벌리면 화면이 커져 더 꼼꼼히 지울 수 있어요.'}
         </p>
       </div>
       <div className="thumb-tools">
