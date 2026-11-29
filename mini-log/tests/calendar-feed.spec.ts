@@ -41,7 +41,8 @@ test('달력 구독 주소: 만들기 → 마감·방문·게시 예정·다시 
   expect(ics).toContain('SUMMARY:[게시 예정] 예정 원고');
   expect(ics).toContain('SUMMARY:[다시 연락] 답장없는카페');
   expect(ics).toContain(`DTSTART;VALUE=DATE:${kstDay(4).replace(/-/g, '')}`); // 제안 3일 전 + 7일
-  expect(ics).not.toContain('777');
+  // 금액(777,000원)은 넣지 않는다. 무작위 UID에 '777'이 섞일 수 있어 UID 줄은 빼고 본다
+  expect(ics.replace(/^UID:.*$/gm, '')).not.toContain('777');
 
   // 새 주소를 만들면 옛 주소는 끊긴다
   page.once('dialog', d => d.accept());

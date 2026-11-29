@@ -384,6 +384,13 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
     setActive(id);
     window.history.replaceState(null, '', `#${id}`);
     window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    // 보는 범위를 바꾼 직후 위 칸들이 다시 그려지며 높이가 바뀌면 칸이 밀려날 수 있다 → 자리 잡은 뒤 한 번 더 맞춘다
+    window.setTimeout(() => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      if (top < -4 || top > window.innerHeight * 0.4) el.scrollIntoView({ block: 'start' });
+    }, 700);
   };
 
   // 빠른 찾기 목록: 화면 → 보는 범위 → 앱 열기
