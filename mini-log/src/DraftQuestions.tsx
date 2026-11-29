@@ -33,6 +33,7 @@ export function DraftQuestions({ draftId, experience, postType, disabled, canGen
         {questions.length ? <><b>초안 전에 몇 가지만 알려 주세요.</b> 답한 것만 경험 글에 붙여서 써요{source === 'rule' ? '(AI 연결이 안 돼 기본 질문으로 물어요)' : ''}.</> : <b>더 물어볼 게 없어요. 바로 초안을 만들어도 돼요.</b>}
       </p>
       {questions.map((q, i) => <div className="field" key={q.q}>
+        {q.part && <span className="dq-part small">{i + 1}. {q.part}</span>}
         <label htmlFor={`dq-${i}`}>{q.q}</label>
         {q.why && <span className="muted small">{q.why}</span>}
         <input id={`dq-${i}`} className="input" maxLength={300} value={answers[i] ?? ''} onChange={e => setAnswers(a => ({ ...a, [i]: e.target.value }))} placeholder="모르면 비워 두세요" />

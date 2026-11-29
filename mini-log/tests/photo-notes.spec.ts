@@ -20,7 +20,8 @@ test('작성 품질 점검: 핵심어 반복·긴 문단·사진 자리·상투 
   const long = '가'.repeat(320);
   const items = qualityCheck({ title: '성수 카페', body: `성수카페 좋아요.\n${long}\n[사진 1]\n[사진 1]\n결론적으로 다양한 메뉴가 완벽한 곳.`, hashtags: ['성수카페'], photos: 2, postType: 'sponsored' }, null);
   const bad = Object.fromEntries(items.filter(i => !i.ok).map(i => [i.label, i.hint]));
-  expect(bad["핵심어 '성수카페' 본문 2~8번"]).toBe('지금 1번');
+  // 소유자 요청(2026-11-29)으로 기준을 '1,500자당 3~5번'으로 바꿈: 이 짧은 글은 1~2번이 기준이라 1번은 통과
+  expect(items.find(i => i.label === "핵심어 '성수카페' 1,500자당 3~5번")?.ok).toBe(true);
   expect(bad['긴 문단 없음(300자 넘는 문단)']).toContain('1개');
   expect(bad['사진 자리 빠짐·겹침 없음']).toBe('빠짐: 사진 2 · 두 번: 사진 1');
   expect(bad['AI 티 나는 상투 표현 2개 이하']).toBe('결론적으로, 다양한, 완벽한');

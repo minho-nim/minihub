@@ -25,6 +25,8 @@ import { renumberMarkers } from './photoMarkers';
 import { fullText, instaCheck, instagramText, photoFileName } from './publishKit';
 import { emptyOutline, PhotoNotes } from './PhotoNotes';
 import { PhotoOrder } from './PhotoOrder';
+import { PhotoPicks } from './PhotoPicks';
+import { FixNote, FRESH_MS } from './FixNote';
 import { readShare } from './campaignFinder';
 import { PostPreview } from './PostPreview';
 import { DraftQuestions } from './DraftQuestions';
@@ -62,7 +64,7 @@ interface Draft {
   /** 맨 앞 사진(캘린더 카드) */
   cover_id?: string | null;
 }
-interface Photo { id: string; name: string; size: number; position: number; expires_at: number | null; note?: string }
+interface Photo { id: string; name: string; size: number; position: number; expires_at: number | null; note?: string; capture?: number }
 const STATUS_LABEL: Record<Status, string> = { draft: '작성 중', approved: '승인됨', published: '게시됨' };
 /** 주간 리듬: 이번 주(월~일, 한국 시간)에 게시한 원고 수. 몰아서 올리기보다 주 3~5편이 꾸준해요 */
 function WeekRhythm({ drafts }: { drafts: Draft[] }) {
@@ -73,13 +75,15 @@ function WeekRhythm({ drafts }: { drafts: Draft[] }) {
 }
 const dayLabel = (ms: number) => new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' }).format(ms);
 
+/** 화면 캡처·내려받은 그림으로 보이나: 카메라 사진은 JPG·HEIC라서 PNG·WEBP 원본이면 캡처로 본다(표시용, 막지 않음) */
+const looksCaptured = (file: File) => /^image\/(png|webp)$/.test(file.type);
 async function uploadPhoto(draftId: string, file: File): Promise<Photo> {
   const blob = await shrinkPhoto(file);
   let response: Response;
   try {
     response = await fetch(`/api/drafts/${draftId}/photos`, {
       method: 'POST', body: blob, credentials: 'same-origin',
-      headers: { 'content-type': 'image/jpeg', 'x-file-name': encodeURIComponent(file.name.slice(0, 120)) },
+      headers: { 'content-type': 'image/jpeg', 'x-file-name': encodeURIComponent(file.name.slice(0, 120)), 'x-capture': looksCaptured(file) ? '1' : '0' },
     });
   } catch { throw new Error('인터넷 연결을 확인해 주세요.'); }
   const data = await response.json().catch(() => ({}));
@@ -928,11 +932,16 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [thumbOpen, setThumbOpen] = useState(false);
+  const [thumbPhoto, setThumbPhoto] = useState<string | null>(null);
   // 인스타 게시물 글: 처음엔 규칙으로 만든 글, 'AI로 인스타 글 쓰기'를 누르면 AI 글. 고친 내용은 이 화면에서만(저장 안 함)
   const [insta, setInsta] = useState<string | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
   const [instaBusy, setInstaBusy] = useState(false);
   const [published, setPublished] = useState({ url: draft.published_url, at: draft.published_at });
+  // ③ 게시 뒤 24시간 안에는 제목·본문·해시태그를 잠근다('지금 고치기'로 풀 수 있음)
+  const [unlocked, setUnlocked] = useState(false);
+  const fresh = draft.status === 'published' && !!published.at && Date.now() - published.at < FRESH_MS;
+  const editLocked = fresh && !unlocked;
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -1345,6 +1354,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                   <li key={photo.id} className={`photo${dragPhoto === photo.id ? ' dragging' : ''}`}>
                     <a href={`/api/photos/${photo.id}`} target="_blank" rel="noopener"><img src={`/api/photos/${photo.id}`} alt={`사진 ${index + 1}: ${photo.name}`} loading="lazy" /></a>
                     <span className="photo-n">사진 {index + 1}</span>
+                    {photo.capture ? <span className="photo-cap" title="화면 캡처·내려받은 그림은 자르기·글자 넣기로 손봐 주세요">캡처</span> : null}
                     <button type="button" className="photo-grip" onPointerDown={e => photoDragStart(e, photo.id)} aria-label={`사진 ${index + 1} 끌어서 옮기기`} title="끌어서 옮기기">⠿</button>
                     <button className="photo-x" onClick={() => removePhoto(photo, index)} aria-label={`사진 ${index + 1} 지우기`}>×</button>
                     <span className="photo-move">
@@ -1359,6 +1369,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               const byId = new Map(photos.map(p => [p.id, p]));
               await saveOrder(photos, order.map(id => byId.get(id)!).filter(Boolean));
             }} />}
+            {photos && <PhotoPicks draftId={draft.id} photos={photos} canAi={gemini} onError={text => setMessage({ kind: 'error', text })}
+              onThumb={id => { setThumbPhoto(id); setThumbOpen(true); setTimeout(() => document.getElementById('ed-thumb')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }} />}
             <label className={`dropzone pick${uploading ? ' busy' : ''}`}>
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple className="sr-only" onChange={e => { void addPhotos(e.target.files); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20} />
               {uploading > 0
@@ -1434,6 +1446,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
 
       <section className="card step" aria-labelledby="s3" data-wstep="2 3">
         <h2 id="s3" className="step-title"><span className="n">3</span>원고</h2>
+        {published.at && <FixNote draftId={draft.id} publishedAt={published.at} locked={editLocked} onUnlock={() => setUnlocked(true)} />}
+        <fieldset className="lock-set" disabled={editLocked}>
         <div className="field">
           <label htmlFor="title">제목</label>
           <input id="title" className="input title-input" value={fields.title} maxLength={200} onChange={e => change({ title: e.target.value })} />
@@ -1452,6 +1466,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
           />
           <TagSets tags={fields.hashtags} onApply={next => { setTagText(next.map(t => `#${t}`).join(' ')); change({ hashtags: next }); }} />
         </div>
+        </fieldset>
         <Lessons draftId={draft.id} />
         <VersionHistory draftId={draft.id} onError={text => setMessage({ kind: 'error', text })} onRestore={v => {
           const prev = { title: fields.title, body: fields.body };
@@ -1473,8 +1488,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         <button type="button" className="btn small" onClick={() => jump('ed-publish')}>올리기</button>
       </nav>
       <div id="ed-check" className="jump-target" />
-      <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} postType={fields.post_type}
-        sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} />
+      <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} postType={fields.post_type}
+        sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} canAi={gemini} />
 
       <section className="card step" aria-labelledby="s4" id="ed-publish" data-wstep="4">
         <h2 id="s4" className="step-title"><span className="n">4</span>올리기·게시</h2>
@@ -1503,16 +1518,17 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                   <button className={`btn${stage === 'post' ? ' primary' : ''}`} onClick={() => { void copyAll(); }} disabled={!fields.title.trim() && !fields.body.trim()}>{copied ? '복사됨 ✓' : '한 번에 복사'}</button>
                   <span className="muted small">또는 아래 미리보기에서 제목·문단·사진·해시태그를 하나씩 눌러 복사</span>
                 </div>
+                <p className="muted small copy-tip">서식 없는 글자로 복사해요. 메모장·워드를 거치지 말고 네이버 글쓰기에 바로 붙여 넣으세요(숨은 서식이 같이 들어가면 유사문서로 볼 수 있어요).</p>
                 <span id="ed-preview" className="jump-target" />
                 <PostPreview title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos ?? []} onMessage={setMessage} />
               </li>
-              <li className="kit-wide">
+              <li className="kit-wide" id="ed-thumb">
                 <span className="kit-label">썸네일</span>
                 <div className="kit-buttons">
                   <button className="btn small" aria-expanded={thumbOpen} onClick={() => setThumbOpen(v => !v)} disabled={!photos?.length}>{thumbOpen ? '썸네일 닫기' : '썸네일 만들기'}</button>
                   <span className="muted small">{photos?.length ? '사진 위에 제목을 얹어 대표 이미지(1:1·4:3)로' : '사진을 올리면 만들 수 있어요.'}</span>
                 </div>
-                {thumbOpen && photos && photos.length > 0 && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker photos={photos} title={fields.title} onMessage={setMessage} /></Suspense>}
+                {thumbOpen && photos && photos.length > 0 && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker key={thumbPhoto ?? 'first'} photos={photos} title={fields.title} onMessage={setMessage} initialPhotoId={thumbPhoto} /></Suspense>}
               </li>
               <li>
                 <span className="kit-label">사진 받기</span>

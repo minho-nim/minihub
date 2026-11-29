@@ -150,7 +150,7 @@ createServer((req, res) => {
     if (prompt.includes('블로그 초안을 쓰기 전에 작성자에게 물어볼 질문')) {
       // 초안 전 질문: 경험 글이 <경험> 안에 들어갔는지 첫 질문의 이유 칸에 앞부분을 돌려준다
       const exp = prompt.match(/<경험>\n([\s\S]*?)\n<\/경험>/)?.[1] ?? '';
-      return ok({ questions: [{ q: '소금빵 가격은 얼마였나요?', why: `경험: ${exp.slice(0, 12)}` }, { q: '아쉬웠던 점이 있었나요?', why: '솔직한 단점' }, { q: '', why: '빈 질문은 서버가 뺌' }] });
+      return ok({ questions: [{ part: '메뉴·가격', q: '소금빵 가격은 얼마였나요?', why: `경험: ${exp.slice(0, 12)}` }, { part: '아쉬운 점', q: '아쉬웠던 점이 있었나요?', why: '솔직한 단점' }, { q: '', why: '빈 질문은 서버가 뺌' }] });
     }
     if (prompt.includes('글(예약 문자·메일·공지) 속 일정을 찾는 도우미')) {
       // 글로 넣기 'AI로 다시 읽기': 붙여넣은 글이 <글> 안에 들어갔는지 근거 칸에 그대로 돌려준다
@@ -189,9 +189,18 @@ createServer((req, res) => {
       const mode = prompt.includes('더 짧고 간결하게') ? '짧게' : prompt.includes('정보(무엇') ? '정보' : prompt.includes('<문체>') ? '내 말투' : '생생';
       return ok({ text: part.includes('DROP-MARK') ? '표시를 뺀 글' : `(${mode}) ${part}` });
     }
-    if (prompt.includes('네이버 블로그 제목 후보를 만드는')) {
+    if (prompt.includes('제목 후보를 만드는 도우미')) {
       const top = prompt.includes('<내 인기 제목>') ? ' · 인기 제목 참고' : '';
       return ok({ titles: [{ title: '성수 소금빵 맛집 솔직 후기', reason: `핵심어가 앞에${top}` }, { title: '역대급 충격 빵집 다녀옴', reason: '과장 예시' }, { title: '성수 소금빵 맛집 솔직 후기', reason: '같은 제목(서버가 뺌)' }, { title: '주말 아침 성수동 빵집 산책, 소금빵 세 개', reason: '긴 제목' }] });
+    }
+    if (prompt.includes('같은 뜻으로 바꿔 쓸 수 있는 짧은 말')) {
+      const w = prompt.match(/핵심어 "([^"]+)"/)?.[1] ?? '';
+      return ok({ words: ['버터 롤', w, '<b>시오빵</b>', '이 빵', '버터 롤'] }); // 같은 말·중복·태그는 서버가 거른다
+    }
+    if (prompt.includes('너는 블로그 사진을 고르는 도우미다')) {
+      const heads = [...(prompt.match(/<소제목>\n([\s\S]*?)\n<\/소제목>/)?.[1] ?? '').matchAll(/^- (.+)$/gm)].map(m => m[1]);
+      // 썸네일은 마지막 사진, 소제목은 뒤에서부터 · 없는 번호(99)는 서버가 0으로
+      return ok({ thumb: { photo: images, why: '빵이 크게 보여요' }, sections: [...heads.map((h, i) => ({ heading: h, photo: Math.max(1, images - i), why: `${h} 장면` })), { heading: '없는 소제목', photo: 99 }] });
     }
     if (prompt.includes('블로그 사진을 글 순서에 맞게 나누는')) {
       const cycle = ['음식', '외관', '메뉴판', '실내', '이상한칸']; // 1번이 음식, 2번이 외관 → 추천은 2,4,3,1… · 모르는 칸은 '기타'

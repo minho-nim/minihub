@@ -38,6 +38,14 @@ const AD_WORDS = /제공받|협찬|광고|원고료|소정의|지원받/;
 const AD_FRONT = 300;
 export const MONEY_PROMISE = /수익\s*보장|원금\s*보장|무조건\s*(수익|돈)|100%\s*수익|확정\s*수익|손실\s*없/;
 const count = (text: string, word: string) => (word ? text.split(word).length - 1 : 0);
+/** 핵심어 반복 기준: 공백 뺀 1,500자당 3~5번, 7번부터 스팸 의심(짧은 글은 비율대로, 최소 1~2번) */
+export function keywordRange(chars: number) {
+  const k = chars / 1500;
+  const lo = Math.max(1, Math.round(3 * k)), hi = Math.max(2, Math.round(5 * k));
+  return { lo, hi, spam: Math.max(hi + 2, Math.round(7 * k)) };
+}
+const AFFILIATE = /link\.coupang\.com|coupa\.ng|linkprice|adpick|s\.click\.aliexpress|ali\.ski|open\.kakao\.com/i;
+const RISKY = /대출|보험\s*(가입|상품|추천)|완치|치료\s*효과|특효|부작용\s*없|살\s*빠지는\s*약/g;
 
 /**
  * 작성 품질 점검(앱 기준). 네이버 공식 점수나 노출 보장이 아니라, 읽기 쉽고 빠뜨린 게 없는지 보는 체크리스트다.
@@ -49,8 +57,17 @@ export function qualityCheck(d: { title: string; body: string; hashtags: string[
   const flat = norm(d.body);
   if (keyword && d.body.trim()) {
     const n = count(flat, norm(keyword));
-    items.push({ label: `핵심어 '${keyword}' 본문 2~8번`, ok: n >= 2 && n <= 8, hint: n > 8 ? `${n}번: 너무 많이 반복해요` : `지금 ${n}번` });
+    const r = keywordRange(bodyChars(d.body));
+    items.push({ label: `핵심어 '${keyword}' 1,500자당 3~5번`, ok: n >= r.lo && n < r.spam,
+      hint: n >= r.spam ? `${n}번: 같은 단어가 너무 많아 스팸으로 볼 수 있어요. 유의어로 나눠 주세요(이 길이면 ${r.lo}~${r.hi}번)` : `지금 ${n}번(이 길이면 ${r.lo}~${r.hi}번)` });
   }
+  // 외부·제휴 링크와 위험 단어: 많거나 있으면만 보여 준다(없으면 항목을 늘리지 않음)
+  const links = d.body.match(/https?:\/\/[^\s)\]]+/g) ?? [];
+  const affiliate = links.filter(u => AFFILIATE.test(u));
+  if (links.length > 3) items.push({ label: '외부 링크 3개 이하', ok: false, hint: `지금 ${links.length}개: 꼭 필요한 링크만 남겨 주세요` });
+  if (affiliate.length) items.push({ label: '제휴 링크엔 대가성 문구', ok: /수수료|파트너스|제휴|대가/.test(d.body), hint: `제휴 링크 ${affiliate.length}개: "이 링크로 사면 수수료를 받을 수 있어요"를 링크 가까이에` });
+  const risky = [...new Set(d.body.match(RISKY) ?? [])];
+  if (risky.length) items.push({ label: '대출·보험·의료 효과 표현 없음', ok: false, hint: `${risky.join(', ')}: 블로그 점수가 떨어지거나 법에 걸릴 수 있어요` });
   const paragraphs = d.body.split(/\n\s*\n|\n/).map(p => p.trim()).filter(p => p && !/^\[사진/.test(p));
   const long = paragraphs.filter(p => p.replace(/\s/g, '').length > 300).length;
   if (paragraphs.length) items.push({ label: '긴 문단 없음(300자 넘는 문단)', ok: long === 0, hint: `${long}개: 휴대폰에서 읽기 힘들어요. 두세 줄로 나눠 주세요` });
@@ -163,7 +180,8 @@ function goFix(label: string) {
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus({ preventScroll: true });
 }
 
-export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [] }: { draftId: string; title: string; body: string; hashtags: string[]; photos: number; postType?: string; sources?: string; otherTitles?: string[] }) {
+export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0 }: { draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
+  const [syn, setSyn] = useState<{ busy: boolean; words: string[]; error: string }>({ busy: false, words: [], error: '' });
   const [guide, setGuide] = useState<{ brand: string; guide: Guide } | null>(null);
   // 가이드가 없어도 협찬에 연결된 원고면 광고 표시 문구를 본다
   const [sponsored, setSponsored] = useState(false);
@@ -180,8 +198,18 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
   const twin = title.trim() ? similarTitle(title, otherTitles) : null;
   const briefing = briefingCheck({ body, postType }, guide?.guide.keywords[0] ?? hashtags[0] ?? '');
   const items = [...basic, ...quality, ...briefing, ...(title.trim() && otherTitles.length ? [{ label: '비슷한 제목의 다른 원고 없음(재탕 방지)', ok: !twin, hint: twin ? `‘${twin}’과 많이 겹쳐요. 다른 관점이나 새 정보로 바꿔 주세요` : '' }] : [])];
+  // 캡처·내려받은 그림은 중복 이미지로 볼 수 있어 손보게 하고, 직접 찍은 사진이 섞였는지 본다
+  if (captures > 0) items.push({ label: `캡처 사진 ${captures}장 손보기`, ok: false, hint: '자르기·밝기 조정·글자나 화살표 넣기로 바꿔 올려 주세요' });
+  if (photos > 0) items.push({ label: '직접 찍은 사진 1~2장 이상', ok: photos - captures >= Math.min(2, photos), hint: `직접 찍은 사진 ${photos - captures}장` });
   const facts = sources !== undefined && body.trim() ? factCheck(body, sources) : [];
   const done = items.filter(i => i.ok).length;
+  const kwItem = quality.find(i => i.label.startsWith('핵심어 ') && !i.ok && /스팸/.test(i.hint ?? ''));
+  const kw = kwItem?.label.match(/'(.+)'/)?.[1] ?? '';
+  async function askSynonyms() {
+    setSyn({ busy: true, words: [], error: '' });
+    try { const r = await api<{ words: string[] }>(`/api/drafts/${draftId}/synonyms`, { body: { word: kw } }); setSyn({ busy: false, words: r.words, error: r.words.length ? '' : '후보를 찾지 못했어요.' }); }
+    catch (e) { setSyn({ busy: false, words: [], error: e instanceof Error ? e.message : '후보를 받지 못했어요.' }); }
+  }
   const shown = showAll ? items : items.filter(i => !i.ok);
   return (
     <section className="card step" aria-labelledby="d-check">
@@ -207,6 +235,14 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
             ))}
           </ul>
         )}
+      {kw && canAi && (
+        <div className="ai-row syn-row" role="group" aria-label="유의어 후보">
+          <button type="button" className="btn small ghost" onClick={() => { void askSynonyms(); }} disabled={syn.busy}>{syn.busy ? '찾는 중…' : `'${kw}' 대신 쓸 말 AI 후보`}</button>
+          {syn.words.map(w => <span key={w} className="chip">{w}</span>)}
+          {syn.error && <span className="muted small" role="status">{syn.error}</span>}
+          {syn.words.length > 0 && <span className="muted small">본문 몇 곳을 골라 직접 바꿔 주세요.</span>}
+        </div>
+      )}
       {facts.length > 0 && (
         <div className="fact-check" aria-label="사실 확인">
           <p className="small" style={{ margin: '8px 0 4px', fontWeight: 700 }}>사실 확인 {facts.length}곳</p>

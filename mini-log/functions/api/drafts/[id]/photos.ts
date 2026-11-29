@@ -34,7 +34,7 @@ export const onRequestPost = async (ctx: HubContext) => {
   if (!type) return json({ error: 'JPG·PNG·WEBP 사진만 올릴 수 있어요.' }, 415);
   // 이미 게시한 원고에 사진을 더하면 그 사진도 남은 보관 기간에 맞춰 지운다.
   const expiresAt = draft.status === 'published' && draft.published_at ? draft.published_at + PHOTO_KEEP_DAYS * 86400000 : null;
-  const photo = await addPhoto(auth.db, bucket, auth.session.user, id, bytes, type, cleanName(ctx.request.headers.get('x-file-name')), expiresAt);
+  const photo = await addPhoto(auth.db, bucket, auth.session.user, id, bytes, type, cleanName(ctx.request.headers.get('x-file-name')), expiresAt, ctx.request.headers.get('x-capture') === '1');
   const { r2_key: _hidden, ...rest } = photo;
   return json({ photo: rest }, 201);
 };

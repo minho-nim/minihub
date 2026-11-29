@@ -91,7 +91,7 @@ test('개요 먼저 → 고친 개요대로 본문, 고른 부분만 다시 쓰�
   await expect(body).toHaveValue(/^\(짧게\) 첫 문단입니다\.\n\[사진 1\]/);
 
   // 제목 후보: 같은 제목은 하나만, 규칙 점검이 붙고, '이걸로'를 누르면 제목이 바뀐다
-  await page.getByRole('button', { name: '제목 후보 3개' }).click();
+  await page.getByRole('button', { name: '제목 후보 5개' }).click(); // 소유자 요청(2026-11-29)으로 후보 5개로 바뀐 버튼 이름
   const list = page.getByLabel('추천 후보 목록');
   await expect(list.getByRole('listitem')).toHaveCount(3);
   await expect(list).toContainText('과장 표현 있음');

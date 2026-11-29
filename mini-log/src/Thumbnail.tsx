@@ -69,8 +69,8 @@ export function drawThumb(ctx: CanvasRenderingContext2D, img: CanvasImageSource 
   return boxes;
 }
 
-export function ThumbnailMaker({ photos, title, onMessage }: { photos: { id: string; name: string }[]; title: string; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void }) {
-  const [state, setState] = useState<ThumbState>(() => ({ photoId: photos[0]?.id ?? null, ratio: '1:1', zoom: 1, ox: 0, oy: 0, guide: true, ...TEMPLATES[0].make(title.trim() || '제목을 적어 주세요') }));
+export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null }: { photos: { id: string; name: string }[]; title: string; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void; initialPhotoId?: string | null }) {
+  const [state, setState] = useState<ThumbState>(() => ({ photoId: (initialPhotoId && photos.some(p => p.id === initialPhotoId) ? initialPhotoId : photos[0]?.id) ?? null, ratio: '1:1', zoom: 1, ox: 0, oy: 0, guide: true, ...TEMPLATES[0].make(title.trim() || '제목을 적어 주세요') }));
   const [selected, setSelected] = useState<string | null>(state.layers[0]?.id ?? null);
   const [img, setImg] = useState<{ el: HTMLImageElement; w: number; h: number } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);

@@ -1271,3 +1271,23 @@ body { background: var(--page-bg); }
   .save-state { animation: save-in 0.15s ease-out; }
   @keyframes save-in { from { opacity: 0.3; } to { opacity: 1; } }
 }
+/* ② 캡처 사진 표시 */
+.photo-cap { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; background: var(--st-late, #C8322A); color: #fff; font-size: 0.72rem; font-weight: 700; }
+.syn-row { margin-top: 8px; }
+/* ③ 게시 직후 고칠 것 메모 */
+.lock-set { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--gap, 12px); }
+.lock-set:disabled .input, .lock-set:disabled .textarea { opacity: 0.65; }
+.fix-note { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border-left: 4px solid var(--st-wait, #9A6A0E); background: color-mix(in srgb, var(--st-wait, #9A6A0E) 10%, var(--surface)); }
+.fix-note.locked { border-left-color: var(--st-late, #C8322A); background: color-mix(in srgb, var(--st-late, #C8322A) 8%, var(--surface)); }
+.copy-tip { margin: 4px 0 0; }
+.title-refs { margin-top: 6px; } .title-refs .textarea { margin-top: 4px; }
+.dq-part { font-weight: 700; color: var(--app); }
+/* ⑨ 소제목별 사진·썸네일 추천 */
+.photo-picks { margin-top: 10px; display: grid; gap: 8px; }
+.pick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pick-list li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px; border-radius: 12px; background: var(--surface-2); }
+.pick-list img, .pick-none { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; display: block; background: var(--line); }
+.pick-main { display: grid; min-width: 0; }
+.pick-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-thumb { outline: 2px solid var(--app); outline-offset: -2px; }
+@media (max-width: 560px) { .pick-list li { grid-template-columns: 52px minmax(0, 1fr); } .pick-list li .btn { grid-column: 1 / -1; } }
