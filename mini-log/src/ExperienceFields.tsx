@@ -37,8 +37,24 @@ export function joinExperience(outline: string[], values: Record<string, string>
 }
 
 const MODE = 'minilog.experience.mode';
-export function ExperienceFields({ outline, value, onChange }: { outline: string[]; value: string; onChange: (v: string) => void }) {
-  const [mode, setMode] = useState<'cards' | 'text'>(() => { try { return localStorage.getItem(MODE) === 'text' ? 'text' : 'cards'; } catch { return 'cards'; } });
+const SHOW_MODE_SWITCH = false;
+/** 협찬 카드에서 가져올 것(이 원고와 연결된 협찬) */
+export type SponsorSeed = { brand: string; provided: string; keywords: string[] };
+const FAIR = '업체로부터 제품(서비스)을 무상으로 제공받아 작성한 후기입니다';
+/** 비어 있는 항목만 협찬 카드 내용으로 */
+export function seedFromSponsor(outline: string[], values: Record<string, string>, s: SponsorSeed) {
+  const next = { ...values };
+  for (const l of outline) {
+    if ((next[l] ?? '').trim()) continue;
+    if (/업체|제공/.test(l) && s.brand) next[l] = [s.brand, s.provided].filter(Boolean).join(' · ');
+    else if (/키워드/.test(l) && s.keywords.length) next[l] = s.keywords.join(', ');
+    else if (/공정위/.test(l)) next[l] = FAIR;
+  }
+  return next;
+}
+export function ExperienceFields({ outline, value, onChange, sponsor = null }: { outline: string[]; value: string; onChange: (v: string) => void; sponsor?: SponsorSeed | null }) {
+  // 소유자 결정(2026-11-29): '칸마다'만 쓰고 '한 번에 쓰기' 버튼은 화면에서 뺌(코드는 남김, SHOW_MODE_SWITCH)
+  const [mode, setMode] = useState<'cards' | 'text'>(() => { if (!SHOW_MODE_SWITCH) return 'cards'; try { return localStorage.getItem(MODE) === 'text' ? 'text' : 'cards'; } catch { return 'cards'; } });
   const pick = (m: 'cards' | 'text') => { setMode(m); try { localStorage.setItem(MODE, m); } catch { /* 기억 못 해도 된다 */ } };
   const cards = outline.length > 0 && mode === 'cards';
   const { values, extra } = splitExperience(value, outline);
@@ -54,7 +70,7 @@ export function ExperienceFields({ outline, value, onChange }: { outline: string
     <div className="exp-fields">
       <div className="exp-head">
         <span className="small muted">직접 겪은 내용만 적어요(언제·어디서·무엇·어땠는지). AI는 여기 적힌 것만 써요.</span>
-        {outline.length > 0 && (
+        {SHOW_MODE_SWITCH && outline.length > 0 && (
           <div className="seg-mini" role="group" aria-label="경험 적는 방식">
             <button type="button" aria-pressed={mode === 'cards'} onClick={() => pick('cards')}>칸마다</button>
             <button type="button" aria-pressed={mode === 'text'} onClick={() => pick('text')}>한 번에 쓰기</button>
@@ -63,6 +79,12 @@ export function ExperienceFields({ outline, value, onChange }: { outline: string
       </div>
       {cards ? (
         <>
+          {sponsor && (() => { const seeded = seedFromSponsor(outline, values, sponsor); const changed = outline.some(l => seeded[l] !== values[l]); return changed ? (
+            <div className="exp-seed">
+              <span className="small">연결된 협찬 <b>{sponsor.brand}</b>의 업체·제공 내용·가이드 키워드·공정위 문구를 빈 칸에 넣을 수 있어요.</span>
+              <button type="button" className="btn small primary" onClick={() => onChange(joinExperience(outline, seeded, extra))}>협찬 카드 내용 넣기</button>
+            </div>
+          ) : null; })()}
           <p className="small muted exp-progress" aria-live="polite">{filled}/{outline.length} 항목 채움{filled < outline.length ? ' · 비운 항목은 AI가 [작성자 확인 필요]로 남겨요' : ''}</p>
           <ol className="exp-list" aria-label="경험 항목">
             {outline.map((label, i) => {

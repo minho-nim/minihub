@@ -237,3 +237,24 @@ test('복사한 사진 붙여넣기(Ctrl+V): 원고 사진으로 바로, 썸네�
   expect(await page.evaluate(async id => (await (await fetch(`/api/drafts/${id}/photos`)).json()).photos.length, id)).toBe(2);
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
 });
+
+test('사진 끌어다 놓기: 사진 칸에 놓으면 원고 사진으로 올라간다(사진이 아닌 파일은 안내)', async ({ page }) => {
+  await login(page, CODE_C);
+  await page.getByRole('button', { name: '새 원고' }).click();
+  await page.waitForFunction(() => /^#[a-z]+\/[0-9a-f-]{36}/.test(location.hash));
+  const id = await page.evaluate(() => location.hash.split('/')[1]);
+  const b64 = product().toString('base64');
+  const drop = (type: string) => page.evaluate(([b64, type]) => {
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], type === 'image/png' ? 'p.png' : 'a.txt', { type }));
+    const zone = document.querySelector('label.dropzone.pick')!;
+    zone.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    zone.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, [b64, type]);
+  await drop('text/plain');
+  await expect(page.getByText('사진 파일만 넣을 수 있어요.')).toBeVisible();
+  await drop('image/png');
+  await expect(page.getByRole('img', { name: /^사진 1:/ })).toBeVisible();
+  await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
+});

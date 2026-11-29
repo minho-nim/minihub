@@ -5,7 +5,7 @@ import { shrinkPhoto } from './shrinkPhoto';
 import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
 import { passkeyLogin, passkeySupported } from './passkey';
 import { LoginSecurity } from './LoginSecurity';
-import { ExperienceFields } from './ExperienceFields';
+import { ExperienceFields, type SponsorSeed } from './ExperienceFields';
 import { DraftCheck } from './DraftCheck';
 import { NavIcon } from './NavIcon';
 import { FirstSteps } from './FirstSteps';
@@ -200,7 +200,18 @@ function Login({ onDone }: { onDone: () => void }) {
 
 const dateLabel = (ms: number) => new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(ms);
 
+const SIDE_KEY = 'minilog.side';
+type SideState = { w: number; mini: boolean };
+const readSide = (): SideState => {
+  try { const v = JSON.parse(localStorage.getItem(SIDE_KEY) ?? 'null') as Partial<SideState> | null; return { w: typeof v?.w === 'number' ? Math.min(400, Math.max(200, v.w)) : 260, mini: v?.mini === true }; }
+  catch { return { w: 260, mini: false }; }
+};
 function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; onRenamed: (name: string) => void }) {
+  // 옆 메뉴 폭·접기(이 기기에 기억)
+  const [side, setSide] = useState<SideState>(readSide);
+  const sideRef = useRef(side); sideRef.current = side;
+  const sideDrag = useRef<number | null>(null);
+  const saveSide = (v: SideState) => { setSide(v); try { localStorage.setItem(SIDE_KEY, JSON.stringify(v)); } catch { /* 기억 못 해도 된다 */ } };
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [listError, setListError] = useState('');
   // 원고는 최근 200개씩: 더 오래된 원고가 남았으면 목록 끝에 '이전 원고 더 보기'
@@ -348,24 +359,33 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           }}>{loadingOlder ? '불러오는 중…' : '이전 원고 더 보기'}</button>
   ) : null;
   return (
-    <div className={`shell${selected || view !== 'drafts' ? ' editing' : ''}`}>
+    <div className={`shell${selected || view !== 'drafts' ? ' editing' : ''}${side.mini ? ' side-mini' : ''}`} style={{ ['--side-w' as string]: `${side.mini ? 68 : side.w}px` }}>
       <UndoToast />
       <NextToast />
       <CommandPalette commands={commands} />
       <aside className="side" aria-label="원고 목록">
-        <div className="brand"><a className="brand-home" href="/" aria-label="미니로그 첫 화면으로(새로고침)"><Signature kind="minilog" word="log" size={17} tomong={32} /></a></div>
+        <div className="brand"><a className="brand-home" href="/" aria-label="미니로그 첫 화면으로(새로고침)"><Signature kind="minilog" word="log" size={17} tomong={32} /></a>
+          <button type="button" className="side-collapse" onClick={() => saveSide({ ...side, mini: !side.mini })} aria-label={side.mini ? '메뉴 펼치기' : '메뉴 접기'} title={side.mini ? '메뉴 펼치기' : '메뉴 접기'} aria-expanded={!side.mini}>{side.mini ? '»' : '«'}</button>
+        </div>
+        {/* 옆 메뉴 폭: 오른쪽 끝을 끌어서 바꾼다(좁히면 접힘). 화살표 키로도 */}
+        <div className="side-resize" role="separator" aria-orientation="vertical" aria-label="메뉴 폭 조절" aria-valuemin={200} aria-valuemax={400} aria-valuenow={side.mini ? 68 : side.w} tabIndex={0}
+          onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); sideDrag.current = e.currentTarget.parentElement!.getBoundingClientRect().left; }}
+          onPointerMove={e => { if (sideDrag.current === null) return; const w = e.clientX - sideDrag.current; setSide(w < 140 ? { ...side, mini: true } : { mini: false, w: Math.min(400, Math.max(200, Math.round(w))) }); }}
+          onPointerUp={() => { sideDrag.current = null; saveSide(sideRef.current); }} onPointerCancel={() => { sideDrag.current = null; }}
+          onDoubleClick={() => saveSide({ mini: false, w: 260 })}
+          onKeyDown={e => { const d = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0; if (d) { e.preventDefault(); saveSide(side.mini ? { mini: false, w: 200 } : { mini: false, w: Math.min(400, Math.max(200, side.w + d)) }); } }} />
         <button className="btn primary new-draft" onClick={() => { void create(); }} disabled={creating} aria-busy={creating}><NavIcon name="plus" size={16} />{creating ? '만드는 중…' : '새 원고'}</button>
         <button type="button" className="side-search" onClick={openPalette}><span>빠른 찾기</span><kbd aria-hidden="true">Ctrl K</kbd></button>
         <nav className="views" aria-label="미니로그 메뉴">
           {/* 하는 일 순서: 오늘(첫 화면) → 만들기 → 일정·협찬 → 분석. 처리할 것이 있으면 빨간 숫자 */}
-          <button type="button" className="nav-today" aria-current={view === 'drafts' && !selected} onClick={() => { setSelectedId(null); go('drafts'); }}>
+          <button type="button" className="nav-today" title={side.mini ? '오늘' : undefined} aria-current={view === 'drafts' && !selected} onClick={() => { setSelectedId(null); go('drafts'); }}>
             <NavIcon name="today" />오늘{todo.all > 0 && <span className="nav-badge" aria-label={`오늘 할 일 ${todo.all}개`}>{todo.all}</span>}
           </button>
           {SIDE_SECTIONS.map(section => (
             <div key={section.label} className="view-group" role="group" aria-label={section.label}>
               <span className="view-group-label big" aria-hidden="true"><NavIcon name={section.icon} size={19} />{section.label}</span>
               {section.keys.map(key => (
-                <button key={key} type="button" className="sub" aria-current={menuKeyNow(view, !!selected) === key} onClick={() => go(key)}>
+                <button key={key} type="button" className="sub" title={side.mini ? VIEW_LABEL[key] : undefined} aria-current={menuKeyNow(view, !!selected) === key} onClick={() => go(key)}>
                   <NavIcon name={key} />{VIEW_LABEL[key]}
                   {key === 'mine' && drafts && drafts.length > 0 && <span className="nav-count" aria-hidden="true">{drafts.length}</span>}
                   {key === 'mail' && mailWaiting > 0 && <span className="nav-badge" aria-label={`답장 기다리는 메일 ${mailWaiting}통`}>{mailWaiting}</span>}
@@ -425,14 +445,14 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           }}>{loadingOlder ? '불러오는 중…' : '이전 원고 더 보기'}</button>
         )}
         </>)}
-        <button type="button" className="side-settings" aria-current={view === 'settings'} onClick={() => go('settings')}><NavIcon name="settings" />설정</button>
+        <button type="button" className="side-settings" title={side.mini ? '설정' : undefined} aria-current={view === 'settings'} onClick={() => go('settings')}><NavIcon name="settings" />설정</button>
         <div className="side-foot">
           <a className="btn ghost small" href={APP_LINKS.hub}>hub</a>
           <span className="small muted side-name">{me.name}</span>
           <button className="btn ghost small" onClick={logout}>로그아웃</button>
         </div>
       </aside>
-      <main className="main">
+      <main className="main" key={`${view}-${selected ? selected.id : ''}`} data-motion="enter">
         {/* 위 막대(넓은 화면): 찾기·화면 이동과 빠른 추가 */}
         {!phone && !selected && (
           <div className="top-bar">
@@ -451,7 +471,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         }} />}
         <Suspense fallback={<Skeleton rows={4} label="화면을 불러오는 중…" />}>
         {view === 'proposal' ? <ProposalView name={me.name} onBack={() => setView('campaigns')} />
-        : view === 'report' ? <ReportView user={me.name} onBack={() => setView('drafts')} />
+        : view === 'report' ? <ReportView user={me.name} onBack={() => setView('drafts')} onProposal={() => setView('proposal')} />
         : view === 'mail' ? <MailView onBack={() => setView('drafts')} onCampaigns={() => setView('campaigns')} onWaiting={setMailWaiting} seed={mailSeed} onSeedUsed={() => setMailSeed(null)} />
         : view === 'ideas' ? <IdeasView onBack={() => setView('drafts')} onUse={draftFromIdea} onPlanned={made => setDrafts(list => [...made, ...(list ?? [])])} />
         : view === 'style' ? <StylesView onBack={() => setView('drafts')} />
@@ -991,6 +1011,16 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   }, [draft.id]);
   useEffect(() => { if (photos) onPhotoCount(photos.length); }, [photos, onPhotoCount]);
 
+  const [dropping, setDropping] = useState(false);
+  // 이 원고와 연결된 협찬(있으면 경험 칸에 업체·키워드·공정위 문구를 넣을 수 있게)
+  const [sponsorSeed, setSponsorSeed] = useState<SponsorSeed | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api<{ campaigns: { brand: string; provided?: string; draft_id: string | null; guide: { keywords?: string[] } | null }[] }>('/api/campaigns')
+      .then(d => { const c = d.campaigns.find(x => x.draft_id === draft.id); if (alive) setSponsorSeed(c ? { brand: c.brand, provided: c.provided ?? '', keywords: c.guide?.keywords ?? [] } : null); })
+      .catch(() => { /* 없어도 적을 수 있다 */ });
+    return () => { alive = false; };
+  }, [draft.id]);
   async function addPhotos(files: FileList | File[] | null) {
     if (!files?.length) return;
     const list = [...files].slice(0, 20 - (photos?.length ?? 0));
@@ -1436,11 +1466,15 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
             }} />}
             {photos && <PhotoPicks draftId={draft.id} photos={photos} canAi={gemini} onError={text => setMessage({ kind: 'error', text })}
               onThumb={id => { setThumbPhoto(id); setThumbOpen(true); setTimeout(() => document.getElementById('ed-thumb')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }} />}
-            <label className={`dropzone pick${uploading ? ' busy' : ''}`}>
+            {/* 사진 넣기: 누르기(앨범·카메라) · 끌어 놓기 · 복사한 사진 붙여넣기 */}
+            <label className={`dropzone pick${uploading ? ' busy' : ''}${dropping ? ' over' : ''}`}
+              onDragOver={e => { if ([...e.dataTransfer.items].some(i => i.kind === 'file')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDropping(true); } }}
+              onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); }}
+              onDrop={e => { e.preventDefault(); setDropping(false); const files = [...e.dataTransfer.files].filter(f => f.type.startsWith('image/')); if (files.length) void addPhotos(files); else setMessage({ kind: 'error', text: '사진 파일만 넣을 수 있어요.' }); }}>
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple className="sr-only" onChange={e => { void addPhotos(e.target.files); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20} />
               {uploading > 0
                 ? <span className="ai-busy" role="status"><Tomong kind="minilog" size={32} bounce /><span className="hand">사진 {uploading}장 올리는 중</span></span>
-                : <span><b>사진 고르기</b> · 여러 장 한 번에 · 긴 변 1600px로 줄여서 올려요 · 복사한 사진은 Ctrl+V</span>}
+                : <span>{dropping ? <b>여기에 놓으면 올라가요</b> : <><b>사진 고르기</b> · 끌어다 놓기 · 복사한 사진은 Ctrl+V · 여러 장 한 번에</>}</span>}
             </label>
             {canReadClipboard() && <button type="button" className="btn small" onClick={() => { void pastePhotos(); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20}>복사한 사진 붙여넣기</button>}
             {published.at && photos && photos.length > 0 && <p className="muted small" style={{ margin: 0 }}>게시 후 30일이 지나면 사진이 지워져요({dayLabel(published.at + 30 * 86400000)} 예정). 필요한 사진은 미리 받아 두세요.</p>}
@@ -1466,7 +1500,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
           {!allTypes && typesHidden > 0 && <button type="button" className="chip-btn more" onClick={() => setAllTypes(true)} aria-label={`글 종류 ${typesHidden}개 더 보기`}>+ {typesHidden}개</button>}
         </div>
         {photos && photos.length > 0 && <p className="muted small" style={{ margin: 0 }}>AI가 사진 {Math.min(photos.length, 8)}장도 함께 보고 써요{photos.length > 8 ? '(앞의 8장까지, 나머지는 사진 메모로)' : ''}.</p>}
-        <ExperienceFields outline={pickedDef?.outline ?? []} value={fields.experience} onChange={experience => change({ experience })} />
+        <ExperienceFields outline={pickedDef?.outline ?? []} value={fields.experience} onChange={experience => change({ experience })} sponsor={sponsorSeed} />
         <PlaceInfo draftId={draft.id} canAi={gemini} onInsert={lines => change({ experience: fields.experience.trim() ? `${lines}\n${fields.experience}` : lines })} />
         {photos && <PhotoNotes photos={photos} draftId={draft.id} canAi={gemini} onSaved={(id, note) => setPhotos(list => list?.map(p => (p.id === id ? { ...p, note } : p)) ?? null)} onError={text => setMessage({ kind: 'error', text })} />}
         <div className="ai-row">

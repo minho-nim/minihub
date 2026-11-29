@@ -547,12 +547,14 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   }
   /** 휴대폰: 공유 창에서 '이미지 저장'(사진 앱)이나 다른 앱으로 바로. 공유를 못 하는 기기는 내려받기 */
   const canShare = typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && (() => { try { return navigator.canShare({ files: [new File([''], 'a.jpg', { type: 'image/jpeg' })] }); } catch { return false; } })();
+  /** 손가락으로 쓰는 기기이고 공유로 파일을 넘길 수 있으면 '사진 앱에 저장' */
+  const toPhotos = canShare && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   async function shareJpg() {
     const blob = await makeJpg();
     if (!blob) { onMessage({ kind: 'error', text: '그림을 만들지 못했어요.' }); return; }
     try {
       await navigator.share({ files: [new File([blob], fileName(), { type: 'image/jpeg' })] });
-      onMessage({ kind: 'info', text: "공유 창에서 '이미지 저장'을 누르면 사진 앱에 들어가요." });
+      onMessage({ kind: 'info', text: "'이미지 저장'을 눌렀다면 사진 앱에 들어갔어요. 블로그 글의 첫 사진(대표 이미지)으로 올리세요." });
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return;
       await exportJpg();
@@ -602,7 +604,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
           <button type="button" className="btn ghost small" onClick={redo} disabled={!hist.future.length}>다시 ↷</button>
           {!full && <button type="button" className="btn small" onClick={() => setFull(true)}>크게 편집</button>}
           {!full && addPhotoButton}
-          {canShare && <button type="button" className="btn small primary" onClick={() => { void shareJpg(); }}>휴대폰에 저장</button>}
+          {toPhotos && <button type="button" className="btn small primary" onClick={() => { void shareJpg(); }}>사진 앱에 저장</button>}
           {busy && <span className="small muted" role="status">{busy}</span>}
         </div>
         {full && (
@@ -746,7 +748,8 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
           <button type="button" className="btn ghost small" onClick={() => set({ zoom: 1, ox: 0, oy: 0, box: undefined })}>사진 가운데로</button>
           <label className="small thumb-range">사진 어둡게<input type="range" min={0} max={0.7} step={0.05} value={state.dim} onChange={e => set({ dim: Number(e.target.value) }, 'dim')} /></label>
         </div>
-        <button type="button" className="btn primary" onClick={() => { void exportJpg(); }}>썸네일 받기(JPG)</button>
+        {/* 휴대폰: 바로 사진 앱으로(공유 창의 '이미지 저장'), PC: JPG 내려받기 */}
+        <button type="button" className="btn primary" onClick={() => { void (toPhotos ? shareJpg() : exportJpg()); }}>{toPhotos ? '사진 앱에 저장' : '썸네일 받기(JPG)'}</button>
       </div>
     </div>
   );

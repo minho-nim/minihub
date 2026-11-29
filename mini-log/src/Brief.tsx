@@ -24,6 +24,19 @@ export function usePhone() {
 
 /** 급한 일이 없을 때도 '지금 할 일' 하나를 버튼으로: 쓰던 원고 이어 쓰기 → 없으면 새 원고·글감 */
 interface DraftLite { id: string; title: string; status: string; updated_at: number }
+/** 숫자가 0에서 올라가며 보인다(0.6초, 동작 줄이기 설정이면 바로) */
+function CountUp({ to, format = n => String(n) }: { to: number; format?: (n: number) => string }) {
+  const [n, setN] = useState(() => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? to : 0));
+  useEffect(() => {
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(to); return; }
+    let raf = 0; const start = performance.now(), from = 0;
+    const step = (t: number) => { const k = Math.min(1, (t - start) / 600), e = 1 - (1 - k) ** 3; setN(Math.round(from + (to - from) * e)); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return <>{format(n)}</>;
+}
+
 export function BriefCard({ name, onGo, drafts = [], onOpenDraft, onCreate, onIdeas, data, hero = false, children }: { name: string; onGo: (target: BriefItem['target']) => void; drafts?: DraftLite[]; onOpenDraft?: (id: string) => void; onCreate?: () => void; onIdeas?: () => void; /** 이미 읽어 온 브리핑(오늘 보드가 함께 쓴다). 없으면 직접 읽는다 */ data?: Brief | null; /** 오늘 보드: 가장 급한 일 하나를 크게, 나머지는 '그다음 할 일'로 */ hero?: boolean; /** 오늘 보드: '그다음 할 일' 옆에 둘 칸 */ children?: ReactNode }) {
   const [own, setBrief] = useState<Brief | null>(null);
   useEffect(() => { if (data !== undefined) return; let alive = true; api<Brief>('/api/brief').then(b => { if (alive) setBrief(b); }).catch(() => { /* 카드만 안 보임 */ }); return () => { alive = false; }; }, [data]);
@@ -34,10 +47,10 @@ export function BriefCard({ name, onGo, drafts = [], onOpenDraft, onCreate, onId
   const writing = [...drafts].filter(d => d.status !== 'published').sort((a, b) => b.updated_at - a.updated_at)[0];
   const kpis = (
     <div className="brief-kpis" aria-label="숫자 요약">
-      <div><span className="muted small">이번 주 게시</span><b>{c.posted_week}</b></div>
-      <div><span className="muted small">받을 금액</span><b>{c.receivable ? `${won(c.receivable)}원` : '0원'}</b></div>
-      <div><span className="muted small">답장 기다림</span><b>{c.waiting}</b></div>
-      <div><span className="muted small">단계 확인</span><b>{c.suggest}</b></div>
+      <div><span className="muted small">이번 주 게시</span><b><CountUp to={c.posted_week} /></b></div>
+      <div><span className="muted small">받을 금액</span><b><CountUp to={c.receivable} format={n => `${won(n)}원`} /></b></div>
+      <div><span className="muted small">답장 기다림</span><b><CountUp to={c.waiting} /></b></div>
+      <div><span className="muted small">단계 확인</span><b><CountUp to={c.suggest} /></b></div>
     </div>
   );
   if (hero) {

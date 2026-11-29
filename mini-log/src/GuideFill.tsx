@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../shared/client/api';
 import { shrinkPhoto } from './shrinkPhoto';
+import { Modal } from './Modal';
 
 // 체험단 가이드(글·링크·캡처) → AI가 협찬 칸과 지킬 것(키워드·사진 수 등)을 정리
 export interface Guide {
@@ -47,21 +48,26 @@ export function GuideFill({ onFill, initialUrl = '' }: { onFill: (r: GuideResult
 
   if (!open) return <button type="button" className="btn ghost small" onClick={() => setOpen(true)}>✨ 가이드로 채우기</button>;
   const ready = source === 'text' ? text.trim().length > 0 : source === 'url' ? url.trim().length > 0 : !!file;
-  return (
-    <div className="guide-fill" role="group" aria-label="가이드로 채우기">
-      <div className="style-tabs" role="tablist" aria-label="가이드 넣는 방법">
-        {SOURCES.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={source === k} onClick={() => setSource(k)}>{label}</button>)}
+  // 팝업으로 연다(소유자 요청 2026-11-29: 폼 머리 오른쪽에 펼치면 화면이 어색함)
+  return (<>
+    <button type="button" className="btn ghost small" onClick={() => setOpen(true)}>✨ 가이드로 채우기</button>
+    <Modal title="가이드로 채우기" onClose={() => setOpen(false)}>
+      <div className="guide-fill" role="group" aria-label="가이드로 채우기">
+        <p className="muted small" style={{ margin: 0 }}>체험단 안내 글·링크·캡처를 넣으면 업체·제공 내용·마감·지킬 것(키워드·사진 수)을 칸에 채워요.</p>
+        <div className="style-tabs" role="tablist" aria-label="가이드 넣는 방법">
+          {SOURCES.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={source === k} onClick={() => setSource(k)}>{label}</button>)}
+        </div>
+        {source === 'text' && <textarea className="textarea" aria-label="가이드 글" style={{ minHeight: 160 }} value={text} maxLength={20000} placeholder="체험단 안내 글을 통째로 붙여 넣어 주세요" onChange={e => setText(e.target.value)} />}
+        {source === 'url' && <input className="input" aria-label="가이드 주소" inputMode="url" value={url} placeholder="https://…" onChange={e => setUrl(e.target.value)} />}
+        {source === 'image' && <input className="input" aria-label="가이드 캡처" type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] ?? null)} />}
+        {error && <p className="error small" role="alert">{error}</p>}
+        <div className="ai-row modal-actions">
+          <button type="button" className="btn ghost small" onClick={() => setOpen(false)}>닫기</button>
+          <button type="button" className="btn primary" disabled={!ready || busy} onClick={run}>{busy ? '정리하는 중…' : '정리하기'}</button>
+        </div>
       </div>
-      {source === 'text' && <textarea className="textarea" aria-label="가이드 글" style={{ minHeight: 90 }} value={text} maxLength={20000} placeholder="체험단 안내 글을 통째로 붙여 넣어 주세요" onChange={e => setText(e.target.value)} />}
-      {source === 'url' && <input className="input" aria-label="가이드 주소" inputMode="url" value={url} placeholder="https://…" onChange={e => setUrl(e.target.value)} />}
-      {source === 'image' && <input className="input" aria-label="가이드 캡처" type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] ?? null)} />}
-      {error && <p className="error small" role="alert">{error}</p>}
-      <div className="ai-row">
-        <button type="button" className="btn primary small" disabled={!ready || busy} onClick={run}>{busy ? '정리하는 중…' : '정리하기'}</button>
-        <button type="button" className="btn ghost small" onClick={() => setOpen(false)}>닫기</button>
-      </div>
-    </div>
-  );
+    </Modal>
+  </>);
 }
 
 /** 가이드에서 지킬 것을 한눈에 */
