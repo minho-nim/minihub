@@ -9,14 +9,18 @@ for (const width of [1400, 390]) test(`네이버 검색량(5B+5A, ${width}px): �
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize({ width, height: 900 });
   await login(page, CODE_D);
-  await page.evaluate(async () => {
+  // 다른 시험이 남긴 블로그와 상관없이: 작년 글 블로그를 다시 연결하고, 수요 예측 첫 주제로 시험한다
+  const topic = await page.evaluate(async () => {
     await fetch('/api/ideas/trend', { method: 'DELETE' });
+    await fetch('/api/blog?blog_id=lastyear', { method: 'DELETE' });
     await fetch('/api/blog', { method: 'POST', body: JSON.stringify({ blog_id: 'lastyear' }) });
     await fetch('/api/blog/sync', { method: 'POST' });
     await fetch('/api/blog/posts/225000000001', { method: 'PUT', body: JSON.stringify({ views: 500 }) });
+    return (await (await fetch('/api/ideas')).json()).demand.items[0]?.topic as string;
   });
+  expect(topic).toBeTruthy();
   await page.goto('/#ideas');
-  const row = page.locator('.demand', { hasText: '작년 겨울 붕어빵 지도' });
+  const row = page.locator('.demand').filter({ has: page.locator('b', { hasText: topic }) }).first();
   // 키 없음: 데이터랩 바로가기(누르면 검색어 복사)
   const link = row.getByRole('link', { name: /데이터랩에서 보기/ });
   await expect(link).toHaveAttribute('href', 'https://datalab.naver.com/keyword/trendSearch.naver');
@@ -31,7 +35,7 @@ for (const width of [1400, 390]) test(`네이버 검색량(5B+5A, ${width}px): �
   await page.evaluate(async () => { await fetch('/api/ideas/trend', { method: 'PUT', body: JSON.stringify({ client_id: 'test-id', client_secret: 'test-secret' }) }); });
   await page.reload();
   await page.goto('/#ideas');
-  const bars = row.getByRole('img', { name: /작년 겨울 붕어빵 지도 최근 12주 검색량/ });
+  const bars = row.getByRole('img', { name: new RegExp(`최근 12주 검색량`) });
   await expect(bars).toBeVisible();
   await expect(row.getByRole('link', { name: /데이터랩에서 보기/ })).toHaveCount(0);
   await expect(box).toContainText('이 계정 키로 보는 중(화면에서 넣은 키)');

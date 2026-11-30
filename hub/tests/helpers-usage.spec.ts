@@ -50,4 +50,9 @@ for (const width of [1400, 390]) test(`도우미 사용(3A+3B, ${width}px): 사�
   expect(overview).not.toContain('치과');
   expect(errors).toEqual([]);
   await sec.screenshot({ path: `test-results/helpers-${width}.png` });
+  // 다른 시험(사용량 합계)에 영향이 없게 넣은 기록을 지운다
+  const db2 = new DatabaseSync(`${D1_DIR}/${file}`);
+  db2.exec("DELETE FROM ai_usage WHERE task IN ('reply_drafts', 'newsletter', 'style_refine')");
+  db2.prepare('DELETE FROM sync_records WHERE space = ?').run(space);
+  db2.close();
 });
