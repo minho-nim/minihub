@@ -89,7 +89,7 @@
 .kpi .value { font-size: 1.9rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1.15; }
 .kpi .value.off { color: var(--danger); }
 .kpi .hint { font-size: 0.8rem; color: var(--muted); }
-.dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: var(--gap); }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: var(--gap); align-items: start; } /* 빈 카드가 옆 카드 높이만큼 늘어나 빈 칸이 생기지 않게 */
 .dash-grid > .card { align-content: start; }
 .stack-bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
 .s-draft { background: color-mix(in srgb, var(--app) 35%, var(--surface-2)); }
