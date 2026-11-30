@@ -51,6 +51,7 @@ import {
   DEFAULT_SETTINGS,
 } from './db/indexedDB';
 import { expandRecurringSchedules } from './utils/recurrenceEngine';
+import { addDaysStr, daysBetween, expandPeriods, isSpanCopy, shiftPeriod, unspanId } from './utils/periodSchedules';
 import { baseIdOf, isOccurrence, planSeriesChange, type SeriesScope } from './utils/seriesEdit';
 import { recordHistory, recordOccurrenceHistory, recordSeriesHistory, recordTaskDeletion, revertHistoryEntry, UndoNotice } from './utils/undoManager';
 import { NotesView } from './components/notes/NotesView';
@@ -249,9 +250,10 @@ export default function App() {
   // 공유 받은 일정(보기 전용)을 내 달력·할 일에 겹쳐 보여 준다.
   const shared = useSharedViews(settings.sharedViews);
   const viewSchedules = useMemo(() => {
-    if (!shared.schedules.length) return expandedSchedules;
+    // 기간 일정은 화면에서만 날마다 펼친다(저장·알림은 일정 하나)
+    if (!shared.schedules.length) return expandPeriods(expandedSchedules);
     const [y] = selectedDate.split('-').map(Number);
-    return [...expandedSchedules, ...expandRecurringSchedules(shared.schedules, shared.rules, shared.exceptions, `${y - 1}-01-01`, `${y + 1}-12-31`)];
+    return expandPeriods([...expandedSchedules, ...expandRecurringSchedules(shared.schedules, shared.rules, shared.exceptions, `${y - 1}-01-01`, `${y + 1}-12-31`)]);
   }, [expandedSchedules, shared, selectedDate]);
   const viewCategories = useMemo(() => shared.categories.length ? [...categories, ...shared.categories] : categories, [categories, shared.categories]);
   const viewTasks = useMemo(() => shared.tasks.length ? [...tasks, ...shared.tasks] : tasks, [tasks, shared.tasks]);
@@ -272,7 +274,9 @@ export default function App() {
     setScheduleModalOpen(true);
   };
 
-  const handleEditSchedule = (schedule: Schedule) => {
+  const handleEditSchedule = (picked: Schedule) => {
+    // 기간 일정의 둘째 날부터 칸을 눌러도 원래 일정(시작일 기준)을 연다
+    const schedule = picked.spanOf ? (expandedSchedules.find(s => s.id === picked.spanOf) ?? viewSchedules.find(s => s.id === picked.spanOf) ?? picked) : picked;
     if (isSharedId(schedule.id)) { setSharedDetail(schedule); return; }
     setInitialBatch(false);
     setEditingSchedule(schedule);
@@ -341,7 +345,7 @@ export default function App() {
   };
 
   const handleDeleteSchedule = async (scheduleId: string, scope: SeriesScope = 'this') => {
-    const target = expandedSchedules.find((s) => s.id === scheduleId) || schedules.find((s) => s.id === scheduleId);
+    const target = expandedSchedules.find((s) => s.id === unspanId(scheduleId)) || schedules.find((s) => s.id === unspanId(scheduleId));
     if (!target) return;
     if (scope !== 'this' && isOccurrence(target)) { await applySeriesScope(target, scope); return; }
 
@@ -352,7 +356,7 @@ export default function App() {
 
   const handleToggleSchedule = async (scheduleId: string, occurrence?: Schedule) => {
     if (readOnly(scheduleId)) return;
-    const target = occurrence || expandedSchedules.find((s) => s.id === scheduleId) || schedules.find((s) => s.id === scheduleId);
+    const target = (occurrence && !occurrence.spanOf ? occurrence : undefined) || expandedSchedules.find((s) => s.id === unspanId(scheduleId)) || schedules.find((s) => s.id === unspanId(scheduleId));
     if (!target) return;
 
     const updated: Schedule = {
@@ -369,13 +373,12 @@ export default function App() {
   // Move schedule to new date (via drag & drop or move modal)
   const handleMoveSchedule = async (scheduleId: string, newDate: string) => {
     if (readOnly(scheduleId)) return;
-    const target = expandedSchedules.find((s) => s.id === scheduleId) || schedules.find((s) => s.id === scheduleId);
-    if (!target || target.date === newDate) return;
-
-    const updated: Schedule = {
-      ...target,
-      date: newDate,
-    };
+    const target = expandedSchedules.find((s) => s.id === unspanId(scheduleId)) || schedules.find((s) => s.id === unspanId(scheduleId));
+    if (!target) return;
+    // 기간 일정은 끌어 놓은 칸 기준으로 시작일·끝나는 날을 같이 옮긴다
+    const start = isSpanCopy(scheduleId) ? addDaysStr(target.date, daysBetween(scheduleId.slice(-10), newDate)) : newDate;
+    if (target.date === start) return;
+    const updated: Schedule = shiftPeriod(target, start);
 
     const notice = await recordOccurrenceHistory(
       'MOVE',
@@ -389,7 +392,7 @@ export default function App() {
 
   // Copy single schedule to new date
   const handleCopySingleSchedule = async (scheduleId: string, targetDate: string) => {
-    const target = expandedSchedules.find((s) => s.id === scheduleId) || schedules.find((s) => s.id === scheduleId);
+    const target = expandedSchedules.find((s) => s.id === unspanId(scheduleId)) || schedules.find((s) => s.id === unspanId(scheduleId));
     if (!target) return;
 
     const newSchedule: Schedule = {
@@ -769,7 +772,7 @@ export default function App() {
             onEditSchedule={handleEditSchedule}
             onToggleSchedule={id => void runAction(() => handleToggleSchedule(id))}
             onMoveSchedule={(id, date) => void runAction(() => handleMoveSchedule(id, date))}
-            onDeleteSchedule={id => { if (!readOnly(id)) setDeleteTarget(expandedSchedules.find(s => s.id === id) || null); }}
+            onDeleteSchedule={id => { if (!readOnly(id)) setDeleteTarget(expandedSchedules.find(s => s.id === unspanId(id)) || null); }}
             onOpenDateCopyModal={handleOpenDateCopyModal}
             onOpenBatchDateModal={handleOpenBatchDateModal}
             onOpenMoveModal={(sch) => {

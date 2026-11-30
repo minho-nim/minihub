@@ -1,5 +1,6 @@
 import type { Schedule, Task, RecurrenceRule, RecurrenceException } from '../types';
 import { expandRecurringSchedules } from './recurrenceEngine.ts';
+import { expandPeriods } from './periodSchedules.ts';
 
 export function calendarSchedulesForDate(schedules: Schedule[], rules: RecurrenceRule[], exceptions: RecurrenceException[], date: string): Schedule[] {
   return calendarSchedulesForRange(schedules, rules, exceptions, date, date);
@@ -9,7 +10,8 @@ export function calendarSchedulesForRange(schedules: Schedule[], rules: Recurren
   // Also expand source occurrences moved into the selected range.
   const sources = exceptions.filter(item => item.action === 'modified' && item.modifiedSchedule?.date && item.modifiedSchedule.date >= start && item.modifiedSchedule.date <= end).map(item => item.originalDate);
   const dates = [start, end, ...sources].sort();
-  return expandRecurringSchedules(schedules, rules, exceptions, dates[0], dates[dates.length - 1]).filter(item => item.date >= start && item.date <= end);
+  // 기간 일정은 기간 안의 날마다 보인다
+  return expandPeriods(expandRecurringSchedules(schedules, rules, exceptions, dates[0], dates[dates.length - 1])).filter(item => item.date >= start && item.date <= end);
 }
 
 export function calendarTaskId(schedule: Pick<Schedule, 'id' | 'date'>): string {

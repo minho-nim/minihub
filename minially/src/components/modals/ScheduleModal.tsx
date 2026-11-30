@@ -18,6 +18,7 @@ import { useMobileSheet, useRevealSheetPanel } from '../../hooks/useMobileSheet'
 import { useDiscardGuard } from '../../hooks/useDiscardGuard';
 import { DiscardPrompt } from '../common/DiscardPrompt';
 import { DatePicker } from '../common/DatePicker';
+import { addDaysStr, daysBetween, MAX_PERIOD_DAYS, periodDays } from '../../utils/periodSchedules';
 import { RepeatPicker } from '../common/RepeatPicker';
 import { SCOPES } from './ConfirmDeleteDialog';
 import type { SeriesScope } from '../../utils/seriesEdit';
@@ -97,6 +98,9 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   const [title, setTitle] = useState('');
   const [titleBlocks, setTitleBlocks] = useState<TitleBlock[]>([]);
   const [date, setDate] = useState('');
+  // 기간 일정(시안 5A): 끝나는 날. 빈 글이면 하루 일정
+  const [endDate, setEndDate] = useState('');
+  const endBaseline = useRef('');
   const [isAllDay, setIsAllDay] = useState(false);
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('10:00');
@@ -137,7 +141,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   useRevealSheetPanel(isOpen && inlinePresetsOpen && !isPhraseModalOpen,modalRef,mobileSheet.expand);
   const allDates = [...new Set([date, ...extraDates])].filter(Boolean).sort();
   const snapshot = (t: string, d: string, all: boolean, start: string, end: string, cat: string, note: string, done: boolean, extra: string[], blocks: TitleBlock[] = []) => JSON.stringify([t, d, all, all ? '' : start, all ? '' : end, cat, note, done, extra, blocks.map(b => [b.text, b.presetId])]);
-  const dirty = reminderMinutes!==reminderBaseline.current || JSON.stringify(repeat) !== repeatBaseline.current || isImportant !== importantBaseline.current || snapshot(title, date, isAllDay, startTime, endTime, category, memo, completed, extraDates, titleBlocks) !== baseline.current;
+  const dirty = endDate!==endBaseline.current || reminderMinutes!==reminderBaseline.current || JSON.stringify(repeat) !== repeatBaseline.current || isImportant !== importantBaseline.current || snapshot(title, date, isAllDay, startTime, endTime, category, memo, completed, extraDates, titleBlocks) !== baseline.current;
   const closeGuard = useDiscardGuard(dirty || panelDirty, saving || savingPhrase || panelBusy);
   const panelGuard = useDiscardGuard(panelDirty, saving || panelBusy);
   const returnToSchedule = () => { setIsPhraseModalOpen(false); setCategoryPanel(null); setDatePanel(false); setPanelDirty(false); setPanelBusy(false); requestAnimationFrame(() => titleInputRef.current?.focus()); };
@@ -166,6 +170,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     importantBaseline.current = Boolean(initialSchedule?.isImportant);
     setIsImportant(importantBaseline.current);
     reminderBaseline.current=initialSchedule?.reminderMinutes;setReminderMinutes(reminderBaseline.current);
+    endBaseline.current = initialSchedule?.endDate && initialSchedule.date && initialSchedule.endDate > initialSchedule.date ? initialSchedule.endDate : ''; setEndDate(endBaseline.current);
     setTitle(t); setDate(d); setIsAllDay(all); setStartTime(start); setEndTime(end); setCategory(cat); setMemo(note); setCompleted(done);
     setShowAdditionalOptions(Boolean(note || originalRule || initialSchedule?.reminderMinutes!==undefined)); setExtraDates([]); setDatePanel(initialBatch);
     setIsPhraseModalOpen(false); setInlinePresetsOpen(false); setPhraseMode('select'); setPhraseModalInitialType('title'); setCategoryPanel(null); setPanelDirty(false); setPanelBusy(false); setHasSaved(false); scheduleDraftId.current = crypto.randomUUID(); setContinuousAdd(false); setDeleting(false); setAskScope(false);
@@ -260,6 +265,10 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     if (occurrence && !scope) { setSaveError(''); setDeleting(false); setAskScope(true); return false; }
     setAskScope(false);
     if (!isEditing && allDates.length > 1 && repeat.frequency !== 'none') { setSaveError('반복 일정은 하나의 기준 날짜로 등록해 주세요.'); return false; }
+    if (endDate && endDate <= date) { setSaveError('끝나는 날은 시작하는 날보다 뒤여야 해요.'); return false; }
+    if (endDate && periodDays({ date, endDate }) < daysBetween(date, endDate) + 1) { setSaveError(`기간 일정은 ${MAX_PERIOD_DAYS}일까지 만들 수 있어요.`); return false; }
+    if (endDate && repeat.frequency !== 'none') { setSaveError('반복 일정에는 끝나는 날을 둘 수 없어요. 하루 일정으로 바꾸거나 반복을 꺼 주세요.'); return false; }
+    if (endDate && !isEditing && allDates.length > 1) { setSaveError('기간 일정은 여러 날짜 등록과 함께 쓸 수 없어요.'); return false; }
     if (!isAllDay && (!startTime || !endTime || endTime <= startTime)) { setSaveError('종료 시간은 시작 시간보다 늦게 설정해 주세요.'); return false; }
     savingRef.current = true;
     setSaving(true);
@@ -278,6 +287,8 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       memo: memo.trim(),
       reminderMinutes,
     };
+    delete newSchedule.spanOf;
+    if (endDate) newSchedule.endDate = endDate; else delete newSchedule.endDate;
 
     const repeatChanged = JSON.stringify(repeat) !== repeatBaseline.current;
     const rule: RecurrenceRule | null | undefined = (occurrence && (scope === 'this' || !repeatChanged)) || (isEditing && !repeatChanged) || (!isEditing && repeat.frequency === 'none') ? undefined
@@ -400,7 +411,15 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
 
           <div className="space-y-1">
             <div className="flex items-center justify-between"><span className="text-xs font-semibold">날짜</span>{!isEditing && <button type="button" className="schedule-inline-action text-xs text-app-accent-ink px-1" onClick={() => setDatePanel(true)}>{allDates.length > 1 ? allDates.length + '개 날짜' : '여러 날짜 선택'}</button>}</div>
-            <DatePicker label="일정 날짜" value={date} onChange={setDate} />
+            <DatePicker label="일정 날짜" value={date} onChange={next => { if (endDate && next) setEndDate(addDaysStr(next, Math.max(1, daysBetween(date || next, endDate)))); setDate(next); }} />
+            <div className="flex items-center gap-2 min-w-0">
+              <div role="radiogroup" aria-label="일정 기간" className="flex shrink-0 rounded-lg border border-app-line bg-white overflow-hidden">
+                {([['day', '하루'], ['period', '기간']] as const).map(([k, l], i) => { const on = (k === 'period') === !!endDate; return <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setEndDate(k === 'period' ? (endDate || (date ? addDaysStr(date, 1) : '')) : '')} className={`shrink-0 px-2.5 min-h-7 text-[11px] whitespace-nowrap cursor-pointer ${i ? 'border-l border-app-line' : ''} ${on ? 'bg-app-accent-ink text-white font-bold' : 'text-app-muted hover:text-app-ink'}`}>{l}</button>; })}
+              </div>
+              {endDate ? <span className="text-[11px] text-app-muted min-w-0 truncate">{periodDays({ date, endDate }) > 1 ? `${periodDays({ date, endDate })}일 · 달력에 띠로 보여요` : '끝나는 날을 시작일 뒤로 골라 주세요'}</span>
+                : <span className="text-[11px] text-app-muted min-w-0 truncate">여행·출장처럼 며칠 이어지면 '기간'</span>}
+            </div>
+            {endDate && <DatePicker label="끝나는 날" value={endDate} onChange={setEndDate} />}
           </div>
 
                 {/* Time Setting */}
