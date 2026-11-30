@@ -9,6 +9,7 @@ import { Tomong, Signature } from './Tomong';
 import { Monthly } from './Monthly';
 import { AccountsPanel } from './Accounts';
 import { NamesContext, useNameOf } from './names';
+import { Helpers, type HelperMonth } from './Helpers';
 import { applyTheme, type Theme } from '../../shared/client/theme';
 
 interface Me {
@@ -141,6 +142,8 @@ interface Overview {
   minilog_shares?: { user: string; count: number }[];
   /** 미니로그 글 종류별 원고 수(계정 기반, 많은 순) */
   minilog_types?: { user: string; type: string; label: string; count: number }[];
+  /** 도우미 사용(이번 달·지난달, 사람별 숫자) */
+  helpers?: HelperMonth[];
   /** 오늘(한국 시간) 사람·모델별 Gemini 호출 수와 한도 오류 수 */
   today?: { user: string; model: string; calls: number; limited: number }[];
   revenue: {
@@ -241,6 +244,8 @@ function OverviewPanel({ month }: { month: number }) {
           </table>
         </div>
       </section>
+
+      {data.helpers && <Helpers months={data.helpers} users={data.users.map(u => u.user)} />}
 
       <section className="card" aria-labelledby="today-title">
         <h2 id="today-title" className="section-title">오늘 Gemini 사용(한국 시간 0시부터)</h2>

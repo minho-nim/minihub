@@ -278,3 +278,20 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
 .palette-foot { margin: 0; padding: 8px 14px; border-top: 1px solid var(--line); }
 @media (max-width: 839px) { .side-search { display: none; } .palette-backdrop { padding-top: 8vh; } }
 
+/* 도우미 사용(시안 3A+3B) */
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.helpers { display: grid; gap: 10px; }
+.helpers-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.helpers-table { width: 100%; border-collapse: collapse; }
+.helpers-table th, .helpers-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.helpers-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.helpers-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.helpers-bars li { display: grid; grid-template-columns: 7.5em 1fr 3em; align-items: center; gap: 8px; }
+.hb-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.hb-bar i { display: block; height: 100%; background: var(--accent, #3E5C8A); border-radius: 4px; }
+.hb-n { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .helpers-table th, .helpers-table td { padding: 6px 4px; }
+  .helpers-table th .muted { display: block; font-weight: 400; }
+  .helpers-bars li { grid-template-columns: 6.5em 1fr 2.5em; }
+}

@@ -77,3 +77,34 @@ for (const width of [390, 1280]) test.describe(`${width}px 기간 일정`, () =>
     expect((await read(page)).schedules).toHaveLength(1);
   });
 });
+
+for (const width of [390, 1280]) test.describe(`${width}px 주간 기간 띠`, () => {
+  test.use({ viewport: { width, height: 900 }, isMobile: width < 640, hasTouch: width < 640 });
+  test('주간 화면 맨 위 줄에 기간 일정 띠(겹치면 아래 줄), 날마다 칸에는 다시 안 보이고, 누르면 원래 일정', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-02T09:00:00+09:00') });
+    await page.route('**/fonts.googleapis.com/**', r => r.abort());
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
+    await page.evaluate(async () => { const path = '/src/db/indexedDB.ts'; await (await import(path)).importAllData({ categories: [{ id: 'cat', name: '분류', color: '#CF8FA8' }], schedules: [
+      { id: 'trip', title: '오사카 여행', date: '2026-12-03', endDate: '2026-12-06', category: 'cat', completed: false },
+      { id: 'conf', title: '학회', date: '2026-11-27', endDate: '2026-12-01', category: 'cat', completed: false },
+      { id: 'camp', title: '캠프', date: '2026-12-04', endDate: '2026-12-05', category: 'cat', completed: false },
+      { id: 'one', title: '치과', date: '2026-12-04', startTime: '10:00', endTime: '11:00', category: 'cat', completed: false }] }); });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: '주간', exact: true }).click();
+    const bands = page.locator('[data-week-bands] [data-week-band]');
+    await expect(bands).toHaveCount(3);
+    await expect(page.locator('[data-week-band="trip"]')).toContainText('오사카 여행 (4일) ›'); // 다음 주로 이어짐(주는 일요일 시작)
+    await expect(page.locator('[data-week-band="conf"]')).toContainText('‹ 학회 (5일)'); // 지난주에서 이어짐
+    const trip = (await page.locator('[data-week-band="trip"]').boundingBox())!, camp = (await page.locator('[data-week-band="camp"]').boundingBox())!;
+    expect(camp.y).toBeGreaterThan(trip.y + 10); // 겹치면 아래 줄
+    // 날마다 칸에는 기간 일정이 다시 나오지 않고 하루 일정만
+    await expect(page.locator('[data-week-schedules="2026-12-04"] [data-week-schedule]')).toHaveCount(1);
+    await expect(page.locator('[data-week-schedules="2026-12-04"]')).toContainText('치과');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/period-week-${width}.png` });
+    await page.locator('[data-week-band="trip"]').click();
+    await expect(page.getByRole('dialog', { name: '일정 수정', exact: true })).toBeVisible();
+    await expectDate(page.getByRole('dialog', { name: '일정 수정', exact: true }), '끝나는 날', '2026-12-06');
+  });
+});

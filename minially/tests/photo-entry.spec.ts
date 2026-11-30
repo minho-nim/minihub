@@ -153,7 +153,7 @@ test('빠른 입력: 카테고리를 고르지 않았으면 예전 일정을 보
   await expect(pill).not.toContainText('추천');
 });
 
-test('글로 넣기: 12.3(목)~12.4(금) 같은 기간은 끝 날짜를 보여 주고, 등록하면 날마다 같은 일정(이어진 한 줄)으로 넣는다', async ({ page }) => {
+test('글로 넣기: 12.3(목)~12.4(금) 같은 기간은 끝 날짜를 보여 주고, 기본은 기간 일정 하나로, \'날마다\'를 고르면 날마다 같은 일정으로 넣는다', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
   await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
@@ -164,11 +164,26 @@ test('글로 넣기: 12.3(목)~12.4(금) 같은 기간은 끝 날짜를 보여 �
   await expect(row.getByLabel('일정 제목')).toHaveValue('현장 실사');
   await expect(row.getByLabel('끝 날짜')).toHaveValue(/-12-04$/);
   await expect(row).toContainText('2일');
+  // 기본: 기간 일정 하나(끝나는 날)
+  const how = row.getByRole('radiogroup', { name: '여러 날 일정 넣는 방법' });
+  await expect(how.getByRole('radio', { name: '기간 1개' })).toHaveAttribute('aria-checked', 'true');
   await sheet.getByRole('button', { name: '1개 등록' }).click();
   await expect(sheet).toHaveCount(0);
-  const days = await page.evaluate(async () => { const p = '/src/db/indexedDB.ts'; return (await (await import(p)).getAllSchedules()).filter((s: { title: string }) => s.title === '현장 실사').map((s: { date: string }) => s.date.slice(5)).sort(); });
-  expect(days).toEqual(['12-03', '12-04']);
+  const read = () => page.evaluate(async () => { const p = '/src/db/indexedDB.ts'; return (await (await import(p)).getAllSchedules()).filter((s: { title: string }) => s.title === '현장 실사').map((s: { date: string; endDate?: string }) => [s.date.slice(5), s.endDate?.slice(5) ?? '']).sort(); });
+  expect(await read()).toEqual([['12-03', '12-04']]);
   await expect(page.getByRole('status', { name: '등록 완료 알림' })).toContainText('일정 1개(2일)를 넣었어요');
+
+  // '날마다'를 고르면 예전처럼 날마다 같은 일정
+  await page.evaluate(async () => { const p = '/src/db/indexedDB.ts'; const db = await import(p); for (const s of await db.getAllSchedules()) if (s.title === '현장 실사') await db.deleteSchedule(s.id); });
+  await page.reload(); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
+  await page.getByRole('button', { name: '일정 등록', exact: true }).click();
+  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
+  await sheet.getByLabel('문자·메일 붙여넣기').fill('현장 실사는 12.3(목)~12.4(금) 중 진행 가능하오니 참고 부탁드립니다.');
+  await sheet.getByRole('button', { name: '글에서 찾기' }).click();
+  await row.getByRole('radiogroup', { name: '여러 날 일정 넣는 방법' }).getByRole('radio', { name: '날마다' }).click();
+  await sheet.getByRole('button', { name: '1개 등록' }).click();
+  await expect(sheet).toHaveCount(0);
+  expect(await read()).toEqual([['12-03', ''], ['12-04', '']]);
 });
 
 test('글로 넣기: 원문에서 날짜·시간·제목으로 읽은 곳에 색을 칠하고, 색 글자를 누르면 그 칸을 고칠 수 있다', async ({ page }) => {

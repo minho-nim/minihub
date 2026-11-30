@@ -181,7 +181,7 @@ function goFix(label: string) {
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus({ preventScroll: true });
 }
 
-export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0, aiPhotos = 0, experience = '', onFill }: { draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; aiPhotos?: number; experience?: string; onFill?: (key: GapKey) => void; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
+export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0, aiPhotos = 0, experience = '', onFill, privacyPending = 0 }: { draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; aiPhotos?: number; experience?: string; onFill?: (key: GapKey) => void; /** 개인정보 확인을 안 한 사진 수 */ privacyPending?: number; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
   const [syn, setSyn] = useState<{ busy: boolean; words: string[]; error: string }>({ busy: false, words: [], error: '' });
   const [guide, setGuide] = useState<{ brand: string; guide: Guide } | null>(null);
   // 가이드가 없어도 협찬에 연결된 원고면 광고 표시 문구를 본다
@@ -205,6 +205,8 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
   // AI 사진 'AI 활용' 표시·장소 지도 자리(시안 3A): '넣기'로 바로 채운다
   const gapItems = publishGaps({ body, postType, experience, aiPhotos });
   if (aiPhotos > 0) items.push({ label: "AI로 만든 사진에 'AI 활용' 표시", ok: !gapItems.some(g => g.key === 'ai'), hint: gapItems.find(g => g.key === 'ai')?.hint ?? '', fill: 'ai' });
+  // 사진 개인정보 확인(시안 1A): 얼굴은 기기 안에서 찾고, 번호판·전화번호·주소는 칸을 그려 흐리게
+  if (photos > 0) items.push({ label: '사진 개인정보 확인(얼굴·번호판·전화번호)', ok: privacyPending === 0, hint: privacyPending ? `확인 안 한 사진 ${privacyPending}장 · 얼굴은 이 기기 안에서 찾아요` : '', fill: 'privacy' });
   if (isPlacePost(postType, experience)) items.push({ label: '장소 지도 자리', ok: !gapItems.some(g => g.key === 'map'), hint: gapItems.find(g => g.key === 'map')?.hint ?? '', fill: 'map' });
   const facts = sources !== undefined && body.trim() ? factCheck(body, sources) : [];
   const done = items.filter(i => i.ok).length;
@@ -236,7 +238,7 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
                 <span className="check-box" aria-hidden="true">{i.ok ? '✓' : ''}</span>
                 <span className="check-main"><span id={`ck-${n}`}>{i.label}</span>{!i.ok && i.hint && <span className="muted small check-hint">{i.hint}</span>}</span>
                 {!i.ok && (i.fill && onFill
-                  ? <button type="button" className="btn small check-go" onClick={() => onFill(i.fill!)} aria-describedby={`ck-${n}`}>넣기</button>
+                  ? <button type="button" className="btn small check-go" onClick={() => onFill(i.fill!)} aria-describedby={`ck-${n}`}>{i.fill === 'privacy' ? '확인하기' : '넣기'}</button>
                   : <button type="button" className="btn ghost small check-go" onClick={() => goFix(i.label)} aria-describedby={`ck-${n}`}>고치기</button>)}
               </li>
             ))}

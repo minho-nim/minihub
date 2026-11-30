@@ -1709,3 +1709,23 @@ body { background: var(--page-bg); }
 .news-list label { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 2px 6px; border-radius: 8px; cursor: pointer; }
 .news-list label:hover { background: var(--surface-2); }
 .news-list span { min-width: 0; overflow-wrap: anywhere; }
+/* 네이버 검색량(시안 5B+5A) */
+.trend { display: inline-flex; align-items: flex-end; gap: 8px; }
+.trend-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 26px; width: 120px; }
+.trend-bars i { flex: 1; background: var(--app); opacity: 0.75; border-radius: 2px 2px 0 0; min-height: 2px; }
+.trend-up { color: var(--ok); border: 1px solid var(--ok); border-radius: 999px; padding: 0 8px; font-weight: 700; }
+.trend-key { display: grid; gap: 6px; }
+.trend-form { display: grid; gap: 4px; max-width: 420px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+/* 사진 찾아오기 */
+.finder-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; max-height: 340px; overflow: auto; }
+.finder-grid button { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: var(--surface-2); cursor: pointer; }
+.finder-grid button[aria-pressed="true"] { border-color: var(--app); }
+.finder-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.finder-pick { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+/* 사진 개인정보 확인(시안 1A) */
+.privacy-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.privacy-item { display: grid; gap: 6px; }
+.privacy-pic { position: relative; border-radius: 8px; overflow: hidden; touch-action: none; cursor: crosshair; user-select: none; }
+.privacy-pic img { display: block; width: 100%; height: auto; pointer-events: none; }
+.privacy-box { position: absolute; min-height: 0 !important; padding: 0; border: 2px dashed #fff; outline: 1px solid rgba(0, 0, 0, 0.5); background: rgba(255, 255, 255, 0.18); border-radius: 4px; cursor: pointer; }
+.privacy-box.manual { border-color: var(--app); }

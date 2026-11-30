@@ -11,7 +11,8 @@ export const hasMap = (body: string) => /\[\s*지도\s*\]/.test(body);
 /** 장소 글: 글 종류가 맛집·카페·여행이거나, 경험 칸에 가게 정보(주소)가 있다 */
 export const isPlacePost = (postType: string | undefined, experience: string) => PLACE_TYPES.has(postType ?? '') || /(^|\n)\s*주소\s*[:：]/.test(experience);
 
-export type GapKey = 'ai' | 'map';
+/** privacy: 사진 개인정보 확인 창을 연다(본문은 안 바꿈) */
+export type GapKey = 'ai' | 'map' | 'privacy';
 export interface Gap { key: GapKey; label: string; hint: string }
 
 export function publishGaps(d: { body: string; postType?: string; experience: string; aiPhotos: number }): Gap[] {
@@ -23,6 +24,7 @@ export function publishGaps(d: { body: string; postType?: string; experience: st
 
 /** 빠진 것을 본문에 넣는다. 지도는 첫 문단 뒤(위치 소개 근처), 표시 문구는 맨 끝 */
 export function fillGap(body: string, key: GapKey): string {
+  if (key === 'privacy') return body;
   const text = body.replace(/\s+$/, '');
   if (key === 'ai') return text ? `${text}\n\n${AI_NOTE}` : AI_NOTE;
   const at = text.indexOf('\n\n');
