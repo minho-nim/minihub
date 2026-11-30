@@ -30,6 +30,15 @@ createServer((req, res) => {
         'BEGIN:VEVENT', 'UID:g3@google.com', `DTSTART;TZID=Asia/Seoul:${d(-10)}T090000`, 'SUMMARY:지난 구글 일정', 'END:VEVENT',
         'END:VCALENDAR', ''].join('\r\n'));
     }
+    // 네이버 검색어 트렌드 흉내(/search-trend/v1/search): 키 test-id·test-secret만 통과. '오르는'이 들어간 주제는 오르는 모양
+    if ((req.url ?? '') === '/search-trend/v1/search') {
+      if (req.headers['x-ncp-apigw-api-key-id'] !== 'test-id' || req.headers['x-ncp-apigw-api-key'] !== 'test-secret') { res.writeHead(401, { 'content-type': 'application/json' }); return res.end('{"errorMessage":"Authentication Failed"}'); }
+      globalThis.__trendCalls = (globalThis.__trendCalls ?? 0) + 1;
+      const q = JSON.parse(raw || '{}');
+      const results = (q.keywordGroups ?? []).map(g => ({ title: g.groupName, keywords: g.keywords, data: Array.from({ length: 12 }, (_, i) => ({ period: `2026-09-${String(i + 1).padStart(2, '0')}`, ratio: g.groupName.includes('오르는') ? 10 + i * 8 : 50 })) }));
+      res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ startDate: q.startDate, endDate: q.endDate, timeUnit: q.timeUnit, results }));
+    }
+    if ((req.url ?? '') === '/__trend-calls') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ calls: globalThis.__trendCalls ?? 0 })); }
     // 네이버 캘린더 CalDAV 흉내(/caldav): 아이디 c-test·비밀번호 app-pass만 통과. 캘린더 '내 캘린더'·'가족'
     if ((req.url ?? '').startsWith('/caldav')) {
       if (req.headers.authorization !== `Basic ${Buffer.from('c-test:app-pass').toString('base64')}`) { res.writeHead(401); return res.end(); }

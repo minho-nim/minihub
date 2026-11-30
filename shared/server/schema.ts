@@ -108,6 +108,8 @@ const TABLES = [
   // 앱 공용 키(지금은 아침 알림 VAPID): 공개 키는 그대로, 비밀 키는 CRED_KEY로 암호화해서만
   'CREATE TABLE IF NOT EXISTS minilog_keys (name TEXT PRIMARY KEY, pub TEXT NOT NULL, secret TEXT NOT NULL, created_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS minilog_creds (user TEXT NOT NULL, provider TEXT NOT NULL, login TEXT NOT NULL, secret TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user, provider))',
+  // 네이버 검색어 트렌드 결과 하루 보관(같은 주제를 하루에 한 번만 부른다). 상대값(가장 많은 때 = 100)만
+  'CREATE TABLE IF NOT EXISTS minilog_trend_cache (user TEXT NOT NULL, topic TEXT NOT NULL, data TEXT NOT NULL, fetched_at INTEGER NOT NULL, PRIMARY KEY (user, topic))',
   'CREATE TABLE IF NOT EXISTS minilog_mail_cursor (user TEXT NOT NULL, account TEXT NOT NULL, uid_validity INTEGER NOT NULL DEFAULT 0, last_uid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, account))',
 ];
 // 이미 만들어진 표에 나중에 더한 칸(운영 DB는 CREATE 문을 고쳐도 칸이 생기지 않는다). 있으면 건너뛴다.
