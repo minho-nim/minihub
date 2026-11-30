@@ -18,6 +18,7 @@ import { MineView } from './Mine';
 import { PlaceInfo } from './PlaceInfo';
 import { orderedTypes, outlineOf, PostTypesCard, usePostTypes } from './PostTypes';
 import { refineIntent } from './StyleNudge';
+import { fillGap, publishGaps, type Gap, type GapKey } from './publishGaps';
 import { TodayBoard } from './Today';
 import { setUiPrefs, type UiPrefs } from './uiPrefs';
 import { CommandPalette, openPalette, type Command } from './CommandPalette';
@@ -76,7 +77,7 @@ interface Draft {
   /** 맨 앞 사진(캘린더 카드) */
   cover_id?: string | null;
 }
-interface Photo { id: string; name: string; size: number; position: number; expires_at: number | null; note?: string; capture?: number; edit?: string; has_orig?: number }
+interface Photo { id: string; name: string; size: number; position: number; expires_at: number | null; note?: string; capture?: number; edit?: string; has_orig?: number; ai?: number }
 const STATUS_LABEL: Record<Status, string> = { draft: '작성 중', approved: '승인됨', published: '게시됨' };
 /** 주간 리듬: 이번 주(월~일, 한국 시간)에 게시한 원고 수. 몰아서 올리기보다 주 3~5편이 꾸준해요 */
 function WeekRhythm({ drafts }: { drafts: Draft[] }) {
@@ -1030,6 +1031,13 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const [editPhoto, setEditPhoto] = useState<string | null>(null);
   const [photoVer, setPhotoVer] = useState<Record<string, number>>({});
   /** 사진 고치기에서 저장한 사진(여러 장 적용 포함): 목록 정보를 바꾸고 그림을 새로 받는다 */
+  // 'AI로 만든 사진' 표시(시안 3B): 사진마다 켜고 끈다. 점검·올리기 전 확인이 이 표시로 'AI 활용' 문구를 챙긴다
+  async function toggleAiPhoto(photo: Photo) {
+    const next = !photo.ai;
+    setPhotos(list => list?.map(p => (p.id === photo.id ? { ...p, ai: next ? 1 : 0 } : p)) ?? list);
+    try { await api(`/api/photos/${photo.id}`, { method: 'PATCH', body: { ai: next } }); }
+    catch (e) { setPhotos(list => list?.map(p => (p.id === photo.id ? { ...p, ai: next ? 0 : 1 } : p)) ?? list); setMessage({ kind: 'error', text: e instanceof Error ? e.message : 'AI 표시를 저장하지 못했어요.' }); }
+  }
   function onPhotoEdited(saved: Record<string, unknown> & { id: string }) {
     setPhotos(list => list?.map(p => (p.id === saved.id ? { ...p, ...(saved as Partial<Photo>) } : p)) ?? list);
     setPhotoVer(v => ({ ...v, [saved.id]: Date.now() }));
@@ -1345,7 +1353,17 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   }
 
   // 올리기 보조: 한 번에 복사(따로 복사는 미리보기에서 눌러서)
-  async function copyAll() {
+  // 올리기 전 확인(시안 3B): 빠진 것이 있으면 복사 전에 한 번 보여 준다. 없으면 바로 복사
+  const [gate, setGate] = useState<Gap[] | null>(null);
+  const gapsNow = () => publishGaps({ body: fields.body, postType: fields.post_type, experience: fields.experience, aiPhotos: (photos ?? []).filter(p => p.ai).length });
+  function fill(key: GapKey) {
+    const body = fillGap(fields.body, key);
+    change({ body });
+    setGate(g => (g ? g.filter(x => x.key !== key) : g));
+  }
+  async function copyAll(force = false) {
+    if (!force) { const gaps = gapsNow(); if (gaps.length) { setGate(gaps); return; } }
+    setGate(null);
     const text = fullText(fields.title, fields.body, fields.hashtags);
     if (!text) { setMessage({ kind: 'error', text: '복사할 내용이 없어요.' }); return; }
     try { await navigator.clipboard.writeText(text); setCopied(true); setMessage({ kind: 'info', text: `제목·본문·해시태그를 복사했어요. 글쓰기 화면에 붙여 넣으세요.${/\[사진\s*\d+\]/.test(fields.body) ? ' 📷 사진 n 자리에 사진을 넣으면 돼요.' : ''}` }); }
@@ -1493,6 +1511,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                     <a href={`/api/photos/${photo.id}`} target="_blank" rel="noopener"><img src={`/api/photos/${photo.id}${photoVer[photo.id] ? `?v=${photoVer[photo.id]}` : ''}`} alt={`사진 ${index + 1}: ${photo.name}`} loading="lazy" /></a>
                     <span className="photo-n">사진 {index + 1}</span>
                     {photo.capture ? <span className="photo-cap" title="화면 캡처·내려받은 그림은 자르기·글자 넣기로 손봐 주세요">캡처</span> : null}
+                    <button type="button" className={`photo-ai${photo.ai ? ' on' : ''}`} aria-pressed={!!photo.ai} onClick={() => { void toggleAiPhoto(photo); }} aria-label={`사진 ${index + 1} AI로 만든 사진`} title={photo.ai ? 'AI로 만든 사진(누르면 해제)' : 'AI로 만든 사진이면 눌러 표시'}>{photo.ai ? 'AI 활용' : 'AI'}</button>
                     <button type="button" className="photo-grip" onPointerDown={e => photoDragStart(e, photo.id)} aria-label={`사진 ${index + 1} 끌어서 옮기기`} title="끌어서 옮기기">⠿</button>
                     <button type="button" className="photo-edit-btn" onClick={() => setEditPhoto(photo.id)} aria-label={`사진 ${index + 1} 고치기`} title="자르기·돌리기·밝기">✎</button>
                     <button className="photo-x" onClick={() => removePhoto(photo, index)} aria-label={`사진 ${index + 1} 지우기`}>×</button>
@@ -1647,7 +1666,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         <button type="button" className="btn small" onClick={() => jump('ed-publish')}>올리기</button>
       </nav>
       <div id="ed-check" className="jump-target" />
-      <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} postType={fields.post_type}
+      <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} aiPhotos={(photos ?? []).filter(p => p.ai).length} experience={fields.experience} onFill={fill} postType={fields.post_type}
         sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} canAi={gemini} />
 
       <section className="card step" aria-labelledby="s4" id="ed-publish" data-wstep="4">
@@ -1675,6 +1694,22 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 <span className="kit-label">글 복사</span>
                 <div className="kit-buttons">
                   <button className={`btn${stage === 'post' ? ' primary' : ''}`} onClick={() => { void copyAll(); }} disabled={!fields.title.trim() && !fields.body.trim()}>{copied ? '복사됨 ✓' : '한 번에 복사'}</button>
+                  {gate && gate.length > 0 && (
+                    <div className="pub-gate" role="group" aria-label="올리기 전에 확인해요">
+                      <b className="small">올리기 전에 확인해요</b>
+                      {gate.map(g => (
+                        <div key={g.key} className="pub-gate-row">
+                          <span className="pub-gate-t"><span className="small">{g.label}</span><span className="muted small">{g.hint}</span></span>
+                          <button type="button" className="btn small" onClick={() => fill(g.key)}>넣기</button>
+                        </div>
+                      ))}
+                      <div className="kit-buttons">
+                        <button type="button" className="btn small primary" onClick={() => { void copyAll(true); }}>그래도 복사하기</button>
+                        <button type="button" className="btn small ghost" onClick={() => { setGate(null); jump('ed-check'); }}>고치러 가기</button>
+                      </div>
+                    </div>
+                  )}
+                  {gate && gate.length === 0 && <p className="small" role="status" style={{ margin: 0 }}>다 넣었어요. 다시 '한 번에 복사'를 눌러 주세요.</p>}
                   <span className="muted small">또는 아래 미리보기에서 제목·문단·사진·해시태그를 하나씩 눌러 복사</span>
                 </div>
                 <p className="muted small copy-tip">서식 없는 글자로 복사해요. 메모장·워드를 거치지 말고 네이버 글쓰기에 바로 붙여 넣으세요(숨은 서식이 같이 들어가면 유사문서로 볼 수 있어요).</p>
