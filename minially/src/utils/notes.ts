@@ -1,7 +1,14 @@
 import {validateNoteDefaults} from './noteFormatting';
 import {noteTopicScore} from './noteSuggestions';
 import {flattenNoteBlocks,validNoteBlocks,validNoteRuns} from './noteRichDocument';
-import type {Note, NoteFolder} from '../types';
+import type {Note, NoteFolder, NoteFolderColor} from '../types';
+
+/** 폴더 색(이름 → 화면 바탕·점 색). 고를 수 있는 것은 이 목록뿐이다. */
+export const NOTE_FOLDER_COLORS: Record<NoteFolderColor,{label:string;tint:string;dot:string}> = {
+ rose:{label:'분홍',tint:'#fdf0f0',dot:'#e58b8b'}, peach:{label:'살구',tint:'#fff3e6',dot:'#eea767'}, lemon:{label:'노랑',tint:'#fffbe3',dot:'#d9bd3c'},
+ mint:{label:'민트',tint:'#ecf7ef',dot:'#6fb886'}, sky:{label:'하늘',tint:'#ebf4fc',dot:'#6ea5d8'}, lilac:{label:'보라',tint:'#f3effb',dot:'#a28bd6'},
+};
+export const isNoteFolderColor=(value:unknown):value is NoteFolderColor=>typeof value==='string'&&Object.prototype.hasOwnProperty.call(NOTE_FOLDER_COLORS,value);
 
 export const LEGACY_NOTE_FOLDERS: NoteFolder[] = [
   { id: 'notes-work', name: '업무', keywords: ['회의', '업무', '출근', '보고서', '프로젝트'] },
@@ -49,6 +56,7 @@ export function validateNote(note: Note): void {
 }
 export function validateNoteFolder(folder: NoteFolder): void {
   if (folder?.isUserManaged !== undefined && typeof folder.isUserManaged !== 'boolean') throw new Error('폴더 설정 형식이 올바르지 않습니다.');
+  if (folder?.color !== undefined && !isNoteFolderColor(folder.color)) throw new Error('폴더 색 형식이 올바르지 않습니다.');
   if (folder?.defaultCategoryId !== undefined && typeof folder.defaultCategoryId !== 'string') throw new Error('기본 카테고리 형식이 올바르지 않습니다.');
   if (!folder || typeof folder.id !== 'string' || !folder.id || typeof folder.name !== 'string' || !folder.name.trim() || folder.name.length > 80 || !Array.isArray(folder.keywords) || folder.keywords.length > 30 || folder.keywords.some(word => typeof word !== 'string' || word.length > 80)) throw new Error('메모 분류 형식이 올바르지 않습니다.');
 }

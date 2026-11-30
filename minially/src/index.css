@@ -443,3 +443,7 @@ button:disabled, button[aria-disabled='true'] { cursor: not-allowed; }
 button[aria-busy='true'] { cursor: progress; }
 /* 글로 넣기: 원문 속 색 글자는 문장 안의 글자라 창 버튼 최소 높이를 받지 않는다(줄 높이에 맞춤) */
 .app-modal [data-mark] { min-height: 0; line-height: inherit; }
+/* 폴더 색 화면(시안 3A): 폴더 색이 있으면 메모 목록·편집 칸 바탕을 그 색으로 */
+.notes-workspace[data-folder-color] .notes-list,
+.notes-workspace[data-folder-color] .notes-editor { background: var(--note-tint); border-color: var(--note-dot); }
+.notes-workspace[data-folder-color] .notes-editor { box-shadow: inset 0 3px 0 var(--note-dot); }
