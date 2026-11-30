@@ -19,6 +19,7 @@ import { PlaceInfo } from './PlaceInfo';
 import { orderedTypes, outlineOf, PostTypesCard, usePostTypes } from './PostTypes';
 import { refineIntent } from './StyleNudge';
 import { ReplyDrafts } from './ReplyDrafts';
+import { PhotoFinder } from './PhotoFinder';
 import { fillGap, publishGaps, type Gap, type GapKey } from './publishGaps';
 import { TodayBoard } from './Today';
 import { setUiPrefs, type UiPrefs } from './uiPrefs';
@@ -1355,6 +1356,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
 
   // 올리기 보조: 한 번에 복사(따로 복사는 미리보기에서 눌러서)
   // 올리기 전 확인(시안 3B): 빠진 것이 있으면 복사 전에 한 번 보여 준다. 없으면 바로 복사
+  const [finder, setFinder] = useState(false);
   const [gate, setGate] = useState<Gap[] | null>(null);
   const gapsNow = () => publishGaps({ body: fields.body, postType: fields.post_type, experience: fields.experience, aiPhotos: (photos ?? []).filter(p => p.ai).length });
   function fill(key: GapKey) {
@@ -1545,6 +1547,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 ? <span className="ai-busy" role="status"><Tomong kind="minilog" size={32} bounce /><span className="hand">사진 {uploading}장 올리는 중</span></span>
                 : <span>{dropping ? <b>여기에 놓으면 올라가요</b> : <><b>사진 고르기</b> · 화면 어디든 끌어다 놓기(여러 장·폴더) · 복사한 사진은 Ctrl+V</>}</span>}
             </label>
+            {/* 사진 찾아오기(소유자 결정 2026-11-30): 무료 사진·네이버 이미지에서 찾아 그대로·그림체로·AI로 다시 그려 넣기 */}
+            <button type="button" className="btn small" onClick={() => setFinder(true)} disabled={(photos?.length ?? 0) >= 20}>사진 찾아오기</button>
+            {finder && <PhotoFinder draftId={draft.id} initialQuery={(fields.title.trim() || fields.hashtags[0] || '').slice(0, 60)} canAi={gemini} onClose={() => setFinder(false)}
+              onAdded={p => setPhotos(list => [...(list ?? []), p as Photo])} />}
             {canReadClipboard() && <button type="button" className="btn small" onClick={() => { void pastePhotos(); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20}>복사한 사진 붙여넣기</button>}
             {published.at && photos && photos.length > 0 && <p className="muted small" style={{ margin: 0 }}>게시 후 30일이 지나면 사진이 지워져요({dayLabel(published.at + 30 * 86400000)} 예정). 필요한 사진은 미리 받아 두세요.</p>}
           </>

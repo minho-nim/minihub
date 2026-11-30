@@ -2,6 +2,7 @@
 // 사용: node mock-gemini.mjs <port>. 받은 글에 "RATE-LIMIT"가 있으면 429, "QUOTA-OVER"면 하루 한도 초과,
 // "OVERLOAD-ONCE"면 처음 한 번만 503(다시 부르기 시험), "OVERLOAD-ALWAYS"면 계속 503, "BAD-REQUEST"면 400을 흉내 낸다.
 import { createServer } from 'node:http';
+import { deflateSync } from 'node:zlib';
 
 const port = Number(process.argv[2] ?? 8899);
 const overloadedOnce = new Set(); // 'OVERLOAD-ONCE' 글은 처음 한 번만 503
@@ -29,6 +30,31 @@ createServer((req, res) => {
         'BEGIN:VEVENT', 'UID:g2@google.com', `DTSTART;TZID=Asia/Seoul:${d(1)}T070000`, 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE', 'SUMMARY:구글 아침 수영', 'END:VEVENT',
         'BEGIN:VEVENT', 'UID:g3@google.com', `DTSTART;TZID=Asia/Seoul:${d(-10)}T090000`, 'SUMMARY:지난 구글 일정', 'END:VEVENT',
         'END:VCALENDAR', ''].join('\r\n'));
+    }
+    // 사진 찾아오기 흉내: 무료 사진(Openverse) · 네이버 이미지 · 그림 파일(/img/*.png, 단색 PNG)
+    if ((req.url ?? '').startsWith('/img/')) {
+      const color = (req.url ?? '').includes('blue') ? [40, 60, 200] : [200, 90, 40];
+      const w = 48, h = 36, row = Buffer.alloc(1 + w * 3); for (let x = 0; x < w; x++) { row[1 + x * 3] = color[0]; row[2 + x * 3] = color[1]; row[3 + x * 3] = color[2]; }
+      const crc = b => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; } return ~c >>> 0; };
+      const chunk = (t, d) => { const len = Buffer.alloc(4); len.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+      const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+      const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: h }, () => row)))), chunk('IEND', Buffer.alloc(0))]);
+      res.writeHead(200, { 'content-type': 'image/png' }); return res.end(png);
+    }
+    if ((req.url ?? '').startsWith('/v1/images/')) {
+      const base = `http://127.0.0.1:${port}`;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ results: [
+        { id: 'ov1', title: '소금빵 사진', url: `${base}/img/orange.png`, thumbnail: `${base}/img/orange.png`, foreign_landing_url: 'https://example.org/photo/ov1', creator: '김사진', license: 'by', license_version: '4.0', provider: 'flickr', width: 48, height: 36 },
+        { id: 'ov2', title: '파란 하늘', url: `${base}/img/blue.png`, thumbnail: `${base}/img/blue.png`, foreign_landing_url: 'https://example.org/photo/ov2', creator: '', license: 'cc0', license_version: '1.0', provider: 'wikimedia', width: 48, height: 36 },
+        { id: 'ov3', title: '내부 주소', url: 'http://10.0.0.1/x.png', thumbnail: 'http://10.0.0.1/x.png' },
+      ] }));
+    }
+    if ((req.url ?? '').startsWith('/search/v1/image')) {
+      if (req.headers['x-ncp-apigw-api-key-id'] !== 'test-id' || req.headers['x-ncp-apigw-api-key'] !== 'test-secret') { res.writeHead(401); return res.end('{}'); }
+      const base = `http://127.0.0.1:${port}`;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ items: [{ title: '<b>소금빵</b> 가게', link: `${base}/img/orange.png`, thumbnail: `${base}/img/orange.png`, sizewidth: '48', sizeheight: '36' }] }));
     }
     // 네이버 검색어 트렌드 흉내(/search-trend/v1/search): 키 test-id·test-secret만 통과. '오르는'이 들어간 주제는 오르는 모양
     if ((req.url ?? '') === '/search-trend/v1/search') {
@@ -187,6 +213,12 @@ createServer((req, res) => {
         { title: '날짜 없는 일정', date: '', start: null, end: null },
         { title: '틀린 날짜', date: '2026-13-01', start: '25:00' },
       ] });
+    }
+    // 사진 다시 그리기(그림으로 답): 'NO-IMAGE'가 들어가면 무료 키처럼 그림 모델 한도 0
+    if (prompt.includes('새로 그려 주세요')) {
+      if (prompt.includes('NO-IMAGE') || (req.url ?? '').includes('no-image')) return send(429, { error: { message: 'You exceeded your current quota. limit: 0 per day' } });
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DwHwyBNIMjAwMDAwMAUbAF+4P2CQAAAABJRU5ErkJggg==', 'base64');
+      return send(200, { candidates: [{ content: { parts: [{ text: '그렸어요' }, { inlineData: { mimeType: 'image/png', data: png.toString('base64') } }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10 } });
     }
     if (prompt.includes('문체 요약을 다듬는')) {
       // '더 내 스타일로': 보낸 원고 쌍 수를 요약에 적어 시험에서 확인한다

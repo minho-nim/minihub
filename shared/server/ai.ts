@@ -50,9 +50,13 @@ export interface GeminiRequest {
   /** 구글 검색 연결(최신 정보). 켜면 JSON 모드는 쓸 수 없어 답 글에서 JSON을 꺼내 쓴다. */
   search?: boolean;
   model?: string;
+  /** 그림으로 답 받기(사진 다시 그리기). 답의 첫 그림을 image로 돌려준다 */
+  imageOut?: boolean;
 }
 
-export interface GeminiResult { text: string; model: string; inputTokens: number; outputTokens: number }
+export interface GeminiResult { text: string; model: string; inputTokens: number; outputTokens: number; image?: { mimeType: string; data: string } }
+/** 그림 만들기 기본 모델(무료 키에서 막혀 있으면 quota_exceeded로 끝난다). GEMINI_IMAGE_MODEL로 바꿀 수 있다 */
+export const IMAGE_MODEL = 'gemini-2.5-flash-image';
 
 async function record(db: D1Database, r: { user: string; app: string; model: string; task: string; input: number; output: number; status: 'ok' | 'error'; error?: string }) {
   await db.prepare('INSERT INTO ai_usage (user, app, model, task, input_tokens, output_tokens, status, error_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -104,7 +108,7 @@ async function callModel(req: GeminiRequest, model: string): Promise<GeminiResul
 
   const body = JSON.stringify({
     contents: [{ role: 'user', parts: [...(req.images ?? []).map(image => ({ inline_data: { mime_type: image.mimeType, data: image.data } })), { text: req.prompt }] }],
-    ...(req.search ? { tools: [{ google_search: {} }] } : req.json ? { generationConfig: { responseMimeType: 'application/json' } } : {}),
+    ...(req.imageOut ? { generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } } : req.search ? { tools: [{ google_search: {} }] } : req.json ? { generationConfig: { responseMimeType: 'application/json' } } : {}),
   });
   // 구글 서버가 잠깐 붐비거나(503) 끊기면 조금 기다렸다가 두 번까지 다시 부른다. 키 오류·한도·형식 오류는 다시 부르지 않는다.
   const started = Date.now();
@@ -136,7 +140,7 @@ async function callModel(req: GeminiRequest, model: string): Promise<GeminiResul
     }
     return fail(code, code === 'rate_limited' || code === 'quota_exceeded' ? 429 : code === 'overloaded' ? 503 : 502);
   }
-  let data: { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[]; promptFeedback?: { blockReason?: string }; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
+  let data: { candidates?: { content?: { parts?: { text?: string; inlineData?: { mimeType?: string; data?: string }; inline_data?: { mime_type?: string; data?: string } }[] }; finishReason?: string }[]; promptFeedback?: { blockReason?: string }; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
   try { data = await response.json(); } catch { return fail('bad_response'); }
   const input = data.usageMetadata?.promptTokenCount ?? 0;
   const output = data.usageMetadata?.candidatesTokenCount ?? 0;
@@ -145,7 +149,12 @@ async function callModel(req: GeminiRequest, model: string): Promise<GeminiResul
     await record(req.db, { user: req.user, app: req.app, model, task: req.task, input, output, status: 'error', error: 'blocked' });
     throw new AiError('blocked', 422);
   }
-  if (!text) {
+  const pic = req.imageOut ? data.candidates?.[0]?.content?.parts?.map(p => p.inlineData ? { mimeType: p.inlineData.mimeType ?? '', data: p.inlineData.data ?? '' } : p.inline_data ? { mimeType: p.inline_data.mime_type ?? '', data: p.inline_data.data ?? '' } : null).find(x => x && /^image\/(png|jpeg|webp)$/.test(x.mimeType) && x.data) : undefined;
+  if (req.imageOut && pic) {
+    await record(req.db, { user: req.user, app: req.app, model, task: req.task, input, output, status: 'ok' });
+    return { text, model, inputTokens: input, outputTokens: output, image: pic };
+  }
+  if (!text || req.imageOut) {
     await record(req.db, { user: req.user, app: req.app, model, task: req.task, input, output, status: 'error', error: 'bad_response' });
     throw new AiError('bad_response');
   }
