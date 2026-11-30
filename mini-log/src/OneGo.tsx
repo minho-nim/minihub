@@ -3,16 +3,17 @@ import { api } from '../../shared/client/api';
 import { Modal } from './Modal';
 import { InstaMock, ThreadMock } from './PostMock';
 import { Skeleton } from './Skeleton';
-import { composeUrl, instaCheck, instagramText, THREADS_LIMIT, threadsText, X_LIMIT, xLength, xText } from './publishKit';
+import { composeUrl, instaCheck, instagramText, reelsDefault, reelsText, THREADS_LIMIT, threadsText, X_LIMIT, xLength, xText, type ReelsPack } from './publishKit';
 
 const CardNews = lazy(() => import('./CardNews').then(m => ({ default: m.CardNews })));
 
 // 원고 하나로 한 번에 만들기(소유자 결정 2026-11-30: 미르 참고, 단 "어디에 올릴지 내가 고르고 → 버튼 → 한 번에 → 내가 검토 → 올리기").
 // ① 올릴 곳 고르기 → '한 번에 만들기' ② 곳마다 고치고 '검토 완료' ③ 검토한 곳만 복사·앱 열기·'올렸어요' 기록. 앱이 대신 올리지 않는다.
-export type Channel = 'instagram' | 'cards' | 'threads' | 'x';
+export type Channel = 'instagram' | 'cards' | 'script' | 'threads' | 'x';
 const CHANNELS: { key: Channel; label: string; hint: string }[] = [
   { key: 'instagram', label: '인스타 게시물', hint: '캡션 + 해시태그' },
   { key: 'cards', label: '카드뉴스', hint: '4:5 카드 7장(블로그형·여행형)' },
+  { key: 'script', label: '릴스·클립 대본', hint: '검색형 제목 + 첫 장 후킹 + 20초 대본' },
   { key: 'threads', label: '스레드', hint: '500자 안쪽 짧은 글' },
   { key: 'x', label: 'X', hint: '280(한글 2로 셈) 안쪽' },
 ];
@@ -52,6 +53,7 @@ export function OneGo({ draftId, name, title, body, hashtags, url, photoIds, can
     if (picks.includes('instagram')) next.instagram = instagramText(title, body, hashtags);
     if (picks.includes('threads')) next.threads = threadsText(title, body, hashtags, link);
     if (picks.includes('x')) next.x = xText(title, body, hashtags, link);
+    if (picks.includes('script')) next.script = reelsText(reelsDefault(title, body));
     const failed: string[] = [];
     if (useAi && canAi && body.trim().length >= 20) {
       await beforeAi();
@@ -61,6 +63,8 @@ export function OneGo({ draftId, name, title, body, hashtags, url, photoIds, can
         (picks.includes('threads') || picks.includes('x')) && api<{ threads: string; x: string }>(`/api/drafts/${draftId}/social`, { body: {} })
           .then(r => { if (picks.includes('threads')) next.threads = threadsText(title, body, hashtags, link, r.threads || undefined); if (picks.includes('x')) next.x = xText(title, body, hashtags, link, r.x || undefined); })
           .catch(() => failed.push('스레드·X')),
+        picks.includes('script') && api<ReelsPack>(`/api/drafts/${draftId}/reels`, { body: {} })
+          .then(r => { next.script = reelsText({ search_title: r.search_title || title, hook: r.hook, script: r.script }); }).catch(() => failed.push('대본')),
       ]);
     }
     setTexts(next); setReviewed({}); setStep('review'); setBusy(false);
@@ -79,8 +83,8 @@ export function OneGo({ draftId, name, title, body, hashtags, url, photoIds, can
   }
 
   const doneReview = made.filter(c => reviewed[c]).length;
-  const doneShare = made.filter(c => c !== 'cards' && shared[c]).length;
-  const shareable = made.filter(c => c !== 'cards').length;
+  const doneShare = made.filter(c => c !== 'cards' && c !== 'script' && shared[c]).length;
+  const shareable = made.filter(c => c !== 'cards' && c !== 'script').length;
 
   const editor = (c: Channel) => {
     const label = CHANNELS.find(x => x.key === c)!.label;
@@ -97,6 +101,13 @@ export function OneGo({ draftId, name, title, body, hashtags, url, photoIds, can
         </header>
         {c === 'cards' ? (
           <Suspense fallback={<Skeleton rows={2} />}><CardNews title={title} body={body} photoIds={photoIds} tags={hashtags} onMessage={onMessage} /></Suspense>
+        ) : c === 'script' ? (
+          <div className="post-edit-side">
+            <label className="sr-only" htmlFor="og-script">릴스·클립 대본</label>
+            <textarea id="og-script" className="textarea" rows={12} value={text} onChange={e => setText(e.target.value)} />
+            <span className="small muted">블로그 제목은 원고 제목 칸에, 첫 장 문구는 썸네일·카드뉴스 첫 장에, 대본은 캡컷·네이버 클립 자막에 써요.</span>
+            <div className="kit-buttons og-post"><button type="button" className="btn small primary" disabled={!ok} onClick={() => { void copy(text, label); }}>대본 복사</button></div>
+          </div>
         ) : (
           <div className="post-edit">
             {c === 'instagram' ? <InstaMock name={name} text={text} photoId={photoIds[0] ?? null} /> : <ThreadMock where={c} name={name} text={text} />}

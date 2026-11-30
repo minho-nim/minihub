@@ -65,6 +65,26 @@
 .publish-row .input { flex: 1 1 240px; }
 .published { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .published > div { flex: 1 1 200px; }
+.prep-box { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin: 0 0 8px; }
+.prep-box > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; }
+.prep-list { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 4px; }
+.prep-list label { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.prep-row { display: flex; gap: 6px; margin: 6px 0; }
+.prep-row .input { flex: 1 1 auto; min-width: 0; }
+.top-sum { display: grid; gap: 6px; }
+.top-sum .tag { margin-right: 4px; }
+.top-list { margin: 0; padding-left: 20px; display: grid; gap: 2px; }
+.top-list a { overflow-wrap: anywhere; }
+.after-list .btn, .after-closing-list .btn, .prep-row .btn { flex: 0 0 auto; white-space: nowrap; }
+.after-post { display: grid; gap: 8px; margin-top: 12px; }
+.after-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.after-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.after-list, .after-closing-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.after-list li, .after-closing-list li { display: flex; align-items: center; gap: 8px; justify-content: space-between; min-width: 0; }
+.after-list li.done .after-check b { text-decoration: line-through; color: var(--muted); }
+.after-check { display: flex; gap: 8px; align-items: flex-start; min-width: 0; flex: 1 1 auto; }
+.after-check > span { min-width: 0; overflow-wrap: anywhere; }
+.after-closing-list li > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .published-url { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--app); }
 .badge.published { background: var(--ok); color: #fff; }
 .photo-move { position: absolute; right: 4px; bottom: 4px; display: flex; gap: 2px; }

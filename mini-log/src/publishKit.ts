@@ -129,3 +129,36 @@ export function richHtml(title: string, body: string, tags: string[]) {
 /** 서식째 복사할 때 함께 넣는 글자판(표기는 지운 것) */
 export const richPlain = (title: string, body: string, tags: string[]) =>
   fullText(title, body.replace(/^\s*(#{1,3}|■)\s*/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^\s*>\s?/gm, '').replace(/^\s*(-{3,}|_{3,}|\*{3,})\s*$/gm, '────────'), tags);
+
+/** 릴스·클립 대본 묶음(묶음 ② A): 블로그 검색형 제목 + 인스타 첫 장 후킹 + 20초 대본. AI가 없으면 원고에서 기본 틀을 만든다 */
+export interface ReelsPack { search_title: string; hook: string; script: string[] }
+export function reelsDefault(title: string, body: string): ReelsPack {
+  const lines = pasteBody(body).replace(/📷 사진 \d+/g, '').split(/\n+/).map(l => l.replace(/^#+\s*|^■\s*|^>\s*/, '').trim()).filter(l => l.length >= 8);
+  const heads = body.split('\n').filter(l => /^(##|■)\s*/.test(l)).map(l => l.replace(/^(##|■)\s*/, '').trim()).filter(Boolean);
+  const points = (heads.length ? heads : lines).slice(0, 3);
+  return {
+    search_title: title.trim(),
+    hook: lines[0] ? `${lines[0].slice(0, 30)}${lines[0].length > 30 ? '…' : ''}` : title.trim(),
+    script: [lines[0] ?? title.trim(), ...points.map((p, i) => `${i + 1}. ${p.slice(0, 40)}`), '자세한 건 프로필 링크 블로그에서'],
+  };
+}
+export const reelsText = (p: ReelsPack) => [`[블로그 검색형 제목]\n${p.search_title}`, `[인스타 첫 장]\n${p.hook}`, `[릴스·클립 대본 20초]\n${p.script.join('\n')}`].join('\n\n');
+
+// ── 올린 뒤 챙기기(시안 ③A): 글자만 만들고 보내기는 사람이 한다 ──
+/** 본문에 나온 순서대로 https 링크(같은 것은 한 번) + 맨 위에 게시 주소 */
+export function linkList(body: string, publishedUrl = ''): string[] {
+  const found = body.match(/https:\/\/[^\s)\]<>"']+/g) ?? [];
+  const clean = found.map(u => u.replace(/[.,!?。]+$/, ''));
+  return [...new Set([publishedUrl, ...clean].filter(u => /^https:\/\//.test(u)))];
+}
+export const storyText = (title: string, url: string) => [`새 글 올렸어요: ${title.trim() || '새 글'}`, url].filter(Boolean).join('\n');
+/** 마무리 문구 후보 3개(본문 끝에 붙일 말). 글 종류에 따라 첫 문장만 바꾼다 */
+export function closingLines(title: string, postType = ''): string[] {
+  const t = title.replace(/^\[[^\]]*\]\s*/, '').trim() || '이번 글';
+  const lead = /맛집|카페|food|cafe/i.test(postType) ? '다녀오실 분들께' : /여행|travel/i.test(postType) ? '여행 준비하시는 분들께' : '고민하시는 분들께';
+  return [
+    `${lead} 조금이라도 도움이 되었으면 좋겠어요. 궁금한 점은 댓글로 남겨 주세요!`,
+    `${t} 이야기는 여기까지예요. 다음 글에서 또 만나요 :)`,
+    `직접 써 보고 느낀 그대로 적었어요. 공감과 이웃 추가는 큰 힘이 돼요!`,
+  ];
+}

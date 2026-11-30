@@ -156,7 +156,8 @@ const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_prefs', 'draw_presets', 'TEXT'], // 내 그림 설정(JSON, 사진 AI로 다시 그리기 화풍·분위기·시간, 글 종류별 기본)
   ['minilog_prefs', 'campaign_excludes', 'TEXT'], // 체험단 제외 품목(시안 3AB) JSON {groups, words}
   ['minilog_fonts', 'shared', 'INTEGER'], // 글씨체 같이 쓰기(1·NULL = 다른 계정도 씀, 0 = 나만). 올리면 기본으로 같이 씀(소유자 결정 2026-11-30)
-  ['minilog_prefs', 'campaign_finder', 'TEXT'], // 체험단 찾기 지역·분야 JSON {region, topic}(아침 '새 공고' 알림에 씀)
+  ['minilog_prefs', 'campaign_finder', 'TEXT'],
+  ['minilog_prefs', 'blog_direction', 'TEXT'], // 내 블로그 방향 한 줄·시리즈(묶음 ④) JSON {line, series[]} // 체험단 찾기 지역·분야 JSON {region, topic}(아침 '새 공고' 알림에 씀)
   ['minilog_prefs', 'post_types', 'TEXT'], // 글 종류 설정(JSON: 순서·숨김·기본 뼈대 고침·새 글 종류) // 첫 안내 3단계를 다 봄(1, 계정 기반)
 ];
 

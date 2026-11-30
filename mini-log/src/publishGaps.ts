@@ -12,7 +12,11 @@ export const hasMap = (body: string) => /\[\s*지도\s*\]/.test(body);
 export const isPlacePost = (postType: string | undefined, experience: string) => PLACE_TYPES.has(postType ?? '') || /(^|\n)\s*주소\s*[:：]/.test(experience);
 
 /** privacy: 사진 개인정보 확인 창을 연다(본문은 안 바꿈) */
-export type GapKey = 'ai' | 'map' | 'privacy';
+/** adtop: 뒤쪽에 있는 광고·협찬 표시 문단을 맨 앞으로 옮긴다(공정위 지침: 제목이나 첫 부분) */
+export type GapKey = 'ai' | 'map' | 'privacy' | 'adtop';
+export const AD_LINE = /제공받|협찬|광고|원고료|소정의|지원받|수수료|파트너스/;
+/** 쿠팡 일반 상품 주소(파트너스 링크가 아니라 수익이 잡히지 않음) */
+export const COUPANG_PLAIN = /https?:\/\/(?:www\.|m\.)?coupang\.com\/(?:vp|np)\/[^\s)\]]*/g;
 export interface Gap { key: GapKey; label: string; hint: string }
 
 export function publishGaps(d: { body: string; postType?: string; experience: string; aiPhotos: number }): Gap[] {
@@ -25,6 +29,13 @@ export function publishGaps(d: { body: string; postType?: string; experience: st
 /** 빠진 것을 본문에 넣는다. 지도는 첫 문단 뒤(위치 소개 근처), 표시 문구는 맨 끝 */
 export function fillGap(body: string, key: GapKey): string {
   if (key === 'privacy') return body;
+  if (key === 'adtop') {
+    const paras = body.split(/\n{2,}/);
+    const i = paras.findIndex((x, n) => n > 0 && AD_LINE.test(x) && x.length <= 300);
+    if (i < 0) return body;
+    const [moved] = paras.splice(i, 1);
+    return [moved.trim(), ...paras].join('\n\n');
+  }
   const text = body.replace(/\s+$/, '');
   if (key === 'ai') return text ? `${text}\n\n${AI_NOTE}` : AI_NOTE;
   const at = text.indexOf('\n\n');

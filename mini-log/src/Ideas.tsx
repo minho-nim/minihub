@@ -1,3 +1,4 @@
+import { SeriesChips } from './Direction';
 import { DatalabLink, TrendBars, TrendKey, useTrends } from './Trend';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Help } from './Help';
@@ -132,6 +133,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
         </div>
       </div>
       {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
+      <SeriesChips onUse={s => { void onUse({ topic: s, title: `[${s}] `, reason: '시리즈', hashtags: [], source: 'series' }, null); }} />
 
       <section className="card step" aria-labelledby="keep-title">
         <h2 id="keep-title" className="step-title">글감 담아 두기<span className="step-sub">{saved.length}개</span></h2>
