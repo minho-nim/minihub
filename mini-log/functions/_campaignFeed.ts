@@ -14,6 +14,10 @@ export const FEED_SOURCES = {
   dinnerqueen: { name: '디너의여왕', list: 'https://dinnerqueen.net/taste', item: (id: string) => `https://dinnerqueen.net/taste/${id}` },
   // 미블: robots.txt가 모두 허용(2026-11-30 확인). 목록 화면은 로그인이 필요해 공개 첫 화면의 공고 카드만 읽는다. 상세도 로그인이라 열기만.
   mrblog: { name: '미블', list: 'https://www.mrblog.net/', item: (id: string) => `https://www.mrblog.net/campaigns/${id}` },
+  // 스토리앤미디어: robots.txt 제한 없음, 공개 목록·상세(2026-11-30 확인)
+  storyn: { name: '스토리앤미디어', list: 'https://www.storyn.kr/review_campaign_list.php', item: (id: string) => `https://www.storyn.kr/review_campaign.php?cp_id=${id}` },
+  // 리뷰플레이스: robots.txt가 첫 화면만 허용(상세 /pr 막음) → 첫 화면 카드만 읽고 상세는 사람이 열기만
+  reviewplace: { name: '리뷰플레이스', list: 'https://www.reviewplace.co.kr/', item: (id: string) => `https://www.reviewplace.co.kr/pr/?id=${id}` },
 };
 const TAGS = ['방문', '배송', '포장', '구매평', '기자단', '릴스', '클립', '쇼츠', '랜덤픽', '맛집', '카페', '뷰티', '생활', '여행', '숙박', '패션', '식품', '육아', '반려동물', '디지털', '문화'];
 
@@ -81,6 +85,59 @@ export function parseMrBlog(html: string): FeedItem[] {
     const delivery = /배송|구매|기자단/.test(area);
     const tags = [delivery ? (area.includes('기자단') ? '기자단' : '배송') : '방문', ...(/sns_icon instagram/.test(card) ? ['인스타'] : []), ...(/sns_icon (youtube|shorts)/.test(card) ? ['쇼츠'] : [])];
     out.push({ source: 'mrblog', from: '미블', id: `mb-${id}`, url: FEED_SOURCES.mrblog.item(id), title: `${delivery ? '' : `[${area}] `}${brand}`.slice(0, 120), brand, region: delivery ? '' : area, provided, tags,
+      days_left: d ? (d[1] === 'Day' ? 0 : Number(d[1])) : null, applied: cnt ? Number(cnt[1].replace(/,/g, '')) : null, quota: cnt ? Number(cnt[2].replace(/,/g, '')) : null });
+  }
+  return out;
+}
+
+const REGION_RE = /(서울|경기|인천|부산|대구|대전|광주|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주)/;
+/** 제목 앞 대괄호에서 지역·종류를 떼어 낸다: '[경기 김포] 아구어' → 지역 '경기 김포', 업체 '아구어' */
+function splitTitle(raw: string) {
+  const brackets = [...raw.matchAll(/\[([^\]]{1,30})\]/g)].map(b => b[1].trim());
+  const region = brackets.find(b => REGION_RE.test(b)) ?? '';
+  const kinds = brackets.filter(b => b !== region);
+  return { region, kinds, brand: clean(raw.replace(/\[[^\]]*\]/g, ' '), 60) };
+}
+
+/** 스토리앤미디어 공개 목록 HTML → 공고(최대 60개) */
+export function parseStoryN(html: string): FeedItem[] {
+  const out: FeedItem[] = [];
+  const seen = new Set<string>();
+  for (const m of html.matchAll(/<a href="review_campaign\.php\?cp_id=(\d{1,15})">\s*<div class="it_info">([\s\S]{0,3000}?)<\/a>/g)) {
+    const id = m[1], card = m[2];
+    if (seen.has(id) || out.length >= 60) continue;
+    seen.add(id);
+    const pick = (re: RegExp) => clean((card.match(re)?.[1] ?? '').replace(/<[^>]*>/g, ' '), 120);
+    const name = pick(/<span class="it_name">([\s\S]*?)<\/span>/);
+    const { region, brand } = splitTitle(name);
+    if (!brand) continue;
+    const kind = pick(/<div class="option2">\s*<span>([\s\S]*?)<\/span>/);
+    const sns = pick(/<span class="sns[^"]*">([\s\S]*?)<\/span>/);
+    const d = card.match(/class="dday">\s*D-Day\s*(\d{1,3})?/);
+    const cnt = card.match(/신청\s*([\d,]{1,7})\s*\/\s*모집\s*<b[^>]*>([\d,]{1,6})<\/b>/);
+    const tags = [...new Set([kind.replace(/형$/, ''), sns.replace(/^N/, '')].filter(t => t && t.length <= 6))];
+    out.push({ source: 'storyn', from: '스토리앤미디어', id: `sn-${id}`, url: FEED_SOURCES.storyn.item(id), title: name, brand, region, provided: pick(/<span class="it_description">([\s\S]*?)<\/span>/).slice(0, 200), tags,
+      days_left: d ? (d[1] ? Number(d[1]) : 0) : null, applied: cnt ? Number(cnt[1].replace(/,/g, '')) : null, quota: cnt ? Number(cnt[2].replace(/,/g, '')) : null });
+  }
+  return out;
+}
+
+/** 리뷰플레이스 첫 화면 HTML → 공고(최대 60개) */
+export function parseReviewPlace(html: string): FeedItem[] {
+  const out: FeedItem[] = [];
+  const seen = new Set<string>();
+  for (const m of html.matchAll(/<a href='\/pr\/\?id=(\d{1,12})[^']*'>([\s\S]{0,6000}?)<\/a>/g)) {
+    const id = m[1], card = m[2].replace(/<svg[\s\S]*?<\/svg>/g, '');
+    if (seen.has(id) || out.length >= 60) continue;
+    seen.add(id);
+    const pick = (re: RegExp) => clean((card.match(re)?.[1] ?? '').replace(/<[^>]*>/g, ' '), 120);
+    const title = pick(/<p class='tit'>([\s\S]*?)<\/p>/);
+    const { region, kinds, brand } = splitTitle(title);
+    if (!brand) continue;
+    const d = card.match(/<p class='date'>[\s\S]{0,60}?-\s*(\d{1,3}|Day)/);
+    const cnt = card.match(/신청\s*([\d,]{1,7})\s*<span>\s*\/\s*([\d,]{1,6})명/);
+    out.push({ source: 'reviewplace', from: '리뷰플레이스', id: `rp-${id}`, url: FEED_SOURCES.reviewplace.item(id), title, brand, region, provided: pick(/<p class='txt'>([\s\S]*?)<\/p>/).slice(0, 200),
+      tags: [...new Set([...kinds.filter(k => k.length <= 6), region ? '방문' : ''].filter(Boolean))],
       days_left: d ? (d[1] === 'Day' ? 0 : Number(d[1])) : null, applied: cnt ? Number(cnt[1].replace(/,/g, '')) : null, quota: cnt ? Number(cnt[2].replace(/,/g, '')) : null });
   }
   return out;

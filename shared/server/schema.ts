@@ -119,6 +119,8 @@ const TABLES = [
   // 미니어리 동기화 표(미니어리가 먼저 만들지만, Claude가 일정을 넣을 때 표가 없을 수도 있어 같은 모양으로)
   'CREATE TABLE IF NOT EXISTS sync_meta (space TEXT PRIMARY KEY, seq INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS sync_records (space TEXT NOT NULL, store TEXT NOT NULL, id TEXT NOT NULL, data TEXT, seq INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (space, store, id))',
+  // 쿠팡 파트너스 상품 검색 결과 1시간 보관(검색 API 시간당 횟수가 적음). 결과는 공개 상품 정보와 내 파트너스 링크
+  'CREATE TABLE IF NOT EXISTS minilog_coupang_cache (user TEXT NOT NULL, keyword TEXT NOT NULL, data TEXT NOT NULL, fetched_at INTEGER NOT NULL, PRIMARY KEY (user, keyword))',
 ];
 // 이미 만들어진 표에 나중에 더한 칸(운영 DB는 CREATE 문을 고쳐도 칸이 생기지 않는다). 있으면 건너뛴다.
 const COLUMNS: [table: string, column: string, type: string][] = [

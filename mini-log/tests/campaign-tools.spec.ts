@@ -111,7 +111,7 @@ test('후기 조건: 원고 점검에 마감 줄, 협찬 카드에 진행 막대
   await expect(page.locator('#title')).toHaveValue('카카오 겨울 담요 후기');
   // 제휴 링크 넣기 → 본문 끝에 문구+링크
   const aff = page.locator('details.affiliate-box');
-  await aff.locator('summary').click();
+  await aff.locator(':scope > summary').click();
   await aff.getByLabel('제휴 링크 주소').fill('https://evil.example/x');
   await aff.getByRole('button', { name: '본문 끝에 넣기' }).click();
   await expect(aff.getByRole('alert')).toContainText('쿠팡 파트너스 주소가 아닌 것 같아요');

@@ -39,7 +39,7 @@ export function CampaignFeed({ region, topic, savedUrls, onAdded, excludes }: { 
   return (
     <section className="feed" aria-labelledby="feed-title">
       <div className="row-between">
-        <h3 id="feed-title" className="small" style={{ margin: 0 }}>새 공고 <span className="muted">디너의여왕·미블·알림 메일 · {all ? `전체 ${feed.items.length}개` : `내 조건 ${matched.length}개 / ${feed.items.length}개`}{when ? ` · ${when} 기준` : ''}{hidden ? ` · 제외 품목 ${hidden}개는 흐리게` : ''}</span></h3>
+        <h3 id="feed-title" className="small" style={{ margin: 0 }}>새 공고 <span className="muted">디너의여왕·미블·스토리앤미디어·리뷰플레이스·알림 메일 · {all ? `전체 ${feed.items.length}개` : `내 조건 ${matched.length}개 / ${feed.items.length}개`}{when ? ` · ${when} 기준` : ''}{hidden ? ` · 제외 품목 ${hidden}개는 흐리게` : ''}</span></h3>
         {(region || topic) && <button type="button" className="btn ghost small" onClick={() => setAll(v => !v)}>{all ? '내 조건만' : '전체 보기'}</button>}
       </div>
       {feed.error && <p className="muted small" role="status" style={{ margin: 0 }}>{feed.error}</p>}
@@ -71,7 +71,7 @@ export function CampaignFeed({ region, topic, savedUrls, onAdded, excludes }: { 
             })}
           </ul>
         )}
-      <p className="muted small" style={{ margin: 0 }}>디너의여왕 공개 목록과 미블 첫 화면 공고를 6시간에 한 번 읽고(미블 상세는 로그인해야 보여요), 연결한 메일로 온 체험단 알림 메일(레뷰·리뷰노트 등)에서도 공고를 뽑아요. 리뷰노트·서울오빠·링블은 자동 수집을 막아 두어서, 레뷰는 목록을 읽을 수 없어서 넣지 않았어요. 지역·분야를 정해 두면 새 공고가 있는 날 아침 알림에도 떠요. 신청은 그 사이트에서 직접 해요.</p>
+      <p className="muted small" style={{ margin: 0 }}>디너의여왕·스토리앤미디어 공개 목록과 미블·리뷰플레이스 첫 화면 공고를 6시간에 한 번 읽고(미블 상세는 로그인, 리뷰플레이스 상세는 사이트에서 열어 봐요), 연결한 메일로 온 체험단 알림 메일(레뷰·리뷰노트 등)에서도 공고를 뽑아요. 리뷰노트·서울오빠·링블·클라우드리뷰·포블로그는 자동 수집을 막아 두어서, 레뷰는 목록을 읽을 수 없어서 넣지 않았어요. 지역·분야를 정해 두면 새 공고가 있는 날 아침 알림에도 떠요. 신청은 그 사이트에서 직접 해요.</p>
     </section>
   );
 }

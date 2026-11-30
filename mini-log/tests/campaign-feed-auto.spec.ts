@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { fakeD1 } from './fakeD1';
 import { ensureHubSchema } from '../../shared/server/schema';
-import { parseMrBlog } from '../functions/_campaignFeed';
+import { parseMrBlog, parseReviewPlace, parseStoryN } from '../functions/_campaignFeed';
 import { feedItems } from '../functions/_feedRefresh';
 import { buildBrief, newFeedFor } from '../functions/_brief';
 import type { HubEnv } from '../../shared/server/d1';
@@ -36,15 +36,16 @@ test('공개 목록 캐시: 출처마다 6시간, 한 곳이 막혀도 다른 �
     const first = await feedItems(db, env, t0);
     expect(first.items.map(i => i.id).sort()).toEqual(['1', 'mb-21']);
     expect(first.items.every(i => i.seen_at === 0)).toBe(true);
-    // 6시간 안에는 다시 열지 않는다
-    await feedItems(db, env, t0 + 3600000);
-    expect(calls.length).toBe(2);
+    expect(first.failed).toEqual(['스토리앤미디어', '리뷰플레이스']); // 시험 서버에 없는 곳
+    // 6시간 안에는 다시 열지 않는다(막힌 곳도 1시간 안에는 다시 안 두드림)
+    await feedItems(db, env, t0 + 30 * 60000);
+    expect(calls.length).toBe(4);
     // 7시간 뒤: 새 공고 하나 추가, 미블은 막힘(전에 읽은 것은 그대로 보임)
     pages['http://feed.test/mrblog'] = '<html>점검 중</html>';
     pages['http://feed.test/taste'] += '<a class="qz-dq-card__link" href="/taste/2" title="[서울 성수] 새 카페 신청하기"></a><p>5</p><p>일 남음</p>';
     const t1 = t0 + 7 * 3600000;
     const second = await feedItems(db, env, t1);
-    expect(second.failed).toEqual(['미블']);
+    expect(second.failed).toEqual(['미블', '스토리앤미디어', '리뷰플레이스']);
     expect(second.items.find(i => i.id === '2')?.seen_at).toBe(t1);
     expect(second.items.find(i => i.id === '1')?.seen_at).toBe(0);
     expect(second.items.some(i => i.id === 'mb-21')).toBe(true);
@@ -63,4 +64,18 @@ test('공개 목록 캐시: 출처마다 6시간, 한 곳이 막혀도 다른 �
     await db.prepare("DELETE FROM minilog_campaigns WHERE id = 'c1'").run();
     expect(await newFeedFor(db, 'C', t1 + 25 * 3600000)).toEqual([]);
   } finally { globalThis.fetch = realFetch; }
+});
+
+test('스토리앤미디어 목록·리뷰플레이스 첫 화면 카드 읽기: 지역·종류·D-n·신청/모집, 상세 주소', () => {
+  const sn = (id: string, name: string, dday: string) => `<li><div class="box"><div class="thumb"><a href="review_campaign.php?cp_id=${id}"><img src="x"></a></div><a href="review_campaign.php?cp_id=${id}"> <div class="it_info"> <div class="top_info"> <div class="sns_info"> <span class="sns nclip">N클립</span> </div> <div class="option2"> <span>방문형</span> </div> </div> <span class="it_name">${name}</span> <span class="it_description">네이버 클립 체험단</span> <div class="option"> <span class="dday">${dday}</span> <span>신청 1,204 / 모집<b class="point_color4">10</b></span> </div> </div> </a></div></li>`;
+  const items = parseStoryN(sn('1795755944', '[경기 김포] 아구어 구래점', 'D-Day 3') + sn('1795755944', '중복', 'D-Day') + sn('17', '[배송] 겨울 담요', 'D-Day'));
+  expect(items.map(i => i.id)).toEqual(['sn-1795755944', 'sn-17']);
+  expect(items[0]).toMatchObject({ from: '스토리앤미디어', region: '경기 김포', brand: '아구어 구래점', provided: '네이버 클립 체험단', days_left: 3, applied: 1204, quota: 10, url: 'https://www.storyn.kr/review_campaign.php?cp_id=1795755944', tags: ['방문', '클립'] });
+  expect(items[1]).toMatchObject({ region: '', brand: '겨울 담요', days_left: 0 });
+  const rp = (id: string, tit: string, date: string) => `<div class='item'><a href='/pr/?id=${id}&rp_apply_refresh=x'><div class='img'><img src="y"></div><div class='item_info'><div class='sns_icon'><div class='blog_icon'><svg><path d="M0"/></svg></div></div><div class='txt_wrap'><p class='tit'>${tit}</p><p class='txt'>사과즙 100ml *30포</p></div><div class='date_wrap'><p class='date'><em class='d_ico'>D</em> - ${date}</p><div class='num'><p>신청 1870<span> / 10명</span></p></div></div></div></a></div>`;
+  const r = parseReviewPlace(rp('322537', '[블로그] 껍질째 그대로! 100% 사과즙', '1') + rp('5', '[서울 강남][블로그] 강남 파스타', 'Day'));
+  expect(r[0]).toMatchObject({ id: 'rp-322537', from: '리뷰플레이스', brand: '껍질째 그대로! 100% 사과즙', region: '', days_left: 1, applied: 1870, quota: 10, url: 'https://www.reviewplace.co.kr/pr/?id=322537', tags: ['블로그'] });
+  expect(r[1]).toMatchObject({ region: '서울 강남', days_left: 0, tags: ['블로그', '방문'] });
+  expect(parseStoryN('<html>바뀐 모양</html>')).toEqual([]);
+  expect(parseReviewPlace('<html>바뀐 모양</html>')).toEqual([]);
 });

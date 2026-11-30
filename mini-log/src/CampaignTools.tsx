@@ -177,3 +177,55 @@ export function AffiliateIncome({ items, open, onOpen, onAdded }: { items: AffIt
     </section>
   );
 }
+
+/** AI로 공고 찾기(소유자 결정 2026-11-30): Gemini + 구글 검색으로 지금 모집 중인 공고 후보. 이 계정 Gemini 무료 한도 안에서만.
+ *  결과는 후보 — 열어 보고 '관심에 담기'를 누른 것만 저장한다(자동 신청 없음). */
+interface Found { title: string; site: string; url: string; deadline: string | null; why: string }
+export function AiCampaignSearch({ region, topic, savedUrls, onAdded }: { region: string; topic: string; savedUrls: string[]; onAdded: (c: unknown) => void }) {
+  const [items, setItems] = useState<Found[] | null>(null);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
+  async function find() {
+    setBusy('find'); setMsg(null);
+    try {
+      const r = await api<{ items: Found[] }>('/api/campaigns/ai-search', { body: { region, topic } });
+      setItems(r.items);
+      if (!r.items.length) setMsg({ kind: 'info', text: 'AI가 지금 조건에 맞는 공고를 찾지 못했어요. 조건을 넓혀 다시 해 보세요.' });
+    } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '찾지 못했어요.' }); }
+    finally { setBusy(''); }
+  }
+  async function add(f: Found) {
+    setBusy(f.url);
+    try {
+      const { campaign } = await api<{ campaign: unknown }>('/api/campaigns', { body: { brand: f.site.slice(0, 60), title: f.title.slice(0, 100), status: 'interested', source_url: f.url, apply_by: f.deadline, memo: `AI 검색으로 찾음${f.why ? ` · ${f.why}` : ''}` } });
+      onAdded(campaign);
+    } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '담지 못했어요.' }); }
+    finally { setBusy(''); }
+  }
+  return (
+    <div className="ai-find" role="group" aria-label="AI로 공고 찾기">
+      <div className="url-import-row" style={{ alignItems: 'center' }}>
+        <span className="small" style={{ flex: 1 }}><b>AI로 공고 찾기</b> <span className="muted">· 구글 검색으로 '{[region, topic].filter(Boolean).join(' · ') || '지역·분야'}' 모집 공고를 찾아요(이 계정 Gemini 무료 한도 안에서)</span></span>
+        <button type="button" className="btn small primary" disabled={!!busy || (!region && !topic)} onClick={() => { void find(); }}>{busy === 'find' ? '찾는 중…' : 'AI로 찾기'}</button>
+      </div>
+      {items && items.length > 0 && (
+        <ul className="feed-list">
+          {items.map(f => {
+            const saved = savedUrls.includes(f.url);
+            return (
+              <li key={f.url}>
+                <div className="feed-main"><b>{f.title}</b><span className="muted small">AI 후보 · {f.site}{f.deadline ? ` · 마감 ${f.deadline.slice(5).replace('-', '/')}` : ''}</span>{f.why && <span className="small">{f.why}</span>}</div>
+                <div className="feed-act">
+                  <a className="btn small ghost" href={f.url} target="_blank" rel="noopener noreferrer">열어서 확인</a>
+                  {saved ? <span className="chip">담김</span> : <button type="button" className="btn small" disabled={!!busy} onClick={() => { void add(f); }}>{busy === f.url ? '담는 중…' : '관심에 담기'}</button>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {msg && <p role={msg.kind === 'error' ? 'alert' : 'status'} className={msg.kind === 'error' ? 'error small' : 'muted small'} style={{ margin: 0 }}>{msg.text}</p>}
+      {items && items.length > 0 && <p className="muted small" style={{ margin: 0 }}>AI가 찾은 후보예요. 주소·마감이 틀릴 수 있어 꼭 열어서 확인한 뒤 담아 주세요.</p>}
+    </div>
+  );
+}

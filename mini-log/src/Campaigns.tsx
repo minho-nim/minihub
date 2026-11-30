@@ -13,7 +13,7 @@ import { AD_SOURCE_LABEL, parseAdCsv, type AdSource } from './adsImport';
 import { loadPrefs, PLATFORMS, savePrefs, searchUrl, peekOpenFinder, takeOpenFinder, type Shared } from './campaignFinder';
 import { CampaignFeed } from './CampaignFeed';
 import { emptyExcludes, preApplyCheck, readExcludes, weekLoad, type Excludes } from './campaignRules';
-import { AffiliateIncome, ExcludeEditor, MallLinks, PreApply, ProgressBars, UrlImport, WeekLight, type Progress } from './CampaignTools';
+import { AffiliateIncome, AiCampaignSearch, ExcludeEditor, MallLinks, PreApply, ProgressBars, UrlImport, WeekLight, type Progress } from './CampaignTools';
 
 /** 체험단 계획 자료(시안 3AB·4B·5AB): 제외 품목, 지난 게시일, 쓰는 중 원고 수, 일정 있는 날, 원고 진행 */
 interface Plan { excludes: Excludes; finder?: { region: string; topic: string }; posted_days: string[]; writing: number; busy_days: string[]; progress: Record<string, Progress> }
@@ -704,6 +704,7 @@ function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual, serverFind
       </div>
       {onExcludes && <ExcludeEditor value={excludes} onChange={onExcludes} />}
       <UrlImport onAdded={onAdded} onManual={onManual} />
+      <AiCampaignSearch region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} />
       <MallLinks />
       <CampaignFeed region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} excludes={excludes} />
       <p className="muted small" style={{ margin: 0 }}>마음에 드는 공고는 주소를 복사해 '새 협찬 → ✨ 가이드로 채우기 → 링크'에 붙여 넣거나, 휴대폰에 설치한 미니로그로 공유하면 관심으로 담겨요. 신청은 그 사이트에서 직접 해요.</p>
