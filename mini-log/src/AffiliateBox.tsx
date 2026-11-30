@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { AFFILIATE_KINDS, appendAffiliate, readAffiliateUrl, type AffiliateKind } from './affiliate';
+import { CoupangSearch } from './CoupangSearch';
 
 // 제휴 링크(시안 2A): 파트너스 화면에서 직접 만든 링크를 붙여 넣으면 대가성 문구와 함께 본문 끝에 넣는다(계정 연결 없음).
-export function AffiliateBox({ body, onBody }: { body: string; onBody: (next: string) => void }) {
+export function AffiliateBox({ body, onBody, draftId, canAi = false }: { body: string; onBody: (next: string) => void; draftId: string; canAi?: boolean }) {
   const [kind, setKind] = useState<AffiliateKind>('coupang');
   const [url, setUrl] = useState('');
   const [label, setLabel] = useState('');
@@ -33,6 +34,7 @@ export function AffiliateBox({ body, onBody }: { body: string; onBody: (next: st
         </div>
         <p className="muted small" style={{ margin: 0 }}>넣는 문구: “{AFFILIATE_KINDS[kind].text}”</p>
         {msg && <p role={msg.kind === 'error' ? 'alert' : 'status'} className={msg.kind === 'error' ? 'error small' : 'muted small'} style={{ margin: 0 }}>{msg.text}</p>}
+        <CoupangSearch draftId={draftId} body={body} onBody={onBody} canAi={canAi} />
       </div>
     </details>
   );

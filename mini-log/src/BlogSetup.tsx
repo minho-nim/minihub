@@ -102,13 +102,12 @@ export function BlogSetup({ canAi }: { canAi: boolean }) {
   );
 }
 
-/** 글씨체 파일 만들기·받기(무료). 한글은 글자가 많아(2,350자 이상) 손글씨 한글 전체를 무료로 만들긴 어렵고, 무료 도구는 영어·숫자 위주 */
+/** 글씨체 파일 만들기·받기(무료, 한글 되는 곳만 — 소유자 결정 2026-11-30). 한글 손글씨 전체를 무료로 자동 제작하는 곳은 확인하지 못해 받는 곳 위주 */
 const FONT_MAKERS: { name: string; url: string; note: string }[] = [
-  { name: 'FontCrafter', url: 'https://arcade.pirillo.com/fontcrafter.html', note: '손글씨 스캔 → TTF·OTF·WOFF2, 무료·가입 없음(영어·숫자 위주)' },
-  { name: 'Calligraphr', url: 'https://www.calligraphr.com/', note: '양식에 써서 올리면 TTF·OTF, 무료는 글자 수 제한' },
-  { name: 'Glyphr Studio', url: 'https://www.glyphrstudio.com/', note: '웹에서 글자를 직접 그리는 무료 편집기' },
-  { name: 'FontForge', url: 'https://fontforge.org/', note: '무료 글씨체 편집 프로그램(한글 합치기·고치기)' },
-  { name: '눈누', url: 'https://noonnu.cc/', note: '상업용 무료 한글 글씨체 모음(라이선스 확인)' },
+  { name: 'FontForge', url: 'https://fontforge.org/', note: '무료 글씨체 편집 프로그램(한글 글자 고치기·합치기)' },
+  { name: '눈누', url: 'https://noonnu.cc/', note: '상업용 무료 한글 글씨체 모음(글씨체마다 라이선스 확인)' },
+  { name: '산돌구름 무료 폰트', url: 'https://www.sandollcloud.com/freefonts', note: '누구나 쓰는 무료(OFL) 한글 글씨체' },
+  { name: '네이버 글꼴 모음', url: 'https://hangeul.naver.com/font', note: '나눔글꼴·마루부리 등 무료 한글 글씨체' },
 ];
 
 /** 내 글씨체 올리기: 썸네일·카드뉴스·사진 글자에 쓸 수 있다(내 것 3개까지). 올리면 미니허브에 등록되고 다른 계정도 같이 쓴다 */
@@ -142,9 +141,9 @@ export function MyFontsCard() {
       <h2 id="myfont-title" className="step-title">내 글씨체<span className="step-sub">{mine.length}/3</span></h2>
       <p className="muted small" style={{ margin: 0 }}>TTF·OTF·WOFF 파일을 올리면 썸네일·카드뉴스·사진 글자에 쓸 수 있어요(8MB까지). 올린 글씨체는 미니허브에 등록되고 다른 계정도 같이 써요('나만 쓰기'로 바꿀 수 있어요).</p>
       <details className="font-makers">
-        <summary className="small"><b>글씨체 파일 만들기·받기(무료)</b></summary>
+        <summary className="small"><b>한글 글씨체 받기·고치기(무료)</b></summary>
         <ul className="small">{FONT_MAKERS.map(m => <li key={m.url}><a href={m.url} target="_blank" rel="noopener noreferrer">{m.name}</a> <span className="muted">· {m.note}</span></li>)}</ul>
-        <p className="muted small" style={{ margin: 0 }}>한글은 글자가 많아(자주 쓰는 글자만 2,350자) 손글씨 한글 전체를 무료로 만들기는 어려워요. 무료 도구는 영어·숫자 위주이고, 한글은 눈누 같은 곳의 무료 글씨체를 쓰는 게 쉬워요.</p>
+        <p className="muted small" style={{ margin: 0 }}>모두 한글이 되는 곳이에요. 내 손글씨로 한글 글씨체 전체(자주 쓰는 글자만 2,350자)를 무료로 만들어 주는 곳은 아직 확인하지 못했어요. 받은 파일(TTF·OTF)을 여기 올리면 돼요.</p>
       </details>
       {fonts && fonts.length > 0 && (
         <ul className="myfont-list">

@@ -55,6 +55,11 @@ export interface HubEnv {
   VAPID_PRIVATE_KEY?: string;
   /** 시험용: 이 출처의 푸시 주소를 받는다(운영에는 넣지 않음) */
   PUSH_TEST_ORIGIN?: string;
+  /** 쿠팡 파트너스 키 "AccessKey:SecretKey"(계정별, Cloudflare 비밀값에만. 화면에서 넣은 키가 먼저) */
+  COUPANG_C?: string;
+  COUPANG_D?: string;
+  /** 시험용: 쿠팡 파트너스 API 주소를 가짜 서버로 바꿀 때만 쓴다 */
+  COUPANG_API_TEST_BASE?: string;
   /** 시험용: 이 출처의 .ics 주소를 구글 캘린더 주소처럼 받는다(운영에는 넣지 않음) */
   GOOGLE_ICS_TEST_ORIGIN?: string;
   /** 메일 자동 받기 예약 작업(GitHub Actions)이 보내는 토큰 */

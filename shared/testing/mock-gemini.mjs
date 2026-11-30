@@ -7,6 +7,7 @@ import { deflateSync } from 'node:zlib';
 const port = Number(process.argv[2] ?? 8899);
 const overloadedOnce = new Set(); // 'OVERLOAD-ONCE' 글은 처음 한 번만 503
 const pushLog = [];
+let coupangCalls = 0; // 쿠팡 검색 부른 횟수(1시간 저장 시험)
 createServer((req, res) => {
   let raw = '';
   req.on('data', chunk => { raw += chunk; });
@@ -22,6 +23,17 @@ createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       return res.end('<html><body><div class="qz-dq-card"><a class="qz-dq-card__link opa-hover" href="/taste/9001" title="[서울 성수][릴스] 구름베이커리 성수점 신청하기"><div class="qz-dq-card__badge-row"><p><strong>방문</strong></p></div></a><div class="qz-dq-card__text"><p class="qz-caption-kr color-placeholder"><span>맛집</span></p><p class="qz-body2-kr ellipsis">[서울 성수][릴스] 구름베이커리 성수점</p><p class="qz-caption-kr color-placeholder ellipsis w-500">2인 소금빵 세트 30,000원 상당</p><p><strong>3</strong><span>일 남음</span></p><p>신청 <strong>12</strong>/<span>5</span></p></div></div><div class="qz-dq-card"><a class="qz-dq-card__link opa-hover" href="/taste/9002" title="[이탈리코] 캡슐커피머신 신청하기"><div class="qz-dq-card__badge-row"><p><strong>배송</strong></p></div></a><div class="qz-dq-card__text"><p class="qz-caption-kr color-placeholder"><span>생활</span></p><p class="qz-body2-kr ellipsis">[이탈리코] 캡슐커피머신</p><p class="qz-caption-kr color-placeholder ellipsis w-500">캡슐커피머신 1대 &amp; 캡슐 2박스</p><p><strong>7</strong><span>일 남음</span></p><p>신청 <strong>150</strong>/<span>10</span></p></div></div><div class="qz-dq-card"><a class="qz-dq-card__link opa-hover" href="/taste/9003" title="[부산 해운대] 바다 카페 &lt;script&gt; 신청하기"><div class="qz-dq-card__badge-row"><p><strong>방문</strong></p></div></a><div class="qz-dq-card__text"><p class="qz-caption-kr color-placeholder"><span>카페</span></p><p class="qz-body2-kr ellipsis">[부산 해운대] 바다 카페 &lt;script&gt;</p><p class="qz-caption-kr color-placeholder ellipsis w-500">음료 2잔</p><p><strong>1</strong><span>일 남음</span></p><p>신청 <strong>4</strong>/<span>3</span></p></div></div></body></html>');
     }
+    // 쿠팡 파트너스 공식 API 흉내: 서명 머리 모양 확인, 'badkey00'이면 401, 쿠팡이 아닌 주소 하나 섞어 서버가 거르는지 본다
+    if ((req.url ?? '').startsWith('/v2/providers/affiliate_open_api/apis/openapi/products/search')) {
+      coupangCalls++;
+      const authz = String(req.headers.authorization ?? '');
+      if (!/^CEA algorithm=HmacSHA256, access-key=[A-Za-z0-9-]+, signed-date=\d{6}T\d{6}Z, signature=[0-9a-f]{64}$/.test(authz) || authz.includes('access-key=badkey00')) return send(401, { rCode: '401', rMessage: 'Unauthorized' });
+      return send(200, { rCode: '0', rMessage: '', data: { landingUrl: 'https://link.coupang.com/a/x', productData: [
+        { productId: 1, productName: '소금빵 틀 6구 <b>', productPrice: 12900, productUrl: 'https://link.coupang.com/re/AFFSDP?pageKey=1', isRocket: true, categoryName: '주방용품' },
+        { productId: 2, productName: '가짜 상품', productPrice: 1, productUrl: 'https://evil.example/x', isRocket: false, categoryName: '' },
+      ] } });
+    }
+    if (req.url === '/__coupang-calls') return send(200, { calls: coupangCalls });
     // 본 공고 담기(시안 1B): 공개 공고 페이지 흉내 · 로그인 페이지로 보내는 공고
     if ((req.url ?? '').startsWith('/campaign/open.html')) {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -221,6 +233,18 @@ createServer((req, res) => {
       ] });
     }
     // 사진 다시 그리기(그림으로 답): 'NO-IMAGE'가 들어가면 무료 키처럼 그림 모델 한도 0
+    // AI로 공고 찾기(구글 검색 연결): 답 글 안에 JSON 배열(http·내부 주소·지난 마감·같은 주소는 서버가 거름)
+    if (prompt.includes('체험단 공고를 찾아 주는 도우미')) {
+      const arr = [
+        { title: '성수 소금빵 체험단 모집', site: '레뷰', url: 'https://www.revu.net/campaign/123', deadline: '2099-12-10', why: '성수·맛집' },
+        { title: '같은 주소', site: 'x', url: 'https://www.revu.net/campaign/123', deadline: '' },
+        { title: 'http 공고', site: 'x', url: 'http://example.com/a', deadline: '' },
+        { title: '내부 주소', site: 'x', url: 'https://localhost/a', deadline: '' },
+        { title: '지난 공고 <script>', site: '디너의여왕', url: 'https://dinnerqueen.net/taste/9', deadline: '2001-01-01', why: '' },
+      ];
+      return send(200, { candidates: [{ content: { parts: [{ text: `찾은 공고예요.\n${JSON.stringify(arr)}\n끝.` }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10 } });
+    }
+    if (prompt.includes('블로그 글에 함께 소개하면 좋은 상품 검색어')) return ok({ keywords: ['소금빵 틀', '종이 봉투', '영양제', '소금빵 틀'] });
     if (prompt.includes('새로 그려 주세요')) {
       if (prompt.includes('NO-IMAGE') || (req.url ?? '').includes('no-image')) return send(429, { error: { message: 'You exceeded your current quota. limit: 0 per day' } });
       const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DwHwyBNIMjAwMDAwMAUbAF+4P2CQAAAABJRU5ErkJggg==', 'base64');
