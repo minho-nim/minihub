@@ -13,17 +13,7 @@ import {
   AppSettings,
   AppData,
 } from '../../types';
-import {
-  X,
-  Sliders,
-  Bookmark,
-  Palette,
-  Download,
-  Upload,
-  Smartphone,
-  Trash2,
-  Users,
-} from 'lucide-react';
+import { X, Sliders, Bookmark, Palette, Download, Upload, Smartphone, Trash2, Users, Keyboard } from 'lucide-react';
 import { CategoryActions, CategoryManager } from './CategoryManager';
 import { PhraseManager } from './PhraseManageModal';
 import { useDiscardGuard } from '../../hooks/useDiscardGuard';
@@ -119,6 +109,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* 자주 쓰는 단축키(소유자 결정 2026-11-30, 시안 2B): PC에서만 설정 맨 위에 두 줄로 */}
+        <div className="hidden md:block px-4 py-2 border-b border-app-line bg-white shrink-0" aria-label="자주 쓰는 단축키" role="group">
+          <div className="flex items-center justify-between mb-1">
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-app-ink"><Keyboard className="w-3.5 h-3.5" aria-hidden="true" />자주 쓰는 단축키</span>
+            {onOpenShortcuts && <button type="button" onClick={() => { if (requestClose() !== false) onOpenShortcuts(); }} className="text-[11px] text-app-muted hover:text-app-ink cursor-pointer">전체 보기 <kbd className="px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold">?</kbd></button>}
+          </div>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-0.5">
+            {([['새 일정', 'N'], ['오늘로', 'T'], ['월간 / 주간', 'M  W'], ['검색', 'Ctrl K']] as const).map(([label, key]) => (
+              <div key={label} className="flex items-center justify-between text-[11px]"><dt className="text-app-muted">{label}</dt><dd><kbd className="px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-ink">{key}</kbd></dd></div>
+            ))}
+          </dl>
         </div>
 
         {/* Navigation Tabs */}

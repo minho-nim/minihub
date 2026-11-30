@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link2, RefreshCw, Unlink } from 'lucide-react';
+import { Copy, Eye, EyeOff, Link2, RefreshCw, Unlink } from 'lucide-react';
 import { syncEngine, confirmAndLogout, type SyncStatus } from '../../sync/syncEngine';
 import { isDemo, endDemo } from '../../sync/demoMode';
 
@@ -72,6 +72,7 @@ export const SyncPanel: React.FC<{ variant?: 'settings' | 'login' }> = ({ varian
         <>
           <p role="status" className={`text-xs ${status.kind === 'error' ? 'text-red-600' : 'text-app-muted'}`}>{statusText(status)}</p>
           <p className="text-[11px] text-app-muted">로그인되어 있어요. 같은 코드로 로그인한 기기끼리 일정·할 일·문구·카테고리·설정이 자동으로 맞춰져요.</p>
+          <MyCode />
           <div className="flex gap-2">
             <button type="button" disabled={status.kind === 'syncing'} onClick={() => void syncEngine.syncNow()}
               className="flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-bold rounded-lg bg-app-accent-ink text-white disabled:opacity-60 cursor-pointer">
@@ -118,3 +119,27 @@ export const SyncPanel: React.FC<{ variant?: 'settings' | 'login' }> = ({ varian
     </div>
   );
 };
+
+/** 내 연결 코드(소유자 결정 2026-11-30, 시안 3A): 평소엔 가려 두고 눈 버튼을 누르면 10초만 보인다. 복사는 가린 채로도 된다.
+ *  이 기기에 저장된 코드만 보여 주고 서버로 다시 보내지 않는다 */
+function MyCode() {
+  const code = syncEngine.code ?? '';
+  const [shown, setShown] = useState(false);
+  const [note, setNote] = useState('');
+  useEffect(() => { if (!shown) return; const t = window.setTimeout(() => setShown(false), 10000); return () => window.clearTimeout(t); }, [shown]);
+  if (!code) return null;
+  const groups = (s: string) => s.replace(/[^0-9A-Za-z]/g, '').replace(/(.{4})(?=.)/g, '$1 ');
+  const masked = groups(code).replace(/[0-9A-Za-z]/g, '•');
+  const copy = async () => { try { await navigator.clipboard.writeText(code); setNote('코드를 복사했어요. 다른 기기의 코드 칸에 붙여 넣으세요.'); } catch { setNote('복사하지 못했어요. 눈 버튼으로 보고 직접 적어 주세요.'); } };
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-1.5 min-w-0">
+        <span className="shrink-0 text-[11px] text-app-muted">내 코드</span>
+        <code aria-label="내 연결 코드" className="flex-1 min-w-0 truncate px-2 py-1 rounded-md border border-app-line bg-white text-xs font-bold tracking-[0.14em] text-app-ink">{shown ? groups(code) : masked}</code>
+        <button type="button" aria-label={shown ? '내 연결 코드 가리기' : '내 연결 코드 보기'} title={shown ? '가리기' : '10초 동안 보기'} aria-pressed={shown} onClick={() => setShown(v => !v)} className="shrink-0 w-7 h-7 flex items-center justify-center rounded-md border border-app-line bg-white text-app-muted hover:text-app-ink cursor-pointer">{shown ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}</button>
+        <button type="button" aria-label="내 연결 코드 복사" title="복사" onClick={() => void copy()} className="shrink-0 w-7 h-7 flex items-center justify-center rounded-md border border-app-line bg-white text-app-muted hover:text-app-ink cursor-pointer"><Copy className="w-3.5 h-3.5" /></button>
+      </div>
+      <p role="status" className="text-[11px] text-app-muted">{note || '다른 기기에서 이 코드로 로그인하면 같이 맞춰져요. 다른 사람에게 보여 주지 마세요.'}</p>
+    </div>
+  );
+}
