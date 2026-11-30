@@ -11,7 +11,7 @@ const monthRange = (month: string) => [Date.parse(`${month}-01T00:00:00+09:00`),
 
 export interface MonthSummary {
   posts: number; minilog_published: number; views: number; likes: number; comments: number; with_stats: number;
-  revenue: number; sponsor_revenue: number; ad_revenue: number; other_revenue: number; sponsor_count: number;
+  revenue: number; sponsor_revenue: number; ad_revenue: number; other_revenue: number; affiliate_revenue?: number; sponsor_count: number;
   ai_calls: number; ai_tokens: number; ai_errors: number;
 }
 export interface ReportPost { title: string; url: string; blog_id: string; published_on: string | null; views: number | null; likes: number | null; comments: number | null }
@@ -37,7 +37,7 @@ async function summary(db: D1Database, user: string, month: string): Promise<Mon
   const byKind = (k: string) => paid.results.find(r => r.kind === k)?.total ?? 0;
   return {
     posts: posts?.n ?? 0, minilog_published: drafts?.n ?? 0, views: posts?.views ?? 0, likes: posts?.likes ?? 0, comments: posts?.comments ?? 0, with_stats: posts?.with_stats ?? 0,
-    revenue: paid.results.reduce((n, r) => n + r.total, 0), sponsor_revenue: byKind('sponsor'), ad_revenue: byKind('ad'), other_revenue: byKind('other'), sponsor_count: sponsors?.n ?? 0,
+    revenue: paid.results.reduce((n, r) => n + r.total, 0), sponsor_revenue: byKind('sponsor'), ad_revenue: byKind('ad'), other_revenue: byKind('other'), affiliate_revenue: byKind('affiliate'), sponsor_count: sponsors?.n ?? 0,
     ai_calls: ai?.calls ?? 0, ai_tokens: ai?.tokens ?? 0, ai_errors: ai?.errors ?? 0,
   };
 }
@@ -95,7 +95,7 @@ export type MonthRow = MonthSummary & { month: string };
 export interface Totals { posts: number; minilog_published: number; views: number; likes: number; comments: number; revenue: number; sponsor_count: number; ai_calls: number; ai_tokens: number; first_month: string | null }
 export interface History { user: string; months: MonthRow[]; total: Totals }
 
-const emptySummary = (): MonthSummary => ({ posts: 0, minilog_published: 0, views: 0, likes: 0, comments: 0, with_stats: 0, revenue: 0, sponsor_revenue: 0, ad_revenue: 0, other_revenue: 0, sponsor_count: 0, ai_calls: 0, ai_tokens: 0, ai_errors: 0 });
+const emptySummary = (): MonthSummary => ({ posts: 0, minilog_published: 0, views: 0, likes: 0, comments: 0, with_stats: 0, revenue: 0, sponsor_revenue: 0, ad_revenue: 0, other_revenue: 0, affiliate_revenue: 0, sponsor_count: 0, ai_calls: 0, ai_tokens: 0, ai_errors: 0 });
 /** endMonth를 끝으로 count개 달(오래된 달부터) */
 export function monthList(endMonth: string, count: number) {
   const out = [endMonth];
@@ -129,7 +129,7 @@ export async function monthlyHistory(db: D1Database, user: string, endMonth: str
   for (const r of paid.results) {
     const row = rows.get(r.m); if (!row) continue;
     row.revenue += r.total;
-    if (r.kind === 'sponsor') row.sponsor_revenue += r.total; else if (r.kind === 'ad') row.ad_revenue += r.total; else if (r.kind === 'other') row.other_revenue += r.total;
+    if (r.kind === 'sponsor') row.sponsor_revenue += r.total; else if (r.kind === 'ad') row.ad_revenue += r.total; else if (r.kind === 'other') row.other_revenue += r.total; else if (r.kind === 'affiliate') row.affiliate_revenue = (row.affiliate_revenue ?? 0) + r.total;
   }
   for (const r of sponsors.results) {
     const hit = new Set([r.deadline?.slice(0, 7), r.paid_on?.slice(0, 7)].filter((m): m is string => !!m && rows.has(m)));

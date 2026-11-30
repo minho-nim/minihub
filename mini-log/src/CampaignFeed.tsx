@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../shared/client/api';
 import { matchFeed, type FeedItem } from '../functions/_campaignFeed';
+import { excludedBy, type Excludes } from './campaignRules';
 
 // 새 공고: 디너의여왕 공개 목록(방법 1, 6시간마다)과 내 체험단 알림 메일에서 뽑은 공고(방법 2)를 내 지역·분야로 거른다.
 // '관심에 담기'를 누르면 협찬 '관심' 카드가 된다(신청은 그 사이트에서 직접). 사진은 보안 설정상 불러오지 않는다.
 interface Feed { items: FeedItem[]; fetched_at: number | null; stale: boolean; error?: string }
 const kstDay = (n: number) => new Date(Date.now() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10);
 
-export function CampaignFeed({ region, topic, savedUrls, onAdded }: { region: string; topic: string; savedUrls: string[]; onAdded: (c: unknown) => void }) {
+export function CampaignFeed({ region, topic, savedUrls, onAdded, excludes }: { region: string; topic: string; savedUrls: string[]; onAdded: (c: unknown) => void; excludes?: Excludes }) {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -29,12 +30,16 @@ export function CampaignFeed({ region, topic, savedUrls, onAdded }: { region: st
   if (error && !feed) return <p className="error small" role="alert" style={{ margin: 0 }}>{error}</p>;
   if (!feed) return <p className="muted small" role="status" style={{ margin: 0 }}>새 공고를 불러오는 중…</p>;
   const matched = matchFeed(feed.items, region, topic);
-  const list = (all ? feed.items : matched).slice(0, 30);
+  // 제외 품목(시안 3AB): 빼지 않고 흐리게 + 이유, 목록 맨 뒤로
+  const why = (it: FeedItem) => excludes ? excludedBy(`${it.title} ${it.brand} ${it.provided} ${it.tags.join(' ')}`, excludes) : null;
+  const ranked = (all ? feed.items : matched).map(it => ({ it, hit: why(it) }));
+  const list = [...ranked.filter(x => !x.hit), ...ranked.filter(x => x.hit)].slice(0, 30);
+  const hidden = ranked.filter(x => x.hit).length;
   const when = feed.fetched_at ? new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(feed.fetched_at) : '';
   return (
     <section className="feed" aria-labelledby="feed-title">
       <div className="row-between">
-        <h3 id="feed-title" className="small" style={{ margin: 0 }}>새 공고 <span className="muted">디너의여왕·알림 메일 · {all ? `전체 ${feed.items.length}개` : `내 조건 ${matched.length}개 / ${feed.items.length}개`}{when ? ` · ${when} 기준` : ''}</span></h3>
+        <h3 id="feed-title" className="small" style={{ margin: 0 }}>새 공고 <span className="muted">디너의여왕·알림 메일 · {all ? `전체 ${feed.items.length}개` : `내 조건 ${matched.length}개 / ${feed.items.length}개`}{when ? ` · ${when} 기준` : ''}{hidden ? ` · 제외 품목 ${hidden}개는 흐리게` : ''}</span></h3>
         {(region || topic) && <button type="button" className="btn ghost small" onClick={() => setAll(v => !v)}>{all ? '내 조건만' : '전체 보기'}</button>}
       </div>
       {feed.error && <p className="muted small" role="status" style={{ margin: 0 }}>{feed.error}</p>}
@@ -43,12 +48,13 @@ export function CampaignFeed({ region, topic, savedUrls, onAdded }: { region: st
         ? <p className="muted small" style={{ margin: 0 }}>{feed.items.length ? '내 지역·분야에 맞는 공고가 지금은 없어요. 조건을 바꾸거나 전체 보기를 눌러 보세요.' : '불러온 공고가 없어요.'}</p>
         : (
           <ul className="feed-list">
-            {list.map(it => {
+            {list.map(({ it, hit }) => {
               const saved = !!it.url && savedUrls.includes(it.url);
               return (
-                <li key={it.id}>
+                <li key={it.id} className={hit ? 'excluded' : undefined}>
                   <div className="feed-main">
                     <b>{it.brand}</b>
+                    {hit && <span className="small excluded-why">{hit.label} 제외 품목이라 흐리게 · '{hit.word}'</span>}
                     <span className="muted small">{[it.from ?? '디너의여왕', it.region, ...it.tags].filter(Boolean).join(' · ')}</span>
                     {it.provided && <span className="small">{it.provided}</span>}
                   </div>

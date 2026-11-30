@@ -1,7 +1,7 @@
 // 월간 보고 화면 공용(미니로그·미니허브): 서버 응답 타입과 비교 계산
 export interface MonthSummary {
   posts: number; minilog_published: number; views: number; likes: number; comments: number; with_stats: number;
-  revenue: number; sponsor_revenue: number; ad_revenue: number; other_revenue: number; sponsor_count: number;
+  revenue: number; sponsor_revenue: number; ad_revenue: number; other_revenue: number; affiliate_revenue?: number; sponsor_count: number;
   ai_calls: number; ai_tokens: number; ai_errors: number;
 }
 export interface ReportPost { title: string; url: string; blog_id: string; published_on: string | null; views: number | null; likes: number | null; comments: number | null }
@@ -31,10 +31,10 @@ export const diffKind = (now: number, before: number) => (now > before ? 'up' : 
 /** 여러 사람 숫자 합치기(미니허브 합계) */
 export function sumSummaries(list: MonthSummary[]): MonthSummary {
   const keys = Object.keys(list[0] ?? {}) as (keyof MonthSummary)[];
-  return Object.fromEntries(keys.map(k => [k, list.reduce((n, s) => n + s[k], 0)])) as unknown as MonthSummary;
+  return Object.fromEntries(keys.map(k => [k, list.reduce((n, s) => n + (s[k] ?? 0), 0)])) as unknown as MonthSummary;
 }
 
-export const KIND_LABEL: Record<string, string> = { sponsor: '협찬', ad: '광고', other: '기타' };
+export const KIND_LABEL: Record<string, string> = { sponsor: '협찬', ad: '광고', other: '기타', affiliate: '제휴' };
 
 /** 월별 내역·누적 합계(서버 shared/server/report.ts monthlyHistory와 같은 모양) */
 export type MonthRow = MonthSummary & { month: string };

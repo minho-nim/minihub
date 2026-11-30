@@ -186,11 +186,13 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
   const [guide, setGuide] = useState<{ brand: string; guide: Guide } | null>(null);
   // 가이드가 없어도 협찬에 연결된 원고면 광고 표시 문구를 본다
   const [sponsored, setSponsored] = useState(false);
+  // 후기 마감(시안 4A): 이 원고에 연결한 협찬의 마감일
+  const [due, setDue] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     let alive = true;
-    api<{ campaigns: { brand: string; draft_id: string | null; guide: Guide | null }[] }>('/api/campaigns')
-      .then(d => { const c = d.campaigns.find(x => x.draft_id === draftId && x.guide); if (alive) { setGuide(c?.guide ? { brand: c.brand, guide: c.guide } : null); setSponsored(d.campaigns.some(x => x.draft_id === draftId)); } })
+    api<{ campaigns: { brand: string; draft_id: string | null; guide: Guide | null; deadline: string | null; status: string }[] }>('/api/campaigns')
+      .then(d => { const c = d.campaigns.find(x => x.draft_id === draftId && x.guide); if (alive) { setGuide(c?.guide ? { brand: c.brand, guide: c.guide } : null); setSponsored(d.campaigns.some(x => x.draft_id === draftId)); setDue(d.campaigns.find(x => x.draft_id === draftId && x.deadline && ['proposed', 'in_progress'].includes(x.status))?.deadline ?? null); } })
       .catch(() => { /* 점검은 가이드 없이도 된다 */ });
     return () => { alive = false; };
   }, [draftId]);
@@ -199,6 +201,10 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
   const twin = title.trim() ? similarTitle(title, otherTitles) : null;
   const briefing = briefingCheck({ body, postType }, guide?.guide.keywords[0] ?? hashtags[0] ?? '');
   const items = [...basic, ...quality, ...briefing, ...(title.trim() && otherTitles.length ? [{ label: '비슷한 제목의 다른 원고 없음(재탕 방지)', ok: !twin, hint: twin ? `‘${twin}’과 많이 겹쳐요. 다른 관점이나 새 정보로 바꿔 주세요` : '' }] : [])];
+  if (due) {
+    const left = Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)}T00:00:00Z`)) / 86400000);
+    items.push({ label: `후기 마감 ${due.slice(5).replace('-', '/')}(${left === 0 ? '오늘' : left > 0 ? `D-${left}` : `${-left}일 지남`})`, ok: left >= 0, hint: left < 0 ? '마감이 지났어요. 업체에 먼저 알려 주세요' : left <= 2 ? '얼마 안 남았어요' : '' });
+  }
   // 캡처·내려받은 그림은 중복 이미지로 볼 수 있어 손보게 하고, 직접 찍은 사진이 섞였는지 본다
   if (captures > 0) items.push({ label: `캡처 사진 ${captures}장 손보기`, ok: false, hint: '자르기·밝기 조정·글자나 화살표 넣기로 바꿔 올려 주세요' });
   if (photos > 0) items.push({ label: '직접 찍은 사진 1~2장 이상', ok: photos - captures >= Math.min(2, photos), hint: `직접 찍은 사진 ${photos - captures}장` });

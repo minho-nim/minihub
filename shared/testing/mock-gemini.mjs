@@ -22,6 +22,12 @@ createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       return res.end('<html><body><div class="qz-dq-card"><a class="qz-dq-card__link opa-hover" href="/taste/9001" title="[서울 성수][릴스] 구름베이커리 성수점 신청하기"><div class="qz-dq-card__badge-row"><p><strong>방문</strong></p></div></a><div class="qz-dq-card__text"><p class="qz-caption-kr color-placeholder"><span>맛집</span></p><p class="qz-body2-kr ellipsis">[서울 성수][릴스] 구름베이커리 성수점</p><p class="qz-caption-kr color-placeholder ellipsis w-500">2인 소금빵 세트 30,000원 상당</p><p><strong>3</strong><span>일 남음</span></p><p>신청 <strong>12</strong>/<span>5</span></p></div></div><div class="qz-dq-card"><a class="qz-dq-card__link opa-hover" href="/taste/9002" title="[이탈리코] 캡슐커피머신 신청하기"><div class="qz-dq-card__badge-row"><p><strong>배송</strong></p></div></a><div class="qz-dq-card__text"><p class="qz-caption-kr color-placeholder"><span>생활</span></p><p class="qz-body2-kr ellipsis">[이탈리코] 캡슐커피머신</p><p class="qz-caption-kr color-placeholder ellipsis w-500">캡슐커피머신 1대 &amp; 캡슐 2박스</p><p><strong>7</strong><span>일 남음</span></p><p>신청 <strong>150</strong>/<span>10</span></p></div></div><div class="qz-dq-card"><a class="qz-dq-card__link opa-hover" href="/taste/9003" title="[부산 해운대] 바다 카페 &lt;script&gt; 신청하기"><div class="qz-dq-card__badge-row"><p><strong>방문</strong></p></div></a><div class="qz-dq-card__text"><p class="qz-caption-kr color-placeholder"><span>카페</span></p><p class="qz-body2-kr ellipsis">[부산 해운대] 바다 카페 &lt;script&gt;</p><p class="qz-caption-kr color-placeholder ellipsis w-500">음료 2잔</p><p><strong>1</strong><span>일 남음</span></p><p>신청 <strong>4</strong>/<span>3</span></p></div></div></body></html>');
     }
+    // 본 공고 담기(시안 1B): 공개 공고 페이지 흉내 · 로그인 페이지로 보내는 공고
+    if ((req.url ?? '').startsWith('/campaign/open.html')) {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      return res.end('<html><head><meta property="og:site_name" content="무신사"><meta property="og:title" content="겨울 머플러 체험단 &amp; 후기 이벤트"><meta name="description" content="머플러 1개 제공 · 사진 5장 이상"><title>무시</title></head><body><p>모집기간 2026.11.20 ~ 2099.12.05</p><p>발표 2099.12.08</p></body></html>');
+    }
+    if (req.url === '/campaign/login') { res.writeHead(302, { location: 'http://10.0.0.1/login' }); return res.end(); }
     if (req.url === '/ics/basic.ics') {
       const d = days => new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
       res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8' });

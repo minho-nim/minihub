@@ -2,7 +2,8 @@
 import type { D1Database } from '../../shared/server/d1';
 import type { UserName } from '../../shared/server/auth';
 
-export const KINDS = ['sponsor', 'ad', 'other'] as const;
+// affiliate: 제휴(파트너스) 수익 — 사람이 파트너스 화면에서 본 숫자를 적는다(시안 2B, 자동 수집 없음)
+export const KINDS = ['sponsor', 'ad', 'other', 'affiliate'] as const;
 // interested(관심)·applied(신청함): 체험단 공고를 보고 담아 둔 것. 아직 선정 전이라 받을 돈(미정산)에 넣지 않는다.
 export const STATUSES = ['interested', 'applied', 'proposed', 'in_progress', 'posted', 'paid', 'cancelled'] as const;
 export type Kind = (typeof KINDS)[number];
