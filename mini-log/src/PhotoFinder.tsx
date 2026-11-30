@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../shared/client/api';
 import { Modal } from './Modal';
 import { DRAW_STYLES, stylizeUrl, type DrawStyle } from './stylize';
@@ -12,7 +12,34 @@ export interface AddedPhoto { id: string; name: string; size: number; position: 
 const NAVER_OK = 'minilog-naver-photo-ok';
 const thumbUrl = (u: string) => `/api/photo-search/thumb?u=${encodeURIComponent(u)}`;
 
-export function PhotoFinder({ draftId, initialQuery, canAi, onAdded, onClose }: { draftId: string; initialQuery: string; canAi: boolean; onAdded: (p: AddedPhoto) => void; onClose: () => void }) {
+// AI로 다시 그리기 설정(시안 2A+2B): 화풍·분위기·시간 버튼, '내 그림 설정' 저장(글 종류별 기본)
+const AI_STYLE: [string, string][] = [['illust', '일러스트'], ['watercolor', '수채화'], ['photo', '실사풍'], ['pencil', '색연필']];
+const AI_MOOD: [string, string][] = [['warm', '따뜻하게'], ['clean', '밝고 깔끔'], ['vintage', '빈티지']];
+const AI_TIME: [string, string][] = [['morning', '아침'], ['day', '한낮'], ['sunset', '노을'], ['night', '밤']];
+interface Draw { style: string; mood?: string; time?: string }
+interface Preset extends Draw { name: string; post_type?: string }
+
+export function PhotoFinder({ draftId, initialQuery, canAi, onAdded, onClose, postType = '' }: { draftId: string; initialQuery: string; canAi: boolean; onAdded: (p: AddedPhoto) => void; onClose: () => void; postType?: string }) {
+  const [draw, setDraw] = useState<Draw>({ style: 'illust' });
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [presetName, setPresetName] = useState('');
+  useEffect(() => {
+    api<{ presets: Preset[] }>('/api/draw-presets').then(r => {
+      setPresets(r.presets);
+      const mine = r.presets.find(p => p.post_type && p.post_type === postType); // 글 종류별 기본 설정
+      if (mine) setDraw({ style: mine.style, mood: mine.mood, time: mine.time });
+    }).catch(() => {});
+  }, [postType]);
+  async function savePreset() {
+    const name = presetName.trim().slice(0, 20);
+    if (!name) return;
+    const next = [...presets.filter(p => p.name !== name), { name, ...draw, ...(postType && postType !== 'none' ? { post_type: postType } : {}) }].slice(-12);
+    try { const r = await api<{ presets: Preset[] }>('/api/draw-presets', { method: 'PUT', body: { presets: next } }); setPresets(r.presets); setPresetName(''); setMsg({ kind: 'info', text: `'${name}' 설정을 저장했어요.${postType && postType !== 'none' ? ' 이 글 종류에서는 다음부터 자동으로 골라져요.' : ''}` }); }
+    catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '저장하지 못했어요.' }); }
+  }
+  async function removePreset(name: string) {
+    try { const r = await api<{ presets: Preset[] }>('/api/draw-presets', { method: 'PUT', body: { presets: presets.filter(p => p.name !== name) } }); setPresets(r.presets); } catch { /* 그대로 둠 */ }
+  }
   const [q, setQ] = useState(initialQuery);
   const [source, setSource] = useState<'free' | 'naver'>('free');
   const [res, setRes] = useState<Res | null>(null);
@@ -61,7 +88,7 @@ export function PhotoFinder({ draftId, initialQuery, canAi, onAdded, onClose }: 
   async function addAi() {
     if (!pick) return;
     setBusy('ai'); setMsg(null);
-    try { const r = await api<{ photo: AddedPhoto }>(`/api/drafts/${draftId}/photos/import`, { body: { ...meta(), redraw: 'ai', style: style === 'watercolor' ? 'watercolor' : 'illust' } }); onAdded(r.photo); setMsg({ kind: 'info', text: "AI로 다시 그려 넣었어요. 'AI로 만든 사진'으로 표시했어요." }); }
+    try { const r = await api<{ photo: AddedPhoto }>(`/api/drafts/${draftId}/photos/import`, { body: { ...meta(), redraw: 'ai', draw } }); onAdded(r.photo); setMsg({ kind: 'info', text: "AI로 다시 그려 넣었어요. 'AI로 만든 사진'으로 표시했어요." }); }
     catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '그리지 못했어요.' }); }
     finally { setBusy(''); }
   }
@@ -101,6 +128,23 @@ export function PhotoFinder({ draftId, initialQuery, canAi, onAdded, onClose }: 
               <button type="button" className="btn small" disabled={busy !== '' || !canAi} onClick={() => { void addAi(); }} title={canAi ? '' : 'Gemini 키가 있어야 해요'}>{busy === 'ai' ? 'AI가 그리는 중…' : 'AI로 다시 그려 넣기'}</button>
             </div>
             <span className="muted small">그림체로 바꾸기는 이 기기 안에서 해요. AI로 다시 그리면 'AI로 만든 사진'으로 표시돼요.</span>
+            {canAi && (
+              <div className="ai-draw" role="group" aria-label="AI로 다시 그리기 설정">
+                {([['화풍', AI_STYLE, 'style'], ['분위기', AI_MOOD, 'mood'], ['시간', AI_TIME, 'time']] as const).map(([label, list, key]) => (
+                  <div key={key} className="ai-draw-row" role="radiogroup" aria-label={`AI ${label}`}>
+                    <span className="muted small">{label}</span>
+                    {list.map(([k, l]) => { const on = draw[key] === k; return <button key={k} type="button" role="radio" aria-checked={on} className={`chip-btn${on ? ' on' : ''}`} onClick={() => setDraw(d => ({ ...d, [key]: key !== 'style' && on ? undefined : k }))}>{l}</button>; })}
+                  </div>
+                ))}
+                <div className="ai-draw-row" role="group" aria-label="내 그림 설정">
+                  <span className="muted small">내 설정</span>
+                  {presets.map(p => <span key={p.name} className="preset"><button type="button" className="chip-btn" onClick={() => setDraw({ style: p.style, mood: p.mood, time: p.time })}>{p.name}</button><button type="button" className="link-btn small" aria-label={`${p.name} 설정 지우기`} onClick={() => { void removePreset(p.name); }}>×</button></span>)}
+                  <label className="sr-only" htmlFor="preset-name">설정 이름</label>
+                  <input id="preset-name" className="input small-input" style={{ width: 120 }} maxLength={20} value={presetName} onChange={e => setPresetName(e.target.value)} placeholder="예: 카페 글" />
+                  <button type="button" className="btn small" disabled={!presetName.trim()} onClick={() => { void savePreset(); }}>지금 설정 저장</button>
+                </div>
+              </div>
+            )}
           </div>
         )}
         {msg && <p className={msg.kind === 'error' ? 'error' : 'muted small'} role={msg.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{msg.text}</p>}

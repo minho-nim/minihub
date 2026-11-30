@@ -1573,7 +1573,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
             <button type="button" className="btn small" onClick={() => setFinder(true)} disabled={(photos?.length ?? 0) >= 20}>사진 찾아오기</button>
             {(photos?.length ?? 0) > 0 && <button type="button" className="btn small" onClick={() => setPrivacyOpen(true)}>개인정보 확인{privacyPending ? ` (${privacyPending})` : ''}</button>}
             {privacyOpen && photos && <PrivacyCheck photos={photos} ver={photoVer} onClose={() => setPrivacyOpen(false)} onChecked={markPrivacy} onSaved={pid => setPhotoVer(v => ({ ...v, [pid]: Date.now() }))} />}
-            {finder && <PhotoFinder draftId={draft.id} initialQuery={(fields.title.trim() || fields.hashtags[0] || '').slice(0, 60)} canAi={gemini} onClose={() => setFinder(false)}
+            {finder && <PhotoFinder draftId={draft.id} initialQuery={(fields.title.trim() || fields.hashtags[0] || '').slice(0, 60)} canAi={gemini} postType={fields.post_type} onClose={() => setFinder(false)}
               onAdded={p => setPhotos(list => [...(list ?? []), p as Photo])} />}
             {canReadClipboard() && <button type="button" className="btn small" onClick={() => { void pastePhotos(); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20}>복사한 사진 붙여넣기</button>}
             {published.at && photos && photos.length > 0 && <p className="muted small" style={{ margin: 0 }}>게시 후 30일이 지나면 사진이 지워져요({dayLabel(published.at + 30 * 86400000)} 예정). 필요한 사진은 미리 받아 두세요.</p>}

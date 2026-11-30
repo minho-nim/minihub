@@ -31,13 +31,26 @@ for (const width of [1400, 390]) test(`사진 찾아오기(${width}px): 무료 �
   await dlg.getByRole('radiogroup', { name: '그림체' }).getByRole('radio', { name: '스케치' }).click();
   await dlg.getByRole('button', { name: '그림체로 바꿔 넣기' }).click();
   await expect(dlg.getByRole('status').filter({ hasText: '그림체로 바꿔 넣었어요' })).toBeVisible();
-  // ③ AI로 다시 그려 넣기 → 'AI로 만든 사진' 표시
+  // ③ AI로 다시 그려 넣기: 화풍·분위기·시간 버튼, '내 그림 설정' 저장(시안 2A+2B) → 'AI로 만든 사진' 표시
+  await dlg.getByRole('radiogroup', { name: 'AI 화풍' }).getByRole('radio', { name: '수채화' }).click();
+  await dlg.getByRole('radiogroup', { name: 'AI 시간' }).getByRole('radio', { name: '노을' }).click();
+  await dlg.getByLabel('설정 이름').fill(`노을 수채화${width}`);
+  await dlg.getByRole('group', { name: 'AI로 다시 그리기 설정' }).screenshot({ path: `test-results/draw-${width}.png` });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await dlg.getByRole('button', { name: '지금 설정 저장' }).click();
+  await expect(dlg.getByRole('status').filter({ hasText: `'노을 수채화${width}' 설정을 저장했어요` })).toBeVisible();
+  await expect(dlg.getByRole('group', { name: '내 그림 설정' }).getByRole('button', { name: `노을 수채화${width}`, exact: true })).toBeVisible();
+  const saved = await page.evaluate(async () => (await (await fetch('/api/draw-presets')).json()).presets as { name: string; style: string; time?: string }[]);
+  expect(saved.find(p => p.name === `노을 수채화${width}`)).toMatchObject({ style: 'watercolor', time: 'sunset' });
+  // 잘못된 값은 서버가 거른다
+  const badPreset = await page.evaluate(async () => (await fetch('/api/draw-presets', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ presets: [{ name: 'x', style: '<script>' }] }) })).status);
+  expect(badPreset).toBe(400);
   await dlg.getByRole('button', { name: 'AI로 다시 그려 넣기' }).click();
   await expect(dlg.getByRole('status').filter({ hasText: 'AI로 다시 그려 넣었어요' })).toBeVisible();
   const list = await photos();
   expect(list[0].note).toContain('출처: 소금빵 사진 — 김사진 · CC BY 4.0');
   expect(list[1].note).toContain('그림체로 바꿈(스케치, 참고: 파란 하늘');
-  expect(list[2].note).toContain('AI로 다시 그림');
+  expect(list[2].note).toContain('AI로 다시 그림(맑은 수채화, 노을 지는 저녁');
   expect(list.map(p => p.ai)).toEqual([0, 0, 1]);
 
   // 네이버: 키가 없으면 안내, 이 계정 키를 넣으면 찾고, 넣기 전에 저작권 안내(이 기기에서 한 번)

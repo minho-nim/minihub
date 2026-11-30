@@ -1729,3 +1729,9 @@ body { background: var(--page-bg); }
 .privacy-pic img { display: block; width: 100%; height: auto; pointer-events: none; }
 .privacy-box { position: absolute; min-height: 0 !important; padding: 0; border: 2px dashed #fff; outline: 1px solid rgba(0, 0, 0, 0.5); background: rgba(255, 255, 255, 0.18); border-radius: 4px; cursor: pointer; }
 .privacy-box.manual { border-color: var(--app); }
+/* AI로 다시 그리기 설정(시안 2A+2B) */
+.ai-draw { display: grid; gap: 4px; }
+.ai-draw-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ai-draw-row > .muted { width: 3.6em; flex: none; }
+.ai-draw .chip-btn.on, .ai-draw .chip-btn[aria-checked="true"] { border-color: var(--app); color: var(--app); font-weight: 700; }
+.ai-draw .preset { display: inline-flex; align-items: center; }

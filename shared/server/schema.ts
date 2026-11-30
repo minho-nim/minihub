@@ -143,6 +143,7 @@ const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_mails', 'account', 'TEXT'], // 받은·보낸 계정(naver·gmail, 비어 있으면 naver)
   ['minilog_prefs', 'marks_off', 'INTEGER'], // 원고 본문 밑줄 끄기(1이면 끔, 계정 기반)
   ['minilog_prefs', 'steps_done', 'INTEGER'],
+  ['minilog_prefs', 'draw_presets', 'TEXT'], // 내 그림 설정(JSON, 사진 AI로 다시 그리기 화풍·분위기·시간, 글 종류별 기본)
   ['minilog_prefs', 'post_types', 'TEXT'], // 글 종류 설정(JSON: 순서·숨김·기본 뼈대 고침·새 글 종류) // 첫 안내 3단계를 다 봄(1, 계정 기반)
 ];
 
