@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api } from '../../shared/client/api';
+import { announceConnections, useConnectionsChanged } from './connEvents';
 import { TrendKey } from './Trend';
 import { ExcludeEditor } from './CampaignTools';
 import { emptyExcludes, readExcludes, type Excludes } from './campaignRules';
@@ -41,6 +42,9 @@ interface Status { mail: number; mailTotal: number; naver: boolean; coupang: boo
 /** 묶음 제목 줄에 보일 상태(읽기만). 하나가 실패해도 나머지는 보인다 */
 export function useSettingsStatus(ver: number) {
   const [s, setS] = useState<Partial<Status>>({});
+  // 시안 2A: 다른 화면(글감·원고·메일)에서 연결이 바뀌면 다시 읽는다
+  const [ext, setExt] = useState(0);
+  useConnectionsChanged(useCallback(() => setExt(n => n + 1), []));
   useEffect(() => {
     let alive = true;
     const put = (p: Partial<Status>) => { if (alive) setS(v => ({ ...v, ...p })); };
@@ -50,7 +54,7 @@ export function useSettingsStatus(ver: number) {
     api<{ direction: { line: string } }>('/api/direction').then(r => put({ direction: r.direction.line })).catch(() => {});
     api<{ excludes: unknown }>('/api/campaigns/plan').then(r => { const e = readExcludes(r.excludes); put({ excludes: e.groups.length + e.words.length }); }).catch(() => {});
     return () => { alive = false; };
-  }, [ver]);
+  }, [ver, ext]);
   return s;
 }
 
@@ -62,7 +66,7 @@ export function NaverKeyBox({ onChanged }: { onChanged: () => void }) {
   return (
     <section className="set-sub" aria-labelledby="set-naver-title">
       <h3 id="set-naver-title" className="small">네이버 API <span className="muted">· 검색량 그래프·상위 글 참고·사진 찾기</span></h3>
-      {res ? <TrendKey res={res} onChanged={() => { load(); onChanged(); }} /> : <p className="muted small" style={{ margin: 0 }}>확인하는 중…</p>}
+      {res ? <TrendKey inSettings res={res} onChanged={() => { load(); onChanged(); }} /> : <p className="muted small" style={{ margin: 0 }}>확인하는 중…</p>}
     </section>
   );
 }
@@ -78,13 +82,13 @@ export function CoupangKeyBox({ onChanged }: { onChanged: () => void }) {
   useEffect(() => { api<{ connected: boolean; from: string | null }>('/api/coupang/key').then(setKey).catch(() => setKey({ connected: false, from: null })); }, []);
   async function save() {
     setBusy(true); setMsg(null);
-    try { setKey(await api('/api/coupang/key', { method: 'PUT', body: { access_key: access, secret_key: secret } })); setAccess(''); setSecret(''); setOpen(false); setMsg({ kind: 'info', text: '쿠팡 파트너스 키를 연결했어요.' }); onChanged(); }
+    try { setKey(await api('/api/coupang/key', { method: 'PUT', body: { access_key: access, secret_key: secret } })); setAccess(''); setSecret(''); setOpen(false); setMsg({ kind: 'info', text: '쿠팡 파트너스 키를 연결했어요.' }); onChanged(); announceConnections(); }
     catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '연결하지 못했어요.' }); }
     finally { setBusy(false); }
   }
   async function remove() {
     if (!window.confirm('화면에서 넣은 쿠팡 파트너스 키를 지울까요?')) return;
-    try { setKey(await api('/api/coupang/key', { method: 'DELETE' })); setMsg({ kind: 'info', text: '키를 지웠어요.' }); onChanged(); } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '지우지 못했어요.' }); }
+    try { setKey(await api('/api/coupang/key', { method: 'DELETE' })); setMsg({ kind: 'info', text: '키를 지웠어요.' }); onChanged(); announceConnections(); } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '지우지 못했어요.' }); }
   }
   return (
     <section className="set-sub" aria-labelledby="set-coupang-title">

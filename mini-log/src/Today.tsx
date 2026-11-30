@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../shared/client/api';
 import { BriefCard, type Brief } from './Brief';
 import { todayKst, won, type Campaign } from './Campaigns';
@@ -9,6 +9,7 @@ import { StyleNudge } from './StyleNudge';
 import { matchFeed, type FeedItem } from '../functions/_campaignFeed';
 import { loadPrefs, openFinderNext } from './campaignFinder';
 import { focusSettings } from './Settings';
+import { useConnectionsChanged } from './connEvents';
 
 // 오늘 보드(첫 화면): 지금 할 일 · 다가오는 7일 · 답장할 메일 · 진행 흐름(협찬·내 글 한 줄씩) · 블로그/받을 돈/연결 계정.
 // 기능을 이어서 보여 주고, 누르면 그 화면으로 간다. 보는 계정(전체·네이버·구글)으로 일정·메일을 거른다.
@@ -51,6 +52,19 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
     api<{ available: boolean; connected: boolean; events: ExtEvent[] }>('/api/calendar/naver').then(keep(setNcal)).catch(() => {});
     return () => { alive = false; };
   }, []);
+  // 시안 2A: 키(네이버 API·쿠팡)도 연결 계정 칸에, 어디서 연결이 바뀌면 메일·키를 다시 읽는다
+  const [keys, setKeys] = useState<{ naver: boolean; coupang: boolean } | null>(null);
+  const loadKeys = useCallback(() => {
+    Promise.all([
+      api<{ connected: boolean }>('/api/ideas/trend?topics=').then(r => r.connected).catch(() => false),
+      api<{ connected: boolean }>('/api/coupang/key').then(r => r.connected).catch(() => false),
+    ]).then(([naver, coupang]) => setKeys({ naver, coupang }));
+  }, []);
+  useEffect(loadKeys, [loadKeys]);
+  useConnectionsChanged(useCallback(() => {
+    loadKeys();
+    api<{ mails: MailRow[]; accounts?: { provider: string }[] }>('/api/mail').then(setMail).catch(() => {});
+  }, [loadKeys])); // eslint-disable-line react-hooks/exhaustive-deps
 
   const today = todayKst();
   // 다가오는 7일: 내 원고 게시 예정 · 협찬 마감·신청 마감 · 구글·네이버 일정(보는 계정대로)
@@ -92,7 +106,7 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
 
   const paidMonth = camps.filter(c => c.status === 'paid' && c.paid_on?.startsWith(today.slice(0, 7))).reduce((n, c) => n + c.amount, 0);
   const providers = new Set((mail?.accounts ?? []).map(a => a.provider));
-  const links: [string, boolean][] = [['네이버 메일', providers.has('naver')], ['Gmail', providers.has('gmail')], ['구글 일정', !!gcal?.connected], ...(ncal?.available ? [['네이버 일정', !!ncal.connected] as [string, boolean]] : [])];
+  const links: [string, boolean][] = [['네이버 메일', providers.has('naver')], ['Gmail', providers.has('gmail')], ['구글 일정', !!gcal?.connected], ...(ncal?.available ? [['네이버 일정', !!ncal.connected] as [string, boolean]] : []), ...(keys ? [['네이버 API', keys.naver], ['쿠팡', keys.coupang]] as [string, boolean][] : [])];
 
   return (
     <div className="today" aria-label="오늘 보드">
