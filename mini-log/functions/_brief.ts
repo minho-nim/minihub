@@ -7,8 +7,11 @@ import type { D1Database, HubEnv } from '../../shared/server/d1';
 import type { UserName } from '../../shared/server/auth';
 import { todayExternal } from './_extCal';
 import { PAYMENT_DAYS } from './_sponsorFlow';
+import { matchFeed, type FeedItem } from './_campaignFeed';
+import { feedItems } from './_feedRefresh';
+import { excludedBy, readExcludes } from '../src/campaignRules';
 
-export type BriefKind = 'deadline' | 'apply' | 'reply' | 'suggest' | 'post' | 'event' | 'payment' | 'fix';
+export type BriefKind = 'deadline' | 'apply' | 'reply' | 'suggest' | 'post' | 'event' | 'payment' | 'fix' | 'feed';
 export interface BriefItem { kind: BriefKind; title: string; sub: string; target: string; rank: number }
 export interface Brief { today: string; items: BriefItem[]; counts: { posted_week: number; receivable: number; waiting: number; suggest: number; events: number } }
 
@@ -62,11 +65,28 @@ export async function buildBrief(db: D1Database, user: UserName, now = Date.now(
     const first = events.slice(0, 2).map(e => `${e.start ?? '종일'} ${cut(e.title, 14)}`).join(' · ');
     items.push({ kind: 'event', title: `오늘 일정 ${events.length}개`, sub: cut(`${first}${events.length > 2 ? ` 외 ${events.length - 2}개` : ''}`, 40), target: 'calendar', rank: 15 });
   }
+  // 새 공고(시안 체험단 3A): 공개 목록 캐시에서 어제 이후 처음 본 공고 중 내 지역·분야에 맞고, 제외 품목이 아니고, 아직 안 담은 것
+  const fresh = await newFeedFor(db, user, now);
+  if (fresh.length) items.push({ kind: 'feed', title: `내 조건 새 공고 ${fresh.length}개`, sub: cut(fresh.slice(0, 2).map(i => i.brand).join(' · ') + (fresh.length > 2 ? ` 외 ${fresh.length - 2}개` : ''), 40), target: 'campaigns', rank: 50 });
   items.sort((a, b) => a.rank - b.rank);
 
   const week = await db.prepare("SELECT COUNT(*) AS n FROM minilog_drafts WHERE user = ? AND status = 'published' AND published_at >= ?").bind(user, now - 7 * DAY).first<{ n: number }>();
   const receivable = camps.filter(c => ['in_progress', 'posted'].includes(c.status)).reduce((s, c) => s + (c.amount || 0), 0);
   return { today, items: items.slice(0, 10), counts: { posted_week: week?.n ?? 0, receivable, waiting: mails.length, suggest: camps.filter(c => c.suggest).length, events: events.length } };
+}
+
+/** 어제 이후 처음 본 공개 공고 중 내 조건(계정에 저장한 지역·분야)에 맞는 것. 캐시만 읽는다(여기서 사이트를 열지 않음) */
+export async function newFeedFor(db: D1Database, user: UserName, now = Date.now()): Promise<FeedItem[]> {
+  const pref = await db.prepare('SELECT campaign_excludes, campaign_finder FROM minilog_prefs WHERE user = ?').bind(user).first<{ campaign_excludes: string | null; campaign_finder: string | null }>().catch(() => null);
+  let finder: { region?: unknown; topic?: unknown } = {}, ex = readExcludes(null);
+  try { finder = JSON.parse(pref?.campaign_finder ?? '{}') ?? {}; } catch { /* 없음 */ }
+  try { ex = readExcludes(JSON.parse(pref?.campaign_excludes ?? 'null')); } catch { /* 없음 */ }
+  const region = typeof finder.region === 'string' ? finder.region : '', topic = typeof finder.topic === 'string' ? finder.topic : '';
+  if (!region && !topic) return []; // 조건을 정하지 않았으면 알리지 않는다(아무 공고나 알리지 않게)
+  const rows = (await db.prepare('SELECT items FROM minilog_feed').all<{ items: string }>().catch(() => ({ results: [] as { items: string }[] }))).results;
+  const all: FeedItem[] = rows.flatMap(r => { try { return JSON.parse(r.items) as FeedItem[]; } catch { return []; } });
+  const saved = new Set((await db.prepare("SELECT source_url FROM minilog_campaigns WHERE user = ? AND source_url != ''").bind(user).all<{ source_url: string }>()).results.map(r => r.source_url));
+  return matchFeed(all, region, topic).filter(i => (i.seen_at ?? 0) >= now - DAY && !saved.has(i.url) && !excludedBy(`${i.title} ${i.brand} ${i.provided} ${i.tags.join(' ')}`, ex) && (i.days_left === null || i.days_left >= 0));
 }
 
 /* ───────── 웹 푸시(빈 알림 + VAPID) ───────── */
@@ -146,6 +166,7 @@ export async function morningPush(db: D1Database, env: HubEnv, users: readonly U
   const keys = await vapidKeysFor(env, db);
   if (!keys) return { skipped: 'no_keys' as const };
   const today = kstToday(now);
+  await feedItems(db, env, now).catch(() => null); // 아침에 공개 공고 목록을 한 번 새로 읽어 둔다(6시간 캐시)
   const result: Record<string, { sent: number; gone: number; failed: number; items: number }> = {};
   for (const user of users) {
     const subs = (await db.prepare('SELECT endpoint FROM minilog_push WHERE user = ? AND (last_sent_on IS NULL OR last_sent_on != ?) LIMIT 10').bind(user, today).all<{ endpoint: string }>()).results;

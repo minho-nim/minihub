@@ -6,9 +6,15 @@ export interface FeedItem {
   /** dinnerqueen | mail · from: 화면에 보일 출처(메일 · 레뷰 등) */
   source: string; from?: string; id: string; url: string; title: string; brand: string; region: string;
   provided: string; tags: string[]; days_left: number | null; applied: number | null; quota: number | null;
+  /** 이 공고를 처음 본 때(아침 알림 '새 공고'에 씀). 처음 읽은 목록은 0 */
+  seen_at?: number;
 }
 export const FEED_TTL = 6 * 3600000;
-export const FEED_SOURCES = { dinnerqueen: { name: '디너의여왕', list: 'https://dinnerqueen.net/taste', item: (id: string) => `https://dinnerqueen.net/taste/${id}` } };
+export const FEED_SOURCES = {
+  dinnerqueen: { name: '디너의여왕', list: 'https://dinnerqueen.net/taste', item: (id: string) => `https://dinnerqueen.net/taste/${id}` },
+  // 미블: robots.txt가 모두 허용(2026-11-30 확인). 목록 화면은 로그인이 필요해 공개 첫 화면의 공고 카드만 읽는다. 상세도 로그인이라 열기만.
+  mrblog: { name: '미블', list: 'https://www.mrblog.net/', item: (id: string) => `https://www.mrblog.net/campaigns/${id}` },
+};
 const TAGS = ['방문', '배송', '포장', '구매평', '기자단', '릴스', '클립', '쇼츠', '랜덤픽', '맛집', '카페', '뷰티', '생활', '여행', '숙박', '패션', '식품', '육아', '반려동물', '디지털', '문화'];
 
 const decode = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ');
@@ -55,4 +61,27 @@ export function matchFeed(items: FeedItem[], region: string, topic: string) {
     const hay = norm(`${it.title} ${it.region} ${it.provided} ${it.tags.join(' ')}`);
     return (!r.length || r.some(w => hay.includes(w))) && (!t.length || t.some(w => hay.includes(w)));
   });
+}
+
+/** 미블 첫 화면 HTML → 공고(최대 60개). 카드: 지역(또는 배송)·업체·제공 내용·D-n·신청 n명 / 모집 m명 */
+export function parseMrBlog(html: string): FeedItem[] {
+  const out: FeedItem[] = [];
+  const seen = new Set<string>();
+  for (const m of html.matchAll(/<a href="https:\/\/www\.mrblog\.net\/campaigns\/(\d{1,12})" class="campaign_item">([\s\S]{0,4000}?)<\/a>/g)) {
+    const id = m[1], card = m[2];
+    if (seen.has(id) || out.length >= 60) continue;
+    seen.add(id);
+    const pick = (re: RegExp) => clean((card.match(re)?.[1] ?? '').replace(/<[^>]*>/g, ' '), 120);
+    const area = pick(/<span class="area">([\s\S]*?)<\/span>\s*<strong/);
+    const brand = pick(/<strong class="subject">([\s\S]*?)<\/strong>/).slice(0, 60);
+    const provided = pick(/<p class="desc">([\s\S]*?)<\/p>/).slice(0, 200);
+    const d = card.match(/class="d_day">\s*D-(Day|\d{1,3})/);
+    const cnt = card.match(/신청\s*<strong>([\d,]{1,7})명<\/strong><\/span>\s*\/\s*모집\s*([\d,]{1,6})명/);
+    if (!brand) continue;
+    const delivery = /배송|구매|기자단/.test(area);
+    const tags = [delivery ? (area.includes('기자단') ? '기자단' : '배송') : '방문', ...(/sns_icon instagram/.test(card) ? ['인스타'] : []), ...(/sns_icon (youtube|shorts)/.test(card) ? ['쇼츠'] : [])];
+    out.push({ source: 'mrblog', from: '미블', id: `mb-${id}`, url: FEED_SOURCES.mrblog.item(id), title: `${delivery ? '' : `[${area}] `}${brand}`.slice(0, 120), brand, region: delivery ? '' : area, provided, tags,
+      days_left: d ? (d[1] === 'Day' ? 0 : Number(d[1])) : null, applied: cnt ? Number(cnt[1].replace(/,/g, '')) : null, quota: cnt ? Number(cnt[2].replace(/,/g, '')) : null });
+  }
+  return out;
 }

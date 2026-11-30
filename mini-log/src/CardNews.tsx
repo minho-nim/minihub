@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { fontFamily, listFonts, loadFont, type MyFont } from './myFonts';
 import { cardSlides } from './publishKit';
 import { autoMask, cutFor, fitsImage, loadMask, saveMask } from './thumbCutout';
 
@@ -11,7 +12,10 @@ export type Cut = { img: CanvasImageSource; bbox: { x: number; y: number; w: num
 //  · 여행형: 사진 꽉 + 반투명 회색 말풍선 글 + 왼쪽 아래 번호 이름표 + (골랐으면) 오른쪽 아래 작은 사진. 첫 장은 흰 상자 제목
 //  · 글 카드: 사진 없이 글만(밝게·어둡게)
 const W = 1080, H = 1350;
-const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+const BASE_FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+/** 카드 글씨체: 기본, 또는 내 글씨체(같이 쓰는 것 포함). 화면에서 고르면 바뀐다 */
+let FONT = BASE_FONT;
+export const setCardFont = (family: string | null) => { FONT = family ? `"${family}", ${BASE_FONT}` : BASE_FONT; };
 const THEMES = [{ name: '밝게', bg: '#FFF7EE', fg: '#2B2420', accent: '#E86A4A' }, { name: '어둡게', bg: '#2B2420', fg: '#FFF7EE', accent: '#F2B66D' }] as const;
 export type CardStyle = 'blog' | 'trip' | 'text';
 const STYLES: [CardStyle, string][] = [['blog', '블로그형(사진+아래 글)'], ['trip', '여행형(사진 위 말풍선)'], ['text', '글 카드']];
@@ -187,6 +191,16 @@ export function CardNews({ title, body, photoIds, tags = [], onMessage }: { titl
   const [slides, setSlides] = useState(() => cardSlides(title, body));
   const [style, setStyle] = useState<CardStyle>(photoIds.length ? 'blog' : 'text');
   const [theme, setTheme] = useState(0);
+  const [fonts, setFonts] = useState<MyFont[]>([]);
+  const [font, setFont] = useState('');
+  const [fontTick, setFontTick] = useState(0);
+  useEffect(() => { void listFonts().then(setFonts); return () => setCardFont(null); }, []);
+  useEffect(() => {
+    let alive = true;
+    if (!font) { setCardFont(null); setFontTick(t => t + 1); return; }
+    void loadFont(font).then(ok => { if (!alive) return; setCardFont(ok ? fontFamily(font) : null); setFontTick(t => t + 1); if (!ok) onMessage({ kind: 'error', text: '내 글씨체를 불러오지 못해 기본 글씨로 보여요.' }); });
+    return () => { alive = false; };
+  }, [font]); // eslint-disable-line react-hooks/exhaustive-deps
   const [picks, setPicks] = useState<string[][]>(() => defaultPicks(slides.length, photoIds));
   const [imgs, setImgs] = useState<Record<string, HTMLImageElement>>({});
   // 여행형 첫 장 콜라주: 사진마다 오려낸 모양(썸네일 편집기와 같은 기기 저장소를 같이 씀)
@@ -212,7 +226,7 @@ export function CardNews({ title, body, photoIds, tags = [], onMessage }: { titl
       else drawCard(c, t, i, slides.length, THEMES[theme], i === 0 ? ph[0] ?? null : null);
     });
     draw(); void document.fonts?.ready.then(draw);
-  }, [slides, theme, style, picks, imgs, tags, cuts]);
+  }, [slides, theme, style, picks, imgs, tags, cuts, fontTick]);
 
   /** 장마다 사진 고르기: 누르면 넣고 다시 누르면 빼기(최대 2장, 고른 순서대로 큰 사진 → 둘째 사진). 여행형 첫 장은 배경 + 콜라주 5장까지 */
   const maxPick = (i: number) => (style === 'trip' && i === 0 ? 6 : 2);
@@ -259,6 +273,12 @@ export function CardNews({ title, body, photoIds, tags = [], onMessage }: { titl
       <div className="style-tabs" role="group" aria-label="카드 모양">
         {STYLES.map(([k, n]) => <button key={k} type="button" aria-pressed={style === k} onClick={() => setStyle(k)}>{n}</button>)}
       </div>
+      {fonts.length > 0 && (
+        <div className="seg" role="radiogroup" aria-label="카드 글씨체">
+          <button type="button" role="radio" aria-checked={!font} onClick={() => setFont('')}>기본 글씨</button>
+          {fonts.map(f => <button key={f.id} type="button" role="radio" aria-checked={font === f.id} onClick={() => setFont(f.id)}>{f.name}</button>)}
+        </div>
+      )}
       <div className="publish-row" style={{ alignItems: 'center' }}>
         <span className="small muted" style={{ flex: '1 1 200px' }}>{hint}</span>
         {style === 'text' && (

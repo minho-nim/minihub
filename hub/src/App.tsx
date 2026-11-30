@@ -9,6 +9,7 @@ import { Tomong, Signature } from './Tomong';
 import { Monthly } from './Monthly';
 import { AccountsPanel } from './Accounts';
 import { AiLinkPanel } from './AiLink';
+import { FontsPanel } from './Fonts';
 import { NamesContext, useNameOf } from './names';
 import { Helpers, type HelperMonth } from './Helpers';
 import { applyTheme, type Theme } from '../../shared/client/theme';
@@ -560,6 +561,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
         </section>}
 
         <AiLinkPanel />
+        <FontsPanel />
 
         <section id="settings" aria-labelledby="settings-title">
           <h2 id="settings-title" className="section-title">설정</h2>

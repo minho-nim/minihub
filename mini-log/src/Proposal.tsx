@@ -1,3 +1,4 @@
+import { PdfFontPick } from './PdfFontPick';
 import { useEffect, useMemo, useState } from 'react';
 import { Skeleton } from './Skeleton';
 import { api, formatNumber } from '../../shared/client/api';
@@ -319,6 +320,7 @@ export function ProposalView({ name, onBack }: { name: string; onBack: () => voi
                 <p className="muted small" style={{ margin: 0 }}>인쇄 창에서 <b>"PDF로 저장"</b>을 고르세요(A4, 글 카드가 많으면 두 장).</p>
                 <button className="btn primary small" onClick={() => window.print()}>PDF 만들기</button>
               </div>
+              <PdfFontPick />
               <div className="card proposal-doc">
                 <header className="pd-head">
                   <p className="pd-kicker">{pitch.brand.trim() ? `${pitch.brand.trim()} 협찬 제안서` : '협찬 제안서'}{form.topic ? ` · ${form.topic}` : ''}</p>

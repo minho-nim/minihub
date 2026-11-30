@@ -315,3 +315,6 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
 .ai-done-list li.undone .ai-done-what { text-decoration: line-through; color: var(--muted); }
 .ai-done-what { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .ai-done-list li { grid-template-columns: minmax(0, 1fr) auto; } .ai-done-when { grid-column: 1 / -1; } }
+/* 글씨체 같이 쓰기 */
+.font-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.font-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }

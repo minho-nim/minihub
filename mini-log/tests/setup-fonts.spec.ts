@@ -55,6 +55,15 @@ test('세팅 점검 탭: 체크 저장·새로고침 유지, AI 소개글 3안(�
   const fid = await page.evaluate(async () => (await (await fetch('/api/fonts')).json()).fonts[0].id as string);
   const other = await (await browser.newContext()).newPage();
   await login(other, CODE_D);
+  // 올린 글씨체는 기본으로 다른 계정도 같이 쓴다(소유자 결정 2026-11-30, 미니허브 등록). 남의 것은 지우거나 설정을 바꿀 수 없다
+  const seen = await other.evaluate(async () => (await (await fetch('/api/fonts')).json()).fonts as { id: string; mine: boolean; owner: string }[]);
+  expect(seen.find(f => f.id === fid)).toMatchObject({ mine: false, owner: 'C' });
+  expect(await other.evaluate(async fid => (await fetch(`/api/fonts/${fid}`)).status, fid)).toBe(200);
+  expect(await other.evaluate(async fid => (await fetch(`/api/fonts/${fid}`, { method: 'DELETE' })).status, fid)).toBe(404);
+  expect(await other.evaluate(async fid => (await fetch(`/api/fonts/${fid}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ shared: false }) })).status, fid)).toBe(404);
+  // 주인이 '나만 쓰기'로 바꾸면 다른 계정은 다시 못 본다
+  await fontCard.getByLabel('같이 쓰기').uncheck();
+  await expect(fontCard.getByRole('status')).toContainText('이제 나만 써요');
   expect(await other.evaluate(async fid => (await fetch(`/api/fonts/${fid}`)).status, fid)).toBe(404);
   expect(await other.evaluate(async () => (await (await fetch('/api/fonts')).json()).fonts.length)).toBe(0);
   expect(await other.evaluate(async () => (await (await fetch('/api/setup')).json()).checks)).toEqual([]);

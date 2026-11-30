@@ -102,7 +102,16 @@ export function BlogSetup({ canAi }: { canAi: boolean }) {
   );
 }
 
-/** 내 글씨체 올리기: 썸네일·카드뉴스 글자에 쓸 수 있다(3개까지, 본인만) */
+/** 글씨체 파일 만들기·받기(무료). 한글은 글자가 많아(2,350자 이상) 손글씨 한글 전체를 무료로 만들긴 어렵고, 무료 도구는 영어·숫자 위주 */
+const FONT_MAKERS: { name: string; url: string; note: string }[] = [
+  { name: 'FontCrafter', url: 'https://arcade.pirillo.com/fontcrafter.html', note: '손글씨 스캔 → TTF·OTF·WOFF2, 무료·가입 없음(영어·숫자 위주)' },
+  { name: 'Calligraphr', url: 'https://www.calligraphr.com/', note: '양식에 써서 올리면 TTF·OTF, 무료는 글자 수 제한' },
+  { name: 'Glyphr Studio', url: 'https://www.glyphrstudio.com/', note: '웹에서 글자를 직접 그리는 무료 편집기' },
+  { name: 'FontForge', url: 'https://fontforge.org/', note: '무료 글씨체 편집 프로그램(한글 합치기·고치기)' },
+  { name: '눈누', url: 'https://noonnu.cc/', note: '상업용 무료 한글 글씨체 모음(라이선스 확인)' },
+];
+
+/** 내 글씨체 올리기: 썸네일·카드뉴스·사진 글자에 쓸 수 있다(내 것 3개까지). 올리면 미니허브에 등록되고 다른 계정도 같이 쓴다 */
 export function MyFontsCard() {
   const [fonts, setFonts] = useState<MyFont[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -113,9 +122,16 @@ export function MyFontsCard() {
   async function add(file: File | undefined) {
     if (!file) return;
     setBusy(true); setMsg(null);
-    try { const f = await uploadFont(file); setFonts(l => [...(l ?? []), f]); setMsg({ kind: 'info', text: `'${f.name}' 글씨체를 올렸어요. 썸네일 글자에서 고를 수 있어요.` }); }
+    try { const f = await uploadFont(file); setFonts(l => [...(l ?? []), f]); setMsg({ kind: 'info', text: `'${f.name}' 글씨체를 올렸어요. 썸네일·사진 글자에서 고를 수 있고, 미니허브에 등록돼 다른 계정도 써요.` }); }
     catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '글씨체를 올리지 못했어요.' }); }
     finally { setBusy(false); }
+  }
+  const mine = (fonts ?? []).filter(f => f.mine !== false);
+  async function share(f: MyFont) {
+    const shared = f.shared === false;
+    setFonts(l => (l ?? []).map(x => x.id === f.id ? { ...x, shared } : x));
+    try { await api(`/api/fonts/${f.id}`, { method: 'PATCH', body: { shared } }); setMsg({ kind: 'info', text: shared ? `'${f.name}'을 다른 계정도 쓸 수 있어요.` : `'${f.name}'은 이제 나만 써요.` }); }
+    catch (e) { setFonts(l => (l ?? []).map(x => x.id === f.id ? { ...x, shared: !shared } : x)); setMsg({ kind: 'error', text: e instanceof Error ? e.message : '바꾸지 못했어요.' }); }
   }
   async function remove(f: MyFont) {
     try { await api(`/api/fonts/${f.id}`, { method: 'DELETE' }); setFonts(l => (l ?? []).filter(x => x.id !== f.id)); setMsg({ kind: 'info', text: `'${f.name}'을 지웠어요.` }); }
@@ -123,20 +139,28 @@ export function MyFontsCard() {
   }
   return (
     <section className="card step" aria-labelledby="myfont-title">
-      <h2 id="myfont-title" className="step-title">내 글씨체<span className="step-sub">{fonts?.length ?? 0}/3</span></h2>
-      <p className="muted small" style={{ margin: 0 }}>손글씨 글씨체 만들기 앱·사이트에서 받은 TTF·OTF·WOFF 파일을 올리면 썸네일·카드뉴스 글자에 쓸 수 있어요(8MB까지). 나만 쓰고 남에게 보이지 않아요.</p>
+      <h2 id="myfont-title" className="step-title">내 글씨체<span className="step-sub">{mine.length}/3</span></h2>
+      <p className="muted small" style={{ margin: 0 }}>TTF·OTF·WOFF 파일을 올리면 썸네일·카드뉴스·사진 글자에 쓸 수 있어요(8MB까지). 올린 글씨체는 미니허브에 등록되고 다른 계정도 같이 써요('나만 쓰기'로 바꿀 수 있어요).</p>
+      <details className="font-makers">
+        <summary className="small"><b>글씨체 파일 만들기·받기(무료)</b></summary>
+        <ul className="small">{FONT_MAKERS.map(m => <li key={m.url}><a href={m.url} target="_blank" rel="noopener noreferrer">{m.name}</a> <span className="muted">· {m.note}</span></li>)}</ul>
+        <p className="muted small" style={{ margin: 0 }}>한글은 글자가 많아(자주 쓰는 글자만 2,350자) 손글씨 한글 전체를 무료로 만들기는 어려워요. 무료 도구는 영어·숫자 위주이고, 한글은 눈누 같은 곳의 무료 글씨체를 쓰는 게 쉬워요.</p>
+      </details>
       {fonts && fonts.length > 0 && (
         <ul className="myfont-list">
           {fonts.map(f => (
             <li key={f.id}>
               <span className="myfont-sample" style={{ fontFamily: ready[f.id] ? `"${fontFamily(f.id)}", sans-serif` : undefined }}>가나다 소금빵 123</span>
-              <span className="small"><b>{f.name}</b><span className="muted"> · {Math.round(f.size / 1024).toLocaleString('ko-KR')}KB{ready[f.id] === false ? ' · 이 브라우저에서 못 읽는 파일' : ''}</span></span>
-              <button type="button" className="btn small ghost" onClick={() => { void remove(f); }} aria-label={`글씨체 ${f.name} 지우기`}>지우기</button>
+              <span className="small"><b>{f.name}</b><span className="muted"> · {f.mine === false ? `${f.owner ?? '다른 계정'}이 같이 쓰게 한 글씨체` : `${Math.round(f.size / 1024).toLocaleString('ko-KR')}KB`}{ready[f.id] === false ? ' · 이 브라우저에서 못 읽는 파일' : ''}</span></span>
+              {f.mine !== false && <>
+                <label className="myfont-share small"><input type="checkbox" checked={f.shared !== false} onChange={() => { void share(f); }} /> 같이 쓰기</label>
+                <button type="button" className="btn small ghost" onClick={() => { void remove(f); }} aria-label={`글씨체 ${f.name} 지우기`}>지우기</button>
+              </>}
             </li>
           ))}
         </ul>
       )}
-      {(fonts?.length ?? 0) < 3 && (
+      {mine.length < 3 && (
         <label className={`dropzone pick${busy ? ' busy' : ''}`}>
           <input type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" className="sr-only" disabled={busy} onChange={e => { void add(e.target.files?.[0]); e.target.value = ''; }} />
           <span>{busy ? '올리는 중…' : <><b>글씨체 파일 올리기</b> · TTF·OTF·WOFF</>}</span>
