@@ -35,7 +35,7 @@ import { FLOWS, type Flow } from '../functions/_variety';
 import { abortAll, api, ApiError, APP_LINKS, formatNumber } from '../../shared/client/api';
 import { Tomong, Signature } from './Tomong';
 import { renumberMarkers } from './photoMarkers';
-import { fullText, instaCheck, instagramText, photoFileName } from './publishKit';
+import { fullText, instaCheck, instagramText, photoFileName, richHtml, richPlain } from './publishKit';
 import { PhotoNotes } from './PhotoNotes';
 import { PhotoEdit } from './PhotoEdit';
 import { PhotoOrder } from './PhotoOrder';
@@ -1372,9 +1372,23 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     change({ body });
     setGate(g => (g ? g.filter(x => x.key !== key) : g));
   }
-  async function copyAll(force = false) {
+  // rich: 서식째 복사(시안 1A) — 네이버 편집기에 붙여 넣으면 소제목·굵게·인용·구분선이 남는다
+  const [richCopied, setRichCopied] = useState(false);
+  const gateRich = useRef(false);
+  async function copyAll(force = false, rich = gateRich.current) {
+    gateRich.current = rich;
     if (!force) { const gaps = gapsNow(); if (gaps.length) { setGate(gaps); return; } }
     setGate(null);
+    if (rich) {
+      const html = richHtml(fields.title, fields.body, fields.hashtags), plain = richPlain(fields.title, fields.body, fields.hashtags);
+      try {
+        if (typeof ClipboardItem === 'undefined' || !navigator.clipboard.write) throw new Error('no rich');
+        await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]);
+        setRichCopied(true); setCopied(false);
+        setMessage({ kind: 'info', text: '서식째 복사했어요. 네이버 글쓰기에 붙여 넣으면 소제목·굵게·인용·구분선이 그대로 들어가요. 사진은 📷 자리에 넣어 주세요.' });
+      } catch { setMessage({ kind: 'error', text: '이 브라우저에서는 서식째 복사가 안 돼요. \'한 번에 복사\'로 글자만 복사해 주세요.' }); }
+      return;
+    }
     const text = fullText(fields.title, fields.body, fields.hashtags);
     if (!text) { setMessage({ kind: 'error', text: '복사할 내용이 없어요.' }); return; }
     try { await navigator.clipboard.writeText(text); setCopied(true); setMessage({ kind: 'info', text: `제목·본문·해시태그를 복사했어요. 글쓰기 화면에 붙여 넣으세요.${/\[사진\s*\d+\]/.test(fields.body) ? ' 📷 사진 n 자리에 사진을 넣으면 돼요.' : ''}` }); }
@@ -1710,7 +1724,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               <li className="kit-wide">
                 <span className="kit-label">글 복사</span>
                 <div className="kit-buttons">
-                  <button className={`btn${stage === 'post' ? ' primary' : ''}`} onClick={() => { void copyAll(); }} disabled={!fields.title.trim() && !fields.body.trim()}>{copied ? '복사됨 ✓' : '한 번에 복사'}</button>
+                  <button className={`btn${stage === 'post' ? ' primary' : ''}`} onClick={() => { void copyAll(false, false); }} disabled={!fields.title.trim() && !fields.body.trim()}>{copied ? '복사됨 ✓' : '한 번에 복사'}</button>
+                  <button className="btn" onClick={() => { void copyAll(false, true); }} disabled={!fields.title.trim() && !fields.body.trim()} title="소제목(## 또는 ■)·**굵게**·> 인용·--- 구분선을 네이버 서식으로">{richCopied ? '서식째 복사됨 ✓' : '서식째 복사'}</button>
                   {gate && gate.length > 0 && (
                     <div className="pub-gate" role="group" aria-label="올리기 전에 확인해요">
                       <b className="small">올리기 전에 확인해요</b>
