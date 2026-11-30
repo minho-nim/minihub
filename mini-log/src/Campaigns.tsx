@@ -462,9 +462,8 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
                     <button type="button" className="btn small ghost" onClick={() => { void decide(c, false); }}>아니에요</button>
                   </div>
                 )}
-                {c.status === 'interested'
-                  ? <button className="btn small" aria-expanded={checking === c.id} onClick={() => setChecking(v => v === c.id ? null : c.id)}>신청 전 확인</button>
-                  : NEXT[c.status] && <button className="btn small" onClick={() => { void advance(c); }}>{NEXT[c.status]![1]}</button>}
+                {c.status === 'interested' && <button className="btn small ghost" aria-expanded={checking === c.id} onClick={() => setChecking(v => v === c.id ? null : c.id)}>신청 전 확인</button>}
+                {NEXT[c.status] && <button className="btn small" onClick={() => { void advance(c); }}>{NEXT[c.status]![1]}</button>}
                 {c.source_url && /^https:\/\//.test(c.source_url) && <a className="btn ghost small" href={c.source_url} target="_blank" rel="noopener noreferrer">공고 열기</a>}
                 {c.draft_id && <button className="btn ghost small" onClick={() => onOpenDraft(c.draft_id!)}>원고 열기</button>}
                 {onCompose && c.kind === 'sponsor' && c.status === 'posted' && (() => {

@@ -84,7 +84,7 @@ export function ExcludeEditor({ value, onChange }: { value: Excludes; onChange: 
 const SIGNAL_LABEL = { ok: '여유 있어요', tight: '빠듯해요', over: '많아요', unknown: '판단하기 일러요' } as const;
 export function WeekLight({ load }: { load: WeekLoad }) {
   return (
-    <div className={`week-light s-${load.signal}`} role="status" aria-label="이번 주 후기 여유">
+    <div className={`week-light s-${load.signal}`} role="group" aria-label="이번 주 후기 여유">
       <span className="wl-dot" aria-hidden="true" />
       <span className="wl-main">
         <b>이번 주 후기 여유 · {SIGNAL_LABEL[load.signal]}</b>

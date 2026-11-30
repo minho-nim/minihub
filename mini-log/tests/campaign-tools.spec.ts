@@ -48,7 +48,7 @@ for (const width of [1400, 390]) test(`체험단 찾기(${width}px): 제외 품�
   await page.evaluate(async () => { await fetch('/api/campaigns/plan', { method: 'PUT', body: JSON.stringify({ excludes: { groups: [], words: [] } }) }); });
   await page.goto('/#campaigns');
   await page.getByRole('tab', { name: '관심·신청' }).click();
-  await expect(page.getByRole('status', { name: '이번 주 후기 여유' })).toContainText('판단하기 일러요');
+  await expect(page.getByRole('group', { name: '이번 주 후기 여유' })).toContainText('판단하기 일러요');
   if ((await page.locator('.finder').getAttribute('open')) === null) await page.locator('.finder > summary').click();
   await page.getByLabel('지역').fill(''); await page.getByLabel('분야').fill('');
   // 제외 품목: 직접 쓴 '커피' → 캡슐커피머신 공고가 흐리게 + 이유, 맨 뒤로
@@ -88,7 +88,7 @@ for (const width of [1400, 390]) test(`체험단 찾기(${width}px): 제외 품�
   await expect(check).toContainText('제외 품목 아님');
   await expect(check).toContainText('조건');
   await check.screenshot({ path: `test-results/pre-apply-${width}.png` });
-  await check.getByRole('button', { name: '신청했어요' }).click();
+  await check.getByRole('button', { name: '신청했어요' }).click(); // 목록의 '신청했어요'와 같은 일
   await expect(card.locator('.badge')).toContainText('신청함');
   expect(errors).toEqual([]);
   await page.evaluate(async () => {
