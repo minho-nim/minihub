@@ -54,7 +54,7 @@ for (const width of [1400, 390]) test(`체험단 찾기(${width}px): 제외 품�
   // 제외 품목: 직접 쓴 '커피' → 캡슐커피머신 공고가 흐리게 + 이유, 맨 뒤로
   const ex = page.getByRole('group', { name: '제외 품목' });
   await ex.getByLabel('제외할 말 직접 쓰기').fill('커피');
-  await ex.getByRole('button', { name: '+ 더하기' }).click();
+  await ex.getByRole('button', { name: '+ 추가' }).click();
   await ex.getByRole('button', { name: '술' }).click();
   await expect(ex.getByRole('button', { name: '술' })).toHaveAttribute('aria-pressed', 'true');
   const feed = page.getByRole('region', { name: /새 공고/ });
@@ -113,10 +113,10 @@ test('후기 조건: 원고 점검에 마감 줄, 협찬 카드에 진행 막대
   const aff = page.locator('details.affiliate-box');
   await aff.locator(':scope > summary').click();
   await aff.getByLabel('제휴 링크 주소').fill('https://evil.example/x');
-  await aff.getByRole('button', { name: '본문 끝에 넣기' }).click();
+  await aff.getByRole('button', { name: '원고에 넣기' }).click();
   await expect(aff.getByRole('alert')).toContainText('쿠팡 파트너스 주소가 아닌 것 같아요');
   await aff.getByLabel('제휴 링크 주소').fill('https://link.coupang.com/a/test1');
-  await aff.getByRole('button', { name: '본문 끝에 넣기' }).click();
+  await aff.getByRole('button', { name: '원고에 넣기' }).click();
   await expect(aff.getByRole('status')).toContainText('대가성 문구와 함께 넣었어요');
   await expect.poll(async () => (await page.evaluate(async id => (await (await fetch(`/api/drafts/${id}`)).json()).draft.body, id))).toContain('쿠팡 파트너스 활동의 일환으로');
   // 원고 점검: 후기 마감 D-6

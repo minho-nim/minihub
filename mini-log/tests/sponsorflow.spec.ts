@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, openSettingsGroup } from './helpers';
 import { checkDraft, qualityCheck } from '../src/DraftCheck';
 import { replyPrompt } from '../functions/_mailRules';
 import { historyText } from '../functions/_sponsorFlow';
@@ -151,6 +151,7 @@ test('내 이름 바꾸기: 미니로그 설정에서 바꾸면 인사말에도 
   await login(page, CODE_C);
   for (const bad of ['', '   ', '<b>이름</b>', '가'.repeat(21)]) expect((await call(page, '/api/me', 'PUT', { name: bad })).status).toBe(400);
   await page.goto('/#settings');
+  await openSettingsGroup(page, '내 정보·로그인');
   const card = page.getByRole('region', { name: '내 이름' });
   await card.getByLabel('화면에 보일 이름').fill('민호');
   await card.getByRole('button', { name: '이름 바꾸기' }).click();

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, openSettingsGroup } from './helpers';
 
 // 개인 아이디·비밀번호와 얼굴·지문 로그인(소유자 결정 2026-11-29: 긴 코드는 예비로 그대로)
 test('개인 아이디: 설정에서 만들고 → 로그아웃 → 아이디로 로그인(방법 기억), 틀리면 안내, 남과 같은 아이디는 막힘', async ({ page, browser }) => {
   await login(page, CODE_C);
   await page.getByRole('button', { name: '설정' }).first().click();
+  await openSettingsGroup(page, '내 정보·로그인');
   const card = page.getByRole('region', { name: '로그인', exact: true });
   await card.getByLabel('새 아이디').fill('Tester-C');
   await card.getByLabel('새 비밀번호', { exact: true }).fill('123456');
@@ -49,6 +50,7 @@ test('개인 아이디: 설정에서 만들고 → 로그아웃 → 아이디로
   await expect(page.getByRole('button', { name: '새 원고' })).toBeVisible();
   // 끄기
   await page.getByRole('button', { name: '설정' }).first().click();
+  await openSettingsGroup(page, '내 정보·로그인');
   await page.getByRole('region', { name: '로그인', exact: true }).getByRole('button', { name: '아이디 로그인 끄기' }).click();
   expect(await page.evaluate(async () => (await (await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'tester-c', password: '123456' }) })).status))).toBe(401);
   await page.evaluate(() => localStorage.removeItem('minilog.login.method'));
@@ -75,6 +77,7 @@ test('얼굴·지문 로그인: 이 기기 등록 → 로그아웃 → 얼굴·�
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('button', { name: '새 원고' })).toBeVisible();
   await page.getByRole('button', { name: '설정' }).first().click();
+  await openSettingsGroup(page, '내 정보·로그인');
   const group = page.getByRole('group', { name: '얼굴·지문 로그인' });
   await group.getByRole('button', { name: '이 기기 등록하기' }).click();
   await expect(page.getByRole('region', { name: '로그인', exact: true }).getByRole('status')).toContainText('이 기기를 등록했어요');
@@ -87,6 +90,7 @@ test('얼굴·지문 로그인: 이 기기 등록 → 로그아웃 → 얼굴·�
 
   // 기기를 지우면 그 기기로는 못 들어온다
   await page.getByRole('button', { name: '설정' }).first().click();
+  await openSettingsGroup(page, '내 정보·로그인');
   await group.getByRole('button', { name: /지우기$/ }).click();
   await expect(group.getByRole('list', { name: '등록한 기기' })).toHaveCount(0);
   await page.evaluate(async () => { await fetch('/api/logout', { method: 'POST' }); });
@@ -100,6 +104,7 @@ test('아이디 칸: 불러오기가 늦게 와도 먼저 적은 아이디를 �
   // 설정의 '지금 아이디' 불러오기를 일부러 늦춘다
   await page.route('**/api/login-id', async route => { if (route.request().method() === 'GET') await new Promise(r => setTimeout(r, 1500)); await route.continue(); });
   await page.getByRole('button', { name: '설정' }).first().click();
+  await openSettingsGroup(page, '내 정보·로그인');
   const card = page.getByRole('region', { name: '로그인', exact: true });
   await card.getByLabel('새 아이디').fill('slow-d');
   await page.waitForResponse(r => r.url().includes('/api/login-id') && r.request().method() === 'GET');

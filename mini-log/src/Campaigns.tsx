@@ -503,6 +503,12 @@ export function MoneyBoard({ items, onOpen }: { items: Campaign[]; onOpen: (c: C
   const rows = items.filter(c => c.kind === 'sponsor' && OPEN.includes(c.status))
     .sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999')).slice(0, 5);
   const pct = (n: number) => (total ? `${(n / total) * 100}%` : '0');
+  // U3: 진행·정산 기록이 하나도 없으면 0원 카드 대신 한 줄 안내(기록이 생기면 카드가 나타난다)
+  if (!open.length && !paid && !paidLast && !waiting.length) return (
+    <section className="money" aria-label="돈 한눈에">
+      <p className="card money-empty muted small">아직 협찬 기록이 없어요. 새 협찬을 기록하면 이번 달 돈 흐름과 숫자 카드 4개가 나타나요.</p>
+    </section>
+  );
   return (
     <section className="money" aria-label="돈 한눈에">
       <div className="card money-bar-card">
@@ -661,6 +667,7 @@ function AdImport({ onDone, onClose }: { onDone: () => void; onClose: () => void
   );
 }
 
+const MORE_KEY = 'minilog.finder.more';
 /** 체험단 찾기: 내 지역·분야로 검색 화면을 연다(미니로그는 공고 사이트를 긁지 않음). 고른 공고는 주소를 붙여 넣거나 휴대폰 공유로 담는다. */
 function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual, serverFinder }: { savedUrls: string[]; onAdded: (c: unknown) => void; excludes: Excludes; onExcludes?: (next: Excludes) => void; onManual: (url: string) => void; serverFinder?: { region: string; topic: string } }) {
   const [prefs, setPrefs] = useState(loadPrefs);
@@ -685,28 +692,37 @@ function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual, serverFind
   const box = useRef<HTMLDetailsElement>(null);
   useEffect(() => { if (jump) setTimeout(() => box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 100); }, [jump]);
   const set = (patch: Partial<typeof prefs>) => setPrefs(p => { const next = { ...p, ...patch }; savePrefs(next); return next; });
+  // 화면을 열 때 기준으로 정한다(처음 쓰는 사람이 지역을 치는 순간 접히거나 순서가 바뀌지 않게)
+  const [hasPrefs] = useState(() => { const p = loadPrefs(); return !!(p.region || p.topic); });
+  const [moreOpen, setMoreOpen] = useState(() => { try { return localStorage.getItem(MORE_KEY) === '1'; } catch { return false; } });
+  const feed = <CampaignFeed region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} excludes={excludes} />
   return (
     <details ref={box} className="finder" open={startOpen}>
       <summary>체험단 찾기 <span className="muted small">{[prefs.region, prefs.topic].filter(Boolean).join(' · ') || '지역·분야를 정해 두세요'}</span></summary>
-      <div className="form-grid">
-        <div className="field">
-          <label htmlFor="f-region">지역</label>
-          <input id="f-region" className="input" maxLength={30} placeholder="예) 성수, 마포" value={prefs.region} onChange={e => set({ region: e.target.value })} />
+      {/* U8: 조건을 정해 둔 사람은 새 공고가 맨 위, 나머지 찾는 방법은 '더 찾기'(연 상태는 이 기기에 기억). 처음엔 조건부터 */}
+      {hasPrefs && feed}
+      <details className="finder-more" open={moreOpen || !hasPrefs} onToggle={e => { const on = (e.currentTarget as HTMLDetailsElement).open; if (hasPrefs && on !== moreOpen) { setMoreOpen(on); try { localStorage.setItem(MORE_KEY, on ? '1' : ''); } catch { /* 이번 화면만 */ } } }}>
+        <summary className="small"><b>더 찾기</b> <span className="muted">AI · 주소로 담기 · 사이트 · 쇼핑몰 · 조건·제외 품목</span></summary>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="f-region">지역</label>
+            <input id="f-region" className="input" maxLength={30} placeholder="예) 성수, 마포" value={prefs.region} onChange={e => set({ region: e.target.value })} />
+          </div>
+          <div className="field">
+            <label htmlFor="f-topic">분야</label>
+            <input id="f-topic" className="input" maxLength={30} placeholder="예) 맛집, 뷰티, 배송형" value={prefs.topic} onChange={e => set({ topic: e.target.value })} />
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor="f-topic">분야</label>
-          <input id="f-topic" className="input" maxLength={30} placeholder="예) 맛집, 뷰티, 배송형" value={prefs.topic} onChange={e => set({ topic: e.target.value })} />
+        <div className="finder-links">
+          <a className="btn small" href={searchUrl(prefs)} target="_blank" rel="noopener noreferrer">네이버에서 찾기</a>
+          {PLATFORMS.map(([name, url]) => <a key={url} className="btn small" href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
         </div>
-      </div>
-      <div className="finder-links">
-        <a className="btn primary small" href={searchUrl(prefs)} target="_blank" rel="noopener noreferrer">네이버에서 찾기</a>
-        {PLATFORMS.map(([name, url]) => <a key={url} className="btn small" href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
-      </div>
-      {onExcludes && <ExcludeEditor value={excludes} onChange={onExcludes} />}
-      <UrlImport onAdded={onAdded} onManual={onManual} />
-      <AiCampaignSearch region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} />
-      <MallLinks />
-      <CampaignFeed region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} excludes={excludes} />
+        {onExcludes && <ExcludeEditor value={excludes} onChange={onExcludes} />}
+        <UrlImport onAdded={onAdded} onManual={onManual} />
+        <AiCampaignSearch region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} />
+        <MallLinks />
+      </details>
+      {!hasPrefs && feed}
       <p className="muted small" style={{ margin: 0 }}>휴대폰에 설치한 미니로그로 공고를 공유해도 관심으로 담겨요. 신청은 그 사이트에서 직접 해요.</p>
     </details>
   );

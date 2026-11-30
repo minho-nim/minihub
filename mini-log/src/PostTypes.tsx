@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Skeleton } from './Skeleton';
 import { api } from '../../shared/client/api';
 import { POST_TYPES, type PostType } from '../functions/_postTypes';
 
@@ -54,7 +55,7 @@ export function PostTypesCard() {
   const [msg, setMsg] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const load = (d: TypesData) => { setRaw({}); setManual(d.manual); setList(d.manual ? d.types : [...orderedTypes(d), ...d.types.filter(t => t.hidden)]); setDirty(false); };
   useEffect(() => { api<TypesData>('/api/post-types').then(load).catch(() => load(fallbackTypes())); }, []);
-  if (!list) return <section className="card step" aria-labelledby="types-title"><h2 id="types-title" className="step-title">글 종류</h2><p className="muted small" style={{ margin: 0 }}>불러오는 중…</p></section>;
+  if (!list) return <section className="card step" aria-labelledby="types-title"><h2 id="types-title" className="step-title">글 종류</h2><Skeleton rows={2} compact label="글 종류를 불러오는 중…" /></section>;
 
   const resetRaw = (key: string) => setRaw(({ [key]: _gone, ...rest }) => rest);
   const edit = (key: string, patch: Partial<TypeDef>) => { setList(l => l!.map(t => (t.key === key ? { ...t, ...patch } : t))); setDirty(true); };

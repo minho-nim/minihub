@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, openSettingsGroup } from './helpers';
 
 const kst = (days: number) => new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10);
 const call = (page: Page, path: string, method = 'GET', body?: unknown) => page.evaluate(async ([p, m, b]) => {
@@ -171,6 +171,7 @@ test('오늘 보드: 다가오는 7일·답장할 메일·진행 흐름·요약�
 test('아침 알림은 설정에서 켜기/끄기 스위치 하나로, 관리자용 키 만들기는 접어 둔다', async ({ page }) => {
   await login(page, CODE_C);
   await page.goto('/#settings');
+  await openSettingsGroup(page, '알림');
   const sw = page.getByRole('switch', { name: '이 기기 아침 알림' });
   await expect(sw).toBeVisible();
   await expect(sw).toHaveAttribute('aria-checked', 'false');

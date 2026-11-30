@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Skeleton } from './Skeleton';
 import { api } from '../../shared/client/api';
 import { fontFamily, listFonts, loadFont, uploadFont, type MyFont } from './myFonts';
 
@@ -46,7 +47,7 @@ export function BlogSetup({ canAi }: { canAi: boolean }) {
   const mailLine = /^[^\s@<>]{1,64}@[^\s@<>]{1,190}\.[a-z]{2,}$/i.test(mail.trim()) ? `\n협업 문의: ${mail.trim()}` : '';
 
   if (error && !data) return <p className="error" role="alert">{error}</p>;
-  if (!data) return <p className="muted small" role="status">세팅 점검을 불러오는 중…</p>;
+  if (!data) return <Skeleton rows={3} label="세팅 점검을 불러오는 중…" />;
   const done = data.checks.length;
   return (
     <div className="stack">

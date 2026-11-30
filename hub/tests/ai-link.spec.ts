@@ -102,6 +102,7 @@ test('Claude 연결: 주소 만들기 → 읽기 도구만 → 쓰기 켜면 넣
   expect((await request.post(url.replace(/\/mcp\/.*/, '/mcp'), { headers: { authorization: `Bearer ${token}` }, data: { jsonrpc: '2.0', id: 1, method: 'ping' } })).status()).toBe(200);
   await panel.screenshot({ path: 'test-results/ai-link-1400.png' });
   await page.setViewportSize({ width: 390, height: 900 });
+  await page.getByRole('navigation', { name: '미니허브 아래 탭' }).getByRole('link', { name: '앱 연결 탭' }).click(); // U9: 휴대폰은 'AI 연결'이 앱 연결 탭에
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await panel.screenshot({ path: 'test-results/ai-link-390.png' });
   await panel.getByRole('button', { name: '연결 끊기' }).click();

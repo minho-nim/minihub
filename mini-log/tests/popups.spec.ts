@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, useMonthView } from './helpers';
+import { login, useMonthView, openSettingsGroup } from './helpers';
 
 // 팝업으로 바꾼 화면(소유자 결정 2026-11-29: 1-A 2-B 3-B 4 팝오버 5-B 6-A)과 단계 칸 바로 이동
 const kst = (days = 0) => new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10);
@@ -41,6 +41,7 @@ test('새 협찬 팝업: 단계 칸을 누르면 그 묶음으로 이동, 연결
   await sheet.getByRole('button', { name: '새 협찬 닫기' }).click();
   // 연결 창: 1단계에서 '3 붙여 넣기'를 바로 누른다
   await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openSettingsGroup(page, '연결');
   const card = page.locator('section[aria-labelledby="connect-title"]');
   await card.getByRole('listitem').filter({ hasText: 'Gmail' }).getByRole('button', { name: '연결하기' }).click();
   const wiz = page.getByRole('dialog');

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, openSettingsGroup } from './helpers';
 
 const MOCK = 'http://127.0.0.1:8898';
 const kst = (days: number) => new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10);
@@ -67,6 +67,7 @@ test('아침 알림: 브라우저 회사 푸시 주소만 받고, 하루 한 번
 
   // 설정 화면: 알림 칸이 보인다
   await page.goto('/#settings');
+  await openSettingsGroup(page, '알림');
   await expect(page.getByRole('heading', { name: '아침 알림' })).toBeVisible();
 
   await call(page, '/api/push', 'DELETE', { endpoint: `${MOCK}/push/c-phone` });

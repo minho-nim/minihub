@@ -24,7 +24,7 @@ test('블로그 구조: 카테고리 붙여 넣기 → 끌어다 배치·골라�
   await expect(page.getByRole('heading', { name: '블로그 구조' })).toBeVisible();
   await page.getByRole('button', { name: '목록 붙여 넣기' }).click();
   await page.getByLabel(/카테고리 목록/).fill('빵집\n  성수\n카페\n제품 리뷰');
-  await page.getByRole('button', { name: '더하기', exact: true }).click();
+  await page.getByRole('button', { name: '추가', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('카테고리 4개');
   const tree = page.getByRole('complementary', { name: '카테고리' });
   await expect(tree.locator('.st-name', { hasText: /^성수/ })).toBeVisible();

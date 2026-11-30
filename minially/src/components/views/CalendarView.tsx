@@ -496,7 +496,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     <div className="calendar-view max-w-4xl mx-auto flex h-full min-h-0 w-full flex-col gap-1 sm:gap-1.5">
       <div role="group" aria-label="일정 만들기" className="flex flex-wrap items-center justify-end gap-1.5">
         {/* View Mode Toggle */}
-        <div className="mr-auto shrink-0 flex h-8 items-stretch p-0.5 bg-app-soft rounded-lg border border-app-line text-xs">
+        <div className="mr-auto shrink-0 flex h-9 items-stretch p-0.5 bg-app-soft rounded-lg border border-app-line text-xs">
           <button
             type="button"
             onClick={() => setViewMode('month')} data-shortcut="month"

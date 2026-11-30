@@ -46,7 +46,7 @@ export function DirectionCard() {
       <div className="url-import-row">
         <label className="sr-only" htmlFor="dir-series">시리즈 이름</label>
         <input id="dir-series" className="input" autoComplete="off" maxLength={LIMITS.name} placeholder="예: 출근 가방 털기" value={word} onChange={e => setWord(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSeries(); } }} />
-        <button type="button" className="btn small" disabled={busy || !word.trim() || d.series.length >= LIMITS.series} onClick={addSeries}>+ 더하기</button>
+        <button type="button" className="btn small" disabled={busy || !word.trim() || d.series.length >= LIMITS.series} onClick={addSeries}>+ 추가</button>
       </div>
       {msg && <p role={msg.kind === 'error' ? 'alert' : 'status'} className={msg.kind === 'error' ? 'error small' : 'muted small'} style={{ margin: 0 }}>{msg.text}</p>}
     </section>

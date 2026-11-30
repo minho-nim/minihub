@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Skeleton } from './Skeleton';
 import { Popover } from './Modal';
 import { api } from '../../shared/client/api';
 
@@ -72,7 +73,7 @@ export function OutlinePlanner({ draftId, experience, postType, structure, disab
         ))}
       </ol>
       <div className="outline-foot">
-        <button type="button" className="btn small ghost" onClick={() => setSections([...sections, { heading: '새 소제목', points: '', photos: [] }])} disabled={sections.length >= 7}>+ 소제목 더하기</button>
+        <button type="button" className="btn small ghost" onClick={() => setSections([...sections, { heading: '새 소제목', points: '', photos: [] }])} disabled={sections.length >= 7}>+ 소제목 추가</button>
         {unused.length > 0 && <span className="muted small">아직 안 넣은 사진: {unused.join(', ')}</span>}
         <button type="button" className="btn primary" onClick={() => onWrite(sections.filter(s => s.heading.trim()))} disabled={disabled || !sections.some(s => s.heading.trim())}>이 개요로 본문 쓰기</button>
       </div>
@@ -144,7 +145,7 @@ export function VersionHistory({ draftId, onRestore, onError }: { draftId: strin
     <div className="versions pop-anchor">
       <button type="button" className="link-btn pop-trigger versions-open" aria-expanded={open} onClick={() => { if (!open) void load(); setOpen(o => !o); }}>판 기록 <span className="muted small">AI 초안·고친 글·최종 비교, 되돌리기</span></button>
       <Popover open={open} onClose={() => setOpen(false)} label="판 기록">
-        {list === null ? <p className="muted small">불러오는 중…</p> : list.length === 0 ? <p className="muted small">아직 남은 판이 없어요. AI 초안을 만들거나 글을 고치면 쌓여요(원고마다 30개).</p> : (
+        {list === null ? <Skeleton rows={2} compact label="판을 불러오는 중…" /> : list.length === 0 ? <p className="muted small">아직 남은 판이 없어요. AI 초안을 만들거나 글을 고치면 쌓여요(원고마다 30개).</p> : (
           <ol className="version-list">
             {list.map(v => (
               <li key={v.id}>

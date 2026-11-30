@@ -8,6 +8,7 @@ import { FirstCheck } from './FirstCheck';
 import { StyleNudge } from './StyleNudge';
 import { matchFeed, type FeedItem } from '../functions/_campaignFeed';
 import { loadPrefs, openFinderNext } from './campaignFinder';
+import { focusSettings } from './Settings';
 
 // 오늘 보드(첫 화면): 지금 할 일 · 다가오는 7일 · 답장할 메일 · 진행 흐름(협찬·내 글 한 줄씩) · 블로그/받을 돈/연결 계정.
 // 기능을 이어서 보여 주고, 누르면 그 화면으로 간다. 보는 계정(전체·네이버·구글)으로 일정·메일을 거른다.
@@ -116,7 +117,7 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
           </section>
           <section className="card step" aria-labelledby="t-mail">
             <div className="row-between"><h2 id="t-mail" className="step-title">답장할 메일<span className="step-sub">{waiting.length}통</span></h2><button type="button" className="link-btn small" onClick={() => onGo('mail')}>메일함 →</button></div>
-            {mail === null ? <p className="muted small" style={{ margin: 0 }}>불러오는 중…</p> : waiting.length === 0 ? <p className="muted small" style={{ margin: 0 }}>{mail.accounts?.length ? '답장 기다리는 메일이 없어요.' : '메일이 아직 연결되지 않았어요.'}</p> : (
+            {mail === null ? <Skeleton rows={2} compact label="메일을 불러오는 중…" /> : waiting.length === 0 ? <p className="muted small" style={{ margin: 0 }}>{mail.accounts?.length ? '답장 기다리는 메일이 없어요.' : '메일이 아직 연결되지 않았어요.'}</p> : (
               <ul className="today-list">
                 {waiting.slice(0, 3).map(m => <li key={m.id}><button type="button" onClick={() => onGo('mail')}><span className={`today-tag t-${m.account === 'gmail' ? 'google' : 'naver'}`}>{m.account === 'gmail' ? 'Gmail' : '네이버'}</span><span className="today-t">{m.brand || m.from_name || m.from_addr} · {m.subject}</span>{m.campaign_id && <span className="muted small">협찬 담음</span>}</button></li>)}
               </ul>
@@ -148,13 +149,13 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
           <div className="row-between"><h2 id="t-blog" className="step-title">내 블로그</h2><button type="button" className="link-btn small" onClick={() => onGo('blog')}>블로그 →</button></div>
           <p className="small" style={{ margin: 0 }}>이번 주 게시 <b>{brief?.counts.posted_week ?? 0}편</b> · 권장 3~5편</p>
         </section>
-        <section className="card step" aria-labelledby="t-money">
+        {(brief?.counts.receivable || paidMonth) ? <section className="card step" aria-labelledby="t-money">
           <div className="row-between"><h2 id="t-money" className="step-title">받을 돈</h2><button type="button" className="link-btn small" onClick={() => onGo('campaigns')}>협찬 →</button></div>
           <p className="small" style={{ margin: 0 }}>정산 대기 <b>{won(brief?.counts.receivable ?? 0)}</b> · {Number(today.slice(5, 7))}월 받음 <b>{won(paidMonth)}</b></p>
-        </section>
+        </section> : null}
         <NewFeedCard onGo={() => { openFinderNext(); onGo('campaigns'); }} />
         <section className="card step" aria-labelledby="t-acc">
-          <div className="row-between"><h2 id="t-acc" className="step-title">연결 계정</h2><button type="button" className="link-btn small" onClick={() => onGo('settings')}>설정 →</button></div>
+          <div className="row-between"><h2 id="t-acc" className="step-title">연결 계정</h2><button type="button" className="link-btn small" onClick={() => { focusSettings('connect'); onGo('settings'); }}>설정 →</button></div>
           <p className="small" style={{ margin: 0 }}>{mail === null || gcal === null ? '확인하는 중…' : links.map(([n, on]) => `${n} ${on ? '✓' : '✕'}`).join(' · ')}</p>
         </section>
       </div>

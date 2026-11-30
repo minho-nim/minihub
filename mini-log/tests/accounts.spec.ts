@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, openSettingsGroup } from './helpers';
 
 test('SNS 아이디 읽기: @·프로필 주소를 아이디로, 형식이 틀리면 거절', async () => {
   const { readHandle } = await import('../../shared/server/accounts');
@@ -23,6 +23,7 @@ test('내 계정: 블로그·SNS 아이디·연락 이메일을 보고 아이디
   ]);
   expect(bad).toEqual([400, 400]);
   await page.getByRole('button', { name: '설정', exact: true }).click(); // 계정·백업은 설정 화면으로 옮김
+  await openSettingsGroup(page, '내 정보·로그인');
   const card = page.locator('section').filter({ has: page.getByRole('heading', { name: '내 계정' }) });
   await expect(card).toContainText('비밀번호는 묻지도 저장하지도 않아요');
   await card.getByRole('textbox', { name: '인스타그램' }).fill('https://www.instagram.com/d_daily.log/');

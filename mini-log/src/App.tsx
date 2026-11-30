@@ -12,11 +12,14 @@ import { InstaMock } from './PostMock';
 import { AffiliateBox } from './AffiliateBox';
 import { DirectionCard } from './Direction';
 import { AfterPost } from './AfterPost';
+import { CampaignPrefsBox, CoupangKeyBox, NaverKeyBox, SettingsGroup, useSettingsOpen, useSettingsStatus, type GroupKey } from './Settings';
 import { ShootChecklist, TopPosts } from './ShootPrep';
 import { DraftCheck } from './DraftCheck';
 import { NavIcon } from './NavIcon';
 import { FirstSteps } from './FirstSteps';
 import { PushCard, usePhone } from './Brief';
+import { CalendarFeed } from './CalendarFeed';
+import { openFinderNext } from './campaignFinder';
 import { ConnectCard } from './Connect';
 import { MineView } from './Mine';
 import { PlaceInfo } from './PlaceInfo';
@@ -505,7 +508,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         : view === 'mine' ? <MineView drafts={drafts} onRefresh={() => { if (Date.now() - lastRefresh.current > 30000) void refresh(); }} creating={creating} onCreate={() => { void create(); }} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onMail={() => setView('mail')}
             pickBar={pickBar} picking={picking} picked={picked} onPick={id => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; })} olderButton={olderButton}
             rhythm={drafts && drafts.length > 0 ? <WeekRhythm drafts={drafts} /> : null} />
-        : view === 'settings' ? <SettingsView name={me.name} onRenamed={onRenamed} onBack={() => setView('drafts')} />
+        : view === 'settings' ? <SettingsView name={me.name} onRenamed={onRenamed} onBack={() => setView('drafts')} onGo={go} />
         : view === 'dashboard' ? <DashboardView onBack={() => setView('drafts')} onOpen={id => { setSelectedId(id); setView('drafts'); }} onCampaigns={() => setView('campaigns')} />
         : view === 'campaigns' ? <CampaignsView drafts={drafts ?? []} onCompose={seed => { setMailSeed(seed); setView('mail'); }} onDraftsChanged={() => { void refresh(); }} onProposal={() => setView('proposal')} onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} shared={shared} />
         : selected
@@ -602,6 +605,8 @@ function DashboardView({ onBack, onOpen, onCampaigns }: { onBack: () => void; on
   }, []);
   const month = data ? new Date(data.since).getUTCMonth() + 1 : 0;
   const totalDrafts = data ? data.drafts.draft + data.drafts.approved + data.drafts.published : 0;
+  const hasMonths = !!data && (data.drafts.months ?? []).some(m => m.count > 0);
+  const emptyCards = data ? [totalDrafts === 0 && '원고 현황', !hasMonths && '월별 게시', data.ai.tasks.length === 0 && 'AI 작업', data.top_posts.length === 0 && '조회수 TOP3(블로그 탭에서 통계 캡처를 올리면 보여요)'].filter((x): x is string => !!x) : [];
   return (
     <article className="stack" aria-labelledby="dash-title">
       <div className="editor-head">
@@ -623,7 +628,7 @@ function DashboardView({ onBack, onOpen, onCampaigns }: { onBack: () => void; on
 
           <div className="dash-grid">
             <ReviewCard />
-            <section className="card step" aria-labelledby="d-drafts">
+            {totalDrafts > 0 && <section className="card step" aria-labelledby="d-drafts">
               <h2 id="d-drafts" className="step-title">원고 현황<span className="step-sub">전체 {formatNumber(totalDrafts)}개</span></h2>
               {totalDrafts === 0 ? <p className="muted small" style={{ margin: 0 }}>아직 원고가 없어요.</p> : (
                 <Donut label="원고 현황" sub="개" slices={[
@@ -632,14 +637,14 @@ function DashboardView({ onBack, onOpen, onCampaigns }: { onBack: () => void; on
                   { label: '게시됨', value: data.drafts.published, color: 'var(--app)' },
                 ]} />
               )}
-            </section>
+            </section>}
 
-            <section className="card step" aria-labelledby="d-months">
+            {hasMonths && <section className="card step" aria-labelledby="d-months">
               <h2 id="d-months" className="step-title">월별 게시 글<span className="step-sub">최근 6개월</span></h2>
               {(data.drafts.months ?? []).some(m => m.count > 0)
                 ? <Columns label="월별 게시 글" items={data.drafts.months.map(m => ({ label: `${Number(m.month.slice(5))}월`, value: m.count }))} format={n => `${n}개`} />
                 : <p className="muted small" style={{ margin: 0 }}>게시 완료한 글이 생기면 달마다 막대로 보여요.</p>}
-            </section>
+            </section>}
 
             <section className="card step" aria-labelledby="d-photos">
               <h2 id="d-photos" className="step-title">사진 저장<span className="step-sub">{formatNumber(data.photos.count)}장 · {megabytes(data.photos.bytes)}</span></h2>
@@ -657,7 +662,7 @@ function DashboardView({ onBack, onOpen, onCampaigns }: { onBack: () => void; on
               )}
             </section>
 
-            <section className="card step" aria-labelledby="d-ai">
+            {data.ai.tasks.length > 0 && <section className="card step" aria-labelledby="d-ai">
               <h2 id="d-ai" className="step-title">AI 작업별</h2>
               {data.ai.tasks.length === 0 ? <p className="muted small" style={{ margin: 0 }}>이번 달에는 아직 AI를 쓰지 않았어요.</p> : (
                 <BarList label="AI 작업별 호출" format={n => `${formatNumber(n)}회`} items={data.ai.tasks.slice(0, 5).map(t => ({ label: AI_TASK_LABEL[t.task] ?? t.task, value: t.calls, hint: `${formatNumber(t.tokens)} 토큰` }))} />
@@ -668,16 +673,18 @@ function DashboardView({ onBack, onOpen, onCampaigns }: { onBack: () => void; on
               {data.ai.error_codes.length > 0 && (
                 <p className="chips" aria-label="오류 종류">{data.ai.error_codes.map(e => <span key={e.error_code} className="chip warn">{AI_ERROR_LABEL[e.error_code] ?? e.error_code} {e.count}</span>)}</p>
               )}
-            </section>
+            </section>}
 
-            <section className="card step" aria-labelledby="d-top">
+            {data.top_posts.length > 0 && <section className="card step" aria-labelledby="d-top">
               <h2 id="d-top" className="step-title">조회수 TOP 3</h2>
               {data.top_posts.length === 0 ? (
                 <p className="muted small" style={{ margin: 0 }}>블로그 탭에서 내 글을 가져오고 통계 캡처를 올리면 잘된 글이 여기에 보여요.</p>
               ) : (
                 <BarList label="조회수 TOP 3" format={n => `${formatNumber(n)}회`} items={data.top_posts.map((p, i) => ({ label: `${i + 1}. ${p.title}`, value: p.views, href: p.url.startsWith('https://') ? p.url : undefined }))} />
               )}
-            </section>
+            </section>}
+            {/* U5: 비어 있는 카드는 숨기고 이름만 한 줄로(기록이 생기면 그 카드가 나타난다) */}
+            {emptyCards.length > 0 && <p className="card dash-empty muted small" style={{ margin: 0 }}>아직 기록 없음: {emptyCards.join(' · ')}</p>}
 
             <section className="card step" aria-labelledby="d-revenue">
               <h2 id="d-revenue" className="step-title">협찬·광고 수익<span className="step-sub">받을 금액 {won(data.revenue.pending.total)} · {data.revenue.pending.count}건</span></h2>
@@ -732,7 +739,16 @@ function NameCard({ name, onRenamed }: { name: string; onRenamed: (name: string)
   );
 }
 
-function SettingsView({ name, onRenamed, onBack }: { name: string; onRenamed: (name: string) => void; onBack: () => void }) {
+function SettingsView({ name, onRenamed, onBack, onGo }: { name: string; onRenamed: (name: string) => void; onBack: () => void; onGo: (v: Exclude<View, 'proposal'>) => void }) {
+  // U1 설정 B: 묶음 7개를 접어 두고 제목 줄에 상태 한 줄. 연 묶음은 기억한다
+  const { open, toggle } = useSettingsOpen();
+  const [ver, setVer] = useState(0);
+  const st = useSettingsStatus(ver);
+  const bump = () => setVer(v => v + 1);
+  const keysOn = (st.naver ? 1 : 0) + (st.coupang ? 1 : 0);
+  const connTotal = st.mailTotal === undefined ? null : st.mailTotal + 2;
+  const connOn = (st.mail ?? 0) + keysOn;
+  const g = (id: GroupKey) => ({ id, open: open.includes(id), onToggle: toggle });
   return (
     <article className="stack" aria-labelledby="settings-title">
       <div className="editor-head">
@@ -741,14 +757,36 @@ function SettingsView({ name, onRenamed, onBack }: { name: string; onRenamed: (n
           <h1 id="settings-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>설정</h1>
         </div>
       </div>
-      <NameCard name={name} onRenamed={onRenamed} />
-      <DirectionCard />
-      <LoginSecurity />
-      <ConnectCard />
-      <PushCard />
-      <PostTypesCard />
-      <AccountsCard />
-      <BackupCard />
+      <div className="set-groups">
+        <SettingsGroup {...g('me')} title="내 정보·로그인" status={name}>
+          <NameCard name={name} onRenamed={onRenamed} />
+          <LoginSecurity />
+          <AccountsCard />
+        </SettingsGroup>
+        <SettingsGroup {...g('connect')} title="연결" status={connTotal === null ? '확인하는 중…' : `${connOn}/${connTotal} 연결됨`} warn={connTotal !== null && connOn === 0}>
+          <ConnectCard onConnected={bump} />
+          <NaverKeyBox onChanged={bump} />
+          <CoupangKeyBox onChanged={bump} />
+          <p className="muted small" style={{ margin: 0 }}>글감·원고·체험단 화면에서도 그 자리에서 바로 연결할 수 있어요.</p>
+        </SettingsGroup>
+        <SettingsGroup {...g('direction')} title="내 블로그 방향" status={st.direction ? st.direction : '아직 없음'}>
+          <DirectionCard />
+        </SettingsGroup>
+        <SettingsGroup {...g('writing')} title="글쓰기" status="글 종류 · 문체">
+          <PostTypesCard />
+          <p className="small" style={{ margin: 0 }}>문체(내 말투·참고 블로그)는 <button type="button" className="link-btn small" onClick={() => onGo('style')}>문체 화면 →</button></p>
+        </SettingsGroup>
+        <SettingsGroup {...g('campaign')} title="체험단" status={st.excludes ? `제외 품목 ${st.excludes}` : '지역·분야 · 제외 품목'}>
+          <CampaignPrefsBox onGoFinder={() => { openFinderNext(); onGo('campaigns'); }} onChanged={bump} />
+        </SettingsGroup>
+        <SettingsGroup {...g('alerts')} title="알림" status="아침 알림 · 휴대폰 달력">
+          <PushCard />
+          <CalendarFeed />
+        </SettingsGroup>
+        <SettingsGroup {...g('backup')} title="백업" status="받기 · 불러오기">
+          <BackupCard />
+        </SettingsGroup>
+      </div>
     </article>
   );
 }
@@ -1810,7 +1848,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                     <label htmlFor="insta-text" className="sr-only">인스타 게시물 글</label>
                     <textarea id="insta-text" className="textarea" rows={10} value={insta} onChange={e => setInsta(e.target.value)} />
                     <div className="kit-buttons">
-                      <button className="btn primary small" onClick={() => { void copyInstagram(insta); }} disabled={!insta.trim()}>인스타 글 복사</button>
+                      <button className="btn small" onClick={() => { void copyInstagram(insta); }} disabled={!insta.trim()}>인스타 글 복사</button>
                       <span className={`small ${insta.length > 2200 ? 'error' : 'muted'}`}>{insta.length.toLocaleString('ko-KR')} / 2,200자 · 해시태그 {(insta.match(/#[^\s#]+/g) ?? []).length}/30개</span>
                     </div>
                     {(() => { const c = instaCheck(insta); return (
