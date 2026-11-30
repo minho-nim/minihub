@@ -1,3 +1,4 @@
+import { Newsletter } from './Newsletter';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../../shared/client/api';
 import { NavIcon } from './NavIcon';
@@ -41,6 +42,7 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
   const [q, setQ] = useState('');
   const [view, setViewS] = useState<'table' | 'time' | 'perf'>(() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'time' || v === 'perf' ? v : 'table'; } catch { return 'table'; } });
   const [sel, setSel] = useState<string | null>(null);
+  const [news, setNews] = useState(false);
   const types = usePostTypes();
   const setView = (v: 'table' | 'time' | 'perf') => { setViewS(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* 기억 못 해도 됨 */ } };
   // 열 때마다 원고 목록도 새로(다른 기기에서 만든 원고까지)
@@ -104,12 +106,14 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
           <button type="button" aria-pressed={view === 'perf'} onClick={() => setView('perf')}>채널 성과</button>
         </div>
         <input className="input mine-search" type="search" aria-label="내 글 찾기" placeholder="제목·내용 찾기" value={q} onChange={e => setQ(e.target.value)} />
+        <button type="button" className="btn" onClick={() => setNews(true)}>이달의 소식</button>
         <button type="button" className="btn primary" disabled={creating} onClick={onCreate}>+ 원고 쓰기</button>
       </div>
       <div className="mine-chips" role="group" aria-label="종류">
         <button type="button" className="chip-btn" aria-pressed={kind === 'all'} onClick={() => setKind('all')}>전체 {items.length}</button>
         {(Object.keys(KIND) as Kind[]).map(k => <button key={k} type="button" className={`chip-btn k-${k}`} aria-pressed={kind === k} onClick={() => setKind(k)}><i className="mine-dot" aria-hidden="true" />{KIND[k].label} {count(k)}</button>)}
       </div>
+      {news && <Newsletter posts={drafts ?? []} onClose={() => setNews(false)} />}
       {rhythm}
       {(kind === 'all' || kind === 'd') && (drafts?.length ?? 0) > 0 && pickBar}
       {drafts?.length === 0 && (

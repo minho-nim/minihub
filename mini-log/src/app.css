@@ -1695,3 +1695,17 @@ body { background: var(--page-bg); }
 .pub-gate { flex-basis: 100%; display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .pub-gate-row { display: flex; align-items: center; gap: 8px; }
 .pub-gate-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+/* 댓글 답글 초안(시안 4A) */
+.reply-box { flex-basis: 100%; display: grid; gap: 8px; margin-top: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.seg button[aria-checked="true"] { background: var(--app-soft); color: var(--text); }
+.reply-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.reply-item { border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 4px; }
+.reply-c { margin: 0; border-left: 3px solid var(--line); padding-left: 8px; }
+.reply-r { margin: 0; white-space: pre-wrap; }
+.reply-warn { color: var(--danger); font-weight: 700; }
+/* 이달의 글 소식(시안 4B) */
+.news-month { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 240px; overflow: auto; }
+.news-list label { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 2px 6px; border-radius: 8px; cursor: pointer; }
+.news-list label:hover { background: var(--surface-2); }
+.news-list span { min-width: 0; overflow-wrap: anywhere; }

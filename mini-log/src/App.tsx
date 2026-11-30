@@ -18,6 +18,7 @@ import { MineView } from './Mine';
 import { PlaceInfo } from './PlaceInfo';
 import { orderedTypes, outlineOf, PostTypesCard, usePostTypes } from './PostTypes';
 import { refineIntent } from './StyleNudge';
+import { ReplyDrafts } from './ReplyDrafts';
 import { fillGap, publishGaps, type Gap, type GapKey } from './publishGaps';
 import { TodayBoard } from './Today';
 import { setUiPrefs, type UiPrefs } from './uiPrefs';
@@ -1745,6 +1746,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 {/* 소유자 결정(2026-11-30): 올릴 곳을 내가 고르고 → 한 번에 만들고 → 검토하고 → 올리기 */}
                 <button type="button" className="btn small primary og-open" onClick={() => setOneGo(true)}>한 번에 만들기</button>
                 {oneGo && <OneGo draftId={draft.id} name={myName} title={fields.title} body={fields.body} hashtags={fields.hashtags} url={publishUrl} photoIds={(photos ?? []).map(p => p.id)} canAi={Boolean(gemini)} beforeAi={flush} onClose={() => { setOneGo(false); setSharesVer(v => v + 1); }} onMessage={setMessage} />}
+              </li>
+              <li className="kit-wide">
+                <span className="kit-label">댓글 답글</span>
+                <ReplyDrafts draftId={draft.id} canAi={gemini} hasBody={!!fields.body.trim()} />
               </li>
               {kitMore && (<>
               <li className="kit-wide">
