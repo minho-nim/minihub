@@ -43,7 +43,7 @@ export function UrlImport({ onAdded, onManual }: { onAdded: (c: unknown) => void
     <form className="url-import" aria-label="공고 주소로 담기" onSubmit={e => { e.preventDefault(); void add(); }}>
       <label htmlFor="ci-url" className="small"><b>본 공고 담기</b> <span className="muted">· 주소를 붙여 넣으면 제목·마감을 읽어 와요(공개 페이지만)</span></label>
       <div className="url-import-row">
-        <input id="ci-url" className="input" type="url" inputMode="url" maxLength={500} placeholder="https://… 공고 주소" value={url} onChange={e => setUrl(e.target.value)} />
+        <input id="ci-url" autoComplete="off" spellCheck={false} className="input" type="url" inputMode="url" maxLength={500} placeholder="https://… 공고 주소" value={url} onChange={e => setUrl(e.target.value)} />
         <button type="submit" className="btn small primary" disabled={busy || !url.trim()}>{busy ? '읽는 중…' : '관심에 담기'}</button>
       </div>
       {msg && <p role={msg.kind === 'error' ? 'alert' : 'status'} className={msg.kind === 'error' ? 'error small' : 'muted small'} style={{ margin: 0 }}>
@@ -73,7 +73,7 @@ export function ExcludeEditor({ value, onChange }: { value: Excludes; onChange: 
       </div>
       <div className="url-import-row">
         <label htmlFor="ex-word" className="sr-only">제외할 말 직접 쓰기</label>
-        <input id="ex-word" className="input" maxLength={EXCLUDE_LIMITS.word} placeholder="직접 쓰기(예: 렌즈, 탈모)" value={word} onChange={e => setWord(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addWord(); } }} />
+        <input id="ex-word" autoComplete="off" className="input" maxLength={EXCLUDE_LIMITS.word} placeholder="직접 쓰기(예: 렌즈, 탈모)" value={word} onChange={e => setWord(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addWord(); } }} />
         <button type="button" className="btn small" disabled={!word.trim() || value.words.length >= EXCLUDE_LIMITS.words} onClick={addWord}>+ 더하기</button>
       </div>
     </div>
@@ -204,8 +204,8 @@ export function AiCampaignSearch({ region, topic, savedUrls, onAdded }: { region
   }
   return (
     <div className="ai-find" role="group" aria-label="AI로 공고 찾기">
-      <div className="url-import-row" style={{ alignItems: 'center' }}>
-        <span className="small" style={{ flex: 1 }}><b>AI로 공고 찾기</b> <span className="muted">· 구글 검색으로 '{[region, topic].filter(Boolean).join(' · ') || '지역·분야'}' 모집 공고를 찾아요(이 계정 Gemini 무료 한도 안에서)</span></span>
+      <div className="url-import-row ai-find-head">
+        <span className="small" style={{ flex: '1 1 220px' }}><b>AI로 공고 찾기</b> <span className="muted">· 구글 검색으로 '{[region, topic].filter(Boolean).join(' · ') || '지역·분야'}' 모집 공고를 찾아요(이 계정 Gemini 무료 한도 안에서)</span></span>
         <button type="button" className="btn small primary" disabled={!!busy || (!region && !topic)} onClick={() => { void find(); }}>{busy === 'find' ? '찾는 중…' : 'AI로 찾기'}</button>
       </div>
       {items && items.length > 0 && (

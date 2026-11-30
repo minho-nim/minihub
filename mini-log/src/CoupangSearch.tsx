@@ -52,9 +52,9 @@ export function CoupangSearch({ draftId, body, onBody, canAi }: { draftId: strin
         <form className="coupang-key" aria-label="쿠팡 파트너스 키 연결" onSubmit={e => { e.preventDefault(); void saveKey(); }}>
           <span className="muted small">쿠팡 파트너스 → 추가 기능 → Open API에서 받은 키를 넣어요(이 계정만, 암호화해 저장).</span>
           <label className="sr-only" htmlFor="cp-access">Access Key</label>
-          <input id="cp-access" className="input" autoComplete="off" placeholder="Access Key" value={access} onChange={e => setAccess(e.target.value)} />
+          <input id="cp-access" className="input" autoComplete="off" spellCheck={false} placeholder="Access Key" value={access} onChange={e => setAccess(e.target.value)} />
           <label className="sr-only" htmlFor="cp-secret">Secret Key</label>
-          <input id="cp-secret" className="input" type="password" autoComplete="off" placeholder="Secret Key" value={secret} onChange={e => setSecret(e.target.value)} />
+          <input id="cp-secret" className="input" type="password" autoComplete="off" spellCheck={false} placeholder="Secret Key" value={secret} onChange={e => setSecret(e.target.value)} />
           <button type="submit" className="btn small primary" disabled={!access.trim() || !secret.trim() || busy === 'key'}>{busy === 'key' ? '저장 중…' : '키 연결'}</button>
         </form>
       )}
@@ -62,7 +62,7 @@ export function CoupangSearch({ draftId, body, onBody, canAi }: { draftId: strin
         <>
           <form className="url-import-row" aria-label="쿠팡 상품 검색" onSubmit={e => { e.preventDefault(); void search(); }}>
             <label className="sr-only" htmlFor="cp-q">찾을 상품</label>
-            <input id="cp-q" className="input" maxLength={40} placeholder="예: 소금빵 틀" value={q} onChange={e => setQ(e.target.value)} />
+            <input id="cp-q" autoComplete="off" className="input" maxLength={40} placeholder="예: 소금빵 틀" value={q} onChange={e => setQ(e.target.value)} />
             <button type="submit" className="btn small primary" disabled={!q.trim() || busy === 'search'}>{busy === 'search' ? '찾는 중…' : '찾기'}</button>
             {canAi && <button type="button" className="btn small" disabled={busy === 'ai'} onClick={() => { void suggest(); }}>{busy === 'ai' ? '읽는 중…' : 'AI 추천'}</button>}
           </form>
