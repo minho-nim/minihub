@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, newDraft } from './helpers';
+import { login, newDraft, openSettingsGroup } from './helpers';
 import { COUPANG_PLAIN, fillGap } from '../src/publishGaps';
 import { closingLines, linkList, reelsDefault, reelsText, storyText } from '../src/publishKit';
 import { titleStats, plain } from '../functions/_topPosts';
@@ -44,6 +44,7 @@ test('내 블로그 방향·시리즈: 저장·다시 읽기·길이 제한, 계
   // 화면: 설정 › 내 블로그 방향
   await call(page, '/api/direction', 'PUT', { line: '', series: [] });
   await page.goto('/#settings');
+  await openSettingsGroup(page, '내 블로그 방향');
   const card = page.getByRole('region', { name: '내 블로그 방향' });
   await card.getByLabel('블로그 방향 한 줄').fill('40대 자기관리템을 솔직하게');
   await card.getByRole('button', { name: '저장' }).click();

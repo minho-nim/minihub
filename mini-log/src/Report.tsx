@@ -161,7 +161,7 @@ function HistorySection({ current, onPick }: { current: string; onPick: (month: 
     <section className="card step no-print history" aria-labelledby="h-title">
       <h2 id="h-title" className="step-title">누적 합계·월별 내역<span className="step-sub">{t?.first_month ? `${monthLabel(t.first_month)} 글부터` : '내 숫자'}</span></h2>
       {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
-      {!history && !error && <p className="muted small" role="status" style={{ margin: 0 }}>불러오는 중…</p>}
+      {!history && !error && <Skeleton rows={3} label="기록을 불러오는 중…" />}
       {history && t && (
         <>
           <div className="kpis" aria-label="누적 합계">

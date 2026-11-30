@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, newDraft } from './helpers';
+import { login, newDraft, openSettingsGroup } from './helpers';
 import { cleanSettings, outlinePromptFor, readOutlineAnswer, resolveTypes, emptySettings } from '../functions/_typeSettings';
 
 test('글 종류 설정 규칙: 모르는 키·이름 없는 새 종류는 거절, 순서·숨김은 아는 키만, AI 뼈대 답 검사', () => {
@@ -24,6 +24,7 @@ test('글 종류 설정 화면: 새 종류 추가·AI 뼈대·맨 위로·숨기
   expect((await request.get('/api/post-types')).status()).toBe(401);
   await login(page, CODE_C);
   await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openSettingsGroup(page, '글쓰기');
   const card = page.locator('section[aria-labelledby="types-title"]');
   await expect(card.getByText(/버튼 순서: 자주 쓴 순/)).toBeVisible();
   await card.getByLabel('새 글 종류 이름').fill('전시회');

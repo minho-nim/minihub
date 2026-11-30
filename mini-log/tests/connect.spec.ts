@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, openSettingsGroup } from './helpers';
 import { readLogin, seal, unseal } from '../functions/_creds';
 
 test('연결 규칙: 아이디·앱 비밀번호 검사, 암호화는 사람·계정에 묶여 다른 줄로 옮기면 안 풀림', async () => {
@@ -26,6 +26,7 @@ test('연결 창: 단계마다 아래 버튼 자리 고정, 틀린 비밀번호�
   await page.setViewportSize({ width: 1400, height: 900 });
   await login(page, CODE_D);
   await page.getByRole('button', { name: '설정', exact: true }).click();
+  await openSettingsGroup(page, '연결');
   const card = page.locator('section[aria-labelledby="connect-title"]');
   await expect(card.getByRole('listitem').filter({ hasText: 'Gmail' })).toContainText('연결 안 함');
   await card.getByRole('listitem').filter({ hasText: 'Gmail' }).getByRole('button', { name: '연결하기' }).click();

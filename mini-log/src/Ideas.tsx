@@ -310,7 +310,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
           <form className="publish-row" onSubmit={addWatch}>
             <label htmlFor="watch-id" className="sr-only">참고 블로그 주소</label>
             <textarea id="watch-id" className="input" rows={blogId.includes('\n') ? 3 : 1} value={blogId} maxLength={900} placeholder="예: blog.naver.com/neighbor 또는 food.tistory.com (여러 개는 줄을 바꿔 한 번에)" onChange={e => setBlogId(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
-            <button className="btn" type="submit" disabled={!blogId.trim() || busy !== null}>{busy === 'watch' ? '가져오는 중…' : '더하기'}</button>
+            <button className="btn" type="submit" disabled={!blogId.trim() || busy !== null}>{busy === 'watch' ? '가져오는 중…' : '추가'}</button>
           </form>
         )}
         {data && data.watch.length > 0 && <button className="btn ghost small" style={{ justifySelf: 'start' }} onClick={() => { void watchCall('/api/ideas/watch', { method: 'PUT' }); }} disabled={busy !== null}>최근 제목 다시 가져오기</button>}

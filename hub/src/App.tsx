@@ -167,6 +167,8 @@ type Scope = 'all' | 'me';
 const NAV_MAIN = [{ id: 'overview', label: '대시보드' }, { id: 'monthly', label: '월간 보고' }, { id: 'apps', label: '앱 연결' }, { id: 'usage', label: 'AI 사용량' }];
 // 휴대폰 아래 탭(4칸)에는 넣지 않고 옆 메뉴·빠른 찾기에만
 const NAV_MORE = [{ id: 'ai-link', label: 'AI 연결' }];
+// 휴대폰 탭 묶음(U9): 메뉴 칸 → 보일 탭
+const TAB_OF: Record<string, string> = { overview: 'overview', usage: 'usage', monthly: 'monthly', apps: 'apps', 'ai-link': 'apps', settings: 'settings' };
 const NAV_IDS = [...NAV_MAIN.map(n => n.id), ...NAV_MORE.map(n => n.id), 'settings'];
 const SCOPE_KEY = 'minihub.scope';
 function savedScope(): Scope {
@@ -363,6 +365,8 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
   const [scope, setScopeState] = useState<Scope>(savedScope);
   // 지금 보는 칸(화면 위쪽 3분의 1에 들어온 칸)에 메뉴 띠를 둔다
   const [active, setActive] = useState('overview');
+  // U9 휴대폰 탭: 누른 메뉴로만 바뀐다(스크롤로 바뀌는 띠와 따로). 처음엔 주소의 #칸
+  const [tab, setTab] = useState(() => TAB_OF[window.location.hash.slice(1)] ?? 'overview');
   useEffect(() => {
     const seen = new Map<string, boolean>();
     const io = new IntersectionObserver(entries => {
@@ -391,6 +395,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
   const goTo = (id: string) => {
     if (id === 'usage') setScopeState('me');
     setActive(id);
+    setTab(TAB_OF[id] ?? 'overview');
     window.history.replaceState(null, '', `#${id}`);
     window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     // 보는 범위를 바꾼 직후 위 칸들이 다시 그려지며 높이가 바뀌면 칸이 밀려날 수 있다 → 자리 잡은 뒤 한 번 더 맞춘다
@@ -450,7 +455,8 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
         </div>
       </aside>
 
-      <main className="main">
+      {/* U9: 휴대폰에서는 아래 탭을 누르면 그 탭의 칸만 보인다(넓은 화면은 한 페이지 그대로) */}
+      <main className="main" data-tab={tab}>
         <section id="overview" className="stack" aria-labelledby="hello-title">
           <div className="card hello">
             <Tomong kind="hub" size={52} pose="wave" />

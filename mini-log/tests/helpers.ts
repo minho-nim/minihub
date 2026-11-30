@@ -42,3 +42,12 @@ export async function newDraft(page: Page) {
 export async function useMonthView(page: Page) {
   await page.evaluate(() => { localStorage.setItem('minilog.calendar.view', 'month'); localStorage.setItem('minilog.calendar.grid', 'open'); });
 }
+
+/** 설정(U1 묶음 접기)에서 그 묶음을 연다. 이미 열려 있으면 그대로 */
+export async function openSettingsGroup(page: Page, title: string) {
+  const summary = page.locator('details.set-group > summary').filter({ has: page.locator('b', { hasText: new RegExp(`^${title}$`) }) });
+  await summary.waitFor();
+  const g = summary.locator('..');
+  if (await g.getAttribute('open') === null) await summary.click();
+  await expect(g).toHaveAttribute('open', '');
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import { Skeleton } from './Skeleton';
 import { api, formatNumber } from '../../shared/client/api';
 import { Columns } from './Charts';
 import { Help } from './Help';
@@ -157,7 +158,7 @@ export function StructureView({ onBack, onOpenDraft }: { onBack: () => void; onO
     catch { setMessage({ kind: 'error', text: '복사하지 못했어요.' }); }
   }
 
-  if (!data) return <article className="stack"><p className="muted small" role={message ? 'alert' : 'status'}>{message?.text ?? '불러오는 중…'}</p></article>;
+  if (!data) return <article className="stack">{message ? <p className="muted small" role="alert">{message.text}</p> : <Skeleton rows={4} label="구조를 불러오는 중…" />}</article>;
 
   const current = selected === UNSORTED ? null : cats.find(c => c.id === selected) ?? null;
   const list = itemsIn(selected).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
@@ -193,7 +194,7 @@ export function StructureView({ onBack, onOpenDraft }: { onBack: () => void; onO
               const add = parseOutline(outline, () => crypto.randomUUID());
               if (cats.length && !window.confirm('지금 카테고리 뒤에 더할까요?')) return;
               void saveTree([...cats, ...add], `카테고리 ${add.length}개를 더했어요.`).then(ok => { if (ok) setOutline(null); });
-            }}>더하기</button>
+            }}>추가</button>
             <button className="btn ghost small" onClick={() => setOutline(null)}>닫기</button>
           </div>
         </section>
@@ -239,7 +240,7 @@ export function StructureView({ onBack, onOpenDraft }: { onBack: () => void; onO
           </ul>
           <form className="st-add" onSubmit={e => { e.preventDefault(); addCategory(null); }}>
             <input className="input small-input" aria-label="새 카테고리 이름" value={newName} maxLength={30} placeholder="새 카테고리" onChange={e => setNewName(e.target.value)} />
-            <button className="btn small" type="submit" disabled={!newName.trim()}>+ 더하기</button>
+            <button className="btn small" type="submit" disabled={!newName.trim()}>+ 추가</button>
           </form>
           {!cats.length && <div className="profile"><Tomong kind="minilog" size={36} /><p className="muted small" style={{ margin: 0 }}>블로그 카테고리를 적어 주세요. 여러 개면 '목록 붙여 넣기'가 빨라요.</p></div>}
         </aside>
@@ -359,7 +360,7 @@ function TreeNode({ cat, color, count, flag, selected, over, renaming, onRename,
       <span className="st-count">{count}</span>
       <span className="st-acts">
         <button type="button" aria-label={`${cat.name} 이름 바꾸기`} title="이름 바꾸기" onClick={() => onRename(cat.name)}>✎</button>
-        {onAddSub && <button type="button" aria-label={`${cat.name}에 소분류 더하기`} title="소분류 더하기" onClick={onAddSub}>＋</button>}
+        {onAddSub && <button type="button" aria-label={`${cat.name}에 소분류 추가`} title="소분류 추가" onClick={onAddSub}>＋</button>}
         <button type="button" aria-label={`${cat.name} 위로`} onClick={onUp}>↑</button>
         <button type="button" aria-label={`${cat.name} 아래로`} onClick={onDown}>↓</button>
         <button type="button" aria-label={`${cat.name} 지우기`} onClick={onRemove}>×</button>

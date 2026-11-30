@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Skeleton } from './Skeleton';
 import { api } from '../../shared/client/api';
 import { matchFeed, type FeedItem } from '../functions/_campaignFeed';
 import { excludedBy, type Excludes } from './campaignRules';
@@ -28,7 +29,7 @@ export function CampaignFeed({ region, topic, savedUrls, onAdded, excludes }: { 
   }
 
   if (error && !feed) return <p className="error small" role="alert" style={{ margin: 0 }}>{error}</p>;
-  if (!feed) return <p className="muted small" role="status" style={{ margin: 0 }}>새 공고를 불러오는 중…</p>;
+  if (!feed) return <Skeleton rows={3} label="새 공고를 불러오는 중…" />;
   const matched = matchFeed(feed.items, region, topic);
   // 제외 품목(시안 3AB): 빼지 않고 흐리게 + 이유, 목록 맨 뒤로
   const why = (it: FeedItem) => excludes ? excludedBy(`${it.title} ${it.brand} ${it.provided} ${it.tags.join(' ')}`, excludes) : null;

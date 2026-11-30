@@ -318,3 +318,12 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
 /* 글씨체 같이 쓰기 */
 .font-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .font-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+
+/* U9 휴대폰: 탭마다 그 칸만(대시보드 = 요약·계정, AI 사용량 = 요약·사용량, 앱 연결 = 앱·AI 연결·글씨체) */
+@media (max-width: 839px) {
+  .main[data-tab="overview"] > :is(#monthly, #apps, #usage, #ai-link, #fonts, #settings),
+  .main[data-tab="usage"] > :is(#monthly, #accounts, #apps, #ai-link, #fonts, #settings),
+  .main[data-tab="monthly"] > :is(#overview, #accounts, #apps, #usage, #ai-link, #fonts, #settings),
+  .main[data-tab="apps"] > :is(#overview, #monthly, #accounts, #usage, #settings),
+  .main[data-tab="settings"] > :is(#overview, #monthly, #accounts, #apps, #usage, #ai-link, #fonts) { display: none; }
+}

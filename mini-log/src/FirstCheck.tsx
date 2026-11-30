@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../shared/client/api';
+import { focusSettings } from './Settings';
 
 // 처음 쓰는 사람용 체크리스트(오늘 보드 위): 이름 → 메일 연결 → 첫 원고 → 아침 알림. 다 하거나 '그만 보기'를 누르면 사라진다(이 기기에 기억).
 const KEY = 'minilog.firstcheck.hidden';
@@ -17,10 +18,10 @@ export function FirstCheck({ name, drafts, onGo, onCreate }: { name: string; dra
   }, [hidden]);
   if (hidden) return null;
   const items: { key: string; label: string; done: boolean | null; act: string; run: () => void }[] = [
-    { key: 'name', label: '화면에 보일 이름 정하기', done: !/^사용자\s?[A-Z]$/.test(name.trim()), act: '이름 정하기', run: () => onGo('settings') },
+    { key: 'name', label: '화면에 보일 이름 정하기', done: !/^사용자\s?[A-Z]$/.test(name.trim()), act: '이름 정하기', run: () => { focusSettings('me'); onGo('settings'); } },
     { key: 'mail', label: '협찬 메일 받을 메일 연결하기', done: mail, act: '메일 연결', run: () => onGo('mail') },
     { key: 'draft', label: '원고 하나 써 보기', done: drafts > 0, act: '원고 쓰기', run: onCreate },
-    { key: 'push', label: '아침 알림 켜기', done: push, act: '알림 켜기', run: () => onGo('settings') },
+    { key: 'push', label: '아침 알림 켜기', done: push, act: '알림 켜기', run: () => { focusSettings('alerts'); onGo('settings'); } },
   ];
   const left = items.filter(i => i.done === false);
   if (mail !== null && push !== null && left.length === 0) return null; // 다 끝나면 안 보임

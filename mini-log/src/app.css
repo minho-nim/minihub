@@ -2,6 +2,9 @@
 :root { --app: #E37D12; --app-soft: #FFEBD6; --font-hand: "Nanum Pen Script", cursive; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --app: #FFAE5C; --app-soft: #3A2A1C; } }
 :root[data-theme="dark"] { --app: #FFAE5C; --app-soft: #3A2A1C; }
+/* U6: 주 버튼은 주황 하나로(검정 주 버튼과 섞이지 않게). 주황 위 글씨는 진한 색(흰 글씨는 대비가 모자람) */
+.btn.primary { background: var(--app); border-color: var(--app); color: #2B2233; font-weight: 700; }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.05); }
 
 .shell { display: grid; grid-template-columns: var(--side-w, 260px) minmax(0, 1fr); min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 12px; padding: 16px 12px; border-right: 1px solid var(--line); background: var(--surface); }
@@ -1219,7 +1222,7 @@ body { background: var(--page-bg); }
 .wiz-mode.ws-3 [data-wstep]:not([data-wstep~="3"]), .wiz-mode.ws-4 [data-wstep]:not([data-wstep~="4"]) { display: none; }
 .ed-wiz-foot { position: sticky; bottom: 12px; z-index: 5; display: flex; justify-content: space-between; gap: 10px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--card-line); box-shadow: 0 6px 20px rgb(40 30 20 / 0.08); }
 .ed-wiz-foot .btn { min-height: 44px; }
-.ed-wiz-foot .btn.primary { min-width: 220px; background: var(--app); border-color: var(--app); color: #fff; }
+.ed-wiz-foot .btn.primary { min-width: 220px; }
 @media (max-width: 839px) { .ed-wiz-foot { bottom: calc(76px + env(safe-area-inset-bottom)); } .ed-wiz-foot .btn.primary { min-width: 0; flex: 1; } }
 .m-tab-badge::after { content: attr(data-n); }
 /* 긴 제목이 칸을 밀어내지 않게(그리드 칸은 기본 최소 폭이 내용 폭이라 0으로) */
@@ -1820,3 +1823,25 @@ body { background: var(--page-bg); }
 .ai-find-head { flex-wrap: wrap; align-items: center; }
 .ai-find-head > .btn { margin-left: auto; }
 .feed-about > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+
+/* U1 설정 B: 묶음 접기. 묶음 안의 카드는 테두리를 빼서 카드 안 카드가 되지 않게 */
+.set-groups { display: grid; gap: 10px; }
+.set-group { padding: 0; }
+.set-group > summary { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; cursor: pointer; list-style: none; }
+.set-group > summary::-webkit-details-marker { display: none; }
+.set-group > summary::after { content: '›'; margin-left: auto; color: var(--muted); transition: transform .15s ease; }
+.set-group[open] > summary::after { transform: rotate(90deg); }
+.set-status { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-status.warn { color: var(--app); font-weight: 700; }
+.set-body { display: grid; gap: 14px; padding: 4px 16px 16px; border-top: 1px solid var(--line); }
+.set-body > .card, .set-body > section.card { border: 0; box-shadow: none; padding: 12px 0 0; background: transparent; }
+.set-sub { display: grid; gap: 6px; }
+.set-sub h3 { margin: 0; }
+.set-key-form { display: grid; gap: 6px; max-width: 420px; }
+.set-key-form label { display: grid; gap: 2px; }
+@media (prefers-reduced-motion: reduce) { .set-group > summary::after { transition: none; } }
+
+/* U8 체험단 찾기: 새 공고 먼저, 나머지는 '더 찾기' */
+.finder-more { border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; display: grid; gap: 12px; }
+.finder-more[open] { padding-bottom: 12px; }
+.finder-more > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

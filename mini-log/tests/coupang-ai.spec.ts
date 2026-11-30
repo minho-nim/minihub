@@ -45,7 +45,8 @@ for (const width of [1400, 390]) test(`쿠팡 상품 찾기(${width}px): 키 연
   await page.evaluate(async () => { await fetch('/api/coupang/key', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ access_key: 'goodkey0-1234', secret_key: 'secretsecret01' }) }); });
   // 키 값은 돌려주지 않는다
   expect(JSON.stringify(await page.evaluate(async () => (await fetch('/api/coupang/key')).json()))).not.toContain('secretsecret01');
-  await page.reload(); await aff.locator(':scope > summary').click();
+  await page.reload(); // 제휴 링크 칸은 연 상태를 기억한다(U2)
+  await expect(aff).toHaveAttribute('open', '');
   // AI 추천 검색어(술·영양제 빼고, 겹침 없이)
   await cp.getByRole('button', { name: 'AI 추천' }).click();
   const chips = cp.getByRole('group', { name: 'AI 추천 검색어' });

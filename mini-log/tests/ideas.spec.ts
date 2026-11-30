@@ -11,16 +11,16 @@ test('다가오는 시기·참고 블로그로 글감을 추천받고, 검색 �
 
   // 참고 블로그: 티스토리 제목만 가져온다. 없는 블로그는 오류
   await page.getByLabel('참고 블로그 주소').fill('mytravel.tistory.com');
-  await page.getByRole('button', { name: '더하기' }).click();
+  await page.getByRole('button', { name: '추가', exact: true }).click();
   await expect(page.locator('.blog-links li', { hasText: 'mytravel' })).toContainText('제주 여행 3박 4일 코스');
   await page.getByLabel('참고 블로그 주소').fill('nobody');
-  await page.getByRole('button', { name: '더하기' }).click();
+  await page.getByRole('button', { name: '추가', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('nobody: 못 받았어요(404)');
   await page.getByRole('button', { name: 'nobody 참고 블로그 지우기' }).click();
   await expect(page.locator('.blog-links li')).toHaveCount(1);
   // 여러 주소를 한 번에(줄 바꿔 붙여넣기): 하나씩 더하고, 못 받은 것만 칸에 남긴다
   await page.getByLabel('참고 블로그 주소').fill('foodie.tistory.com\nnobody2');
-  await page.getByRole('button', { name: '더하기' }).click();
+  await page.getByRole('button', { name: '추가', exact: true }).click();
   await expect(page.locator('.blog-links li')).toHaveCount(3);
   await expect(page.getByLabel('참고 블로그 주소')).toHaveValue('');
   await page.getByRole('button', { name: 'nobody2 참고 블로그 지우기' }).click();

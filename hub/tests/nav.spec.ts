@@ -33,6 +33,10 @@ test('휴대폰: 아래 탭 4개와 톱니로 이동하고, 사람별 표는 사
   await expect(page.getByRole('button', { name: '나만', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('link', { name: '설정 열기' }).click();
   await expect(page).toHaveURL(/#settings$/);
+  // U9: 휴대폰은 탭마다 그 칸만 보인다(설정 탭에선 대시보드·월간 보고가 안 보임) → 대시보드 탭으로 돌아가 본다
+  await expect(page.locator('#monthly')).toBeHidden();
+  await tabs.getByRole('link', { name: '대시보드 탭' }).click();
+  await expect(page.locator('#settings')).toBeHidden();
   await page.getByRole('button', { name: '두 사람 같이' }).click();
   await expect(page.locator('.people tr.user-row').first()).toBeVisible();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

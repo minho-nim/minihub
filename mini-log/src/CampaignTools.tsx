@@ -74,7 +74,7 @@ export function ExcludeEditor({ value, onChange }: { value: Excludes; onChange: 
       <div className="url-import-row">
         <label htmlFor="ex-word" className="sr-only">제외할 말 직접 쓰기</label>
         <input id="ex-word" autoComplete="off" className="input" maxLength={EXCLUDE_LIMITS.word} placeholder="직접 쓰기(예: 렌즈, 탈모)" value={word} onChange={e => setWord(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addWord(); } }} />
-        <button type="button" className="btn small" disabled={!word.trim() || value.words.length >= EXCLUDE_LIMITS.words} onClick={addWord}>+ 더하기</button>
+        <button type="button" className="btn small" disabled={!word.trim() || value.words.length >= EXCLUDE_LIMITS.words} onClick={addWord}>+ 추가</button>
       </div>
     </div>
   );

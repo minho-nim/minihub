@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, openSettingsGroup } from './helpers';
 
 test('mini-log 백업: 받기 → 다른 사용자 계정에 합치기(새로 더함) → 다시 합치기는 그대로 → 최신만 바꿈', async ({ page, browser }) => {
   await login(page, CODE_C);
@@ -14,6 +14,7 @@ test('mini-log 백업: 받기 → 다른 사용자 계정에 합치기(새로 �
     return { draft: d.id as string, campaign: c.id as string };
   });
   await page.getByRole('button', { name: '설정', exact: true }).click(); // 계정·백업은 설정 화면으로 옮김
+  await openSettingsGroup(page, '백업');
   const downloads: string[] = [];
   page.on('download', d => downloads.push(d.suggestedFilename()));
   const dl = page.waitForEvent('download');

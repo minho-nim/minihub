@@ -45,14 +45,14 @@ export function BriefCard({ name, onGo, drafts = [], onOpenDraft, onCreate, onId
   const top = brief.items.slice(0, 3);
   const c = brief.counts;
   const writing = [...drafts].filter(d => d.status !== 'published').sort((a, b) => b.updated_at - a.updated_at)[0];
-  const kpis = (
+  // U4: 0이 아닌 숫자만 한 줄로(모두 0이면 숨김)
+  const nums: [string, number, ((n: number) => string)?][] = [['이번 주 게시', c.posted_week], ['받을 금액', c.receivable, n => `${won(n)}원`], ['답장 기다림', c.waiting], ['단계 확인', c.suggest]];
+  const shown = nums.filter(([, n]) => n > 0);
+  const kpis = shown.length ? (
     <div className="brief-kpis" aria-label="숫자 요약">
-      <div><span className="muted small">이번 주 게시</span><b><CountUp to={c.posted_week} /></b></div>
-      <div><span className="muted small">받을 금액</span><b><CountUp to={c.receivable} format={n => `${won(n)}원`} /></b></div>
-      <div><span className="muted small">답장 기다림</span><b><CountUp to={c.waiting} /></b></div>
-      <div><span className="muted small">단계 확인</span><b><CountUp to={c.suggest} /></b></div>
+      {shown.map(([label, n, format]) => <div key={label}><span className="muted small">{label}</span><b><CountUp to={n} format={format} /></b></div>)}
     </div>
-  );
+  ) : null;
   if (hero) {
     const [first, ...rest] = brief.items;
     return (
