@@ -10,6 +10,9 @@ import { ExperienceFields, type SponsorSeed } from './ExperienceFields';
 import { Modal } from './Modal';
 import { InstaMock } from './PostMock';
 import { AffiliateBox } from './AffiliateBox';
+import { DirectionCard } from './Direction';
+import { AfterPost } from './AfterPost';
+import { ShootChecklist, TopPosts } from './ShootPrep';
 import { DraftCheck } from './DraftCheck';
 import { NavIcon } from './NavIcon';
 import { FirstSteps } from './FirstSteps';
@@ -506,7 +509,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         : view === 'dashboard' ? <DashboardView onBack={() => setView('drafts')} onOpen={id => { setSelectedId(id); setView('drafts'); }} onCampaigns={() => setView('campaigns')} />
         : view === 'campaigns' ? <CampaignsView drafts={drafts ?? []} onCompose={seed => { setMailSeed(seed); setView('mail'); }} onDraftsChanged={() => { void refresh(); }} onProposal={() => setView('proposal')} onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} shared={shared} />
         : selected
-          ? <Editor key={selected.id} draft={selected} gemini={me.gemini.connected} myName={me.name} otherTitles={(drafts ?? []).filter(d => d.id !== selected.id && d.title.trim()).map(d => d.title)} onSaved={onSaved} onCopied={copy => setDrafts(list => [copy, ...(list ?? [])])} onPhotoCount={onPhotoCount} onDeleted={onDeleted} onRestored={d => { setDrafts(list => [d, ...(list ?? []).filter(x => x.id !== d.id)]); setSelectedId(d.id); setView('drafts'); }} onBack={() => { setSelectedId(null); setView('mine'); }} />
+          ? <Editor key={selected.id} draft={selected} gemini={me.gemini.connected} myName={me.name} otherTitles={(drafts ?? []).filter(d => d.id !== selected.id && d.title.trim()).map(d => d.title)} recentPublished={(drafts ?? []).filter(d => d.id !== selected.id && d.status === 'published').sort((a, b) => (b.published_at ?? 0) - (a.published_at ?? 0)).slice(0, 5).map(d => d.id)} onSaved={onSaved} onCopied={copy => setDrafts(list => [copy, ...(list ?? [])])} onPhotoCount={onPhotoCount} onDeleted={onDeleted} onRestored={d => { setDrafts(list => [d, ...(list ?? []).filter(x => x.id !== d.id)]); setSelectedId(d.id); setView('drafts'); }} onBack={() => { setSelectedId(null); setView('mine'); }} />
           : (
             <div className="stack">
             {!phone && <TodayBoard user={me.user} name={me.name} drafts={drafts ?? []} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={() => { void create(); }} onGo={t => go(t)} />}
@@ -739,6 +742,7 @@ function SettingsView({ name, onRenamed, onBack }: { name: string; onRenamed: (n
         </div>
       </div>
       <NameCard name={name} onRenamed={onRenamed} />
+      <DirectionCard />
       <LoginSecurity />
       <ConnectCard />
       <PushCard />
@@ -993,9 +997,9 @@ type Fields = Pick<Draft, 'title' | 'body' | 'experience' | 'hashtags' | 'status
 
 const isPostTypeKey = (v: string): v is PostType => v in POST_TYPES;
 
-function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onRestored, onBack, otherTitles, myName = '나' }: {
+function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onRestored, onBack, otherTitles, recentPublished = [], myName = '나' }: {
   myName?: string;
-  draft: Draft; gemini: boolean; otherTitles: string[]; onSaved: (d: Draft) => void; onCopied: (d: Draft) => void; onPhotoCount: (n: number) => void; onDeleted: (id: string) => void; onRestored: (draft: Draft) => void; onBack: () => void;
+  draft: Draft; gemini: boolean; otherTitles: string[]; recentPublished?: string[]; onSaved: (d: Draft) => void; onCopied: (d: Draft) => void; onPhotoCount: (n: number) => void; onDeleted: (id: string) => void; onRestored: (draft: Draft) => void; onBack: () => void;
 }) {
   // 동시 수정 보호: 이 화면이 마지막으로 본 원고 수정 시각. 서버가 더 새것이면 덮어쓰지 않고 사본으로 남긴다.
   const baseUpdatedAt = useRef(draft.updated_at);
@@ -1525,6 +1529,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       <div className="editor-main" id="ed-write">
       <section className="card step" aria-labelledby="s1" data-wstep="0">
         <h2 id="s1" className="step-title"><span className="n">1</span>사진<span className="step-sub">{photos ? `${photos.length}/20장` : ''}</span></h2>
+        <ShootChecklist draftId={draft.id} />
         {!storage ? (
           <div className="dropzone small">사진 저장소(R2)가 아직 연결되지 않아 사진을 올릴 수 없어요.</div>
         ) : (
@@ -1584,6 +1589,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
 
       <section className="card step" aria-labelledby="s2" data-wstep="1">
         <h2 id="s2" className="step-title"><span className="n">2</span>실제 방문·사용 경험</h2>
+        <TopPosts topic={fields.title.replace(/^\[[^\]]*\]\s*/, '').split(' ').slice(0, 3).join(' ')} titleLen={fields.title.trim().length} />
         {/* 글 종류: 자주 쓴 3개(+ 고른 것)만 먼저, 나머지는 '+N개'로 */}
         <div className="type-pick" role="group" aria-label="글 종류">
           {typesShown.map(t => (
@@ -1699,7 +1705,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       </nav>
       <div id="ed-check" className="jump-target" />
       <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} aiPhotos={(photos ?? []).filter(p => p.ai).length} experience={fields.experience} onFill={fill} privacyPending={privacyPending} postType={fields.post_type}
-        sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} canAi={gemini} />
+        sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} recentPublished={recentPublished} canAi={gemini} />
       <AffiliateBox body={fields.body} onBody={body => change({ body })} draftId={draft.id} canAi={gemini} />
 
       <section className="card step" aria-labelledby="s4" id="ed-publish" data-wstep="4">
@@ -1713,7 +1719,9 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
             </div>
             <button className="btn ghost" onClick={() => { void setPublish('approved'); }}>게시 취소</button>
           </div>
-        ) : (
+        ) : null}
+        {fields.status === 'published' && published.url && fresh && published.at && <AfterPost draftId={draft.id} title={fields.title} body={fields.body} url={published.url} publishedAt={published.at} postType={fields.post_type} />}
+        {fields.status === 'published' && published.url ? null : (
           <>
 <div className="ai-row" style={{ alignItems: 'flex-end' }}>
             <div className="field" style={{ maxWidth: 240 }}>

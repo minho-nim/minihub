@@ -11,11 +11,13 @@ import { matchFeed, type FeedItem } from './_campaignFeed';
 import { feedItems } from './_feedRefresh';
 import { excludedBy, readExcludes } from '../src/campaignRules';
 
-export type BriefKind = 'deadline' | 'apply' | 'reply' | 'suggest' | 'post' | 'event' | 'payment' | 'fix' | 'feed';
+export type BriefKind = 'deadline' | 'apply' | 'reply' | 'suggest' | 'post' | 'event' | 'payment' | 'fix' | 'feed' | 'after';
 export interface BriefItem { kind: BriefKind; title: string; sub: string; target: string; rank: number }
 export interface Brief { today: string; items: BriefItem[]; counts: { posted_week: number; receivable: number; waiting: number; suggest: number; events: number } }
 
 const DAY = 86400000;
+/** 올린 뒤 챙기기를 오늘 할 일에 두는 시간(게시 뒤 3시간) */
+export const AFTER_MS = 3 * 3600000;
 export const kstToday = (now = Date.now()) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
 const dday = (n: number) => (n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `D-${n}`);
@@ -60,6 +62,9 @@ export async function buildBrief(db: D1Database, user: UserName, now = Date.now(
   // 게시 직후 적어 둔 '고칠 것'은 24시간이 지나면 한 번에 고치도록 알린다
   const fixes = (await db.prepare("SELECT title FROM minilog_drafts WHERE user = ? AND status = 'published' AND fix_note IS NOT NULL AND fix_note != '' AND published_at <= ? LIMIT 5").bind(user, now - DAY).all<{ title: string }>()).results;
   for (const f of fixes) items.push({ kind: 'fix', title: `'${cut(f.title || '제목 없는 원고', 24)}' 한 번에 고치기`, sub: '게시 뒤 적어 둔 고칠 것', target: 'drafts', rank: 22 });
+  // 올린 뒤 챙기기(시안 ③A): 게시 3시간 안 원고는 답글·스토리·링크 정리를 한 줄로 알린다(앱이 대신 보내지 않음)
+  const afters = (await db.prepare("SELECT title FROM minilog_drafts WHERE user = ? AND status = 'published' AND published_at >= ? LIMIT 3").bind(user, now - AFTER_MS).all<{ title: string }>()).results;
+  for (const a of afters) items.push({ kind: 'after', title: `'${cut(a.title || '제목 없는 원고', 24)}' 올린 뒤 챙기기`, sub: '답글·스토리·링크 정리', target: 'drafts', rank: 8 });
   const events = env ? await todayExternal(env, db, user, today).catch(() => []) : [];
   if (events.length) {
     const first = events.slice(0, 2).map(e => `${e.start ?? '종일'} ${cut(e.title, 14)}`).join(' · ');

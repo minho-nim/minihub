@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { showUndo } from './UndoToast';
 import { api } from '../../shared/client/api';
 import { Modal } from './Modal';
 import { DRAW_STYLES, stylizeUrl, type DrawStyle } from './stylize';
@@ -38,7 +39,11 @@ export function PhotoFinder({ draftId, initialQuery, canAi, onAdded, onClose, po
     catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '저장하지 못했어요.' }); }
   }
   async function removePreset(name: string) {
-    try { const r = await api<{ presets: Preset[] }>('/api/draw-presets', { method: 'PUT', body: { presets: presets.filter(p => p.name !== name) } }); setPresets(r.presets); } catch { /* 그대로 둠 */ }
+    const before = presets;
+    try {
+      const r = await api<{ presets: Preset[] }>('/api/draw-presets', { method: 'PUT', body: { presets: presets.filter(p => p.name !== name) } }); setPresets(r.presets);
+      showUndo(`'${name}' 그림 설정을 지웠어요.`, async () => { const back = await api<{ presets: Preset[] }>('/api/draw-presets', { method: 'PUT', body: { presets: before } }); setPresets(back.presets); });
+    } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '지우지 못했어요.' }); }
   }
   const [q, setQ] = useState(initialQuery);
   const [source, setSource] = useState<'free' | 'naver'>('free');
@@ -98,7 +103,7 @@ export function PhotoFinder({ draftId, initialQuery, canAi, onAdded, onClose, po
       <div className="finder stack" style={{ gap: 10 }}>
         <form className="kit-buttons" onSubmit={e => { e.preventDefault(); void search(); }}>
           <label htmlFor="finder-q" className="sr-only">찾을 말</label>
-          <input id="finder-q" className="input" style={{ flex: '1 1 200px' }} value={q} maxLength={60} onChange={e => setQ(e.target.value)} placeholder="예: 소금빵, 오사카 거리" />
+          <input id="finder-q" autoComplete="off" className="input" style={{ flex: '1 1 200px' }} value={q} maxLength={60} onChange={e => setQ(e.target.value)} placeholder="예: 소금빵, 오사카 거리" />
           <div className="seg" role="radiogroup" aria-label="사진 출처">
             {([['free', '무료 사진'], ['naver', '네이버 이미지']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={source === k} onClick={() => { setSource(k); if (res) void search(k); }}>{l}</button>)}
           </div>
@@ -140,7 +145,7 @@ export function PhotoFinder({ draftId, initialQuery, canAi, onAdded, onClose, po
                   <span className="muted small">내 설정</span>
                   {presets.map(p => <span key={p.name} className="preset"><button type="button" className="chip-btn" onClick={() => setDraw({ style: p.style, mood: p.mood, time: p.time })}>{p.name}</button><button type="button" className="link-btn small" aria-label={`${p.name} 설정 지우기`} onClick={() => { void removePreset(p.name); }}>×</button></span>)}
                   <label className="sr-only" htmlFor="preset-name">설정 이름</label>
-                  <input id="preset-name" className="input small-input" style={{ width: 120 }} maxLength={20} value={presetName} onChange={e => setPresetName(e.target.value)} placeholder="예: 카페 글" />
+                  <input id="preset-name" autoComplete="off" className="input small-input" style={{ width: 120 }} maxLength={20} value={presetName} onChange={e => setPresetName(e.target.value)} placeholder="예: 카페 글" />
                   <button type="button" className="btn small" disabled={!presetName.trim()} onClick={() => { void savePreset(); }}>지금 설정 저장</button>
                 </div>
               </div>

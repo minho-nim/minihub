@@ -8,10 +8,8 @@ interface Action { id: string; at: number; app: 'minially' | 'minilog'; kind: st
 interface View { link: Link | null; tools: { name: string; title: string; write: boolean }[]; actions: Action[]; url?: string }
 
 const APP_NAME = { minially: '미니어리', minilog: '미니로그' } as const;
-const kst = (ms: number) => {
-  const d = new Date(ms + 9 * 3600000);
-  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
-};
+const KST = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const kst = (ms: number) => KST.format(ms);
 
 export function AiLinkPanel() {
   const [v, setV] = useState<View | null>(null);

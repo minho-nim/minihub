@@ -25,11 +25,11 @@ export function AffiliateBox({ body, onBody, draftId, canAi = false }: { body: s
         </div>
         <div className="url-import-row">
           <label htmlFor="aff-url" className="sr-only">제휴 링크 주소</label>
-          <input id="aff-url" className="input" type="url" inputMode="url" maxLength={500} placeholder="https://link.coupang.com/a/…" value={url} onChange={e => setUrl(e.target.value)} />
+          <input id="aff-url" autoComplete="off" spellCheck={false} className="input" type="url" inputMode="url" maxLength={500} placeholder="https://link.coupang.com/a/…" value={url} onChange={e => setUrl(e.target.value)} />
         </div>
         <div className="url-import-row">
           <label htmlFor="aff-label" className="sr-only">링크 앞에 붙일 상품 이름(선택)</label>
-          <input id="aff-label" className="input" maxLength={40} placeholder="상품 이름(선택) 예: 소금빵 틀" value={label} onChange={e => setLabel(e.target.value)} />
+          <input id="aff-label" autoComplete="off" className="input" maxLength={40} placeholder="상품 이름(선택) 예: 소금빵 틀" value={label} onChange={e => setLabel(e.target.value)} />
           <button type="button" className="btn small primary" disabled={!url.trim()} onClick={add}>본문 끝에 넣기</button>
         </div>
         <p className="muted small" style={{ margin: 0 }}>넣는 문구: “{AFFILIATE_KINDS[kind].text}”</p>

@@ -65,6 +65,26 @@
 .publish-row .input { flex: 1 1 240px; }
 .published { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .published > div { flex: 1 1 200px; }
+.prep-box { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin: 0 0 8px; }
+.prep-box > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; }
+.prep-list { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 4px; }
+.prep-list label { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.prep-row { display: flex; gap: 6px; margin: 6px 0; }
+.prep-row .input { flex: 1 1 auto; min-width: 0; }
+.top-sum { display: grid; gap: 6px; }
+.top-sum .tag { margin-right: 4px; }
+.top-list { margin: 0; padding-left: 20px; display: grid; gap: 2px; }
+.top-list a { overflow-wrap: anywhere; }
+.after-list .btn, .after-closing-list .btn, .prep-row .btn { flex: 0 0 auto; white-space: nowrap; }
+.after-post { display: grid; gap: 8px; margin-top: 12px; }
+.after-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.after-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.after-list, .after-closing-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.after-list li, .after-closing-list li { display: flex; align-items: center; gap: 8px; justify-content: space-between; min-width: 0; }
+.after-list li.done .after-check b { text-decoration: line-through; color: var(--muted); }
+.after-check { display: flex; gap: 8px; align-items: flex-start; min-width: 0; flex: 1 1 auto; }
+.after-check > span { min-width: 0; overflow-wrap: anywhere; }
+.after-closing-list li > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .published-url { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--app); }
 .badge.published { background: var(--ok); color: #fff; }
 .photo-move { position: absolute; right: 4px; bottom: 4px; display: flex; gap: 2px; }
@@ -1762,6 +1782,7 @@ body { background: var(--page-bg); }
 .pre-apply-act { display: flex; flex-wrap: wrap; gap: 6px; }
 .progress-bars { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .pb { display: grid; gap: 2px; min-width: 96px; flex: 1; max-width: 200px; }
+.pb-label, .aff-list, .cp-name .muted { font-variant-numeric: tabular-nums; }
 .pb-track { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .pb-track i { display: block; height: 100%; background: var(--app); border-radius: 999px; }
 .pb.done .pb-track i { background: #2F8A55; }
@@ -1788,3 +1809,14 @@ body { background: var(--page-bg); }
 .affiliate-programs summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
 .affiliate-programs ul { margin: 4px 0; padding-left: 18px; display: grid; gap: 2px; }
 .ai-find { display: grid; gap: 6px; }
+/* 휴대폰 누름 칸 넓히기(화면 점검 2026-11-30): 접는 제목·도움말·달력 범례가 36~44px 안팎이 되게 */
+@media (pointer: coarse), (max-width: 599px) {
+  .finder > summary { min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; }
+  .help-more > summary, .writing details > summary, details > summary.small { min-height: 36px; display: inline-flex; align-items: center; }
+  .cal-toggle { min-height: 40px; }
+}
+/* 체험단 찾기 위계(화면 점검 2026-11-30): 구역마다 선으로 나누고, AI 줄은 좁으면 버튼을 아래로 */
+.finder > .excludes, .finder > .url-import, .finder > .ai-find, .finder > .mall-links { margin-top: 2px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--app) 35%, var(--line)); }
+.ai-find-head { flex-wrap: wrap; align-items: center; }
+.ai-find-head > .btn { margin-left: auto; }
+.feed-about > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }

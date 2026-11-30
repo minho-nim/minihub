@@ -1,3 +1,4 @@
+import { COUPANG_PLAIN } from './publishGaps';
 import { isPlacePost, publishGaps, type GapKey } from './publishGaps';
 import { useEffect, useState } from 'react';
 import { api } from '../../shared/client/api';
@@ -100,8 +101,12 @@ export function qualityCheck(d: { title: string; body: string; hashtags: string[
   // 공정위 추천·보증 심사지침: 경제적 대가 표시는 제목이나 게시물 첫 부분에(뒤에만 있으면 알려 준다)
   if (d.postType === 'sponsored' || guide || d.sponsored) {
     const front = AD_WORDS.test(d.title) || AD_WORDS.test(d.body.slice(0, AD_FRONT));
-    items.push({ label: '광고·협찬 표시 문구', ok: front, hint: AD_WORDS.test(d.body) ? '뒤쪽에만 있어요. 제목이나 본문 첫 부분으로 옮겨 주세요(공정위 지침)' : '제목이나 본문 첫 부분에 넣어 주세요. 예) 업체로부터 제품을 제공받아 솔직하게 작성했어요' });
+    const back = !front && AD_WORDS.test(d.body);
+    items.push({ label: '광고·협찬 표시 문구', ok: front, hint: back ? '뒤쪽에만 있어요. 제목이나 본문 첫 부분으로 옮겨 주세요(공정위 지침)' : '제목이나 본문 첫 부분에 넣어 주세요. 예) 업체로부터 제품을 제공받아 솔직하게 작성했어요', ...(back ? { fill: 'adtop' as const } : {}) });
   }
+  // 쿠팡 일반 주소는 파트너스 수익으로 잡히지 않는다(파트너스에서 만든 링크만)
+  const plainCoupang = d.body.match(COUPANG_PLAIN) ?? [];
+  if (plainCoupang.length) items.push({ label: '쿠팡 링크는 파트너스 링크로', ok: false, hint: `일반 쿠팡 주소 ${plainCoupang.length}개 · 아래 '제휴 링크 넣기 › 쿠팡에서 상품 찾기'로 바꿔 주세요` });
   if (MONEY_PROMISE.test(d.body)) items.push({ label: '수익·원금 보장 표현 없음', ok: false, hint: '금융 글에 보장 표현은 쓰면 안 돼요' });
   const unsure = count(d.body, '[작성자 확인 필요]');
   if (unsure) items.push({ label: "'[작성자 확인 필요]' 모두 고치기", ok: false, hint: `${unsure}곳 남음` });
@@ -181,26 +186,30 @@ function goFix(label: string) {
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus({ preventScroll: true });
 }
 
-export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0, aiPhotos = 0, experience = '', onFill, privacyPending = 0 }: { draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; aiPhotos?: number; experience?: string; onFill?: (key: GapKey) => void; /** 개인정보 확인을 안 한 사진 수 */ privacyPending?: number; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
+export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0, aiPhotos = 0, experience = '', onFill, privacyPending = 0, recentPublished = [] }: { /** 최근 게시한 내 글 id(최신 5개, 이 원고 빼고) */ recentPublished?: string[]; draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; aiPhotos?: number; experience?: string; onFill?: (key: GapKey) => void; /** 개인정보 확인을 안 한 사진 수 */ privacyPending?: number; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
   const [syn, setSyn] = useState<{ busy: boolean; words: string[]; error: string }>({ busy: false, words: [], error: '' });
   const [guide, setGuide] = useState<{ brand: string; guide: Guide } | null>(null);
   // 가이드가 없어도 협찬에 연결된 원고면 광고 표시 문구를 본다
   const [sponsored, setSponsored] = useState(false);
   // 후기 마감(시안 4A): 이 원고에 연결한 협찬의 마감일
   const [due, setDue] = useState<string | null>(null);
+  // 내돈내산 비율(묶음 ①): 최근 게시한 글 중 협찬에 연결된 글 수
+  const [recentSponsored, setRecentSponsored] = useState(0);
   const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     let alive = true;
     api<{ campaigns: { brand: string; draft_id: string | null; guide: Guide | null; deadline: string | null; status: string }[] }>('/api/campaigns')
-      .then(d => { const c = d.campaigns.find(x => x.draft_id === draftId && x.guide); if (alive) { setGuide(c?.guide ? { brand: c.brand, guide: c.guide } : null); setSponsored(d.campaigns.some(x => x.draft_id === draftId)); setDue(d.campaigns.find(x => x.draft_id === draftId && x.deadline && ['proposed', 'in_progress'].includes(x.status))?.deadline ?? null); } })
+      .then(d => { const c = d.campaigns.find(x => x.draft_id === draftId && x.guide); if (alive) { setGuide(c?.guide ? { brand: c.brand, guide: c.guide } : null); setSponsored(d.campaigns.some(x => x.draft_id === draftId)); setDue(d.campaigns.find(x => x.draft_id === draftId && x.deadline && ['proposed', 'in_progress'].includes(x.status))?.deadline ?? null); const linked = new Set(d.campaigns.map(x => x.draft_id).filter(Boolean)); setRecentSponsored(recentPublished.filter(id => linked.has(id)).length); } })
       .catch(() => { /* 점검은 가이드 없이도 된다 */ });
     return () => { alive = false; };
-  }, [draftId]);
+  }, [draftId, recentPublished.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const basic = checkDraft({ title, body, hashtags, photos }, guide?.guide ?? null);
   const quality = qualityCheck({ title, body, hashtags, photos, postType, sponsored }, guide?.guide ?? null);
   const twin = title.trim() ? similarTitle(title, otherTitles) : null;
   const briefing = briefingCheck({ body, postType }, guide?.guide.keywords[0] ?? hashtags[0] ?? '');
   const items = [...basic, ...quality, ...briefing, ...(title.trim() && otherTitles.length ? [{ label: '비슷한 제목의 다른 원고 없음(재탕 방지)', ok: !twin, hint: twin ? `‘${twin}’과 많이 겹쳐요. 다른 관점이나 새 정보로 바꿔 주세요` : '' }] : [])];
+  // 협찬 글이 몰리면 블로그 신뢰도가 떨어진다: 최근 5편 중 4편 이상 협찬이면 다음 글은 내돈내산 권하기
+  if (sponsored && recentPublished.length >= 5 && recentSponsored >= 4) items.push({ label: '협찬 글 비율', ok: false, hint: `최근 글 ${recentPublished.length}편 중 협찬 ${recentSponsored}편 · 다음 글은 내돈내산 후기로 섞어 주세요` });
   if (due) {
     const left = Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)}T00:00:00Z`)) / 86400000);
     items.push({ label: `후기 마감 ${due.slice(5).replace('-', '/')}(${left === 0 ? '오늘' : left > 0 ? `D-${left}` : `${-left}일 지남`})`, ok: left >= 0, hint: left < 0 ? '마감이 지났어요. 업체에 먼저 알려 주세요' : left <= 2 ? '얼마 안 남았어요' : '' });
@@ -244,7 +253,7 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
                 <span className="check-box" aria-hidden="true">{i.ok ? '✓' : ''}</span>
                 <span className="check-main"><span id={`ck-${n}`}>{i.label}</span>{!i.ok && i.hint && <span className="muted small check-hint">{i.hint}</span>}</span>
                 {!i.ok && (i.fill && onFill
-                  ? <button type="button" className="btn small check-go" onClick={() => onFill(i.fill!)} aria-describedby={`ck-${n}`}>{i.fill === 'privacy' ? '확인하기' : '넣기'}</button>
+                  ? <button type="button" className="btn small check-go" onClick={() => onFill(i.fill!)} aria-describedby={`ck-${n}`}>{i.fill === 'privacy' ? '확인하기' : i.fill === 'adtop' ? '위로 옮기기' : '넣기'}</button>
                   : <button type="button" className="btn ghost small check-go" onClick={() => goFix(i.label)} aria-describedby={`ck-${n}`}>고치기</button>)}
               </li>
             ))}

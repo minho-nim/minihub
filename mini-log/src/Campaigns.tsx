@@ -707,7 +707,7 @@ function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual, serverFind
       <AiCampaignSearch region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} />
       <MallLinks />
       <CampaignFeed region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} excludes={excludes} />
-      <p className="muted small" style={{ margin: 0 }}>마음에 드는 공고는 주소를 복사해 '새 협찬 → ✨ 가이드로 채우기 → 링크'에 붙여 넣거나, 휴대폰에 설치한 미니로그로 공유하면 관심으로 담겨요. 신청은 그 사이트에서 직접 해요.</p>
+      <p className="muted small" style={{ margin: 0 }}>휴대폰에 설치한 미니로그로 공고를 공유해도 관심으로 담겨요. 신청은 그 사이트에서 직접 해요.</p>
     </details>
   );
 }

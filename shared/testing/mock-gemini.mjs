@@ -74,6 +74,12 @@ createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ items: [{ title: '<b>소금빵</b> 가게', link: `${base}/img/orange.png`, thumbnail: `${base}/img/orange.png`, sizewidth: '48', sizeheight: '36' }] }));
     }
+    // 네이버 블로그 검색 흉내(/search/v1/blog): 상위 글 참고(시안 ⑤A)
+    if ((req.url ?? '').startsWith('/search/v1/blog')) {
+      if (req.headers['x-ncp-apigw-api-key-id'] !== 'test-id' || req.headers['x-ncp-apigw-api-key'] !== 'test-secret') { res.writeHead(401); return res.end('{}'); }
+      const items = ['성수 <b>소금빵</b> 맛집 웨이팅 꿀팁', '<b>소금빵</b> 맛집 성수 웨이팅 후기 &amp; 가격', '성수 <b>소금빵</b> 가격 정리', '소금빵 성수 주차 정보'].map((t, i) => ({ title: t, link: i === 3 ? 'http://bad.example/x' : `https://blog.naver.com/test/${i}`, bloggername: `블로거${i}`, postdate: '20261120' }));
+      res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ items }));
+    }
     // 네이버 검색어 트렌드 흉내(/search-trend/v1/search): 키 test-id·test-secret만 통과. '오르는'이 들어간 주제는 오르는 모양
     if ((req.url ?? '') === '/search-trend/v1/search') {
       if (req.headers['x-ncp-apigw-api-key-id'] !== 'test-id' || req.headers['x-ncp-apigw-api-key'] !== 'test-secret') { res.writeHead(401, { 'content-type': 'application/json' }); return res.end('{"errorMessage":"Authentication Failed"}'); }
@@ -244,6 +250,7 @@ createServer((req, res) => {
       ];
       return send(200, { candidates: [{ content: { parts: [{ text: `찾은 공고예요.\n${JSON.stringify(arr)}\n끝.` }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10 } });
     }
+    if (prompt.includes('20초 릴스·네이버 클립 나레이션 대본')) return ok({ search_title: '성수 소금빵 맛집 웨이팅 꿀팁', hook: prompt.includes('<내블로그방향>') ? '방향 반영: 줄 서도 먹는 소금빵' : '줄 서도 먹는 소금빵', script: ['첫 장면: 줄 선 가게 앞', '버터 향이 확 나요', '저장해 두고 가 보세요'] });
     if (prompt.includes('블로그 글에 함께 소개하면 좋은 상품 검색어')) return ok({ keywords: ['소금빵 틀', '종이 봉투', '영양제', '소금빵 틀'] });
     if (prompt.includes('새로 그려 주세요')) {
       if (prompt.includes('NO-IMAGE') || (req.url ?? '').includes('no-image')) return send(429, { error: { message: 'You exceeded your current quota. limit: 0 per day' } });
