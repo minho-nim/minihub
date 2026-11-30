@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+// 이 시험은 내 문체를 분석해 두므로, '아직 정리하지 않았어요'를 보는 style.spec.ts 뒤에 돌도록 파일 이름을 stylenudge로 둔다(시험은 파일 이름 순서로 돈다).
 import { CODE_C } from '../playwright.config';
 import { login } from './helpers';
 
