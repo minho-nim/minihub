@@ -1722,3 +1722,10 @@ body { background: var(--page-bg); }
 .finder-grid button[aria-pressed="true"] { border-color: var(--app); }
 .finder-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .finder-pick { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+/* 사진 개인정보 확인(시안 1A) */
+.privacy-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.privacy-item { display: grid; gap: 6px; }
+.privacy-pic { position: relative; border-radius: 8px; overflow: hidden; touch-action: none; cursor: crosshair; user-select: none; }
+.privacy-pic img { display: block; width: 100%; height: auto; pointer-events: none; }
+.privacy-box { position: absolute; min-height: 0 !important; padding: 0; border: 2px dashed #fff; outline: 1px solid rgba(0, 0, 0, 0.5); background: rgba(255, 255, 255, 0.18); border-radius: 4px; cursor: pointer; }
+.privacy-box.manual { border-color: var(--app); }

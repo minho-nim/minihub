@@ -20,6 +20,7 @@ import { orderedTypes, outlineOf, PostTypesCard, usePostTypes } from './PostType
 import { refineIntent } from './StyleNudge';
 import { ReplyDrafts } from './ReplyDrafts';
 import { PhotoFinder } from './PhotoFinder';
+import { PrivacyCheck } from './PrivacyCheck';
 import { fillGap, publishGaps, type Gap, type GapKey } from './publishGaps';
 import { TodayBoard } from './Today';
 import { setUiPrefs, type UiPrefs } from './uiPrefs';
@@ -1357,9 +1358,16 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   // 올리기 보조: 한 번에 복사(따로 복사는 미리보기에서 눌러서)
   // 올리기 전 확인(시안 3B): 빠진 것이 있으면 복사 전에 한 번 보여 준다. 없으면 바로 복사
   const [finder, setFinder] = useState(false);
+  // 사진 개인정보 확인(시안 1A): 확인한 사진 id를 이 기기에 원고별로 기억
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const privacyKey = `minilog-privacy-${draft.id}`;
+  const [privacyDone, setPrivacyDone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(privacyKey) ?? '[]'); } catch { return []; } });
+  const markPrivacy = (ids: string[]) => setPrivacyDone(prev => { const next = [...new Set([...prev, ...ids])]; try { localStorage.setItem(privacyKey, JSON.stringify(next)); } catch { /* 이번만 */ } return next; });
+  const privacyPending = (photos ?? []).filter(p => !privacyDone.includes(p.id)).length;
   const [gate, setGate] = useState<Gap[] | null>(null);
   const gapsNow = () => publishGaps({ body: fields.body, postType: fields.post_type, experience: fields.experience, aiPhotos: (photos ?? []).filter(p => p.ai).length });
   function fill(key: GapKey) {
+    if (key === 'privacy') { setPrivacyOpen(true); return; }
     const body = fillGap(fields.body, key);
     change({ body });
     setGate(g => (g ? g.filter(x => x.key !== key) : g));
@@ -1549,6 +1557,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
             </label>
             {/* 사진 찾아오기(소유자 결정 2026-11-30): 무료 사진·네이버 이미지에서 찾아 그대로·그림체로·AI로 다시 그려 넣기 */}
             <button type="button" className="btn small" onClick={() => setFinder(true)} disabled={(photos?.length ?? 0) >= 20}>사진 찾아오기</button>
+            {(photos?.length ?? 0) > 0 && <button type="button" className="btn small" onClick={() => setPrivacyOpen(true)}>개인정보 확인{privacyPending ? ` (${privacyPending})` : ''}</button>}
+            {privacyOpen && photos && <PrivacyCheck photos={photos} ver={photoVer} onClose={() => setPrivacyOpen(false)} onChecked={markPrivacy} onSaved={pid => setPhotoVer(v => ({ ...v, [pid]: Date.now() }))} />}
             {finder && <PhotoFinder draftId={draft.id} initialQuery={(fields.title.trim() || fields.hashtags[0] || '').slice(0, 60)} canAi={gemini} onClose={() => setFinder(false)}
               onAdded={p => setPhotos(list => [...(list ?? []), p as Photo])} />}
             {canReadClipboard() && <button type="button" className="btn small" onClick={() => { void pastePhotos(); }} disabled={uploading > 0 || (photos?.length ?? 0) >= 20}>복사한 사진 붙여넣기</button>}
@@ -1673,7 +1683,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         <button type="button" className="btn small" onClick={() => jump('ed-publish')}>올리기</button>
       </nav>
       <div id="ed-check" className="jump-target" />
-      <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} aiPhotos={(photos ?? []).filter(p => p.ai).length} experience={fields.experience} onFill={fill} postType={fields.post_type}
+      <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} aiPhotos={(photos ?? []).filter(p => p.ai).length} experience={fields.experience} onFill={fill} privacyPending={privacyPending} postType={fields.post_type}
         sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} canAi={gemini} />
 
       <section className="card step" aria-labelledby="s4" id="ed-publish" data-wstep="4">
