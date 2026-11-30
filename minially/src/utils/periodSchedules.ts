@@ -48,3 +48,23 @@ export function periodLabel(s: Pick<Schedule, 'date' | 'endDate'>) {
   const md = (d: string) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`;
   return `${md(s.date)} ~ ${md(s.endDate!)} (${n}일)`;
 }
+
+export interface WeekBand { schedule: Schedule; start: number; end: number; lane: number; days: number; cutLeft: boolean; cutRight: boolean }
+/** 주간 화면 맨 위 줄(시안 4A): 이 주(7일)에 걸친 기간 일정을 띠로. 겹치면 아래 줄로. 펼친 칸(spanOf)은 원래 일정 하나로 센다 */
+export function weekBands(list: Schedule[], weekDays: string[]): WeekBand[] {
+  const first = weekDays[0], last = weekDays[weekDays.length - 1];
+  const bases = new Map<string, Schedule>();
+  for (const s of list) { const base = s.spanOf ? null : s; if (base && periodDays(base) > 1) bases.set(base.id, base); }
+  const items = [...bases.values()].map(s => ({ s, endDay: addDaysStr(s.date, periodDays(s) - 1) }))
+    .filter(x => x.s.date <= last && x.endDay >= first)
+    .sort((a, b) => a.s.date.localeCompare(b.s.date) || b.endDay.localeCompare(a.endDay));
+  const lanes: number[] = []; // 줄마다 마지막으로 찬 칸
+  return items.map(({ s, endDay }) => {
+    const start = Math.max(0, daysBetween(first, s.date)), end = Math.min(weekDays.length - 1, daysBetween(first, endDay));
+    let lane = lanes.findIndex(e => e < start);
+    if (lane < 0) { lane = lanes.length; lanes.push(end); } else lanes[lane] = end;
+    return { schedule: s, start, end, lane, days: periodDays(s), cutLeft: s.date < first, cutRight: endDay > last };
+  });
+}
+/** 기간 일정(원래 일정·펼친 칸)인지 */
+export const isPeriodItem = (s: Schedule) => !!s.spanOf || periodDays(s) > 1;

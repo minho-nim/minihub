@@ -51,7 +51,7 @@ import {
   DEFAULT_SETTINGS,
 } from './db/indexedDB';
 import { expandRecurringSchedules } from './utils/recurrenceEngine';
-import { addDaysStr, daysBetween, expandPeriods, isSpanCopy, shiftPeriod, unspanId } from './utils/periodSchedules';
+import { addDaysStr, daysBetween, expandPeriods, isSpanCopy, periodDays, shiftPeriod, unspanId } from './utils/periodSchedules';
 import { baseIdOf, isOccurrence, planSeriesChange, type SeriesScope } from './utils/seriesEdit';
 import { recordHistory, recordOccurrenceHistory, recordSeriesHistory, recordTaskDeletion, revertHistoryEntry, UndoNotice } from './utils/undoManager';
 import { NotesView } from './components/notes/NotesView';
@@ -308,7 +308,7 @@ export default function App() {
     await reloadData();
     setSelectedDate(list[0].date);
     setRegistrationUndoId(notice.id);
-    setRegistrationNotice({ undoId: notice.id, id: crypto.randomUUID(), message: titles.length === list.length ? `일정 ${list.length}개를 넣었어요` : `일정 ${titles.length}개(${list.length}일)를 넣었어요`, title: titles.join(', '), dates: [...new Set(list.map(s => s.date))] });
+    setRegistrationNotice({ undoId: notice.id, id: crypto.randomUUID(), message: (() => { const days = list.reduce((n, x) => n + periodDays(x), 0); return titles.length === days ? `일정 ${titles.length}개를 넣었어요` : `일정 ${titles.length}개(${days}일)를 넣었어요`; })(), title: titles.join(', '), dates: [...new Set(list.map(s => s.date))] });
   };
 
   const handleSaveSchedule = async (schedule: Schedule, keepOpen: boolean = false, rule?: RecurrenceRule | null, scope: SeriesScope = 'this') => {

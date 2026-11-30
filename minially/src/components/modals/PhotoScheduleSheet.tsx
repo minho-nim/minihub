@@ -1,6 +1,7 @@
 // 사진·글로 일정 넣기: 사진 고르기 또는 글 붙여넣기 → (읽는 중) → 찾은 일정 고르기(고치기·겹침·확인 필요) → 고른 것만 등록.
 // 글은 이 기기 안에서 규칙으로 읽고, 못 찾았을 때 사람이 누를 때만 AI로 보낸다. 사진은 AI로 읽되 저장하지 않는다.
 // 등록은 App이 한 번에 하고 되돌리기도 한 번에 된다.
+import { addDaysStr, daysBetween, MAX_PERIOD_DAYS, periodDays } from '../../utils/periodSchedules';
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CalendarDays, Clock, ImagePlus, Repeat2, Sparkles, TextSearch, X } from 'lucide-react';
 import type { CategoryItem, RecurrenceRule, Schedule } from '../../types';
@@ -13,7 +14,7 @@ import { readMarks, type MarkKind } from '../../utils/readMarks';
 
 /** hint: 카테고리를 고른 이유, pastTitle: 예전에 쓴 비슷한 제목, original: 예전 제목으로 바꾸기 전 제목(되돌리기용),
  *  borrowed: 예전 같은 일정에서 채운 칸, duplicate: 같은 날 이미 있는 일정, cadence: 예전 반복 간격(반복 제안), repeatOn: 반복으로 등록 */
-interface Row extends PhotoEvent { key: string; picked: boolean; category: string; hint: string; pastTitle: string; original: string; borrowed: string[]; reminderMinutes?: number | null; duplicate: string; cadence?: HistoryHint['cadence']; repeatOn: boolean }
+interface Row extends PhotoEvent { key: string; picked: boolean; category: string; hint: string; pastTitle: string; original: string; borrowed: string[]; reminderMinutes?: number | null; duplicate: string; cadence?: HistoryHint['cadence']; repeatOn: boolean; /** 여러 날 일정을 기간 일정 하나로(기본, 시안 4B) · false면 날마다 따로 */ asPeriod?: boolean }
 interface Props {
   open: boolean; file?: Blob | null; text?: string | null; categories: CategoryItem[]; schedules: Schedule[];
   /** 사람이 '원래대로'로 되돌린 제목 바꾸기(계정 설정에 기억, 다음부터 자동으로 바꾸지 않음) */
@@ -113,7 +114,7 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
     if (!picked.length) return;
     setSaving(true);
     try {
-      // 여러 날 일정(until)은 날마다 같은 일정을 만든다(달력이 이어진 한 줄로 그림, 최대 14일).
+      // 여러 날 일정(until)은 기간 일정 하나(끝나는 날, 소유자 결정 2026-11-30 시안 4B)로. '날마다'를 고르면 날마다 같은 일정(최대 14일).
       // 반복 일정(매주 화·목·격주·매일·매달)은 첫 날 일정 하나와 반복 규칙으로 넣는다
       const rules: RecurrenceRule[] = [];
       const make = (r: Row, date: string, extra: Partial<Schedule> = {}) => ({
@@ -128,6 +129,7 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
           rules.push(rule);
           return [{ ...s, recurrenceRuleId: rule.id }];
         }
+        if (r.until && r.until > r.date && r.asPeriod !== false) return [make(r, r.date, { endDate: periodDays({ date: r.date, endDate: r.until }) < daysBetween(r.date, r.until) + 1 ? addDaysStr(r.date, MAX_PERIOD_DAYS - 1) : r.until })];
         return daysOf(r.date, r.until).map(date => make(r, date));
       }), rules);
       setSaving(false);
@@ -215,6 +217,7 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
               <div className="flex flex-wrap items-center gap-1.5">
                 <label className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4 text-app-accent-ink" aria-hidden="true" /><span className="sr-only">날짜</span><input type="date" className={field + ' h-9'} value={r.date} onChange={e => set(r.key, { date: e.target.value })} /></label>
                 {r.until && <label className="inline-flex items-center gap-1"><span className="text-xs text-app-muted">~</span><span className="sr-only">끝 날짜</span><input type="date" className={field + ' h-9'} min={r.date} value={r.until} onChange={e => set(r.key, { until: e.target.value || undefined })} /><span className="text-xs text-app-muted">{daysOf(r.date, r.until).length}일</span></label>}
+                {r.until && r.until > r.date && <div role="radiogroup" aria-label="여러 날 일정 넣는 방법" className="inline-flex rounded-lg border border-app-line bg-white overflow-hidden">{([[true, '기간 1개'], [false, '날마다']] as const).map(([v, l], i) => { const on = (r.asPeriod !== false) === v; return <button key={l} type="button" role="radio" aria-checked={on} onClick={() => set(r.key, { asPeriod: v })} className={`px-2 min-h-7 text-[11px] whitespace-nowrap cursor-pointer ${i ? 'border-l border-app-line' : ''} ${on ? 'bg-app-accent-ink text-white font-bold' : 'text-app-muted hover:text-app-ink'}`}>{l}</button>; })}</div>}
                 <label className="inline-flex items-center gap-1"><Clock className="h-4 w-4 text-app-accent-ink" aria-hidden="true" /><span className="sr-only">시작 시간</span><input type="time" className={field + ' h-9'} value={r.start ?? ''} onChange={e => set(r.key, { start: e.target.value || null })} /></label>
                 {r.start && <label className="inline-flex items-center gap-1"><span className="text-xs text-app-muted">~</span><span className="sr-only">끝 시간</span><input type="time" className={field + ' h-9'} value={r.end ?? ''} onChange={e => set(r.key, { end: e.target.value || null })} /></label>}
                 <label className="inline-flex items-center"><span className="sr-only">카테고리</span><select className={field + ' h-9'} value={r.category} onChange={e => set(r.key, { category: e.target.value })}><option value="">미분류</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>

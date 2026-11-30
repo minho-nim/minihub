@@ -4,6 +4,7 @@ import { CalendarDateMenu } from '../common/CalendarDateMenu';
 import { compareSchedules } from '../../utils/scheduleOrder';
 import { holidaysOn, longWeekends } from '../../utils/koreanHolidays';
 import { buildRuns, layoutWeek, type SpanSlot } from '../../utils/scheduleSpans';
+import { isPeriodItem, weekBands } from '../../utils/periodSchedules';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Schedule,
@@ -388,7 +389,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             })}
           </div>
         ) : (
-          /* Week View: 7 columns */
+          /* Week View: 맨 위 기간 일정 띠(시안 4A) + 7 columns */
+          <div className="flex min-h-0 flex-1 flex-col">
+          {(() => { const bands = weekBands(visibleSchedules, weekDays.map(c => c.dateStr)); if (!bands.length) return null; const rows = Math.max(...bands.map(b => b.lane)) + 1; return (
+            <div data-week-bands={preview ? undefined : 'true'} role="group" aria-label="기간 일정" className="relative shrink-0 mx-1 mb-1 border-b border-app-line" style={{ height: rows * 22 + 4 }}>
+              {bands.map(b => { const cat = categoryMap.get(b.schedule.category); return (
+                <button key={b.schedule.id} type="button" data-week-band={preview ? undefined : b.schedule.id} title={b.schedule.title} aria-label={`${b.schedule.title} ${b.days}일 일정`}
+                  onClick={e => { e.stopPropagation(); onEditSchedule(b.schedule); }}
+                  className={`absolute h-[18px] !min-h-0 px-1.5 text-[10px] sm:text-[11px] font-bold text-white text-left truncate cursor-pointer ${b.cutLeft ? 'rounded-l-none' : 'rounded-l-md'} ${b.cutRight ? 'rounded-r-none' : 'rounded-r-md'} ${b.schedule.completed ? 'opacity-50 line-through' : ''}`}
+                  style={{ top: b.lane * 22 + 2, left: `calc(${(b.start / 7) * 100}% + 2px)`, width: `calc(${((b.end - b.start + 1) / 7) * 100}% - 4px)`, background: cat?.color || '#9E5873' }}>
+                  {b.cutLeft ? '‹ ' : ''}{b.schedule.title} ({b.days}일){b.cutRight ? ' ›' : ''}
+                </button>
+              ); })}
+            </div>
+          ); })()}
           <div className="grid min-h-0 flex-1 grid-cols-7 overflow-hidden">
             {weekDays.map((cell) => {
               const isSelected = cell.dateStr === selectedDate;
@@ -438,7 +452,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   </div>
 
                   <div data-week-schedules={preview ? undefined : cell.dateStr} style={{touchAction: 'pan-y pinch-zoom'}} className="space-y-1 overflow-y-auto overscroll-contain flex-1 min-h-0">
-                    {daySchedules.map((s) => {
+                    {daySchedules.filter(s => !isPeriodItem(s)).map((s) => {
                       const cat = categoryMap.get(s.category);
                       return (
                         <div
@@ -472,6 +486,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 </div>
               );
             })}
+          </div>
           </div>
         )}
 </>;
