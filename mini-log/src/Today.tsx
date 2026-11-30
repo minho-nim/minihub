@@ -5,13 +5,14 @@ import { todayKst, won, type Campaign } from './Campaigns';
 import { SourceSwitch, mailInSource, useSource } from './source';
 import { Skeleton } from './Skeleton';
 import { FirstCheck } from './FirstCheck';
+import { StyleNudge } from './StyleNudge';
 import { matchFeed, type FeedItem } from '../functions/_campaignFeed';
 import { loadPrefs, openFinderNext } from './campaignFinder';
 
 // 오늘 보드(첫 화면): 지금 할 일 · 다가오는 7일 · 답장할 메일 · 진행 흐름(협찬·내 글 한 줄씩) · 블로그/받을 돈/연결 계정.
 // 기능을 이어서 보여 주고, 누르면 그 화면으로 간다. 보는 계정(전체·네이버·구글)으로 일정·메일을 거른다.
 export interface TodayDraft { id: string; title: string; status: string; body: string; experience: string; planned_on: string | null; updated_at: number; photo_count?: number }
-type Target = 'campaigns' | 'mail' | 'calendar' | 'blog' | 'settings' | 'drafts';
+type Target = 'campaigns' | 'mail' | 'calendar' | 'blog' | 'settings' | 'drafts' | 'style';
 interface ExtEvent { day: string; title: string; start: string | null }
 interface MailRow { id: string; from_name: string; from_addr: string; subject: string; brand: string; kind: string; needs_reply: number; status: string; account?: string; campaign_id: string | null }
 
@@ -95,6 +96,7 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
   return (
     <div className="today" aria-label="오늘 보드">
       <FirstCheck name={name} drafts={drafts.length} onGo={t => onGo(t)} onCreate={onCreate} />
+      {brief?.style_new ? <StyleNudge count={brief.style_new} onOpen={() => onGo('style')} /> : null}
       <SourceSwitch note={source === 'naver' ? '네이버 일정·메일만' : '구글 일정·Gmail만'} />
       {brief === null ? <Skeleton rows={3} label="오늘 할 일을 불러오는 중…" /> : <BriefCard hero name={name} data={brief} onGo={t => onGo(t === 'drafts' ? 'calendar' : t)} drafts={drafts} onOpenDraft={onOpenDraft} onCreate={onCreate} onIdeas={() => onGo('ideas')}>
         <div className="today-side">

@@ -17,6 +17,7 @@ import { ConnectCard } from './Connect';
 import { MineView } from './Mine';
 import { PlaceInfo } from './PlaceInfo';
 import { orderedTypes, outlineOf, PostTypesCard, usePostTypes } from './PostTypes';
+import { refineIntent } from './StyleNudge';
 import { TodayBoard } from './Today';
 import { setUiPrefs, type UiPrefs } from './uiPrefs';
 import { CommandPalette, openPalette, type Command } from './CommandPalette';
@@ -823,6 +824,9 @@ function RefineStyle({ ready, onApplied }: { ready: number; onApplied: (s: Style
   const [busy, setBusy] = useState<'propose' | 'apply' | null>(null);
   const [proposal, setProposal] = useState<RefineProposal | null>(null);
   const [error, setError] = useState('');
+  // 첫 화면 '문체 다시 맞추기'로 왔으면 바로 다듬은 안을 만든다(적용은 사람이)
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (refineIntent.now && ready) { refineIntent.now = false; box.current?.scrollIntoView({ block: 'center' }); void propose(); } }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   async function propose() {
     setBusy('propose'); setError('');
     try { setProposal(await api<RefineProposal>('/api/styles/refine', { body: {} })); }
@@ -838,7 +842,7 @@ function RefineStyle({ ready, onApplied }: { ready: number; onApplied: (s: Style
   }
   const changed = proposal ? PROFILE_FIELDS.filter(([k]) => profileText(proposal.current, k) !== profileText(proposal.proposed, k)) : [];
   return (
-    <div className="refine stack" style={{ gap: 8 }}>
+    <div className="refine stack" style={{ gap: 8 }} ref={box}>
       <div className="ai-row">
         <button className="btn" onClick={propose} disabled={!ready || busy !== null}>{busy === 'propose' ? '고친 원고를 읽는 중…' : '더 내 스타일로'}</button>
         <span className="muted small">{ready ? `AI 초안을 고쳐 승인·게시한 원고 ${ready}개로 내 문체를 다시 맞춰요.` : 'AI 초안을 고쳐서 승인하거나 게시한 원고가 생기면 쓸 수 있어요.'}</span>

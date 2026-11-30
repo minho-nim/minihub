@@ -1682,3 +1682,8 @@ body { background: var(--page-bg); }
   .perf-table td::before { content: attr(data-label); display: block; font-size: 0.72rem; color: var(--muted); }
   .perf-table td:first-child::before { content: none; }
 }
+/* '더 내 스타일로' 첫 화면 알림(시안 2A) */
+.style-nudge { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; background: var(--surface-2); }
+.style-nudge .nudge-ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; color: var(--muted); }
+.style-nudge .nudge-t { flex: 1 1 220px; min-width: 0; display: grid; gap: 2px; }
+.style-nudge .nudge-act { display: flex; gap: 6px; flex-wrap: wrap; }
