@@ -98,3 +98,34 @@ export function cardSlides(title: string, body: string): string[] {
   while (points.length < 5) points.push('');
   return [cut(title.trim() || '제목', 40), ...points, '자세한 이야기는 블로그에서\n저장해 두고 필요할 때 보세요'];
 }
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** 줄 안 표기: **굵게** */
+const inline = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+/**
+ * 서식째 복사(소유자 결정 2026-11-30, 시안 1A): 본문 표기를 네이버 편집기에 붙여 넣으면 서식이 남는 HTML로.
+ * '## 소제목'·'■ 소제목' → 굵은 큰 글씨, '**굵게**' → 굵게, '> 인용' → 인용, '---' → 구분선, [사진 n] → 사진 자리 표시.
+ * 사용자 글은 모두 글자로 바꿔(escape) 넣고, 태그는 이 함수가 만든 것만 쓴다.
+ */
+export function richHtml(title: string, body: string, tags: string[]) {
+  const out: string[] = [];
+  if (title.trim()) out.push(`<p><span style="font-size:24px"><b>${inline(title.trim())}</b></span></p>`);
+  for (const raw of body.replace(/\r/g, '').split('\n')) {
+    const line = raw.trimEnd();
+    if (!line.trim()) { out.push('<p><br></p>'); continue; }
+    const photo = line.match(/^\s*\[사진\s*(\d+)\]\s*$/);
+    if (photo) { out.push(`<p>📷 사진 ${photo[1]}</p>`); continue; }
+    if (/^\s*(-{3,}|_{3,}|\*{3,})\s*$/.test(line)) { out.push('<hr>'); continue; }
+    const head = line.match(/^\s*(#{1,3}|■)\s*(.+)$/);
+    if (head) { out.push(`<p><span style="font-size:19px"><b>${inline(head[2])}</b></span></p>`); continue; }
+    const quote = line.match(/^\s*>\s?(.*)$/);
+    if (quote) { out.push(`<blockquote><p>${inline(quote[1])}</p></blockquote>`); continue; }
+    out.push(`<p>${inline(line).replace(/\[사진\s*(\d+)\]/g, '📷 사진 $1')}</p>`);
+  }
+  const tagLine = hashtagLine(tags);
+  if (tagLine) out.push('<p><br></p>', `<p>${esc(tagLine)}</p>`);
+  return out.join('');
+}
+/** 서식째 복사할 때 함께 넣는 글자판(표기는 지운 것) */
+export const richPlain = (title: string, body: string, tags: string[]) =>
+  fullText(title, body.replace(/^\s*(#{1,3}|■)\s*/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^\s*>\s?/gm, '').replace(/^\s*(-{3,}|_{3,}|\*{3,})\s*$/gm, '────────'), tags);

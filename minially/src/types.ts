@@ -216,7 +216,10 @@ export interface AppData {
   settings: AppSettings;
 }
 
+export type NoteFolderColor = 'rose' | 'peach' | 'lemon' | 'mint' | 'sky' | 'lilac';
 export interface NoteFolder {
+  /** 폴더 색: 이 폴더를 열면 메모 화면이 이 색으로 바뀐다(시안 3A) */
+  color?: NoteFolderColor;
   isUserManaged?: boolean;
   defaultCategoryId?: string;
   id: string;

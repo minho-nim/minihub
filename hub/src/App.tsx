@@ -8,6 +8,7 @@ import { api, ApiError, APP_LABELS, APP_LINKS, formatNumber, type UsageRow } fro
 import { Tomong, Signature } from './Tomong';
 import { Monthly } from './Monthly';
 import { AccountsPanel } from './Accounts';
+import { AiLinkPanel } from './AiLink';
 import { NamesContext, useNameOf } from './names';
 import { Helpers, type HelperMonth } from './Helpers';
 import { applyTheme, type Theme } from '../../shared/client/theme';
@@ -163,7 +164,9 @@ function dDay(deadline: string) {
 type Scope = 'all' | 'me';
 // 메뉴 4개(넓은 화면 옆 메뉴 '보기·관리'와 휴대폰 아래 탭이 같음)
 const NAV_MAIN = [{ id: 'overview', label: '대시보드' }, { id: 'monthly', label: '월간 보고' }, { id: 'apps', label: '앱 연결' }, { id: 'usage', label: 'AI 사용량' }];
-const NAV_IDS = [...NAV_MAIN.map(n => n.id), 'settings'];
+// 휴대폰 아래 탭(4칸)에는 넣지 않고 옆 메뉴·빠른 찾기에만
+const NAV_MORE = [{ id: 'ai-link', label: 'AI 연결' }];
+const NAV_IDS = [...NAV_MAIN.map(n => n.id), ...NAV_MORE.map(n => n.id), 'settings'];
 const SCOPE_KEY = 'minihub.scope';
 function savedScope(): Scope {
   try { return localStorage.getItem(SCOPE_KEY) === 'me' ? 'me' : 'all'; } catch { return 'all'; }
@@ -400,7 +403,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
 
   // 빠른 찾기 목록: 화면 → 보는 범위 → 앱 열기
   const commands: Command[] = [
-    ...NAV_MAIN.map(n => ({ id: `n-${n.id}`, label: n.label, group: '화면', run: () => goTo(n.id) })),
+    ...[...NAV_MAIN, ...NAV_MORE].map(n => ({ id: `n-${n.id}`, label: n.label, group: '화면', run: () => goTo(n.id) })),
     { id: 'n-settings', label: '설정', hint: '이름·테마·Gemini 키', group: '화면', run: () => goTo('settings') },
     { id: 's-all', label: '두 사람 같이 보기', group: '보는 범위', run: () => { setScope('all'); goTo('overview'); } },
     { id: 's-me', label: '나만 보기', group: '보는 범위', run: () => { setScope('me'); goTo('overview'); } },
@@ -427,7 +430,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
           </div>
           <div className="nav-label">관리</div>
           <div className="nav">
-            {NAV_MAIN.slice(2).map(item => <a key={item.id} href={`#${item.id}`} aria-current={active === item.id ? 'true' : undefined} onClick={event => goNav(event, item.id)}><NavIcon name={item.id} />{item.label}</a>)}
+            {[...NAV_MAIN.slice(2), ...NAV_MORE].map(item => <a key={item.id} href={`#${item.id}`} aria-current={active === item.id ? 'true' : undefined} onClick={event => goNav(event, item.id)}><NavIcon name={item.id} />{item.label}</a>)}
           </div>
           <div className="nav-label">앱 열기</div>
           <div className="nav">
@@ -555,6 +558,8 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
             </>
           )}
         </section>}
+
+        <AiLinkPanel />
 
         <section id="settings" aria-labelledby="settings-title">
           <h2 id="settings-title" className="section-title">설정</h2>

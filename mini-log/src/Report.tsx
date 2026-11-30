@@ -124,7 +124,7 @@ export function ReportView({ user, onBack, onProposal }: { user: string; onBack:
 
           <section className="card step pdf-revenue" aria-labelledby="r-rev">
             <h3 id="r-rev" className="step-title">협찬·광고 수익<span className="step-sub">받은 날 기준</span></h3>
-            <p style={{ margin: 0 }} className="small">협찬 {won(s.sponsor_revenue)} · 광고 {won(s.ad_revenue)} · 기타 {won(s.other_revenue)} · <b>합계 {won(s.revenue)}</b></p>
+            <p style={{ margin: 0 }} className="small">협찬 {won(s.sponsor_revenue)} · 광고 {won(s.ad_revenue)} · 기타 {won(s.other_revenue)}{s.affiliate_revenue ? <> · 제휴 {won(s.affiliate_revenue)}</> : null} · <b>합계 {won(s.revenue)}</b></p>
             {report.revenue_items.length > 0 && (
               <ul className="expiring">{report.revenue_items.map((r, i) => <li key={i}><span>{r.paid_on.slice(5).replace('-', '/')} {KIND_LABEL[r.kind] ?? r.kind} · {r.brand}{r.title ? ` ${r.title}` : ''}</span><b>{won(r.amount)}</b></li>)}</ul>
             )}

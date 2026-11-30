@@ -111,6 +111,14 @@ const TABLES = [
   // 네이버 검색어 트렌드 결과 하루 보관(같은 주제를 하루에 한 번만 부른다). 상대값(가장 많은 때 = 100)만
   'CREATE TABLE IF NOT EXISTS minilog_trend_cache (user TEXT NOT NULL, topic TEXT NOT NULL, data TEXT NOT NULL, fetched_at INTEGER NOT NULL, PRIMARY KEY (user, topic))',
   'CREATE TABLE IF NOT EXISTS minilog_mail_cursor (user TEXT NOT NULL, account TEXT NOT NULL, uid_validity INTEGER NOT NULL DEFAULT 0, last_uid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, account))',
+  // Claude 연결(시안 4A): 사람마다 하나, 토큰은 해시만. scopes = {minially, minilog, write}
+  'CREATE TABLE IF NOT EXISTS ai_links (user TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, scopes TEXT NOT NULL, created_at INTEGER NOT NULL, last_used_at INTEGER)',
+  // 'AI가 한 일'(시안 4B): AI가 바꾼 것과 되돌릴 정보. 사람이 되돌리면 undone_at
+  'CREATE TABLE IF NOT EXISTS ai_actions (id TEXT PRIMARY KEY, user TEXT NOT NULL, at INTEGER NOT NULL, app TEXT NOT NULL, kind TEXT NOT NULL, summary TEXT NOT NULL, undo TEXT NOT NULL, undone_at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS ai_actions_user ON ai_actions (user, at)',
+  // 미니어리 동기화 표(미니어리가 먼저 만들지만, Claude가 일정을 넣을 때 표가 없을 수도 있어 같은 모양으로)
+  'CREATE TABLE IF NOT EXISTS sync_meta (space TEXT PRIMARY KEY, seq INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS sync_records (space TEXT NOT NULL, store TEXT NOT NULL, id TEXT NOT NULL, data TEXT, seq INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (space, store, id))',
 ];
 // 이미 만들어진 표에 나중에 더한 칸(운영 DB는 CREATE 문을 고쳐도 칸이 생기지 않는다). 있으면 건너뛴다.
 const COLUMNS: [table: string, column: string, type: string][] = [
@@ -143,6 +151,8 @@ const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_mails', 'account', 'TEXT'], // 받은·보낸 계정(naver·gmail, 비어 있으면 naver)
   ['minilog_prefs', 'marks_off', 'INTEGER'], // 원고 본문 밑줄 끄기(1이면 끔, 계정 기반)
   ['minilog_prefs', 'steps_done', 'INTEGER'],
+  ['minilog_prefs', 'draw_presets', 'TEXT'], // 내 그림 설정(JSON, 사진 AI로 다시 그리기 화풍·분위기·시간, 글 종류별 기본)
+  ['minilog_prefs', 'campaign_excludes', 'TEXT'], // 체험단 제외 품목(시안 3AB) JSON {groups, words}
   ['minilog_prefs', 'post_types', 'TEXT'], // 글 종류 설정(JSON: 순서·숨김·기본 뼈대 고침·새 글 종류) // 첫 안내 3단계를 다 봄(1, 계정 기반)
 ];
 

@@ -12,9 +12,14 @@ import { campaignsCsv, downloadCsv } from './csvExport';
 import { AD_SOURCE_LABEL, parseAdCsv, type AdSource } from './adsImport';
 import { loadPrefs, PLATFORMS, savePrefs, searchUrl, peekOpenFinder, takeOpenFinder, type Shared } from './campaignFinder';
 import { CampaignFeed } from './CampaignFeed';
+import { emptyExcludes, preApplyCheck, readExcludes, weekLoad, type Excludes } from './campaignRules';
+import { AffiliateIncome, ExcludeEditor, MallLinks, PreApply, ProgressBars, UrlImport, WeekLight, type Progress } from './CampaignTools';
+
+/** 체험단 계획 자료(시안 3AB·4B·5AB): 제외 품목, 지난 게시일, 쓰는 중 원고 수, 일정 있는 날, 원고 진행 */
+interface Plan { excludes: Excludes; posted_days: string[]; writing: number; busy_days: string[]; progress: Record<string, Progress> }
 
 // 협찬·광고 캠페인과 수익 기록(본인만 보는 계약 정보)
-export type Kind = 'sponsor' | 'ad' | 'other';
+export type Kind = 'sponsor' | 'ad' | 'other' | 'affiliate';
 export type Status = 'interested' | 'applied' | 'proposed' | 'in_progress' | 'posted' | 'paid' | 'cancelled';
 export interface Campaign {
   id: string; kind: Kind; brand: string; title: string; provided: string; amount: number;
@@ -28,7 +33,7 @@ export interface PitchLog { on: string; via: 'mail' | 'dm'; reply: 'waiting' | '
 const REPLY_LABEL: Record<PitchLog['reply'], string> = { waiting: '답장 기다림', yes: '좋다고 함', no: '거절' };
 /** 제안 뒤 지난 날 수(한국 날짜) */
 export const daysSince = (date: string) => Math.round((Date.parse(`${todayKst()}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000);
-export const KIND_LABEL: Record<Kind, string> = { sponsor: '협찬', ad: '광고 수익', other: '기타' };
+export const KIND_LABEL: Record<Kind, string> = { sponsor: '협찬', ad: '광고 수익', other: '기타', affiliate: '제휴 수익' };
 export const STATUS_LABEL: Record<Status, string> = { interested: '관심', applied: '신청함', proposed: '제안 받음', in_progress: '진행 중', posted: '게시 완료', paid: '정산 완료', cancelled: '취소' };
 const OPEN: Status[] = ['proposed', 'in_progress', 'posted'];
 /** 체험단 공고를 담아 둔 단계(선정 전). 받을 금액에 넣지 않는다. */
@@ -101,6 +106,15 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
   const [editing, setEditing] = useState<{ id: string | null; form: Form } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
+  const [affOpen, setAffOpen] = useState(false);
+  useEffect(() => { api<Plan>('/api/campaigns/plan').then(p => setPlan({ ...p, excludes: readExcludes(p.excludes) })).catch(() => setPlan(null)); }, []);
+  async function saveExcludes(next: Excludes) {
+    setPlan(p => p ? { ...p, excludes: next } : p);
+    try { await api('/api/campaigns/plan', { method: 'PUT', body: { excludes: next } }); }
+    catch (e) { setMessage({ kind: 'error', text: e instanceof Error ? e.message : '제외 품목을 저장하지 못했어요.' }); }
+  }
 
   const [shareUrl] = useState(shared?.url ?? '');
   useEffect(() => {
@@ -252,6 +266,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
             <button className="btn ghost" onClick={onProposal}>제안서·메일 만들기</button>
             <button className="btn ghost" onClick={() => setImporting(v => !v)} aria-expanded={importing}>광고 수익 가져오기</button>
             <button className="btn ghost" onClick={() => startNew('ad')}>광고 수익 적기</button>
+            <button className="btn ghost" onClick={() => setAffOpen(true)}>제휴 수익 적기</button>
             <button className="btn ghost" disabled={!items?.length} onClick={() => {
               const list = filter === 'brand' ? items ?? [] : shown;
               downloadCsv(campaignsCsv(list), `minilog_campaigns_${todayKst().replace(/-/g, '')}.csv`);
@@ -264,6 +279,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
 
       {importing && <AdImport onClose={() => setImporting(false)} onDone={() => { api<{ campaigns: Campaign[] }>('/api/campaigns').then(d => setItems(d.campaigns)).catch(() => {}); }} />}
 
+      {items && <AffiliateIncome items={items} open={affOpen} onOpen={setAffOpen} onAdded={c => setItems(list => [c as Campaign, ...(list ?? [])])} />}
       {items && <MoneyBoard items={items} onOpen={startEdit} />}
 
       {editing && (
@@ -386,7 +402,10 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
             {FILTERS.map(([key, label]) => <button key={key} role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
           </div>
         </div>
-        {filter === 'wish' && <Finder savedUrls={(items ?? []).map(c => c.source_url).filter(Boolean)} onAdded={c => setItems(list => [c as Campaign, ...(list ?? [])])} />}
+        {filter === 'wish' && plan && <WeekLight load={weekLoad(items ?? [], plan.writing, plan.posted_days, todayKst())} />}
+        {filter === 'wish' && <Finder savedUrls={(items ?? []).map(c => c.source_url).filter(Boolean)} onAdded={c => setItems(list => [c as Campaign, ...(list ?? [])])}
+          excludes={plan?.excludes ?? emptyExcludes()} onExcludes={plan ? next => { void saveExcludes(next); } : undefined}
+          onManual={url => setEditing({ id: null, form: { ...EMPTY, status: 'interested', source_url: /^https:\/\//.test(url) ? url : '' } })} />}
         {items === null && !message && <Skeleton rows={4} />}
         {items && filter === 'brand' && (brands.length === 0
           ? <p className="muted small" style={{ margin: 0 }}>협찬 기록이 생기면 업체별로 모아 보여요.</p>
@@ -443,6 +462,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
                     <button type="button" className="btn small ghost" onClick={() => { void decide(c, false); }}>아니에요</button>
                   </div>
                 )}
+                {c.status === 'interested' && <button className="btn small ghost" aria-expanded={checking === c.id} onClick={() => setChecking(v => v === c.id ? null : c.id)}>신청 전 확인</button>}
                 {NEXT[c.status] && <button className="btn small" onClick={() => { void advance(c); }}>{NEXT[c.status]![1]}</button>}
                 {c.source_url && /^https:\/\//.test(c.source_url) && <a className="btn ghost small" href={c.source_url} target="_blank" rel="noopener noreferrer">공고 열기</a>}
                 {c.draft_id && <button className="btn ghost small" onClick={() => onOpenDraft(c.draft_id!)}>원고 열기</button>}
@@ -451,6 +471,8 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
                   return <button className={`btn small${n >= PAYMENT_DAYS ? ' primary' : ' ghost'}`} onClick={() => { void mailDraft(c, 'payment'); }}>{n >= PAYMENT_DAYS ? `게시 ${n}일, 입금 확인 메일` : '입금 확인 메일'}</button>;
                 })()}
                 {onCompose && c.kind === 'sponsor' && (c.status === 'posted' || c.status === 'paid') && <button className="btn ghost small" onClick={() => { void mailDraft(c, 'report'); }}>게시 보고 메일</button>}
+                {c.status === 'in_progress' && plan?.progress[c.id] && <ProgressBars p={plan.progress[c.id]} />}
+                {checking === c.id && <PreApply items={preApplyCheck(c, items ?? [], plan?.excludes ?? emptyExcludes(), plan?.busy_days ?? [])} applyUrl={c.source_url} onApplied={() => { setChecking(null); void advance(c); }} />}
               </li>
             ))}
           </ul>
@@ -640,7 +662,7 @@ function AdImport({ onDone, onClose }: { onDone: () => void; onClose: () => void
 }
 
 /** 체험단 찾기: 내 지역·분야로 검색 화면을 연다(미니로그는 공고 사이트를 긁지 않음). 고른 공고는 주소를 붙여 넣거나 휴대폰 공유로 담는다. */
-function Finder({ savedUrls, onAdded }: { savedUrls: string[]; onAdded: (c: unknown) => void }) {
+function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual }: { savedUrls: string[]; onAdded: (c: unknown) => void; excludes: Excludes; onExcludes?: (next: Excludes) => void; onManual: (url: string) => void }) {
   const [prefs, setPrefs] = useState(loadPrefs);
   // 처음 열 때만 정한다(지역을 치는 순간 접히지 않게): 아직 정한 게 없으면 펼쳐 둔다
   const [jump] = useState(takeOpenFinder);
@@ -665,7 +687,10 @@ function Finder({ savedUrls, onAdded }: { savedUrls: string[]; onAdded: (c: unkn
         <a className="btn primary small" href={searchUrl(prefs)} target="_blank" rel="noopener noreferrer">네이버에서 찾기</a>
         {PLATFORMS.map(([name, url]) => <a key={url} className="btn small" href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
       </div>
-      <CampaignFeed region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} />
+      {onExcludes && <ExcludeEditor value={excludes} onChange={onExcludes} />}
+      <UrlImport onAdded={onAdded} onManual={onManual} />
+      <MallLinks />
+      <CampaignFeed region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} excludes={excludes} />
       <p className="muted small" style={{ margin: 0 }}>마음에 드는 공고는 주소를 복사해 '새 협찬 → ✨ 가이드로 채우기 → 링크'에 붙여 넣거나, 휴대폰에 설치한 미니로그로 공유하면 관심으로 담겨요. 신청은 그 사이트에서 직접 해요.</p>
     </details>
   );
