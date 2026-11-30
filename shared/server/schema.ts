@@ -127,7 +127,8 @@ const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_photos', 'capture', 'INTEGER'], // 1이면 화면 캡처·내려받은 그림(점검에서 '손보세요' 안내)
   ['minilog_drafts', 'variety', 'TEXT'], // AI 초안을 쓴 방식(JSON: 시작·전개·마무리). 다음 초안은 최근에 쓴 방식을 피한다
   ['minilog_photos', 'edit', 'TEXT'], // 앱에서 고친 설정(JSON: 자르기·보정·필터·글자). 원본에 다시 적용해 이어서 고친다
-  ['minilog_photos', 'has_orig', 'INTEGER'], // 1이면 R2 '{r2_key}.orig'에 고치기 전 원본이 있다
+  ['minilog_photos', 'has_orig', 'INTEGER'],
+  ['minilog_photos', 'ai', 'INTEGER'], // 1이면 사람이 'AI로 만든 사진'이라고 표시(점검·올리기 전 확인에서 'AI 활용' 표시 안내) // 1이면 R2 '{r2_key}.orig'에 고치기 전 원본이 있다
   ['minilog_campaigns', 'source_url', 'TEXT'], // 체험단 모집 공고 주소(직접 붙여 넣음, https만)
   ['minilog_campaigns', 'apply_by', 'TEXT'], // 신청 마감일 YYYY-MM-DD
   ['minilog_drafts', 'ai_body', 'TEXT'], // AI가 마지막으로 쓴 본문 원문('더 내 스타일로'에서 사람이 고친 최종본과 비교)

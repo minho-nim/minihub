@@ -51,6 +51,10 @@ export interface Schedule {
   id: string;
   title: string;
   date: string; // YYYY-MM-DD
+  /** 기간 일정의 끝나는 날(YYYY-MM-DD, date보다 뒤). 없으면 하루 일정 */
+  endDate?: string;
+  /** 화면에서 펼친 기간 일정 칸이면 원래 일정 id(저장하지 않음) */
+  spanOf?: string;
   startTime?: string; // HH:mm
   endTime?: string; // HH:mm
   category: ScheduleCategory;

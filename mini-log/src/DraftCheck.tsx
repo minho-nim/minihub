@@ -1,9 +1,10 @@
+import { isPlacePost, publishGaps, type GapKey } from './publishGaps';
 import { useEffect, useState } from 'react';
 import { api } from '../../shared/client/api';
 import type { Guide } from './GuideFill';
 
 // 원고 점검: 연결된 체험단 가이드(키워드·해시태그·사진·글자 수·링크) + 기본 검색 노출 점검
-export interface CheckItem { label: string; ok: boolean; hint?: string }
+export interface CheckItem { label: string; ok: boolean; hint?: string; /** 있으면 '고치기' 대신 '넣기'로 본문을 바로 채운다 */ fill?: GapKey }
 
 const bodyChars = (body: string) => body.replace(/\[사진\s*\d+\]/g, '').replace(/\s/g, '').length;
 const norm = (s: string) => s.replace(/\s/g, '').toLowerCase();
@@ -180,7 +181,7 @@ function goFix(label: string) {
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus({ preventScroll: true });
 }
 
-export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0 }: { draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
+export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0, aiPhotos = 0, experience = '', onFill }: { draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; aiPhotos?: number; experience?: string; onFill?: (key: GapKey) => void; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
   const [syn, setSyn] = useState<{ busy: boolean; words: string[]; error: string }>({ busy: false, words: [], error: '' });
   const [guide, setGuide] = useState<{ brand: string; guide: Guide } | null>(null);
   // 가이드가 없어도 협찬에 연결된 원고면 광고 표시 문구를 본다
@@ -201,6 +202,10 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
   // 캡처·내려받은 그림은 중복 이미지로 볼 수 있어 손보게 하고, 직접 찍은 사진이 섞였는지 본다
   if (captures > 0) items.push({ label: `캡처 사진 ${captures}장 손보기`, ok: false, hint: '자르기·밝기 조정·글자나 화살표 넣기로 바꿔 올려 주세요' });
   if (photos > 0) items.push({ label: '직접 찍은 사진 1~2장 이상', ok: photos - captures >= Math.min(2, photos), hint: `직접 찍은 사진 ${photos - captures}장` });
+  // AI 사진 'AI 활용' 표시·장소 지도 자리(시안 3A): '넣기'로 바로 채운다
+  const gapItems = publishGaps({ body, postType, experience, aiPhotos });
+  if (aiPhotos > 0) items.push({ label: "AI로 만든 사진에 'AI 활용' 표시", ok: !gapItems.some(g => g.key === 'ai'), hint: gapItems.find(g => g.key === 'ai')?.hint ?? '', fill: 'ai' });
+  if (isPlacePost(postType, experience)) items.push({ label: '장소 지도 자리', ok: !gapItems.some(g => g.key === 'map'), hint: gapItems.find(g => g.key === 'map')?.hint ?? '', fill: 'map' });
   const facts = sources !== undefined && body.trim() ? factCheck(body, sources) : [];
   const done = items.filter(i => i.ok).length;
   const kwItem = quality.find(i => i.label.startsWith('핵심어 ') && !i.ok && /스팸/.test(i.hint ?? ''));
@@ -230,7 +235,9 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
               <li key={n} className={i.ok ? 'ok' : 'no'}>
                 <span className="check-box" aria-hidden="true">{i.ok ? '✓' : ''}</span>
                 <span className="check-main"><span id={`ck-${n}`}>{i.label}</span>{!i.ok && i.hint && <span className="muted small check-hint">{i.hint}</span>}</span>
-                {!i.ok && <button type="button" className="btn ghost small check-go" onClick={() => goFix(i.label)} aria-describedby={`ck-${n}`}>고치기</button>}
+                {!i.ok && (i.fill && onFill
+                  ? <button type="button" className="btn small check-go" onClick={() => onFill(i.fill!)} aria-describedby={`ck-${n}`}>넣기</button>
+                  : <button type="button" className="btn ghost small check-go" onClick={() => goFix(i.label)} aria-describedby={`ck-${n}`}>고치기</button>)}
               </li>
             ))}
           </ul>

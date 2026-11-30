@@ -26,7 +26,7 @@ export const onRequestGet = async (ctx: HubContext) => {
   });
 };
 
-/** 사진 메모 저장 { note } · 고친 설정 저장 { edit } · 원본으로 되돌리기 { restore: true } */
+/** 사진 메모 저장 { note } · 고친 설정 저장 { edit } · 원본으로 되돌리기 { restore: true } · AI로 만든 사진 표시 { ai: true|false } */
 export const onRequestPatch = async (ctx: HubContext) => {
   const auth = await requireSession(ctx, 'minilog');
   if (auth instanceof Response) return auth;
@@ -46,6 +46,11 @@ export const onRequestPatch = async (ctx: HubContext) => {
     await auth.db.prepare('UPDATE minilog_photos SET content_type = ?, size = ?, edit = NULL, has_orig = 0 WHERE user = ? AND id = ?').bind(type, bytes.byteLength, auth.session.user, id).run();
     const { r2_key: _hidden, ...rest } = (await getPhoto(auth.db, auth.session.user, id))!;
     return json({ photo: rest });
+  }
+  if (body && 'ai' in body) {
+    if (typeof body.ai !== 'boolean') return json({ error: 'AI 표시는 켜기·끄기로만 저장할 수 있어요.' }, 400);
+    await auth.db.prepare('UPDATE minilog_photos SET ai = ? WHERE user = ? AND id = ?').bind(body.ai ? 1 : 0, auth.session.user, id).run();
+    return json({ ai: body.ai ? 1 : 0 });
   }
   if (body && 'edit' in body) {
     const edit = body.edit === null ? '' : cleanEdit(body.edit);

@@ -201,6 +201,15 @@ createServer((req, res) => {
       const mode = prompt.includes('더 짧고 간결하게') ? '짧게' : prompt.includes('정보(무엇') ? '정보' : prompt.includes('<문체>') ? '내 말투' : '생생';
       return ok({ text: part.includes('DROP-MARK') ? '표시를 뺀 글' : `(${mode}) ${part}` });
     }
+    if (prompt.includes('댓글에 답글을 다는 것을 돕는 도우미')) {
+      const list = (prompt.split('<댓글>\n')[1] ?? '').split('\n</댓글>')[0].split('\n').filter(Boolean);
+      const tone = prompt.includes('한두 문장으로 짧게') ? '짧게' : prompt.includes('정중한 존댓말') ? '정중' : '친근';
+      return ok({ replies: list.map((c, i) => ({ n: i + 1, reply: c.includes('주차') ? `(${tone}) 주차는 확인해 보고 알려 드릴게요!` : `(${tone}) 저는 20분 정도 기다렸어요!`, check: c.includes('주차'), basis: c.includes('주차') ? '' : '웨이팅 20분' })) });
+    }
+    if (prompt.includes('한 달 동안 쓴 글을 모아')) {
+      const count = (prompt.match(/<글 \d+>/g) ?? []).length;
+      return ok({ subject: prompt.includes('이웃에게 보여 줄 공지 글') ? '이달의 글 모음' : '이달의 소식', intro: '이번 달도 찾아 주셔서 고마워요.', items: Array.from({ length: count }, (_, i) => ({ n: i + 1, line: `가짜 한 줄 소개 ${i + 1}` })), outro: '다음 달에 또 만나요.' });
+    }
     if (prompt.includes('제목 후보를 만드는 도우미')) {
       const top = prompt.includes('<내 인기 제목>') ? ' · 인기 제목 참고' : '';
       return ok({ titles: [{ title: '성수 소금빵 맛집 솔직 후기', reason: `핵심어가 앞에${top}` }, { title: '역대급 충격 빵집 다녀옴', reason: '과장 예시' }, { title: '성수 소금빵 맛집 솔직 후기', reason: '같은 제목(서버가 뺌)' }, { title: '주말 아침 성수동 빵집 산책, 소금빵 세 개', reason: '긴 제목' }] });

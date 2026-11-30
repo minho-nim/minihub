@@ -2,10 +2,10 @@
 import type { D1Database, R2Bucket } from '../../shared/server/d1';
 import type { UserName } from '../../shared/server/auth';
 
-export interface Photo { id: string; draft_id: string; name: string; content_type: string; size: number; position: number; created_at: number; expires_at: number | null; note: string; capture: number; edit: string; has_orig: number }
+export interface Photo { id: string; draft_id: string; name: string; content_type: string; size: number; position: number; created_at: number; expires_at: number | null; note: string; capture: number; edit: string; has_orig: number; ai: number }
 
 export const PHOTO_LIMITS = { bytes: 5 * 1024 * 1024, perDraft: 20, forAi: 8, name: 120, note: 300 };
-const COLUMNS = "id, draft_id, name, content_type, size, position, created_at, expires_at, COALESCE(note, '') AS note, COALESCE(capture, 0) AS capture, COALESCE(edit, '') AS edit, COALESCE(has_orig, 0) AS has_orig";
+const COLUMNS = "id, draft_id, name, content_type, size, position, created_at, expires_at, COALESCE(note, '') AS note, COALESCE(capture, 0) AS capture, COALESCE(edit, '') AS edit, COALESCE(has_orig, 0) AS has_orig, COALESCE(ai, 0) AS ai";
 /** 고치기 전 원본이 있는 R2 자리 */
 export const origKey = (key: string) => `${key}.orig`;
 /** 고친 설정(JSON) 검사: 글자로 된 객체 하나, 12,000자까지. 그림을 그릴 때만 쓰고(캔버스 글자) HTML로 넣지 않는다 */
