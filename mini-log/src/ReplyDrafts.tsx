@@ -7,7 +7,7 @@ const TONES = [['friendly', '친근하게'], ['short', '짧게'], ['polite', '�
 type Tone = typeof TONES[number][0];
 interface Reply { comment: string; reply: string; check: boolean; basis: string }
 
-export function ReplyDrafts({ draftId, canAi, hasBody }: { draftId: string; canAi: boolean; hasBody: boolean }) {
+export function ReplyDrafts({ draftId, canAi, hasBody, beforeAsk }: { draftId: string; canAi: boolean; hasBody: boolean; /** 서버가 저장된 본문을 읽으므로, 고치던 내용을 먼저 저장한다 */ beforeAsk?: () => Promise<unknown> }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [tone, setTone] = useState<Tone>('friendly');
@@ -17,7 +17,7 @@ export function ReplyDrafts({ draftId, canAi, hasBody }: { draftId: string; canA
   const [msg, setMsg] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   async function make() {
     setBusy(true); setMsg(null); setCopied(-1);
-    try { const r = await api<{ replies: Reply[] }>(`/api/drafts/${draftId}/replies`, { body: { comments: text, tone } }); setReplies(r.replies); }
+    try { await beforeAsk?.(); const r = await api<{ replies: Reply[] }>(`/api/drafts/${draftId}/replies`, { body: { comments: text, tone } }); setReplies(r.replies); }
     catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '답글 초안을 만들지 못했어요.' }); }
     finally { setBusy(false); }
   }

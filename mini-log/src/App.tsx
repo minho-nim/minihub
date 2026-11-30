@@ -1749,7 +1749,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               </li>
               <li className="kit-wide">
                 <span className="kit-label">댓글 답글</span>
-                <ReplyDrafts draftId={draft.id} canAi={gemini} hasBody={!!fields.body.trim()} />
+                <ReplyDrafts draftId={draft.id} canAi={gemini} hasBody={!!fields.body.trim()} beforeAsk={() => flush()} />
               </li>
               {kitMore && (<>
               <li className="kit-wide">

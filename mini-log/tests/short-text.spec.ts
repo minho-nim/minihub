@@ -7,8 +7,8 @@ test('댓글 답글 초안(4A): 붙여 넣은 댓글마다 원고로 답글 초�
   await login(page, CODE_C);
   const id = await newDraft(page);
   await page.getByLabel('제목').fill('소금빵집 후기');
+  // 본문을 쓰자마자(자동 저장 전에) 눌러도 고치던 본문을 먼저 저장하고 답글 초안을 만든다
   await page.getByLabel('본문').fill('평일 저녁에 갔는데 웨이팅 20분 정도 했어요.\n\n소금빵이 바삭했어요.');
-  await expect(page.getByText('저장됨')).toBeVisible();
   await page.getByRole('button', { name: '댓글 답글 초안' }).click();
   const box = page.getByRole('group', { name: '댓글 답글 초안' });
   await box.getByLabel(/댓글 붙여 넣기/).fill('웨이팅 얼마나 했어요?\n\n주차 되나요?');
