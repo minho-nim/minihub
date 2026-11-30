@@ -16,7 +16,7 @@ import { emptyExcludes, preApplyCheck, readExcludes, weekLoad, type Excludes } f
 import { AffiliateIncome, ExcludeEditor, MallLinks, PreApply, ProgressBars, UrlImport, WeekLight, type Progress } from './CampaignTools';
 
 /** 체험단 계획 자료(시안 3AB·4B·5AB): 제외 품목, 지난 게시일, 쓰는 중 원고 수, 일정 있는 날, 원고 진행 */
-interface Plan { excludes: Excludes; posted_days: string[]; writing: number; busy_days: string[]; progress: Record<string, Progress> }
+interface Plan { excludes: Excludes; finder?: { region: string; topic: string }; posted_days: string[]; writing: number; busy_days: string[]; progress: Record<string, Progress> }
 
 // 협찬·광고 캠페인과 수익 기록(본인만 보는 계약 정보)
 export type Kind = 'sponsor' | 'ad' | 'other' | 'affiliate';
@@ -404,7 +404,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
         </div>
         {filter === 'wish' && plan && <WeekLight load={weekLoad(items ?? [], plan.writing, plan.posted_days, todayKst())} />}
         {filter === 'wish' && <Finder savedUrls={(items ?? []).map(c => c.source_url).filter(Boolean)} onAdded={c => setItems(list => [c as Campaign, ...(list ?? [])])}
-          excludes={plan?.excludes ?? emptyExcludes()} onExcludes={plan ? next => { void saveExcludes(next); } : undefined}
+          excludes={plan?.excludes ?? emptyExcludes()} onExcludes={plan ? next => { void saveExcludes(next); } : undefined} serverFinder={plan?.finder}
           onManual={url => setEditing({ id: null, form: { ...EMPTY, status: 'interested', source_url: /^https:\/\//.test(url) ? url : '' } })} />}
         {items === null && !message && <Skeleton rows={4} />}
         {items && filter === 'brand' && (brands.length === 0
@@ -662,8 +662,23 @@ function AdImport({ onDone, onClose }: { onDone: () => void; onClose: () => void
 }
 
 /** 체험단 찾기: 내 지역·분야로 검색 화면을 연다(미니로그는 공고 사이트를 긁지 않음). 고른 공고는 주소를 붙여 넣거나 휴대폰 공유로 담는다. */
-function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual }: { savedUrls: string[]; onAdded: (c: unknown) => void; excludes: Excludes; onExcludes?: (next: Excludes) => void; onManual: (url: string) => void }) {
+function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual, serverFinder }: { savedUrls: string[]; onAdded: (c: unknown) => void; excludes: Excludes; onExcludes?: (next: Excludes) => void; onManual: (url: string) => void; serverFinder?: { region: string; topic: string } }) {
   const [prefs, setPrefs] = useState(loadPrefs);
+  // 지역·분야는 계정에도 저장해 아침 '새 공고' 알림에 쓴다(이 기기에 없으면 계정 것을 가져옴)
+  const synced = useRef(false);
+  useEffect(() => {
+    if (!serverFinder || synced.current) return;
+    synced.current = true;
+    if (!prefs.region && !prefs.topic && (serverFinder.region || serverFinder.topic)) { setPrefs(serverFinder); savePrefs(serverFinder); }
+    else if (prefs.region !== serverFinder.region || prefs.topic !== serverFinder.topic) void api('/api/campaigns/plan', { method: 'PUT', body: { finder: prefs } }).catch(() => {});
+  }, [serverFinder, prefs]);
+  const saveTimer = useRef(0);
+  useEffect(() => {
+    if (!synced.current) return;
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => { void api('/api/campaigns/plan', { method: 'PUT', body: { finder: prefs } }).catch(() => {}); }, 800);
+    return () => window.clearTimeout(saveTimer.current);
+  }, [prefs]);
   // 처음 열 때만 정한다(지역을 치는 순간 접히지 않게): 아직 정한 게 없으면 펼쳐 둔다
   const [jump] = useState(takeOpenFinder);
   const [startOpen] = useState(() => jump || (!prefs.region && !prefs.topic));

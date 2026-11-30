@@ -1,3 +1,4 @@
+import { PdfFontPick } from './PdfFontPick';
 import { useEffect, useState } from 'react';
 import { Skeleton } from './Skeleton';
 import { api, formatNumber } from '../../shared/client/api';
@@ -66,6 +67,7 @@ export function ReportView({ user, onBack, onProposal }: { user: string; onBack:
         <div className="publish-row" style={{ alignItems: 'center' }}>
           <span className="small" style={{ flex: '1 1 220px' }}>이 달 기록을 A4 <b>월간 보고서</b>로 저장해요(내 기록·진행 중인 업체에 결과 보고용). 인쇄 창에서 <b>"PDF로 저장"</b>을 고르세요.</span>
           <button className="btn" onClick={() => window.print()} disabled={!report}>월간 보고 PDF</button>
+          <PdfFontPick />
         </div>
         <div className="pdf-options">
           <label className="check"><input type="checkbox" checked={withRevenue} onChange={e => setWithRevenue(e.target.checked)} /> PDF에 수익 넣기</label>

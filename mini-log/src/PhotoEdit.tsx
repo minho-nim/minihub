@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { COLORS, fontCss, uid, type Layer, type TextBg } from './thumbDraw';
+import { listFonts, loadFont, type MyFont } from './myFonts';
 import { cropGeom, FILTERS, isStart, mergeEdit, readEdit, renderEdit, RATIOS, START, TONES, type EditState, type Part, type ToneKey } from './photoEditCore';
 
 // 원고 사진 고치기(소유자 요청 2026-11-29: 실제 편집 앱처럼, 인스타 게시물 고치듯 편하게).
@@ -70,6 +71,18 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const [batch, setBatch] = useState(false);
+  // 내 글씨체(같이 쓰는 다른 계정 것 포함): 글자 탭에서 고르고, 쓰인 글씨체는 불러온 뒤 다시 그린다
+  const [myFonts, setMyFonts] = useState<MyFont[]>([]);
+  const [fontTick, setFontTick] = useState(0);
+  useEffect(() => { void listFonts().then(setMyFonts); }, []);
+  const fontChoices: [Layer['font'], string][] = [...FONT_NAMES, ...myFonts.map(f => [`my:${f.id}` as Layer['font'], f.name] as [Layer['font'], string])];
+  const usedFonts = [...new Set(s.texts.map(t => t.font).filter(f => f.startsWith('my:')).map(f => f.slice(3)))].join(',');
+  useEffect(() => {
+    if (!usedFonts) return;
+    let alive = true;
+    void Promise.all(usedFonts.split(',').map(loadFont)).then(r => { if (alive) { setFontTick(t => t + 1); if (r.includes(false)) setMessage({ kind: 'error', text: '내 글씨체를 불러오지 못해 기본 글씨로 보여요.' }); } });
+    return () => { alive = false; };
+  }, [usedFonts]);
   const view = useRef<HTMLCanvasElement>(null);
   const geo = useRef({ k: 1, H: 1080, boxes: [] as { id: string; x: number; y: number; w: number; h: number }[] });
   const guides = useRef({ v: false, h: false });
@@ -122,7 +135,7 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
       ctx.restore();
     });
     return () => cancelAnimationFrame(id);
-  }, [img, s, sel, tab, compare, typing]);
+  }, [img, s, sel, tab, compare, typing, fontTick]);
 
   // 필터 미리보기 작은 그림(사진이 바뀌거나 자르기가 바뀔 때만)
   const cropKey = JSON.stringify([s.rot, s.angle, s.flip, s.ratio, s.zoom, s.cx, s.cy]);
@@ -305,7 +318,7 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
           {typed && (
             <div className="pe-typing" role="group" aria-label="글자 쓰기">
               <div className="pe-type-tools">
-                <button type="button" className="chip-btn small" onClick={() => setText(typed.id, { font: next(FONT_NAMES, typed.font)[0] })}>Aa {FONT_NAMES.find(f => f[0] === typed.font)?.[1] ?? '내 글씨체'}</button>
+                <button type="button" className="chip-btn small" onClick={() => setText(typed.id, { font: next(fontChoices, typed.font)[0] })}>Aa {fontChoices.find(f => f[0] === typed.font)?.[1] ?? '내 글씨체'}</button>
                 <button type="button" className="chip-btn small" aria-pressed={typed.bold} onClick={() => setText(typed.id, { bold: !typed.bold })}><b>B</b> 굵게</button>
                 <button type="button" className="chip-btn small" onClick={() => setText(typed.id, { bg: next(BG_NAMES, typed.bg)[0] })}>{BG_NAMES.find(b => b[0] === typed.bg)?.[1]}</button>
                 <button type="button" className="chip-btn small" onClick={() => setText(typed.id, { align: next(ALIGN_NAMES, typed.align ?? 'center')[0] })}>≡ {ALIGN_NAMES.find(a => a[0] === (typed.align ?? 'center'))?.[1]}</button>
@@ -388,7 +401,7 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
                         <button type="button" className="btn ghost small" onClick={() => removeText(selText.id)}>지우기</button>
                       </div>
                       <div className="pe-row" role="group" aria-label="글씨체">
-                        {FONT_NAMES.map(([f, n]) => <button key={f} type="button" className="chip-btn small" style={{ fontFamily: fontCss(f) }} aria-pressed={selText.font === f} onClick={() => setText(selText.id, { font: f })}>{n}</button>)}
+                        {fontChoices.map(([f, n]) => <button key={f} type="button" className="chip-btn small" style={{ fontFamily: fontCss(f) }} aria-pressed={selText.font === f} onClick={() => setText(selText.id, { font: f })}>{n}</button>)}
                       </div>
                       <div className="pe-row" role="group" aria-label="글자 바탕">
                         {BG_NAMES.map(([b, n]) => <button key={b} type="button" className="chip-btn small" aria-pressed={selText.bg === b} onClick={() => setText(selText.id, { bg: b })}>{n}</button>)}

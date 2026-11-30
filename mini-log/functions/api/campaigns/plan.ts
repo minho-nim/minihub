@@ -5,6 +5,12 @@ import { readExcludes } from '../../../src/campaignRules';
 
 // 체험단 계획 자료(시안 3AB·4B·5AB) — 본인 것만.
 // GET → { excludes, posted_days, writing, busy_days, progress } · PUT { excludes } → 제외 품목 저장
+/** 체험단 찾기 지역·분야(아침 '새 공고' 알림에 씀): 30자까지, 꺾쇠·제어 문자 빼고 */
+const readFinder = (v: unknown) => {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const t = (x: unknown) => typeof x === 'string' ? x.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 30) : '';
+  return { region: t(o.region), topic: t(o.topic) };
+};
 const kst = (ms: number) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
 
 export const onRequestGet = async (ctx: HubContext) => {
@@ -12,7 +18,9 @@ export const onRequestGet = async (ctx: HubContext) => {
   if (auth instanceof Response) return auth;
   const { db, session: { user } } = auth;
   const now = Date.now(), from = kst(now - 63 * 86400000), until = kst(now + 120 * 86400000);
-  const pref = await db.prepare('SELECT campaign_excludes FROM minilog_prefs WHERE user = ?').bind(user).first<{ campaign_excludes: string | null }>();
+  const pref = await db.prepare('SELECT campaign_excludes, campaign_finder FROM minilog_prefs WHERE user = ?').bind(user).first<{ campaign_excludes: string | null; campaign_finder: string | null }>();
+  let finder = { region: '', topic: '' };
+  try { finder = readFinder(JSON.parse(pref?.campaign_finder ?? 'null')); } catch { /* 기본값 */ }
   let excludes = readExcludes(null);
   try { excludes = readExcludes(JSON.parse(pref?.campaign_excludes ?? 'null')); } catch { /* 기본값 */ }
   // 평소 속도: 블로그 글(RSS)과 미니로그에서 게시 완료로 한 원고(같은 날 같은 글이 겹칠 수 있어 블로그 글이 있으면 그것만)
@@ -45,16 +53,28 @@ export const onRequestGet = async (ctx: HubContext) => {
     progress[c.id] = { photos, chars: c.body.replace(/\s/g, '').length, tags_ok: want.filter(t => tags.has(t.replace(/^#/, '').replace(/\s/g, '').toLowerCase())).length, tags_total: want.length,
       min_photos: typeof g.min_photos === 'number' ? g.min_photos : null, min_chars: typeof g.min_chars === 'number' ? g.min_chars : null };
   }
-  return json({ excludes, posted_days, writing, busy_days: [...busy].sort(), progress });
+  return json({ excludes, finder, posted_days, writing, busy_days: [...busy].sort(), progress });
 };
 
 export const onRequestPut = async (ctx: HubContext) => {
   const auth = await requireSession(ctx, 'minilog');
   if (auth instanceof Response) return auth;
   const body = await readJson(ctx.request);
-  if (!body?.excludes || typeof body.excludes !== 'object') return json({ error: '제외 품목 형식이 올바르지 않아요.' }, 400);
-  const excludes = readExcludes(body.excludes);
-  await auth.db.prepare("INSERT INTO minilog_prefs (user, structure, campaign_excludes, updated_at) VALUES (?, 'basic', ?, ?) ON CONFLICT(user) DO UPDATE SET campaign_excludes = excluded.campaign_excludes, updated_at = excluded.updated_at")
-    .bind(auth.session.user, JSON.stringify(excludes), Date.now()).run();
-  return json({ excludes });
+  const out: Record<string, unknown> = {};
+  if (body?.excludes !== undefined) {
+    if (!body.excludes || typeof body.excludes !== 'object') return json({ error: '제외 품목 형식이 올바르지 않아요.' }, 400);
+    const excludes = readExcludes(body.excludes);
+    await auth.db.prepare("INSERT INTO minilog_prefs (user, structure, campaign_excludes, updated_at) VALUES (?, 'basic', ?, ?) ON CONFLICT(user) DO UPDATE SET campaign_excludes = excluded.campaign_excludes, updated_at = excluded.updated_at")
+      .bind(auth.session.user, JSON.stringify(excludes), Date.now()).run();
+    out.excludes = excludes;
+  }
+  if (body?.finder !== undefined) {
+    if (!body.finder || typeof body.finder !== 'object') return json({ error: '지역·분야 형식이 올바르지 않아요.' }, 400);
+    const finder = readFinder(body.finder);
+    await auth.db.prepare("INSERT INTO minilog_prefs (user, structure, campaign_finder, updated_at) VALUES (?, 'basic', ?, ?) ON CONFLICT(user) DO UPDATE SET campaign_finder = excluded.campaign_finder, updated_at = excluded.updated_at")
+      .bind(auth.session.user, JSON.stringify(finder), Date.now()).run();
+    out.finder = finder;
+  }
+  if (!Object.keys(out).length) return json({ error: '바꿀 설정이 없어요.' }, 400);
+  return json(out);
 };
