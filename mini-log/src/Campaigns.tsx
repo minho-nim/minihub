@@ -262,7 +262,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
         {/* 힉의 법칙: 자주 쓰는 '새 협찬' 하나만 보이고, 가끔 쓰는 것은 ⋯ 안으로 */}
         <div className="actions">
           <button className="btn primary" onClick={() => startNew('sponsor')}>새 협찬</button>
-          <MoreMenu label="협찬 메뉴">
+          <MoreMenu label="협찬 메뉴" text="더 보기">
             <button className="btn ghost" onClick={onProposal}>제안서·메일 만들기</button>
             <button className="btn ghost" onClick={() => setImporting(v => !v)} aria-expanded={importing}>광고 수익 가져오기</button>
             <button className="btn ghost" onClick={() => startNew('ad')}>광고 수익 적기</button>

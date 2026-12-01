@@ -47,7 +47,7 @@ test('AI 사진 표시·장소 지도(3A·3B): 사진에 AI 표시 → 점검에
 
   // 한 번에 복사 → 빠진 것(AI 표시 문구) 확인 → 넣기 → 다시 복사
   const kit = page.locator('.post-kit');
-  await kit.getByRole('button', { name: '한 번에 복사' }).click();
+  await kit.getByRole('button', { name: '글자만 복사' }).click();
   const gate = page.getByRole('group', { name: '올리기 전에 확인해요' });
   await expect(gate).toContainText("'AI 활용' 표시 문구가 본문에 없어요");
   await expect(gate).not.toContainText('지도');
@@ -55,13 +55,13 @@ test('AI 사진 표시·장소 지도(3A·3B): 사진에 AI 표시 → 점검에
   await gate.getByRole('button', { name: '넣기' }).click();
   await expect(page.getByLabel('본문')).toHaveValue(/※ 이 글의 사진 일부는 AI로 만들었어요\.$/);
   await expect(page.getByRole('status').filter({ hasText: '다 넣었어요' })).toBeVisible();
-  await kit.getByRole('button', { name: '한 번에 복사' }).click();
+  await kit.getByRole('button', { name: '글자만 복사' }).click();
   await expect(kit.getByRole('button', { name: '복사됨 ✓' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('[지도]');
 
   // '그래도 복사하기': 사진 표시를 끄지 않고 문구만 지우면 다시 묻고, 그래도 복사할 수 있다
   await page.getByLabel('본문').fill('마포 소금빵집에 다녀왔어요.\n\n[지도]');
-  await kit.getByRole('button', { name: /한 번에 복사|복사됨/ }).click();
+  await kit.getByRole('button', { name: /글자만 복사|복사됨/ }).click();
   await page.getByRole('group', { name: '올리기 전에 확인해요' }).getByRole('button', { name: '그래도 복사하기' }).click();
   await expect(page.getByRole('group', { name: '올리기 전에 확인해요' })).toHaveCount(0);
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);

@@ -322,6 +322,21 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
   // 메뉴 이동: 원고가 아닌 화면으로 가면 열린 원고를 닫는다
   const go = (key: Exclude<View, 'proposal'>) => { setView(key); if (key !== 'drafts') setSelectedId(null); };
   const phone = usePhone(); // 휴대폰은 첫 화면이 원고 목록이라 브리핑 카드를 목록 위에
+  // R2: 휴대폰 '+' 버튼은 아래로 읽는 동안 잠깐 비켜 준다(위로 올리거나 멈추면 다시 나옴)
+  const [fabAway, setFabAway] = useState(false);
+  useEffect(() => {
+    if (!phone) return; // '+' 버튼은 휴대폰에만 있다(넓은 화면은 스크롤마다 다시 그리지 않게)
+    let last = window.scrollY, timer = 0;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) > 6) { const away = y > last && y > 80; setFabAway(v => (v === away ? v : away)); }
+      last = y;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setFabAway(v => (v ? false : v)), 900);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); window.clearTimeout(timer); };
+  }, [phone]);
 
   // 글감으로 원고 만들기: 제목·해시태그를 채운 새 원고를 열고, 경험 칸은 사용자가 직접 쓴다
   async function draftFromIdea(idea: Idea, plannedOn: string | null) {
@@ -396,7 +411,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           onDoubleClick={() => saveSide({ mini: false, w: 260 })}
           onKeyDown={e => { const d = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0; if (d) { e.preventDefault(); saveSide(side.mini ? { mini: false, w: 200 } : { mini: false, w: Math.min(400, Math.max(200, side.w + d)) }); } }} />
         <button className="btn primary new-draft" onClick={() => { void create(); }} disabled={creating} aria-busy={creating}><NavIcon name="plus" size={16} />{creating ? '만드는 중…' : '새 원고'}</button>
-        <button type="button" className="side-search" onClick={openPalette}><span>빠른 찾기</span><kbd aria-hidden="true">Ctrl K</kbd></button>
+        {/* R8: 찾기는 위 막대 하나로(옆 메뉴 '빠른 찾기'는 숨김, Ctrl K 그대로) */}
+        {SHOW_SIDE_SEARCH && <button type="button" className="side-search" onClick={openPalette}><span>빠른 찾기</span><kbd aria-hidden="true">Ctrl K</kbd></button>}
         <nav className="views" aria-label="미니로그 메뉴">
           {/* 하는 일 순서: 오늘(첫 화면) → 만들기 → 일정·협찬 → 분석. 처리할 것이 있으면 빨간 숫자 */}
           <button type="button" className="nav-today" title={side.mini ? '오늘' : undefined} aria-current={view === 'drafts' && !selected} onClick={() => { setSelectedId(null); go('drafts'); }}>
@@ -478,7 +494,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         {!phone && !selected && (
           <div className="top-bar">
             <button type="button" className="top-search" onClick={openPalette}><NavIcon name="search" size={16} /><span>원고·화면 찾기, 바로 이동</span><kbd aria-hidden="true">Ctrl K</kbd></button>
-            <button type="button" className="btn small" onClick={() => { void create(); }} disabled={creating}>+ 원고</button>
+            {/* R1: 새 원고는 옆 메뉴 버튼 하나로(위 막대 '+ 원고'는 숨김) */}
+            {SHOW_DUP_NEW && <button type="button" className="btn small" onClick={() => { void create(); }} disabled={creating}>+ 원고</button>}
             <button type="button" className="btn small" onClick={() => go('campaigns')}>+ 협찬</button>
             <button type="button" className="btn small" onClick={() => go('calendar')}>+ 일정</button>
           </div>
@@ -518,7 +535,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           : (
             <div className="stack">
             {!phone && <TodayBoard user={me.user} name={me.name} drafts={drafts ?? []} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={() => { void create(); }} onGo={t => go(t)} />}
-            {(drafts?.length === 0 || !me.gemini.connected) && <div className="card empty">
+            {/* R9: 위 '새 글 시작하기'와 같은 말을 하는 큰 카드는 빼고, 원고가 0개일 때만 '처음 3단계'를 작게(키 안내는 그대로) */}
+            {SHOW_BIG_EMPTY && (drafts?.length === 0 || !me.gemini.connected) && <div className="card empty">
               <Tomong kind="minilog" size={104} pose="wave" />
               <h1 style={{ margin: 0, fontSize: '1.35rem', letterSpacing: '-0.02em' }}>사진과 경험으로 블로그 원고 만들기</h1>
               <p className="hand empty-line">오늘은 어떤 이야기를 써 볼까요?</p>
@@ -526,6 +544,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
               {!me.gemini.connected && <p className="error">Gemini 키가 아직 연결되지 않아 AI 초안은 만들 수 없어요. 원고 저장은 할 수 있어요.</p>}
               {drafts?.length === 0 && <FirstSteps onNew={() => { void create(); }} />}
             </div>}
+            {!SHOW_BIG_EMPTY && drafts?.length === 0 && <FirstSteps onNew={() => { void create(); }} />}
+            {!SHOW_BIG_EMPTY && !me.gemini.connected && <p className="error" style={{ margin: 0 }}>Gemini 키가 아직 연결되지 않아 AI 초안은 만들 수 없어요. 원고 저장은 할 수 있어요.</p>}
             </div>
           )}
         </Suspense>
@@ -540,7 +560,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
             </nav>
           )}
           {(!group || group.keys.length === 1) && <button type="button" className="m-gear m-gear-alone" aria-label="설정" onClick={() => go('settings')}><NavIcon name="settings" size={20} /></button>}
-          {(view === 'drafts' || view === 'mine') && <button type="button" className="m-fab" aria-label="새 원고" disabled={creating} onClick={() => { void create(); }}><NavIcon name="plus" size={24} /></button>}
+          {(view === 'drafts' || view === 'mine') && <button type="button" className={`m-fab${fabAway ? ' away' : ''}`} aria-label="새 원고" disabled={creating} onClick={() => { void create(); }}><NavIcon name="plus" size={24} /></button>}
           <nav className="m-tabs" aria-label="미니로그 묶음">
             {GROUPS.map(g => (
               <button key={g.id} type="button" aria-label={`${g.label} 묶음`} aria-current={(selected && view === 'drafts' ? 'make' : group?.id) === g.id} onClick={() => { if (g.id === 'today') setSelectedId(null); go(g.keys[0]); }}>
@@ -567,6 +587,13 @@ type View = 'drafts' | 'mine' | 'proposal' | 'report' | 'ideas' | 'calendar' | '
 const SIDE_W = { min: 300, max: 680, def: 400, key: 'minilog.editor.sideWidth' };
 const clampSide = (n: number) => Math.min(SIDE_W.max, Math.max(SIDE_W.min, Math.round(n)));
 const SHOW_SIDE_LIST = false;
+/** R1·R8(2026-12-01): 같은 일을 하는 두 번째 버튼은 화면에서만 숨긴다(코드는 남김) */
+const SHOW_DUP_NEW = false;
+const SHOW_SIDE_SEARCH = false;
+/** R4: 원고 보기 전환은 ⋯ 메뉴 안으로(위쪽 줄에서는 숨김) */
+const SHOW_MODE_SEG = false;
+/** R9: 오늘 화면 아래 큰 빈 상태 카드(위 카드와 같은 말)는 숨김 */
+const SHOW_BIG_EMPTY = false;
 const VIEW_LABEL: Record<Exclude<View, 'proposal'>, string> = { drafts: '오늘', mine: '내 글', ideas: '글감', style: '문체', calendar: '캘린더', campaigns: '협찬', mail: '메일', dashboard: '대시보드', report: '월간보고', blog: '블로그', structure: '구조', settings: '설정' };
 type MenuView = Exclude<View, 'proposal' | 'structure' | 'settings'>;
 // 메뉴 묶음 4개(휴대폰 아래 탭과 같음). 구조는 '블로그' 안에서 바꿔 보고, 설정은 맨 아래 따로
@@ -621,12 +648,15 @@ function DashboardView({ onBack, onOpen, onCampaigns }: { onBack: () => void; on
       {!data && !error && <Skeleton rows={3} />}
       {data && (
         <>
+          {/* R7: 이번 달 숫자가 모두 0이면 카드 4개 대신 한 줄 */}
+          {(data.drafts.published_this_month || data.drafts.published || data.ai.calls || data.ai.errors) ? (
           <div className="kpis">
             <div className="card kpi"><span className="label">{month}월 게시한 글</span><span className="value">{formatNumber(data.drafts.published_this_month)}</span><span className="hint">전체 게시 {formatNumber(data.drafts.published)}</span></div>
             <div className="card kpi"><span className="label">{month}월 AI 호출</span><span className="value">{formatNumber(data.ai.calls)}</span><span className="hint">미니로그에서만</span></div>
             <div className="card kpi"><span className="label">{month}월 토큰</span><span className="value">{formatNumber(data.ai.input_tokens + data.ai.output_tokens)}</span><span className="hint">입력 {formatNumber(data.ai.input_tokens)} · 출력 {formatNumber(data.ai.output_tokens)}</span></div>
             <div className="card kpi"><span className="label">{month}월 오류</span><span className={`value${data.ai.errors ? ' off' : ''}`}>{formatNumber(data.ai.errors)}</span><span className="hint">{data.gemini.connected ? 'Gemini 연결됨' : 'Gemini 연결 안 됨'}</span></div>
           </div>
+          ) : <p className="card muted small dash-zero" style={{ margin: 0 }}>{month}월 기록이 아직 없어요. 글을 게시하거나 AI를 쓰면 여기에 숫자가 모여요.{data.gemini.connected ? '' : ' (Gemini 연결 안 됨)'}</p>}
 
           <div className="dash-grid">
             <ReviewCard />
@@ -1431,7 +1461,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]);
         setRichCopied(true); setCopied(false);
         setMessage({ kind: 'info', text: '서식째 복사했어요. 네이버 글쓰기에 붙여 넣으면 소제목·굵게·인용·구분선이 그대로 들어가요. 사진은 📷 자리에 넣어 주세요.' });
-      } catch { setMessage({ kind: 'error', text: '이 브라우저에서는 서식째 복사가 안 돼요. \'한 번에 복사\'로 글자만 복사해 주세요.' }); }
+      } catch { setMessage({ kind: 'error', text: '이 브라우저에서는 서식째 복사가 안 돼요. \'글자만 복사\'를 써 주세요.' }); }
       return;
     }
     const text = fullText(fields.title, fields.body, fields.hashtags);
@@ -1526,19 +1556,23 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     <article className="stack" aria-label="원고 편집">
       <div className="editor-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn ghost back" onClick={() => { void flush(); onBack(); }}>← 목록</button>
+          <button className="btn ghost back keep" onClick={() => { void flush(); onBack(); }}>← 내 글</button>
           <span className={`badge ${fields.status}`}>{STATUS_LABEL[fields.status]}</span>
           <span key={save} className={`save-state${save === 'failed' ? ' fail' : ''}`} role="status">{saveLabel}</span>
           {save === 'failed' && <button className="btn small" onClick={() => { void flush(); }}>다시 저장</button>}
         </div>
         {/* 힉의 법칙: 위쪽에는 지금 할 일 하나(원고 승인)만, 나머지는 ⋯ 안으로 */}
         <div className="actions">
-          {fields.status !== 'published' && (
+          {/* R4: 빈 원고에는 '원고 승인'을 숨기고 제목·본문이 생기면 보인다 */}
+          {fields.status !== 'published' && (fields.title.trim() || fields.body.trim() || fields.status === 'approved') && (
             <button className={`btn${stage === 'approve' ? ' primary' : fields.status === 'approved' ? ' ghost' : ''}`} onClick={() => { const to = fields.status === 'approved' ? 'draft' : 'approved'; change({ status: to }); if (to === 'approved') showNext('승인했어요. 다음: 한 번에 복사해서 블로그에 올리고 게시 주소를 넣어요.', '올리기 칸으로', () => document.getElementById('ed-publish')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>{fields.status === 'approved' ? '승인 취소' : '원고 승인'}</button>
           )}
           <MoreMenu label="원고 메뉴">
-            <button type="button" className="btn ghost" onClick={() => { void copyAll(); }} disabled={!fields.title.trim() && !fields.body.trim()}>한 번에 복사</button>
+            <button type="button" className="btn ghost" onClick={() => { void copyAll(); }} disabled={!fields.title.trim() && !fields.body.trim()}>글자만 복사</button>
             <button type="button" className="btn ghost focus-toggle" aria-pressed={focus} onClick={toggleFocus}>{focus ? '옆 칸 펴기' : '옆 칸 접기(집중)'}</button>
+            {/* R4: 보기 전환은 메뉴 안으로 */}
+            <button type="button" className="btn ghost" aria-pressed={wmode === 'step'} onClick={() => setMode('step')}>한 단계씩 보기</button>
+            <button type="button" className="btn ghost" aria-pressed={wmode === 'all'} onClick={() => setMode('all')}>한 화면에 다 보기</button>
             <button type="button" className="btn ghost danger-text" onClick={remove}>삭제</button>
           </MoreMenu>
         </div>
@@ -1556,12 +1590,12 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
             </li>
           ))}
         </ol>
-        {wmode === 'all' && (nextStep ? <button type="button" className="btn primary small ed-next" onClick={() => jump(nextStep.target)}>다음: {nextStep.action} →</button>
+        {wmode === 'all' && (nextStep ? <button type="button" className="btn small ed-next" onClick={() => jump(nextStep.target)}>지금 할 일: {nextStep.action} →</button>
           : <span className="small muted">다 끝났어요. 7일 뒤 대시보드에서 돌아보기를 적어 주세요.</span>)}
-        <div className="seg ed-mode" role="group" aria-label="원고 보기">
+        {SHOW_MODE_SEG && <div className="seg ed-mode" role="group" aria-label="원고 보기">
           <button type="button" aria-pressed={wmode === 'step'} onClick={() => setMode('step')}>한 단계씩</button>
           <button type="button" aria-pressed={wmode === 'all'} onClick={() => setMode('all')}>한 화면에 다</button>
-        </div>
+        </div>}
       </nav>
 
       {focus && <button type="button" className="side-handle" onClick={toggleFocus} aria-label="옆 칸 펴기">⟨ 점검·올리기</button>}
@@ -1659,6 +1693,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
           {aiBusy && <span className="ai-busy" role="status"><Tomong kind="minilog" size={36} bounce /><span className="hand">토몽이가 열심히 쓰고 있어요</span></span>}
           <button type="button" className="btn ghost ai-more" aria-expanded={aiMore} onClick={() => setAiMore(v => !v)}>자세히 설정 {aiMore ? '▴' : '▾'}</button>
         </div>
+        {/* R11: 두 버튼이 무엇이 다른지 한 줄 */}
+        {gemini && !aiBusy && <p className="muted small" style={{ margin: 0 }}>초안: 바로 글 전체를 써요 · 개요: 소제목만 먼저 보고 고친 뒤 써요</p>}
         {/* 소유자 요청(2026-11-29): 글 구조·문체는 '자세히 설정'에 숨기지 않고 늘 보이게 */}
         <div className="write-picks">
             <div className="field">
@@ -1774,8 +1810,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               <li className="kit-wide">
                 <span className="kit-label">글 복사</span>
                 <div className="kit-buttons">
-                  <button className={`btn${stage === 'post' ? ' primary' : ''}`} onClick={() => { void copyAll(false, false); }} disabled={!fields.title.trim() && !fields.body.trim()}>{copied ? '복사됨 ✓' : '한 번에 복사'}</button>
-                  <button className="btn" onClick={() => { void copyAll(false, true); }} disabled={!fields.title.trim() && !fields.body.trim()} title="소제목(## 또는 ■)·**굵게**·> 인용·--- 구분선을 네이버 서식으로">{richCopied ? '서식째 복사됨 ✓' : '서식째 복사'}</button>
+                  <button className={`btn${stage === 'post' ? ' primary' : ''}`} onClick={() => { void copyAll(false, false); }} disabled={!fields.title.trim() && !fields.body.trim()}>{copied ? '복사됨 ✓' : '글자만 복사'}</button>
+                  <button className="btn" onClick={() => { void copyAll(false, true); }} disabled={!fields.title.trim() && !fields.body.trim()} title="소제목(## 또는 ■)·**굵게**·> 인용·--- 구분선을 네이버 서식으로">{richCopied ? '서식째 복사됨 ✓' : '네이버에 붙여넣기(서식째)'}</button>
                   {gate && gate.length > 0 && (
                     <div className="pub-gate" role="group" aria-label="올리기 전에 확인해요">
                       <b className="small">올리기 전에 확인해요</b>
@@ -1791,10 +1827,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                       </div>
                     </div>
                   )}
-                  {gate && gate.length === 0 && <p className="small" role="status" style={{ margin: 0 }}>다 넣었어요. 다시 '한 번에 복사'를 눌러 주세요.</p>}
-                  <span className="muted small">또는 아래 미리보기에서 제목·문단·사진·해시태그를 하나씩 눌러 복사</span>
+                  {gate && gate.length === 0 && <p className="small" role="status" style={{ margin: 0 }}>다 넣었어요. 다시 '글자만 복사'를 눌러 주세요.</p>}
+                  {/* R12: 긴 설명은 ⓘ 안으로 */}
+                  <Help short="어떤 걸 눌러요?">글자만 복사: 서식 없는 글자예요. 메모장·워드를 거치지 말고 네이버 글쓰기에 바로 붙여 넣으세요(숨은 서식이 같이 들어가면 유사문서로 볼 수 있어요). 네이버에 붙여넣기(서식째): 소제목·굵게·인용·구분선이 네이버 서식으로 들어가요. 아래 미리보기에서 제목·문단·사진·해시태그를 하나씩 눌러 복사할 수도 있어요.</Help>
                 </div>
-                <p className="muted small copy-tip">서식 없는 글자로 복사해요. 메모장·워드를 거치지 말고 네이버 글쓰기에 바로 붙여 넣으세요(숨은 서식이 같이 들어가면 유사문서로 볼 수 있어요).</p>
                 <span id="ed-preview" className="jump-target" />
                 <PostPreview title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos ?? []} onMessage={setMessage} />
               </li>

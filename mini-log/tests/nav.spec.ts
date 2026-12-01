@@ -54,7 +54,7 @@ test('빠른 찾기(Ctrl K): 글자로 화면·원고를 찾아 Enter로 열고,
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#calendar$/);
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: '빠른 찾기' }).click();
+  await page.getByRole('button', { name: /원고·화면 찾기/ }).click(); // R8: 찾기는 위 막대 하나
   await dialog.getByLabel('빠른 찾기 글자').fill('소금빵');
   await expect(dialog.getByRole('option')).toHaveText([/소금빵 가게 후기/]);
   await page.keyboard.press('Enter');
@@ -78,6 +78,6 @@ test('첫 안내 3단계: 원고가 없을 때 가운데 칸에만 보이고, �
   await page.getByRole('button', { name: '다 봤어요' }).click();
   await expect(page.locator('.first-steps')).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: '사진과 경험으로 블로그 원고 만들기' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '사진과 경험으로 블로그 원고 만들기' })).toHaveCount(0); // R9: 위 '새 글 시작하기'와 겹치는 큰 카드는 뺌
   await expect(page.locator('.first-steps')).toHaveCount(0);
 });

@@ -42,7 +42,7 @@ test('올리기 보조: 한 번에·따로 복사, 사진 번호 붙여 받기, 
   const kit = page.locator('.post-kit');
   const clip = () => page.evaluate(() => navigator.clipboard.readText());
 
-  await kit.getByRole('button', { name: '한 번에 복사' }).click();
+  await kit.getByRole('button', { name: '글자만 복사' }).click();
   await expect(kit.getByRole('button', { name: '복사됨 ✓' })).toBeVisible();
   expect(await clip()).toBe('올리기 시험 원고\n\n첫 문단\n📷 사진 1\n두 번째 문단\n📷 사진 2\n\n#카페 #시험');
   await expect(page.getByRole('status').filter({ hasText: '사진 n 자리에' })).toBeVisible();
