@@ -7,9 +7,7 @@ import { AI_ERROR_LABEL, AI_TASK_LABEL } from '../../shared/client/aiLabels';
 import { api, ApiError, APP_LABELS, APP_LINKS, formatNumber, type UsageRow } from '../../shared/client/api';
 import { Tomong, Signature } from './Tomong';
 import { Monthly } from './Monthly';
-import { AccountsPanel } from './Accounts';
-import { AiLinkPanel } from './AiLink';
-import { FontsPanel } from './Fonts';
+import { SettingsBoard } from './SettingsBoard';
 import { NamesContext, useNameOf } from './names';
 import { Helpers, type HelperMonth } from './Helpers';
 import { applyTheme, type Theme } from '../../shared/client/theme';
@@ -168,7 +166,7 @@ const NAV_MAIN = [{ id: 'overview', label: '대시보드' }, { id: 'monthly', la
 // 휴대폰 아래 탭(4칸)에는 넣지 않고 옆 메뉴·빠른 찾기에만
 const NAV_MORE = [{ id: 'ai-link', label: 'AI 연결' }];
 // 휴대폰 탭 묶음(U9): 메뉴 칸 → 보일 탭
-const TAB_OF: Record<string, string> = { overview: 'overview', usage: 'usage', monthly: 'monthly', apps: 'apps', 'ai-link': 'apps', settings: 'settings' };
+const TAB_OF: Record<string, string> = { overview: 'overview', usage: 'usage', monthly: 'monthly', apps: 'apps', 'ai-link': 'settings', settings: 'settings' };
 const NAV_IDS = [...NAV_MAIN.map(n => n.id), ...NAV_MORE.map(n => n.id), 'settings'];
 const SCOPE_KEY = 'minihub.scope';
 function savedScope(): Scope {
@@ -497,7 +495,6 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
         </section>
 
         <Monthly compare={scope === 'all'} />
-        {scope === 'all' && <AccountsPanel />}
 
         <section id="apps" aria-labelledby="apps-title">
           <h2 id="apps-title" className="section-title">앱 연결</h2>
@@ -566,29 +563,12 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
           )}
         </section>}
 
-        <AiLinkPanel />
-        <FontsPanel />
+        {/* AI 연결·글씨체는 설정 › 내 것 바꾸기로 옮김(소유자 결정 2026-12-01) */}
+        <p className="muted small set-moved">AI 연결(Claude)·글씨체·계정은 <a href="#settings" onClick={event => goNav(event, 'settings')}>설정에서 보기 →</a></p>
 
         <section id="settings" aria-labelledby="settings-title">
           <h2 id="settings-title" className="section-title">설정</h2>
-          <div className="settings">
-            <SettingsCard me={me} scope={scope} setScope={setScope} onMe={onMe} />
-            <div className="card">
-              <h3 className="section-title" style={{ fontSize: '0.95rem' }}>Gemini 키</h3>
-              {me.gemini.connected ? (
-                <p className="muted small" style={{ margin: 0 }}>{me.name}의 키가 서버 비밀값으로 등록돼 있어요. hub와 mini-log가 함께 써요. 키를 바꾸려면 Cloudflare에서 <code>GEMINI_KEY_{me.user}</code> 값을 바꾸세요.</p>
-              ) : (
-                <>
-                  <p className="muted small" style={{ margin: 0 }}>키는 보안을 위해 이 화면이 아니라 Cloudflare 비밀값으로 등록해요.</p>
-                  <ol className="help small muted">
-                    <li>Cloudflare → minihub·mini-log 프로젝트 → Settings → Variables and Secrets</li>
-                    <li>비밀값 이름 <code>GEMINI_KEY_{me.user}</code>, 값에 Gemini API 키</li>
-                    <li>저장한 뒤 다시 배포하면 연결돼요</li>
-                  </ol>
-                </>
-              )}
-            </div>
-          </div>
+          <SettingsBoard me={me} scope={scope} setScope={setScope} onMe={onMe} />
         </section>
       </main>
       {/* 휴대폰(839px 이하): 아래 탭 4개, 설정은 오른쪽 위 톱니 */}
@@ -605,55 +585,3 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
 }
 
 // 설정: 이름 바꾸기(두 앱에 보임), 화면 테마(두 앱, 서버에 저장), 처음 볼 대시보드(이 기기)
-function SettingsCard({ me, scope, setScope, onMe }: { me: Me; scope: Scope; setScope: (s: Scope) => void; onMe: (next: Partial<Pick<Me, 'name' | 'theme'>>) => void }) {
-  const [name, setName] = useState(me.name);
-  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function save(patch: { name?: string; theme?: Theme }) {
-    setBusy(true); setMessage(null);
-    try {
-      const { profile } = await api<{ profile: { name: string; theme: Theme } }>('/api/settings', { method: 'PUT', body: patch });
-      if (patch.theme) applyTheme(profile.theme);
-      onMe(profile);
-      setName(profile.name);
-      setMessage({ kind: 'info', text: patch.name ? '이름을 바꿨어요. mini-log에도 이 이름으로 보여요.' : '화면 테마를 바꿨어요. mini-log에도 적용돼요.' });
-    } catch (e) { setMessage({ kind: 'error', text: e instanceof Error ? e.message : '저장하지 못했어요.' }); }
-    finally { setBusy(false); }
-  }
-
-  return (
-    <div className="card settings-card">
-      <h3 className="section-title" style={{ fontSize: '0.95rem' }}>내 설정</h3>
-      <form className="setting" onSubmit={e => { e.preventDefault(); void save({ name }); }}>
-        <label htmlFor="my-name">이름</label>
-        <div className="code-row">
-          <input id="my-name" className="input" value={name} maxLength={20} autoComplete="nickname" onChange={e => setName(e.target.value)} />
-          <button className="btn small" type="submit" disabled={busy || !name.trim() || name.trim() === me.name}>이름 바꾸기</button>
-        </div>
-        <span className="muted small">대시보드·월간 보고·mini-log에 보이는 이름이에요. 로그인 코드는 그대로예요.</span>
-      </form>
-      <div className="setting" role="group" aria-labelledby="theme-label">
-        <span id="theme-label" className="setting-label">화면 테마</span>
-        <div className="seg">
-          {([['auto', '기기 설정 따라'], ['light', '밝게'], ['dark', '어둡게']] as [Theme, string][]).map(([t, label]) => (
-            <button key={t} type="button" aria-pressed={me.theme === t} disabled={busy} onClick={() => { void save({ theme: t }); }}>{label}</button>
-          ))}
-        </div>
-      </div>
-      <div className="setting" role="group" aria-labelledby="scope-label">
-        <span id="scope-label" className="setting-label">처음 볼 대시보드<span className="muted small"> · 이 기기</span></span>
-        <div className="seg">
-          <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>통합</button>
-          <button type="button" aria-pressed={scope === 'me'} onClick={() => setScope('me')}>내 것만</button>
-        </div>
-      </div>
-      <dl className="kv">
-        <dt>사용자</dt><dd>{me.user}</dd>
-        <dt>로그인</dt><dd>공유 코드</dd>
-        <dt>로그인 유지</dt><dd>쓰는 동안 계속(30일 동안 안 쓰면 다시 로그인)</dd>
-      </dl>
-      {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
-    </div>
-  );
-}
