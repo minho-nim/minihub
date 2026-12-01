@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { firstTimeHelp } from './StuckHelp';
 import { api } from '../../shared/client/api';
 import { Modal } from './Modal';
 import { InstaMock, ThreadMock } from './PostMock';
@@ -37,6 +38,7 @@ export function OneGo({ draftId, name, title, body, hashtags, url, photoIds, can
   const [reviewed, setReviewed] = useState<Partial<Record<Channel, boolean>>>({});
   const [shared, setShared] = useState<Record<string, number>>({});
   const made = picks.filter(c => c === 'cards' || texts[c] !== undefined);
+  useEffect(() => { firstTimeHelp('onego'); }, []);
 
   useEffect(() => {
     let alive = true;

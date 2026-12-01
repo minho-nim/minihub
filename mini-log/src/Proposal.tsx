@@ -2,6 +2,7 @@ import { PdfFontPick } from './PdfFontPick';
 import { useEffect, useMemo, useState } from 'react';
 import { Skeleton } from './Skeleton';
 import { api, formatNumber } from '../../shared/client/api';
+import { firstTimeHelp } from './StuckHelp';
 import { Tomong } from './Tomong';
 import { blogInfo } from './Blog';
 import { statsAge, bullets, defaultDm, defaultMail, EMPTY_PITCH, instagramDmHref, mailtoHref, priceLine, matchPosts, pickAngle, anglesFor, openingOf, ANGLES, type Angle, type PortfolioPost, type PortfolioCase, type Pitch, type ProposalForm, type ProposalStats } from './proposalKit';
@@ -27,6 +28,7 @@ const TIPS = [
 ];
 
 export function ProposalView({ name, onBack }: { name: string; onBack: () => void }) {
+  useEffect(() => { firstTimeHelp('proposal'); }, []);
   const [base, setBase] = useState<ProposalForm | null>(null);
   // 이번 제안용(업체 맞춤): 기본 양식을 복사해 고치고, 저장하지 않는다
   const [custom, setCustom] = useState<ProposalForm | null>(null);
