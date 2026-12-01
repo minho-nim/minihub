@@ -49,7 +49,8 @@
   .shell.editing .side { display: none; }
   .shell:not(.editing) .main { display: none; }
   .main { padding: 12px 12px 32px; }
-  .back { display: inline-flex; }
+  /* R5: 아래 탭으로 오가는 화면은 '← 목록'을 빼고, 한 단계 들어간 원고 편집에만 '← 내 글' */
+  .back.keep { display: inline-flex; }
 }
 
 .step-sub { margin-left: auto; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
@@ -1856,3 +1857,24 @@ body { background: var(--page-bg); }
 @media (min-width: 840px) { .stuck-layer { align-items: flex-end; justify-content: flex-end; padding: 24px; } }
 @keyframes stuck-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .stuck-pop { animation: none; } }
+
+/* R2: 아래로 읽는 동안 '+' 버튼이 비켜 준다 */
+.m-fab { transition: transform .2s ease, opacity .2s ease; }
+.m-fab.away { transform: translateY(140%); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .m-fab { transition: none; } }
+/* R13: 누를 수 없는 주 버튼은 회색(연한 주황이면 눌러야 할 것처럼 보임) */
+.btn.primary:disabled, .btn.primary[aria-disabled="true"] { background: var(--surface-2); border-color: var(--line); color: var(--muted); opacity: 1; filter: none; }
+.btn.primary:disabled:hover { background: var(--surface-2); filter: none; }
+
+/* R3: 빈 원고의 점검은 회색 한 줄 */
+.check-blank { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface-2); color: var(--muted); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.check-blank > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+/* R9: 큰 빈 상태 카드 대신 '처음 3단계'만 카드로 */
+.stack > .first-steps { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--pad); }
+
+/* R10: 도움 칸(촬영 체크·상위 글 참고)은 입력칸처럼 보이지 않게 작은 링크로, 누르면 상자로 펼침 */
+.prep-box { border: 0; padding: 0; margin: -6px 0 4px; }
+.prep-box > summary { display: inline-flex; min-height: 32px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; list-style: none; }
+.prep-box > summary::-webkit-details-marker { display: none; }
+.prep-box[open] { border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px 8px; margin: 0 0 8px; }
+.prep-box[open] > summary { color: var(--text); text-decoration: none; font-weight: 600; }

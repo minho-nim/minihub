@@ -17,7 +17,7 @@ export function ShootChecklist({ draftId }: { draftId: string }) {
   useEffect(() => { try { localStorage.setItem(shotKey(draftId), JSON.stringify(done)); } catch { /* 이번 화면만 */ } }, [draftId, done]);
   return (
     <details className="prep-box shoot-check">
-      <summary className="small">촬영 체크리스트 <span className="muted">{done.length}/{SHOTS.length}</span></summary>
+      <summary className="small">촬영 체크 <span>{done.length}/{SHOTS.length}</span></summary>
       <ul className="prep-list">
         {SHOTS.map(s => (
           <li key={s.key}><label><input type="checkbox" checked={done.includes(s.key)} onChange={e => setDone(l => (e.target.checked ? [...new Set([...l, s.key])] : l.filter(x => x !== s.key)))} /> <b>{s.label}</b> <span className="muted small">{s.hint}</span></label></li>
@@ -47,7 +47,7 @@ export function TopPosts({ topic, titleLen }: { topic: string; titleLen: number 
   const s = res?.stats;
   return (
     <details className="prep-box top-posts">
-      <summary className="small">상위 글 참고(네이버 블로그 검색)</summary>
+      <summary className="small">상위 글 참고</summary>
       <div className="prep-row">
         <input className="input" value={q} maxLength={40} aria-label="상위 글 찾을 말" placeholder="예: 성수 카페" onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void find(); } }} />
         <button type="button" className="btn small" disabled={busy} onClick={() => void find()}>{busy ? '찾는 중…' : '보기'}</button>

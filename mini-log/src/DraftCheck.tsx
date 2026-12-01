@@ -233,6 +233,8 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
     catch (e) { setSyn({ busy: false, words: [], error: e instanceof Error ? e.message : '후보를 받지 못했어요.' }); }
   }
   const shown = showAll ? items : items.filter(i => !i.ok);
+  // 사진·협찬 가이드가 있으면 빈 원고로 보지 않는다(개인정보 확인·가이드 줄은 늘 보이게)
+  const blank = !title.trim() && !body.trim() && photos === 0 && !guide;
   return (
     <section className="card step" aria-labelledby="d-check">
       <div className="check-head">
@@ -244,7 +246,10 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
         </div>
         <button type="button" className="btn ghost small" style={{ marginLeft: 'auto' }} onClick={() => setShowAll(v => !v)}>{showAll ? '못 지킨 것만' : '전체 보기'}</button>
       </div>
-      {shown.length === 0
+      {/* R3: 아직 제목·본문이 비었으면 주황 경고 대신 회색 '해 둘 일' 한 줄(누르면 펼침) */}
+      {blank && !showAll
+        ? <button type="button" className="check-blank" onClick={() => setShowAll(true)}><span>해 둘 일 {items.length - done}개 · {items.filter(i => !i.ok).map(i => i.label.split(/[ (]/)[0]).slice(0, 4).join('·')}</span><span className="muted small">펼치기</span></button>
+        : shown.length === 0
         ? <p className="small" style={{ margin: 0 }}>✓ 다 지켰어요.</p>
         : (
           <ul className="check-list">

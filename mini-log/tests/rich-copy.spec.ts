@@ -24,14 +24,14 @@ test('서식째 복사(1A): 버튼을 누르면 HTML(서식)과 글자가 함께
   await page.getByLabel('본문').fill('## 가게 소개\n평일 **웨이팅 20분**이었어요.\n---\n> 또 갈래요');
   await expect(page.getByText('저장됨')).toBeVisible();
   const kit = page.locator('.post-kit');
-  await kit.getByRole('button', { name: '서식째 복사' }).click();
+  await kit.getByRole('button', { name: '네이버에 붙여넣기(서식째)' }).click();
   await expect(kit.getByRole('button', { name: '서식째 복사됨 ✓' })).toBeVisible();
   const got = await page.evaluate(async () => { const [item] = await navigator.clipboard.read(); return { html: await (await item.getType('text/html')).text(), plain: await (await item.getType('text/plain')).text() }; });
   expect(got.html).toContain('<b>웨이팅 20분</b>');
   expect(got.html).toContain('<blockquote>');
   expect(got.plain).toContain('평일 웨이팅 20분이었어요.');
   // '한 번에 복사'는 예전처럼 글자만
-  await kit.getByRole('button', { name: '한 번에 복사' }).click();
+  await kit.getByRole('button', { name: '글자만 복사' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('**웨이팅 20분**');
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
 });
