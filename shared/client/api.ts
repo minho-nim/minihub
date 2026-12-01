@@ -9,6 +9,10 @@ export class ApiError extends Error {
 const inflight = new Set<AbortController>();
 export function abortAll() { for (const c of inflight) c.abort(); inflight.clear(); }
 
+/** 요청 결과 알림(막혔을 때 안내 팝업이 듣는다). 주소·결과만 보내고 보낸 내용(body)은 싣지 않는다 */
+export interface ApiOutcome { path: string; method: string; ok: boolean; status: number; message: string; code?: string }
+function announce(o: ApiOutcome) { try { window.dispatchEvent(new CustomEvent<ApiOutcome>('app:api', { detail: o })); } catch { /* 알림만 못 보냄 */ } }
+
 export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal; keepalive?: boolean } = {}): Promise<T> {
   let response: Response;
   const own = new AbortController();
@@ -25,10 +29,18 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    announce({ path, method: init.method ?? (init.body === undefined ? 'GET' : 'POST'), ok: false, status: 0, message: '인터넷 연결을 확인해 주세요.' });
     throw new ApiError('인터넷 연결을 확인해 주세요.', 0);
   } finally { inflight.delete(own); }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ApiError((data as { error?: string }).error ?? `요청이 실패했어요(${response.status}).`, response.status, (data as { code?: string }).code, data);
+  const method = init.method ?? (init.body === undefined ? 'GET' : 'POST');
+  if (!response.ok) {
+    const message = (data as { error?: string }).error ?? `요청이 실패했어요(${response.status}).`;
+    const code = (data as { code?: string }).code;
+    announce({ path, method, ok: false, status: response.status, message, code });
+    throw new ApiError(message, response.status, code, data);
+  }
+  announce({ path, method, ok: true, status: response.status, message: '' });
   return data as T;
 }
 

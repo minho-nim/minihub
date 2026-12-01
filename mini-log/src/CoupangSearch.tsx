@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../shared/client/api';
+import { announceConnections, SYNCED_NOTE } from './connEvents';
 import { appendAffiliate } from './affiliate';
 
 // 쿠팡 파트너스 공식 API 검색(소유자 결정 2026-11-30): 내 파트너스 키로 상품을 찾아 제휴 링크+대가성 문구를 원고 끝에 넣는다.
@@ -25,7 +26,7 @@ export function CoupangSearch({ draftId, body, onBody, canAi }: { draftId: strin
   const fail = (e: unknown, fallback: string) => setMsg({ kind: 'error', text: e instanceof Error ? e.message : fallback });
   async function saveKey() {
     setBusy('key'); setMsg(null);
-    try { setKey(await api('/api/coupang/key', { method: 'PUT', body: { access_key: access, secret_key: secret } })); setAccess(''); setSecret(''); setMsg({ kind: 'info', text: '쿠팡 파트너스 키를 연결했어요(이 계정만, 암호화해 저장).' }); }
+    try { setKey(await api('/api/coupang/key', { method: 'PUT', body: { access_key: access, secret_key: secret } })); setAccess(''); setSecret(''); setMsg({ kind: 'info', text: `쿠팡 파트너스 키를 연결했어요(이 계정만, 암호화해 저장).${SYNCED_NOTE}` }); announceConnections(); }
     catch (e) { fail(e, '키를 저장하지 못했어요.'); } finally { setBusy(''); }
   }
   async function search(word = q) {

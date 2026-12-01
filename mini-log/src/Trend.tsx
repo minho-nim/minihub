@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../shared/client/api';
+import { announceConnections, SYNCED_NOTE } from './connEvents';
 
 // 네이버 검색량(소유자 결정 2026-11-30, 시안 5B 기반 + 5A): 계정마다 자기 네이버 API 키.
 // 키가 있으면 주제마다 최근 12주 검색량(상대값) 막대 + '오르는 중', 없으면 데이터랩 바로가기(검색어 복사 후 열기).
@@ -42,7 +43,7 @@ export function DatalabLink({ topic }: { topic: string }) {
   );
 }
 
-export function TrendKey({ res, onChanged }: { res: TrendRes | null; onChanged: () => void }) {
+export function TrendKey({ res, onChanged, inSettings = false }: { res: TrendRes | null; onChanged: () => void; inSettings?: boolean }) {
   const [open, setOpen] = useState(false);
   const [id, setId] = useState('');
   const [secret, setSecret] = useState('');
@@ -51,13 +52,13 @@ export function TrendKey({ res, onChanged }: { res: TrendRes | null; onChanged: 
   if (!res) return null;
   async function save() {
     setBusy(true); setMsg(null);
-    try { await api('/api/ideas/trend', { method: 'PUT', body: { client_id: id, client_secret: secret } }); setId(''); setSecret(''); setOpen(false); setMsg({ kind: 'info', text: '이 계정의 네이버 API 키를 저장했어요.' }); onChanged(); }
+    try { await api('/api/ideas/trend', { method: 'PUT', body: { client_id: id, client_secret: secret } }); setId(''); setSecret(''); setOpen(false); setMsg({ kind: 'info', text: `이 계정의 네이버 API 키를 저장했어요.${inSettings ? '' : SYNCED_NOTE}` }); onChanged(); announceConnections(); }
     catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '저장하지 못했어요.' }); }
     finally { setBusy(false); }
   }
   async function remove() {
     if (!window.confirm('화면에서 넣은 네이버 API 키를 지울까요? Cloudflare에 넣은 키가 있으면 그 키를 써요.')) return;
-    try { await api('/api/ideas/trend', { method: 'DELETE' }); setMsg({ kind: 'info', text: '키를 지웠어요.' }); onChanged(); } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '지우지 못했어요.' }); }
+    try { await api('/api/ideas/trend', { method: 'DELETE' }); setMsg({ kind: 'info', text: '키를 지웠어요.' }); onChanged(); announceConnections(); } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '지우지 못했어요.' }); }
   }
   return (
     <div className="trend-key" role="group" aria-label="네이버 검색량 키">

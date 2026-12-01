@@ -327,3 +327,28 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
   .main[data-tab="apps"] > :is(#overview, #monthly, #accounts, #usage, #settings),
   .main[data-tab="settings"] > :is(#overview, #monthly, #accounts, #apps, #usage, #ai-link, #fonts) { display: none; }
 }
+
+/* 허브 설정(2026-12-01): 윗줄 통합 → C/D 좌우 비교 표 → 내 것 바꾸기 */
+.set-board { display: grid; gap: 14px; }
+.set-common-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px 20px; align-items: start; }
+.set-compare { display: grid; gap: 10px; }
+.set-compare .scroll { overflow-x: auto; }
+.set-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.set-table th, .set-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.set-table thead th { border-top: 0; font-size: 0.95rem; }
+.set-table thead th:first-child, .set-table tbody th { width: 30%; color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+.set-table td.mine, .set-table th.mine { background: color-mix(in srgb, var(--app, #F2493E) 7%, transparent); }
+.set-table td a { display: block; }
+.set-table .tag { margin-left: 4px; }
+.set-break { overflow-wrap: anywhere; }
+.set-mine { display: grid; gap: 10px; }
+.set-mine-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+.set-moved { margin: 0; }
+@media (max-width: 600px) {
+  .set-table th, .set-table td { padding: 7px 6px; font-size: 0.85rem; }
+  .set-table thead th:first-child, .set-table tbody th { width: 26%; }
+}
+@media (max-width: 839px) { .main[data-tab]:not([data-tab="apps"]) > .set-moved { display: none; } }
+.set-table .tag { display: inline-block; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.set-table .tag.on { color: var(--ok, #24704A); border-color: color-mix(in srgb, var(--ok, #24704A) 40%, var(--line)); }
+.set-table thead .tag.on { color: var(--app, #F2493E); border-color: color-mix(in srgb, var(--app, #F2493E) 40%, var(--line)); }

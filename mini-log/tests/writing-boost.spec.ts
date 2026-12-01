@@ -133,3 +133,43 @@ test('촬영 체크리스트·올린 뒤 챙기기: 게시하면 카드가 나�
   expect(brief.data.items.some((i: { kind: string; title: string }) => i.kind === 'after' && i.title.includes('올린 뒤 시험 글'))).toBe(true);
   await call(page, `/api/drafts/${id}`, 'DELETE');
 });
+
+test('설정 상태 줄 바로 반영(2A): 키를 넣거나 지우면 설정 연결 수·오늘 연결 계정 카드가 새로 읽지 않아도 바뀐다', async ({ page }) => {
+  await login(page, CODE_D);
+  await call(page, '/api/ideas/trend', 'DELETE'); await call(page, '/api/coupang/key', 'DELETE');
+  await page.goto('/#drafts');
+  const acc = page.getByRole('region', { name: '연결 계정' });
+  await expect(acc).toContainText('네이버 API ✕');
+  await expect(acc).toContainText('쿠팡 ✕');
+  // 다른 화면에서 연결이 바뀐 것을 알리면(같은 탭) 다시 읽는다
+  await call(page, '/api/coupang/key', 'PUT', { access_key: 'goodkey0-1234', secret_key: 'secretsecret01' });
+  await page.evaluate(() => window.dispatchEvent(new Event('minilog:connections')));
+  await expect(acc).toContainText('쿠팡 ✓');
+  // 설정: 연결 묶음에서 네이버 키 넣기 → 상태 줄 숫자가 바로 하나 늘어난다
+  await page.goto('/#settings');
+  await openSettingsGroup(page, '연결');
+  const status = page.locator('#set-connect > summary .set-status');
+  await expect(status).toHaveText(/^\d+\/\d+ 연결됨$/);
+  const before = Number((await status.innerText()).split('/')[0]);
+  const box = page.locator('#set-connect').getByRole('group', { name: '네이버 검색량 키' });
+  await box.getByRole('button', { name: '키 넣기' }).click();
+  await box.getByLabel('Client ID').fill('test-id');
+  await box.getByLabel('Client Secret').fill('test-secret');
+  await box.getByRole('button', { name: '저장' }).click();
+  await expect(page.locator('#set-connect').getByText('이 계정의 네이버 API 키를 저장했어요.', { exact: true })).toBeVisible(); // 설정 안에서는 '설정에도 반영' 말이 없다
+  await expect(status).toHaveText(`${before + 1}/${(await status.innerText()).split('/')[1].split(' ')[0]} 연결됨`);
+  await call(page, '/api/ideas/trend', 'DELETE'); await call(page, '/api/coupang/key', 'DELETE');
+});
+
+test('기능 화면에서 키를 넣으면 "설정에도 반영됐어요"(2A)', async ({ page }) => {
+  await login(page, CODE_D);
+  await call(page, '/api/ideas/trend', 'DELETE');
+  await page.goto('/#ideas');
+  const box = page.getByRole('group', { name: '네이버 검색량 키' });
+  await box.getByRole('button', { name: '키 넣기' }).click();
+  await box.getByLabel('Client ID').fill('test-id');
+  await box.getByLabel('Client Secret').fill('test-secret');
+  await box.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('이 계정의 네이버 API 키를 저장했어요. 설정에도 반영됐어요.')).toBeVisible();
+  await call(page, '/api/ideas/trend', 'DELETE');
+});

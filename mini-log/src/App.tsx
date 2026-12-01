@@ -12,6 +12,7 @@ import { InstaMock } from './PostMock';
 import { AffiliateBox } from './AffiliateBox';
 import { DirectionCard } from './Direction';
 import { AfterPost } from './AfterPost';
+import { StuckHelp } from './StuckHelp';
 import { CampaignPrefsBox, CoupangKeyBox, NaverKeyBox, SettingsGroup, useSettingsOpen, useSettingsStatus, type GroupKey } from './Settings';
 import { ShootChecklist, TopPosts } from './ShootPrep';
 import { DraftCheck } from './DraftCheck';
@@ -381,6 +382,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
     <div className={`shell${selected || view !== 'drafts' ? ' editing' : ''}${side.mini ? ' side-mini' : ''}`} style={{ ['--side-w' as string]: `${side.mini ? 68 : side.w}px` }}>
       <UndoToast />
       <NextToast />
+      <StuckHelp onSettings={() => go('settings')} />
       <CommandPalette commands={commands} />
       <aside className="side" aria-label="원고 목록">
         <div className="brand"><a className="brand-home" href="/" aria-label="미니로그 첫 화면으로(새로고침)"><Signature kind="minilog" word="log" size={17} tomong={32} /></a>

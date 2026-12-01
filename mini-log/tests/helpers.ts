@@ -23,6 +23,8 @@ export function pngPixels(width: number, height: number, color: (x: number, y: n
 }
 
 export async function login(page: Page, code: string) {
+  // 막혔을 때 안내 팝업은 일부러 오류를 내는 시험을 가리지 않게 끈다(stuck-help 시험만 켠다)
+  await page.addInitScript(() => { try { if (!sessionStorage.getItem('stuck.on')) localStorage.setItem('minilog.stuck.off', '1'); } catch { /* 없음 */ } });
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(code);
   await page.getByRole('button', { name: '로그인' }).click();

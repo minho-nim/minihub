@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
 
 async function login(page: Page, code: string) {
+  await page.addInitScript(() => { try { localStorage.setItem('minilog.stuck.off', '1'); } catch { /* 없음 */ } }); // 일부러 오류를 내는 시험이라 막힘 안내는 끈다
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(code);
   await page.getByRole('button', { name: '로그인' }).click();

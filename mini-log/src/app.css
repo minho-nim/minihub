@@ -1845,3 +1845,14 @@ body { background: var(--page-bg); }
 .finder-more { border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; display: grid; gap: 12px; }
 .finder-more[open] { padding-bottom: 12px; }
 .finder-more > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* 막혔을 때 안내(시안 3A): 휴대폰은 아래에서 올라오는 판, 넓은 화면은 오른쪽 아래 카드 */
+.stuck-layer { position: fixed; inset: 0; z-index: 80; background: rgba(43, 34, 51, .32); display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+.stuck-pop { width: min(100%, 440px); background: var(--surface); color: var(--text); border-radius: 18px; padding: 18px; display: grid; gap: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.25); animation: stuck-up .18s ease-out; }
+.stuck-pop h2 { margin: 0; font-size: 1.05rem; letter-spacing: -.01em; }
+.stuck-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: .92rem; }
+.stuck-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.stuck-mute { display: flex; gap: 6px; align-items: center; }
+@media (min-width: 840px) { .stuck-layer { align-items: flex-end; justify-content: flex-end; padding: 24px; } }
+@keyframes stuck-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .stuck-pop { animation: none; } }

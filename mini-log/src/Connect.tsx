@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../shared/client/api';
+import { announceConnections, SYNCED_NOTE } from './connEvents';
 
 // 연결 안내(설정): 네이버(메일·캘린더)·Gmail을 화면에서 직접 연결한다.
 // '연결하기'를 누르면 창 하나가 떠서 한 단계씩: ① 고르기 → ② 따라하기(휴대폰 그림으로 어디를 누르는지) → ③ 붙여 넣기 → ④ 연결 시험.
@@ -42,7 +43,7 @@ export function ConnectCard({ inMail = false, onConnected }: { inMail?: boolean;
   useEffect(() => { void load(); }, []);
   async function disconnect(p: Provider) {
     setMsg(null);
-    try { setState(await api<State>(`/api/connections?provider=${p}`, { method: 'DELETE' })); setMsg({ kind: 'info', text: '화면에서 넣은 연결을 끊었어요.' }); }
+    try { setState(await api<State>(`/api/connections?provider=${p}`, { method: 'DELETE' })); setMsg({ kind: 'info', text: '화면에서 넣은 연결을 끊었어요.' }); announceConnections(); }
     catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '끊지 못했어요.' }); }
   }
   return (
@@ -67,7 +68,7 @@ export function ConnectCard({ inMail = false, onConnected }: { inMail?: boolean;
       )}
       {state && !state.can_save && <KeyMaker />}
       {msg && <p className={msg.kind === 'error' ? 'error small' : 'muted small'} role={msg.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{msg.text}</p>}
-      {open && state && <ConnectWizard start={open} canSave={state.can_save} onClose={() => setOpen(null)} onDone={s => { setState(s); setMsg({ kind: 'info', text: '연결했어요. 메일 화면에서 바로 받아 볼 수 있어요.' }); onConnected?.(); }} />}
+      {open && state && <ConnectWizard start={open} canSave={state.can_save} onClose={() => setOpen(null)} onDone={s => { setState(s); setMsg({ kind: 'info', text: `연결했어요. 메일 화면에서 바로 받아 볼 수 있어요.${inMail ? SYNCED_NOTE : ''}` }); onConnected?.(); announceConnections(); }} />}
     </section>
   );
 }
