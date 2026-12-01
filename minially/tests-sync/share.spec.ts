@@ -56,6 +56,7 @@ test('일정 공유: 고른 카테고리만 보기 전용으로 보이고, 코�
   await a.getByRole('button', { name: '설정 및 프리셋' }).click();
   await a.getByRole('button', { name: '공유', exact: true }).click();
   await a.getByRole('button', { name: '코드 새로 만들기' }).click();
+  { const ask = a.getByRole('alertdialog'); await ask.getByRole('button', { name: /확인|네, 할게요/ }).click(); await expect(ask).toHaveCount(0); } // 앱 확인 창(Q4)
   await expect(a.getByLabel('내 공유 코드')).not.toHaveText(shareCode);
   expect((await request.get('/api/shared', { headers: { authorization: `Bearer ${shareCode}` } })).status()).toBe(401);
 });
