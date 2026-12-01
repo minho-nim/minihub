@@ -108,8 +108,8 @@ test('요청한 12단계: 프리셋 CRUD, 새로고침, 일정 연동, 백업과
   const backup = await fs.readFile((await download.path())!, 'utf8');
   expect((JSON.parse(backup) as AppData).presets.find(p => p.id === added.id)!.text).toBe('프리셋만 다시 변경');
   await page.evaluate(async () => { const path = '/src/db/indexedDB.ts'; await (await import(path)).deletePreset((await (await import(path)).getAllPresets()).find((p: Preset) => p.text === '프리셋만 다시 변경').id); });
-  page.once('dialog', dialog => dialog.accept());
   await page.locator('input[type="file"]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
+  { const ask = page.getByRole('alertdialog'); await ask.getByRole('button', { name: /확인|네, 할게요/ }).click(); } // 앱 확인 창(Q4)
   await expect(page.getByRole('dialog', { name: '설정', exact: true }).getByRole('status')).toHaveText('백업을 복원했습니다.');
   expect((await readData(page)).presets).toEqual(JSON.parse(backup).presets);
   expect((await readData(page)).schedules).toEqual(JSON.parse(backup).schedules); // 12
