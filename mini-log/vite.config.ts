@@ -17,7 +17,7 @@ const versionFile = (): Plugin => ({
 
 export default defineConfig({
   // 켤 때 새 버전 알림이 version.json과 비교할 이 화면의 커밋
-  define: { __APP_COMMIT__: JSON.stringify(commitSha()) },
+  define: { __APP_COMMIT__: JSON.stringify(commitSha()), __APP_BUILT__: JSON.stringify(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)) },
   plugins: [
     versionFile(),
     react(),

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { askConfirm } from './confirm';
 import { api } from '../../shared/client/api';
 import { announceConnections, SYNCED_NOTE } from './connEvents';
 
@@ -57,7 +58,7 @@ export function TrendKey({ res, onChanged, inSettings = false }: { res: TrendRes
     finally { setBusy(false); }
   }
   async function remove() {
-    if (!window.confirm('화면에서 넣은 네이버 API 키를 지울까요? Cloudflare에 넣은 키가 있으면 그 키를 써요.')) return;
+    if (!await askConfirm('화면에서 넣은 네이버 API 키를 지울까요? Cloudflare에 넣은 키가 있으면 그 키를 써요.')) return;
     try { await api('/api/ideas/trend', { method: 'DELETE' }); setMsg({ kind: 'info', text: '키를 지웠어요.' }); onChanged(); announceConnections(); } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '지우지 못했어요.' }); }
   }
   return (

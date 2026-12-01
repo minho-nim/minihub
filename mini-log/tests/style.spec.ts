@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, newDraft } from './helpers';
+import { login, newDraft, acceptNextConfirm } from './helpers';
 
 const post = '토요일에 다녀온 동네 빵집 후기예요. 진짜 오랜만에 소금빵을 먹었는데 완전 추천이에요 ㅎㅎ '.repeat(4);
 const other = '이번에 방문한 카페를 정리합니다. 메뉴와 가격, 주차 정보를 순서대로 알려 드릴게요. '.repeat(5);
@@ -72,7 +72,7 @@ test('참고 블로그 문체를 추가·분석하고 원고에서 고르면 쓰
   // 참고 문체를 지우면 그 원고는 내 문체로 돌아감
   await page.getByRole('button', { name: '문체', exact: true }).click();
   await page.getByRole('tab', { name: /카페 블로거/ }).click();
-  page.once('dialog', dialog => dialog.accept());
+  await acceptNextConfirm(page);
   await page.getByRole('button', { name: '참고 문체 지우기' }).click();
   await expect(page.getByRole('tab', { name: /카페 블로거/ })).toHaveCount(0);
   const styleIds = await page.evaluate(async () => (await (await fetch('/api/drafts')).json()).drafts.map((x: { style_id: string }) => x.style_id));

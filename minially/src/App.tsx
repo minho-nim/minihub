@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { ConfirmHost } from './utils/confirm';
 import {
   Schedule,
   Preset,
@@ -739,6 +740,7 @@ export default function App() {
     <div className={`${activeTab === 'calendar' ? 'h-dvh overflow-hidden' : activeTab==='notes'?'min-h-dvh md:h-dvh md:overflow-hidden':'min-h-dvh'} bg-app-canvas text-app-ink flex flex-col selection:bg-app-soft`}>
       {/* Offline Alert Banner */}
       <OfflineIndicator />
+      <ConfirmHost />
       {isDemo() && (
         <div role="status" className="shrink-0 flex items-center justify-center gap-2 px-3 py-1.5 text-[11px] bg-app-soft text-app-ink">
           <span><b>체험 모드</b> · 예시 데이터예요. 기록은 이 기기에만 저장돼요.</span>

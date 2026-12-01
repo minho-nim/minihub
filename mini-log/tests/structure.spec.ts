@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, acceptNextConfirm } from './helpers';
 import { parseOutline } from '../src/Structure';
 
 test('목록 붙여 넣기 해석: 앞에 공백이면 소분류', () => {
@@ -103,7 +103,7 @@ test('블로그 구조: 카테고리 붙여 넣기 → 끌어다 배치·골라�
   const ideas = await page.evaluate(async () => (await (await fetch('/api/ideas', { method: 'POST', body: JSON.stringify({}) })).json()).ideas as { topic: string }[]);
   expect(ideas.map(i => i.topic)).toContain('잠잠한 카테고리: 빵집 › 성수');
   // 빵집을 지우면 안의 글(성수 포함)은 미분류로
-  page.once('dialog', dlg => dlg.accept());
+  await acceptNextConfirm(page);
   await tree.getByRole('button', { name: '빵집 지우기' }).click();
   await expect(tree.locator('.st-name', { hasText: /^성수/ })).toHaveCount(0);
   await tree.locator('.st-name', { hasText: '미분류' }).click();

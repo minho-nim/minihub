@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, acceptNextConfirm } from './helpers';
 
 test('공유 대상: 매니페스트는 사진도 받는 POST, 서비스 워커 없이 온 공유는 글·주소만 넘기고 사진은 못 받았다고 표시한다', async ({ request }) => {
   const manifest = await (await request.get('/manifest.webmanifest')).json();
@@ -31,7 +31,7 @@ test('공유로 받은 사진을 새 원고에 넣고 원고를 열며, 캐시�
   expect(await page.evaluate(async () => (await (await caches.open('minilog-share')).keys()).length)).toBe(0);
   expect(page.url()).not.toContain('share-photos');
   const opened = await page.evaluate(() => location.hash);
-  page.once('dialog', d => d.accept());
+  await acceptNextConfirm(page);
   { const t = page.getByRole('button', { name: '원고 메뉴' }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await page.getByRole('button', { name: '삭제' }).click();
   await expect.poll(() => page.evaluate(() => location.hash)).not.toBe(opened); // 만든 원고는 지움

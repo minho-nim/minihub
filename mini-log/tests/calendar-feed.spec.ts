@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, acceptNextConfirm } from './helpers';
 import { buildIcs } from '../functions/_ics';
 
 const kstDay = (n = 0) => new Date(Date.now() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10);
@@ -45,7 +45,7 @@ test('달력 구독 주소: 만들기 → 마감·방문·게시 예정·다시 
   expect(ics.replace(/^UID:.*$/gm, '')).not.toContain('777');
 
   // 새 주소를 만들면 옛 주소는 끊긴다
-  page.once('dialog', d => d.accept());
+  await acceptNextConfirm(page);
   await page.getByRole('button', { name: '새 주소 만들기' }).click();
   await expect(page.getByLabel('구독 주소')).not.toHaveValue(url);
   const url2 = await page.getByLabel('구독 주소').inputValue();
@@ -53,7 +53,7 @@ test('달력 구독 주소: 만들기 → 마감·방문·게시 예정·다시 
   expect((await anon.get(url2)).status()).toBe(200);
   expect((await anon.get(url2.replace(/[0-9a-f]{48}/, 'f'.repeat(48)))).status()).toBe(404);
   // 끄기
-  page.once('dialog', d => d.accept());
+  await acceptNextConfirm(page);
   await page.getByRole('button', { name: '끄기' }).click();
   await expect(page.getByRole('button', { name: '구독 주소 만들기' })).toBeVisible();
   expect((await anon.get(url2)).status()).toBe(404);

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { askConfirm } from '../../utils/confirm';
 import { Copy, Eye, EyeOff, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
 import type { AppSettings, CategoryItem, ShareSettings, SharedView } from '../../types';
 import { disableShare, fetchShared, rotateShareCode, SHARED_COLORS } from '../../sync/shared';
@@ -39,7 +40,7 @@ const SharePanelInner: React.FC<Props> = ({ settings, categories, onUpdateSettin
     setMessage(share.code ? '공유 코드를 새로 만들었어요. 이전 코드로는 더 이상 볼 수 없어요.' : '공유 코드를 만들었어요. 공유할 카테고리를 골라 주세요.');
   });
   const stop = () => run(async () => {
-    if (!window.confirm('공유를 끌까요? 이 코드를 받은 사람은 더 이상 내 일정을 볼 수 없어요.')) return;
+    if (!await askConfirm('공유를 끌까요? 이 코드를 받은 사람은 더 이상 내 일정을 볼 수 없어요.')) return;
     await disableShare();
     await saveShare({ code: undefined });
     setMessage('공유를 껐어요.');
@@ -58,7 +59,7 @@ const SharePanelInner: React.FC<Props> = ({ settings, categories, onUpdateSettin
     setMessage(`'${view.label}'의 일정을 추가했어요.`);
   });
   const updateView = (id: string, next: Partial<SharedView>) => save({ sharedViews: views.map(v => v.id === id ? { ...v, ...next } : v) });
-  const removeView = (view: SharedView) => { if (window.confirm(`'${view.label}'의 일정을 그만 볼까요?`)) void save({ sharedViews: views.filter(v => v.id !== view.id) }); };
+  const removeView = async (view: SharedView) => { if (await askConfirm(`'${view.label}'의 일정을 그만 볼까요?`)) void save({ sharedViews: views.filter(v => v.id !== view.id) }); };
 
   return (
     <div className="space-y-3">
@@ -90,7 +91,7 @@ const SharePanelInner: React.FC<Props> = ({ settings, categories, onUpdateSettin
             </fieldset>
             <label className="flex items-center gap-2 text-xs text-app-ink"><input type="checkbox" checked={share.includeTasks} onChange={e => void saveShare({ includeTasks: e.target.checked })} />할 일도 공유하기(전체)</label>
             <div className="flex gap-2">
-              <button type="button" disabled={busy} onClick={() => { if (window.confirm('공유 코드를 새로 만들까요? 이전 코드를 받은 사람은 더 이상 볼 수 없어요.')) void start(); }} className={btn + ' flex-1'}><RefreshCw className="w-3.5 h-3.5" />코드 새로 만들기</button>
+              <button type="button" disabled={busy} onClick={async () => { if (await askConfirm('공유 코드를 새로 만들까요? 이전 코드를 받은 사람은 더 이상 볼 수 없어요.')) void start(); }} className={btn + ' flex-1'}><RefreshCw className="w-3.5 h-3.5" />코드 새로 만들기</button>
               <button type="button" disabled={busy} onClick={stop} className={btn + ' text-red-600'}>공유 끄기</button>
             </div>
           </>

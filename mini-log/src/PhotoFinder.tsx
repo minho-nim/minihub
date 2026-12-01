@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { askConfirm } from './confirm';
 import { showUndo } from './UndoToast';
 import { api } from '../../shared/client/api';
 import { Modal } from './Modal';
@@ -60,16 +61,16 @@ export function PhotoFinder({ draftId, initialQuery, canAi, onAdded, onClose, po
     catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '사진을 찾지 못했어요.' }); }
     finally { setBusy(''); }
   }
-  const naverOk = () => {
+  const naverOk = async () => {
     if (pick?.source !== 'naver') return true;
     try { if (localStorage.getItem(NAVER_OK)) return true; } catch { /* 저장 못 해도 매번 묻는다 */ }
-    const ok = window.confirm('네이버 이미지는 다른 사람이 올린 사진일 수 있어요. 허락 없이 블로그에 그대로 쓰면 저작권 문제가 생길 수 있어요. 출처는 사진 메모에 남겨 둘게요. 그래도 넣을까요?');
+    const ok = await askConfirm('네이버 이미지는 다른 사람이 올린 사진일 수 있어요. 허락 없이 블로그에 그대로 쓰면 저작권 문제가 생길 수 있어요. 출처는 사진 메모에 남겨 둘게요. 그래도 넣을까요?');
     if (ok) { try { localStorage.setItem(NAVER_OK, '1'); } catch { /* 이번만 */ } }
     return ok;
   };
   const meta = () => ({ image: pick!.image, source: pick!.source, title: pick!.title, credit: pick!.credit, page: pick!.page });
   async function addAsIs() {
-    if (!pick || !naverOk()) return;
+    if (!pick || !(await naverOk())) return;
     setBusy('add'); setMsg(null);
     try { const r = await api<{ photo: AddedPhoto }>(`/api/drafts/${draftId}/photos/import`, { body: meta() }); onAdded(r.photo); setMsg({ kind: 'info', text: '원고 사진에 넣었어요. 출처는 사진 메모에 남겼어요.' }); }
     catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '넣지 못했어요.' }); }

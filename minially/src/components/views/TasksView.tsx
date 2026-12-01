@@ -1,4 +1,5 @@
 import { SwipePager } from '../common/SwipePager';
+import { askConfirm } from '../../utils/confirm';
 import { shiftTaskDateRange } from '../../utils/taskDateRange';
 import { TaskPlanningModal } from '../modals/TaskPlanningModal';
 import { DateRangeNavigation } from '../common/DateRangeNavigation';
@@ -123,8 +124,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
     }));
   };
 
-  const handleBatchDelete = () => {
-    if (!window.confirm('선택한 할 일을 삭제할까요? 삭제 후 실행 취소할 수 있습니다.')) return;
+  const handleBatchDelete = async () => {
+    if (!await askConfirm('선택한 할 일을 삭제할까요? 삭제 후 실행 취소할 수 있습니다.')) return;
     void run(async () => {
     if (selectedTaskIds.length === 0) return;
     if (onBatchDeleteTasks) {

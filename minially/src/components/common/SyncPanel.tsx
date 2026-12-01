@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { askConfirm } from '../../utils/confirm';
 import { Copy, Eye, EyeOff, Link2, RefreshCw, Unlink } from 'lucide-react';
 import { syncEngine, confirmAndLogout, type SyncStatus } from '../../sync/syncEngine';
 import { isDemo, endDemo } from '../../sync/demoMode';
@@ -94,7 +95,7 @@ export const SyncPanel: React.FC<{ variant?: 'settings' | 'login' }> = ({ varian
             <p className="text-xs font-bold text-app-ink">합치기 (추천)</p>
             <p className="text-[11px] text-app-muted">이 기기 데이터와 서버 데이터를 모두 남겨요.</p>
           </button>
-          <button type="button" disabled={busy} onClick={() => { if (window.confirm('이 기기 데이터를 지우고 서버 데이터로 바꿀까요?')) void connect('server', choice); }}
+          <button type="button" disabled={busy} onClick={async () => { if (await askConfirm('이 기기 데이터를 지우고 서버 데이터로 바꿀까요?')) void connect('server', choice); }}
             className="w-full text-left p-2.5 rounded-lg border border-app-line bg-white hover:bg-app-soft disabled:opacity-60 cursor-pointer">
             <p className="text-xs font-bold text-app-ink">서버 데이터로 바꾸기</p>
             <p className="text-[11px] text-app-muted">이 기기 데이터는 지우고 서버 데이터만 써요.</p>

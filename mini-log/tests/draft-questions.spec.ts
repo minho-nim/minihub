@@ -1,10 +1,10 @@
-import { newDraft } from './helpers';
+import { newDraft, acceptNextConfirm } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
 import { appendAnswers, readQuestions, ruleQuestions, questionPrompt } from '../functions/_questions';
 
 async function login(page: Page, code: string) {
-  await page.addInitScript(() => { try { localStorage.setItem('minilog.stuck.off', '1'); } catch { /* 없음 */ } }); // 일부러 오류를 내는 시험이라 막힘 안내는 끈다
+  await page.addInitScript(() => { try { localStorage.setItem('minilog.stuck.off', '1'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); } catch { /* 없음 */ } }); // 일부러 오류를 내는 시험이라 막힘 안내는 끈다
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(code);
   await page.getByRole('button', { name: '로그인' }).click();
@@ -39,7 +39,7 @@ test('먼저 질문 받기: AI 질문에 답한 것만 경험 글에 붙여 초�
   await expect(page.getByLabel('제목')).toHaveValue('가짜 Gemini가 쓴 제목');
   await expect(page.getByLabel(/직접 겪은 내용/)).toHaveValue(/\[더 적은 내용\]\n- 소금빵 가격은 얼마였나요\? 3,500원$/);
   await expect(box).toHaveCount(0);
-  page.once('dialog', d => d.accept());
+  await acceptNextConfirm(page);
   { const t = page.getByRole('button', { name: '원고 메뉴' }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await page.getByRole('button', { name: '삭제' }).click(); // 다른 시험이 빈 목록에서 시작하게 지운다
   await expect(page.getByText('아직 원고가 없어요')).toBeVisible();
@@ -57,7 +57,7 @@ test('먼저 질문 받기: AI 질문에 답한 것만 경험 글에 붙여 초�
   await rule.getByLabel('아쉬웠던 점이 있었나요?').fill('자리가 좁았어요');
   await rule.getByRole('button', { name: '답 1개 경험 글에 넣기' }).click();
   await expect(other.getByLabel(/직접 겪은 내용/)).toHaveValue(/- 아쉬웠던 점이 있었나요\? 자리가 좁았어요$/);
-  other.once('dialog', d => d.accept());
+  await acceptNextConfirm(other);
   { const t = other.getByRole('button', { name: '원고 메뉴' }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await other.getByRole('button', { name: '삭제' }).click();
   await expect(other.getByText('아직 원고가 없어요')).toBeVisible();

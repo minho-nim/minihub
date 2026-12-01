@@ -116,6 +116,9 @@ const TABLES = [
   // 'AI가 한 일'(시안 4B): AI가 바꾼 것과 되돌릴 정보. 사람이 되돌리면 undone_at
   'CREATE TABLE IF NOT EXISTS ai_actions (id TEXT PRIMARY KEY, user TEXT NOT NULL, at INTEGER NOT NULL, app TEXT NOT NULL, kind TEXT NOT NULL, summary TEXT NOT NULL, undo TEXT NOT NULL, undone_at INTEGER)',
   'CREATE INDEX IF NOT EXISTS ai_actions_user ON ai_actions (user, at)',
+  // 출시 준비 O1·O2: 화면 오류 기록·문의·의견(본인 것만 읽음, 글은 500자까지)
+  'CREATE TABLE IF NOT EXISTS app_reports (id TEXT PRIMARY KEY, user TEXT NOT NULL, app TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, text TEXT NOT NULL, place TEXT NOT NULL DEFAULT \'\', version TEXT NOT NULL DEFAULT \'\')',
+  'CREATE INDEX IF NOT EXISTS app_reports_user ON app_reports (user, kind, at)',
   // 미니어리 동기화 표(미니어리가 먼저 만들지만, Claude가 일정을 넣을 때 표가 없을 수도 있어 같은 모양으로)
   'CREATE TABLE IF NOT EXISTS sync_meta (space TEXT PRIMARY KEY, seq INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS sync_records (space TEXT NOT NULL, store TEXT NOT NULL, id TEXT NOT NULL, data TEXT, seq INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (space, store, id))',

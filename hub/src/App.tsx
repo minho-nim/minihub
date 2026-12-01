@@ -8,6 +8,7 @@ import { api, ApiError, APP_LABELS, APP_LINKS, formatNumber, type UsageRow } fro
 import { Tomong, Signature } from './Tomong';
 import { Monthly } from './Monthly';
 import { SettingsBoard } from './SettingsBoard';
+import { ErrorBoundary } from './ErrorBoundary';
 import { NamesContext, useNameOf } from './names';
 import { Helpers, type HelperMonth } from './Helpers';
 import { applyTheme, type Theme } from '../../shared/client/theme';
@@ -455,6 +456,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
 
       {/* U9: 휴대폰에서는 아래 탭을 누르면 그 탭의 칸만 보인다(넓은 화면은 한 페이지 그대로) */}
       <main className="main" data-tab={tab}>
+        <ErrorBoundary where={`#${active}`} version={`${__APP_COMMIT__} ${__APP_BUILT__}`}>
         <section id="overview" className="stack" aria-labelledby="hello-title">
           <div className="card hello">
             <Tomong kind="hub" size={52} pose="wave" />
@@ -570,6 +572,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
           <h2 id="settings-title" className="section-title">설정</h2>
           <SettingsBoard me={me} scope={scope} setScope={setScope} onMe={onMe} />
         </section>
+        </ErrorBoundary>
       </main>
       {/* 휴대폰(839px 이하): 아래 탭 4개, 설정은 오른쪽 위 톱니 */}
       <nav className="m-tabs" aria-label="미니허브 아래 탭">

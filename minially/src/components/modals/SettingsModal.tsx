@@ -1,4 +1,5 @@
 import {NoteDefaultsForm} from '../notes/NoteDefaultsForm';
+import { askConfirm } from '../../utils/confirm';
 import {formatAppVersion} from '../../utils/appVersion';
 import {DesktopAppPanel} from '../common/DesktopAppPanel';
 import React, { useState, useRef, useEffect } from 'react';
@@ -80,7 +81,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!window.confirm(replaceAll
+    if (!await askConfirm(replaceAll
       ? '백업 파일로 전부 바꿀까요? 지금 데이터는 지워지고 파일 내용으로 바뀝니다.\n(복원 전에 지금 데이터를 백업 파일로 자동으로 내려받습니다)'
       : '백업 파일과 합칠까요? 지금 데이터는 지우지 않고, 없는 항목은 더하고 더 최신인 항목만 바꿉니다.\n(복원 전에 지금 데이터를 백업 파일로 자동으로 내려받습니다)')) return;
     setBackupBusy(true);

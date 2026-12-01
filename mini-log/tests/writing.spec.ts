@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes, newDraft } from './helpers';
+import { login, pngBytes, newDraft, acceptNextConfirm } from './helpers';
 import { findIssues } from '../src/bodyIssues';
 import { cleanOutline, editHabits, mergeGuideTags, readRewrite, readTitles, titleChecks } from '../functions/_writing';
 
@@ -104,7 +104,7 @@ test('개요 먼저 → 고친 개요대로 본문, 고른 부분만 다시 쓰�
   const versions = page.locator('.version-list');
   await expect(versions.getByText('AI 초안', { exact: true })).toBeVisible();
   await expect(versions.getByText('고친 글')).toBeVisible();
-  page.once('dialog', d => { void d.accept(); });
+  await acceptNextConfirm(page);
   await versions.locator('li').filter({ hasText: 'AI 초안' }).getByRole('button', { name: '이 판으로' }).click();
   await expect(body).toHaveValue(/^첫 문단입니다\./);
   await expect(page.getByLabel('제목')).toHaveValue(/가짜 Gemini가 쓴 제목/);

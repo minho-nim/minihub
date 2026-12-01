@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { askConfirm } from './confirm';
 import { Help } from './Help';
 import { api, ApiError, formatNumber } from '../../shared/client/api';
 import { Tomong } from './Tomong';
@@ -82,7 +83,7 @@ export function BlogView({ onBack, onOpenDraft, canAi = false }: { onBack: () =>
   }
 
   async function removeLink(id: string) {
-    if (!window.confirm(`${blogInfo(id).name} 블로그 연결을 지울까요? 이 블로그에서 가져온 글과 적어 둔 숫자도 지워져요.`)) return;
+    if (!await askConfirm(`${blogInfo(id).name} 블로그 연결을 지울까요? 이 블로그에서 가져온 글과 적어 둔 숫자도 지워져요.`)) return;
     try { setBlog(await api<Blog>(`/api/blog?blog_id=${encodeURIComponent(id)}`, { method: 'DELETE' })); if (only === id) setOnly('all'); }
     catch (e) { setMessage({ kind: 'error', text: e instanceof Error ? e.message : '지우지 못했어요.' }); }
   }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import { askConfirm } from './confirm';
 import { Skeleton } from './Skeleton';
 import { api, formatNumber } from '../../shared/client/api';
 import { Columns } from './Charts';
@@ -107,10 +108,10 @@ export function StructureView({ onBack, onOpenDraft }: { onBack: () => void; onO
     const rest = cats.filter(x => x.parent_id !== c.parent_id);
     void saveTree([...rest, ...order]);
   };
-  const remove = (id: string) => {
+  const remove = async (id: string) => {
     const c = cats.find(x => x.id === id)!;
     const n = itemsIn(id).length;
-    if (!window.confirm(`'${c.name}'${childrenOf(id).length ? '과 소분류' : ''}를 지울까요? 안의 글 ${n}개는 미분류로 가요.`)) return;
+    if (!await askConfirm(`'${c.name}'${childrenOf(id).length ? '과 소분류' : ''}를 지울까요? 안의 글 ${n}개는 미분류로 가요.`)) return;
     void saveTree(cats.filter(x => x.id !== id && x.parent_id !== id), `'${c.name}'을(를) 지웠어요.`).then(() => { setSelected(UNSORTED); void load(); });
   };
   // 태그가 카테고리 이름과 같은 미분류 글(티스토리는 RSS 분류가 태그로 들어온다)
@@ -148,7 +149,7 @@ export function StructureView({ onBack, onOpenDraft }: { onBack: () => void; onO
     } catch (e) { fail(e, '묶음을 만들지 못했어요.'); }
   }
   async function removeBundle(b: Bundle) {
-    if (!window.confirm(`묶음 '${b.name}'을(를) 풀까요? 글은 그대로 남아요.`)) return;
+    if (!await askConfirm(`묶음 '${b.name}'을(를) 풀까요? 글은 그대로 남아요.`)) return;
     try { await api(`/api/structure/bundles/${b.id}`, { method: 'DELETE' }); await load(); } catch (e) { fail(e, '풀지 못했어요.'); }
   }
   async function copyLinks(b: Bundle) {
@@ -190,9 +191,9 @@ export function StructureView({ onBack, onOpenDraft }: { onBack: () => void; onO
           <label htmlFor="st-outline" className="small">카테고리 목록(한 줄에 하나, 소분류는 앞에 공백 두 칸)</label>
           <textarea id="st-outline" className="textarea" rows={6} value={outline} placeholder={'맛집\n  성수\n  강남\n카페\n제품 리뷰'} onChange={e => setOutline(e.target.value)} />
           <div className="ai-row">
-            <button className="btn primary small" disabled={!outline.trim()} onClick={() => {
+            <button className="btn primary small" disabled={!outline.trim()} onClick={async () => {
               const add = parseOutline(outline, () => crypto.randomUUID());
-              if (cats.length && !window.confirm('지금 카테고리 뒤에 더할까요?')) return;
+              if (cats.length && !await askConfirm('지금 카테고리 뒤에 더할까요?')) return;
               void saveTree([...cats, ...add], `카테고리 ${add.length}개를 더했어요.`).then(ok => { if (ok) setOutline(null); });
             }}>추가</button>
             <button className="btn ghost small" onClick={() => setOutline(null)}>닫기</button>
