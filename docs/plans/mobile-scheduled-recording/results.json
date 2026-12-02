@@ -1,0 +1,167 @@
+{
+  "scope": "독립 설계 모형: 실제 앱·서버·아이폰·마이크·푸시·메일을 사용하지 않음",
+  "assumptions": [
+    "실행 신호 도착은 가정",
+    "기기 위치·정확도는 가짜 값",
+    "녹음 결과는 가짜 응답",
+    "120초·200m는 시험용 제안값",
+    "동시 실행 제어는 단일 기기·단일 프로세스 모형에 한정"
+  ],
+  "passed": 25,
+  "cases": [
+    {
+      "scenario": "정시·일정 장소 일치",
+      "expected": "started_fake_recorder",
+      "actual": "started_fake_recorder",
+      "pass": true
+    },
+    {
+      "scenario": "장소 변경 후 새 장소에서 실행",
+      "expected": "started_fake_recorder",
+      "actual": "started_fake_recorder",
+      "pass": true
+    },
+    {
+      "scenario": "장소 변경 후 이전 장소에서는 건너뜀",
+      "expected": "outside_or_boundary",
+      "actual": "outside_or_boundary",
+      "pass": true
+    },
+    {
+      "scenario": "다른 장소",
+      "expected": "outside_or_boundary",
+      "actual": "outside_or_boundary",
+      "pass": true
+    },
+    {
+      "scenario": "위치 권한 없음",
+      "expected": "location_unavailable_or_uncertain",
+      "actual": "location_unavailable_or_uncertain",
+      "pass": true
+    },
+    {
+      "scenario": "GPS 정확도가 낮음",
+      "expected": "location_unavailable_or_uncertain",
+      "actual": "location_unavailable_or_uncertain",
+      "pass": true
+    },
+    {
+      "scenario": "잘못된 위치 데이터",
+      "expected": "location_unavailable_or_uncertain",
+      "actual": "location_unavailable_or_uncertain",
+      "pass": true
+    },
+    {
+      "scenario": "일정에 장소 없음·기본은 건너뜀",
+      "expected": "missing_schedule_location",
+      "actual": "missing_schedule_location",
+      "pass": true
+    },
+    {
+      "scenario": "장소 없을 때 진행하도록 사용자가 명시",
+      "expected": "started_fake_recorder",
+      "actual": "started_fake_recorder",
+      "pass": true
+    },
+    {
+      "scenario": "일정 취소",
+      "expected": "cancelled",
+      "actual": "cancelled",
+      "pass": true
+    },
+    {
+      "scenario": "자동 녹음 끄기",
+      "expected": "disabled",
+      "actual": "disabled",
+      "pass": true
+    },
+    {
+      "scenario": "일정 시간 변경·옛 실행 신호",
+      "expected": "rescheduled",
+      "actual": "rescheduled",
+      "pass": true
+    },
+    {
+      "scenario": "시작 전 신호",
+      "expected": "too_early",
+      "actual": "too_early",
+      "pass": true
+    },
+    {
+      "scenario": "2분 지연은 제안 허용 범위",
+      "expected": "started_fake_recorder",
+      "actual": "started_fake_recorder",
+      "pass": true
+    },
+    {
+      "scenario": "2분 초과 지연",
+      "expected": "expired",
+      "actual": "expired",
+      "pass": true
+    },
+    {
+      "scenario": "종료된 일정",
+      "expected": "expired",
+      "actual": "expired",
+      "pass": true
+    },
+    {
+      "scenario": "최신 일정 조회 실패",
+      "expected": "server_unavailable",
+      "actual": "server_unavailable",
+      "pass": true
+    },
+    {
+      "scenario": "다른 사용자의 일정",
+      "expected": "permission_denied",
+      "actual": "permission_denied",
+      "pass": true
+    },
+    {
+      "scenario": "이미 다른 녹음 중",
+      "expected": "another_recording_active",
+      "actual": "another_recording_active",
+      "pass": true
+    },
+    {
+      "scenario": "마이크 오류 가짜 응답",
+      "expected": "permission_denied",
+      "actual": "permission_denied",
+      "pass": true
+    },
+    {
+      "scenario": "동작 호출만 성공·실제 시작 미확인",
+      "expected": "start_not_confirmed",
+      "actual": "start_not_confirmed",
+      "pass": true
+    },
+    {
+      "scenario": "확인 중 장소 수정",
+      "expected": "changed_during_check",
+      "actual": "changed_during_check",
+      "pass": true
+    },
+    {
+      "scenario": "확인 중 일정 취소",
+      "expected": "changed_during_check",
+      "actual": "changed_during_check",
+      "pass": true
+    },
+    {
+      "scenario": "같은 기기에 동시에 신호 10개·시작은 1회",
+      "pass": true
+    },
+    {
+      "scenario": "실패를 성공 처리하지 않고 다시 시도",
+      "pass": true
+    }
+  ],
+  "not_tested": [
+    "아이폰 잠금 중 단축어 실행",
+    "PWA의 알림 자동화 대상 선택",
+    "알림 전달 및 정각 도착",
+    "실제 녹음 파일 생성·저장·지속",
+    "앱 강제 종료·재부팅·기기간 중복 제어",
+    "실제 위치 권한·정확도"
+  ]
+}
