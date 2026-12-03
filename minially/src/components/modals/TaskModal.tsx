@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { askConfirm } from '../../utils/confirm';
 import { Task, TaskPriority, TaskStatus, ChecklistItem, Project } from '../../types';
 import { X, Trash2, Plus, Calendar, CheckSquare } from 'lucide-react';
 
@@ -293,8 +294,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               {isEdit && onDelete && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (confirm('이 작업을 삭제하시겠습니까?')) {
+                  onClick={async () => {
+                    if (await askConfirm('이 작업을 삭제하시겠습니까?')) {
                       onDelete(initialTask!.id!);
                       onClose();
                     }

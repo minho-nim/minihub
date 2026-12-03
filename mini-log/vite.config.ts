@@ -17,7 +17,7 @@ const versionFile = (): Plugin => ({
 
 export default defineConfig({
   // 켤 때 새 버전 알림이 version.json과 비교할 이 화면의 커밋
-  define: { __APP_COMMIT__: JSON.stringify(commitSha()) },
+  define: { __APP_COMMIT__: JSON.stringify(commitSha()), __APP_BUILT__: JSON.stringify(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)) },
   plugins: [
     versionFile(),
     react(),
@@ -29,7 +29,7 @@ export default defineConfig({
         id: '/',
         name: '미니로그 (MINILOG) · 사진으로 쓰는 블로그 원고',
         short_name: '미니로그',
-        description: '사진과 경험으로 네이버 블로그 원고를 만드는 AI 도우미',
+        description: '사진과 경험으로 블로그 원고를 쓰고, 협찬·체험단 마감까지 챙기는 블로그 도우미',
         lang: 'ko',
         theme_color: '#FFF9F4',
         background_color: '#FFF9F4',

@@ -24,7 +24,7 @@ export function pngPixels(width: number, height: number, color: (x: number, y: n
 
 export async function login(page: Page, code: string) {
   // 막혔을 때 안내 팝업은 일부러 오류를 내는 시험을 가리지 않게 끈다(stuck-help 시험만 켠다)
-  await page.addInitScript(() => { try { if (!sessionStorage.getItem('stuck.on')) localStorage.setItem('minilog.stuck.off', '1'); } catch { /* 없음 */ } });
+  await page.addInitScript(() => { try { if (!sessionStorage.getItem('stuck.on')) localStorage.setItem('minilog.stuck.off', '1'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); } catch { /* 없음 */ } });
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(code);
   await page.getByRole('button', { name: '로그인' }).click();
@@ -53,3 +53,10 @@ export async function openSettingsGroup(page: Page, title: string) {
   if (await g.getAttribute('open') === null) await summary.click();
   await expect(g).toHaveAttribute('open', '');
 }
+
+/** Q4 앱 확인 창: 다음에 뜨는 확인 창 하나를 '확인'으로(예전 page.once('dialog', d => d.accept())와 같음) */
+export async function acceptNextConfirm(page: Page) {
+  await page.evaluate(() => localStorage.setItem('minilog.confirm.auto', 'yes-once'));
+}
+/** 마지막으로 물은 확인 창 문장 */
+export const lastConfirm = (page: Page) => page.evaluate(() => localStorage.getItem('minilog.confirm.last') ?? '');

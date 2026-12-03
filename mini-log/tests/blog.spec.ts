@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes } from './helpers';
+import { login, pngBytes, acceptNextConfirm } from './helpers';
 
 test('블로그 여러 개를 연결해 RSS 글을 가져오고, 원고와 짝짓고, 통계로 조회수 순위를 만든다', async ({ page }) => {
   await login(page, CODE_C);
@@ -12,7 +12,7 @@ test('블로그 여러 개를 연결해 RSS 글을 가져오고, 원고와 짝�
   await page.getByLabel('블로그 아이디').fill('nobody');
   await page.getByRole('button', { name: '연결하고 가져오기' }).click();
   await expect(page.getByRole('alert')).toContainText('nobody: 그 블로그를 찾지 못했어요.');
-  page.once('dialog', d => d.accept());
+  await acceptNextConfirm(page);
   await page.getByRole('button', { name: 'nobody 연결 지우기' }).click();
   await expect(page.locator('.blog-links')).toHaveCount(0);
 
@@ -39,7 +39,7 @@ test('블로그 여러 개를 연결해 RSS 글을 가져오고, 원고와 짝�
   await expect(page.locator('.blog-links li', { hasText: 'mytravel' })).toContainText('티스토리');
   await expect(page.locator('.post', { hasText: '제주 여행 3박 4일 코스' })).toContainText('#여행 #제주');
   await expect(page.locator('.post')).toHaveCount(5);
-  page.once('dialog', d => d.accept());
+  await acceptNextConfirm(page);
   await page.getByRole('button', { name: 'mytravel 연결 지우기' }).click();
   await expect(page.locator('.post')).toHaveCount(4);
 
@@ -64,7 +64,7 @@ test('블로그 여러 개를 연결해 RSS 글을 가져오고, 원고와 짝�
   await expect(page.locator('.post', { hasText: '동네 빵집 소금빵 후기' })).toContainText('1,520');
 
   // 두 번째 블로그 연결을 지우면 그 글만 빠짐
-  page.once('dialog', d => d.accept());
+  await acceptNextConfirm(page);
   await page.getByRole('button', { name: 'second_blog 연결 지우기' }).click();
   await expect(page.locator('.post')).toHaveCount(3);
 

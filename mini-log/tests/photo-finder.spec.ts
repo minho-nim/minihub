@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, newDraft } from './helpers';
+import { login, newDraft, acceptNextConfirm, lastConfirm } from './helpers';
 
 for (const width of [1400, 390]) test(`사진 찾아오기(${width}px): 무료 사진 그대로·그림체로·AI로 다시 그려 넣기, 출처는 메모에, 네이버는 계정 키·한 번 안내`, async ({ page }) => {
   test.setTimeout(120000);
@@ -60,11 +60,10 @@ for (const width of [1400, 390]) test(`사진 찾아오기(${width}px): 무료 �
   await dlg.getByRole('button', { name: '찾기' }).click();
   await expect(grid.getByRole('img', { name: '소금빵 가게' })).toBeVisible(); // <b> 태그는 지운다
   await grid.getByRole('button').first().click();
-  let asked = '';
-  page.once('dialog', d => { asked = d.message(); void d.accept(); });
+  await acceptNextConfirm(page);
   await dlg.getByRole('button', { name: '그대로 넣기' }).click();
   await expect(dlg.getByRole('status').filter({ hasText: '원고 사진에 넣었어요' })).toBeVisible();
-  expect(asked).toContain('저작권');
+  expect(await lastConfirm(page)).toContain('저작권');
   expect((await photos())[3].note).toContain('네이버 이미지 검색, 저작권 확인 필요');
 
   // 서버 검사: 내부 주소는 받지 않는다

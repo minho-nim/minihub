@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes, newDraft } from './helpers';
+import { login, pngBytes, newDraft, acceptNextConfirm } from './helpers';
 
 const files = [
   { name: '빵집.png', mimeType: 'image/png', buffer: pngBytes(64, 48, [230, 120, 90]) },
@@ -37,7 +37,7 @@ test('사진 여러 장을 올리고, AI가 사진과 함께 초안을 쓰고, �
   await expect(page.getByRole('img', { name: /^사진 1: 소금빵/ })).toBeVisible();
   await expect(page.getByLabel('본문')).toHaveValue(/\[사진 2\]\n\[사진 1\]/);
   // 지우기: 사진 1(소금빵)을 지우면 그 표시는 사라지고 빵집이 사진 1이 됨
-  page.once('dialog', d => d.accept());
+  await acceptNextConfirm(page);
   await page.getByRole('button', { name: '사진 1 지우기' }).click();
   await expect(page.getByText('1/20장')).toBeVisible();
   await expect(page.getByRole('img', { name: /^사진 1: 빵집/ })).toBeVisible();

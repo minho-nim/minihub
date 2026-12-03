@@ -4,6 +4,7 @@ import { applyTheme, type Theme } from '../../shared/client/theme';
 import { useNameOf } from './names';
 import { AiLinkPanel } from './AiLink';
 import { FontsPanel } from './Fonts';
+import { ErrorLogBox, FeedbackBox, buildLabel } from './Reports';
 
 // 허브 설정(소유자 결정 2026-12-01): 윗줄 '통합'은 다 보이게, 아래는 C / D를 좌우로 비교, 그 아래 '내 것 바꾸기'.
 // 다른 사람 칸은 상태만(키·주소·토큰은 안 보임). 바꾸기는 내 계정만.
@@ -128,8 +129,12 @@ export function SettingsBoard({ me, scope, setScope, onMe }: { me: MeLite; scope
           </div>
           <AiLinkPanel />
           <FontsPanel />
+          {/* O1·O2: 문의·의견과 화면 오류 기록(내 것만) */}
+          <div className="card report-card"><FeedbackBox /><ErrorLogBox /></div>
         </div>
       </div>
+      {/* Q6: 어느 판인지 */}
+      <p className="muted small app-version" style={{ margin: 0 }}>미니허브 빌드 {buildLabel()}</p>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { askConfirm } from './confirm';
 import { api } from '../../shared/client/api';
 import { Help } from './Help';
 
@@ -11,14 +12,14 @@ export function CalendarFeed() {
   useEffect(() => { api<{ on: boolean }>('/api/calendar/feed').then(d => setOn(d.on)).catch(() => setOn(false)); }, []);
 
   async function make() {
-    if (on && !window.confirm('새 주소를 만들면 지금 등록한 주소는 더 이상 갱신되지 않아요. 만들까요?')) return;
+    if (on && !await askConfirm('새 주소를 만들면 지금 등록한 주소는 더 이상 갱신되지 않아요. 만들까요?')) return;
     setBusy(true); setMessage(null);
     try { const d = await api<{ url: string }>('/api/calendar/feed', { method: 'POST' }); setUrl(d.url); setOn(true); }
     catch (e) { setMessage({ kind: 'error', text: e instanceof Error ? e.message : '만들지 못했어요.' }); }
     finally { setBusy(false); }
   }
   async function off() {
-    if (!window.confirm('달력 구독을 끌까요? 등록한 달력에서 일정이 더 이상 갱신되지 않아요.')) return;
+    if (!await askConfirm('달력 구독을 끌까요? 등록한 달력에서 일정이 더 이상 갱신되지 않아요.')) return;
     setBusy(true);
     try { await api('/api/calendar/feed', { method: 'DELETE' }); setOn(false); setUrl(''); setMessage({ kind: 'info', text: '구독을 껐어요. 달력 앱에서 구독도 지워 주세요.' }); }
     catch (e) { setMessage({ kind: 'error', text: e instanceof Error ? e.message : '끄지 못했어요.' }); }

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { askConfirm } from '../../utils/confirm';
 import { Project, Task } from '../../types';
 import { GanttChart } from '../gantt/GanttChart';
 import { ArrowLeft, Plus, Calendar, Edit2, ListTodo, BarChart2, CheckCircle2, Circle, Trash2 } from 'lucide-react';
@@ -190,8 +191,8 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (confirm('이 작업을 삭제하시겠습니까?')) {
+                        onClick={async () => {
+                          if (await askConfirm('이 작업을 삭제하시겠습니까?')) {
                             onDeleteTask(task.id);
                           }
                         }}

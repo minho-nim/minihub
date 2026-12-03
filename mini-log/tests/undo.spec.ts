@@ -19,6 +19,7 @@ test('원고를 지우면 확인 창 없이 지워지고, 되돌리기로 사진
   const toast = page.locator('.undo-toast');
   await expect(toast).toContainText('원고를 지웠어요');
   expect(asked).toBe(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0); // 앱 확인 창도 없이
   await expect(page.getByRole('button', { name: /되돌리기 시험 원고/ })).toHaveCount(0);
   await toast.getByRole('button', { name: '되돌리기' }).click();
   await expect(page.getByLabel('제목')).toHaveValue('되돌리기 시험 원고');
@@ -140,4 +141,5 @@ test('협찬 기록·해시태그 묶음도 확인 창 없이 지우고 되돌�
   const names = await page.evaluate(async () => (await (await fetch('/api/tagsets')).json()).sets.map((x: { name: string }) => x.name));
   expect(names).toContain('되돌리기 묶음');
   expect(asked).toBe(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0); // 앱 확인 창도 없이
 });

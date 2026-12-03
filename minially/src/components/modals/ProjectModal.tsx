@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { askConfirm } from '../../utils/confirm';
 import { Project, ProjectStatus } from '../../types';
 import { X, Trash2, Calendar, Palette } from 'lucide-react';
 
@@ -207,8 +208,8 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
               {isEdit && onDelete && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (confirm('프로젝트와 연관된 작업도 삭제됩니다. 계속하시겠습니까?')) {
+                  onClick={async () => {
+                    if (await askConfirm('프로젝트와 연관된 작업도 삭제됩니다. 계속하시겠습니까?')) {
                       onDelete(initialProject!.id!);
                       onClose();
                     }

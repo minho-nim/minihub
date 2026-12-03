@@ -8,7 +8,13 @@ import './app.css';
 import App from './App';
 import { UpdateBanner } from './UpdateBanner';
 import { applyTheme, cachedTheme } from '../../shared/client/theme';
+import { watchErrors } from '../../shared/client/appReport';
+import { NotFound, isKnownPath } from './NotFound';
 
 applyTheme(cachedTheme()); // 지난번 테마로 바로 시작(깜빡임 없이), 로그인 정보를 받으면 다시 맞춘다
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /><UpdateBanner /></StrictMode>);
+watchErrors(`${__APP_COMMIT__} ${__APP_BUILT__}`); // O1: 처리되지 않은 화면 오류를 기록
+
+// O3: 모르는 주소는 '없는 화면' 안내(앱은 index.html에서 이미 검색엔진 등록을 막아 둠)
+const known = isKnownPath(location.pathname);
+createRoot(document.getElementById('root')!).render(<StrictMode>{known ? <><App /><UpdateBanner /></> : <NotFound app="미니로그" />}</StrictMode>);

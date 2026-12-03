@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { askConfirm } from './confirm';
 import { Skeleton } from './Skeleton';
 import { AI_ERROR_LABEL, AI_TASK_LABEL } from '../../shared/client/aiLabels';
 import { shrinkPhoto } from './shrinkPhoto';
@@ -13,6 +14,9 @@ import { AffiliateBox } from './AffiliateBox';
 import { DirectionCard } from './Direction';
 import { AfterPost } from './AfterPost';
 import { StuckHelp } from './StuckHelp';
+import { ErrorBoundary } from './ErrorBoundary';
+import { ConfirmHost } from './confirm';
+import { ErrorLogBox, FeedbackBox, buildLabel } from './Reports';
 import { CampaignPrefsBox, CoupangKeyBox, NaverKeyBox, SettingsGroup, useSettingsOpen, useSettingsStatus, type GroupKey } from './Settings';
 import { ShootChecklist, TopPosts } from './ShootPrep';
 import { DraftCheck } from './DraftCheck';
@@ -398,6 +402,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
       <UndoToast />
       <NextToast />
       <StuckHelp onSettings={() => go('settings')} />
+      <ConfirmHost />
       <CommandPalette commands={commands} />
       <aside className="side" aria-label="원고 목록">
         <div className="brand"><a className="brand-home" href="/" aria-label="미니로그 첫 화면으로(새로고침)"><Signature kind="minilog" word="log" size={17} tomong={32} /></a>
@@ -507,6 +512,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           for (let i = 0; i < files.length; i++) { await uploadPhoto(id, files[i]); progress(i + 1); }
           await refresh(); setSelectedId(id); setView('drafts');
         }} />}
+        {/* L4: 한 화면에서 오류가 나도 흰 화면이 되지 않게(오류는 기록 O1) */}
+        <ErrorBoundary where={`#${view}${selected ? '/draft' : ''}`} version={`${__APP_COMMIT__} ${__APP_BUILT__}`} note={selected ? '쓰던 원고는 마지막 저장까지 남아 있어요.' : undefined}>
         <Suspense fallback={<Skeleton rows={4} label="화면을 불러오는 중…" />}>
         {view === 'proposal' ? <ProposalView name={me.name} onBack={() => setView('campaigns')} />
         : view === 'report' ? <ReportView user={me.name} onBack={() => setView('drafts')} onProposal={() => setView('proposal')} />
@@ -549,6 +556,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
             </div>
           )}
         </Suspense>
+        </ErrorBoundary>
       </main>
       {/* 휴대폰(839px 이하): 아래 탭 4개 + 묶음 안 메뉴는 위 칩 + '새 원고' 둥근 버튼. 원고를 쓰는 동안은 쓰기 막대에 자리를 내준다 */}
       {!(view === 'drafts' && selected) && (
@@ -818,7 +826,14 @@ function SettingsView({ name, onRenamed, onBack, onGo }: { name: string; onRenam
         <SettingsGroup {...g('backup')} title="백업" status="받기 · 불러오기">
           <BackupCard />
         </SettingsGroup>
+        {/* O2: 문의·의견(우리 서버에만 남김) */}
+        <SettingsGroup {...g('help')} title="문의·의견" status="불편한 점·바라는 기능 보내기">
+          <FeedbackBox />
+          <ErrorLogBox />
+        </SettingsGroup>
       </div>
+      {/* Q6: 어느 판인지(문의할 때 같이 알려 주세요) */}
+      <p className="muted small app-version" style={{ margin: 0 }}>미니로그 빌드 {buildLabel()}</p>
     </article>
   );
 }
@@ -980,7 +995,7 @@ function StyleEditor({ style, refineReady, habits, onChange, onDeleted }: { styl
   }
 
   async function removeStyle() {
-    if (!window.confirm(`'${style.name}' 참고 문체를 지울까요? 이 문체를 고른 원고는 내 문체로 바뀌어요.`)) return;
+    if (!await askConfirm(`'${style.name}' 참고 문체를 지울까요? 이 문체를 고른 원고는 내 문체로 바뀌어요.`)) return;
     try { await api(`/api/styles/${style.id}`, { method: 'DELETE' }); onDeleted(style.id); }
     catch (error) { setMessage({ kind: 'error', text: error instanceof Error ? error.message : '지우지 못했어요.' }); }
   }
@@ -1404,7 +1419,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   async function generate(experienceOverride?: string, outline?: OutlineSection[]) {
     const experience = typeof experienceOverride === 'string' ? experienceOverride : fields.experience;
     if (experience.trim().length < 10) { setMessage({ kind: 'error', text: '실제 방문·사용 경험을 10자 이상 적어 주세요.' }); return; }
-    if (fields.body.trim() && !window.confirm('지금 본문을 AI 초안으로 바꿀까요? 바꾼 뒤 이 화면에서 \'AI 초안 되돌리기\'로 지금 내용을 다시 불러올 수 있어요.')) return;
+    if (fields.body.trim() && !await askConfirm('지금 본문을 AI 초안으로 바꿀까요? 바꾼 뒤 이 화면에서 \'AI 초안 되돌리기\'로 지금 내용을 다시 불러올 수 있어요.')) return;
     await flush();
     const before = { title: fields.title, body: fields.body, hashtags: fields.hashtags };
     setAiBusy(true); setMessage(null);
@@ -1421,9 +1436,9 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     } finally { setAiBusy(false); }
   }
 
-  function undoAi() {
+  async function undoAi() {
     if (!beforeAi) return;
-    if (fields.body !== beforeAi.aiBody && !window.confirm('AI 초안을 넣은 뒤 고친 내용도 함께 사라져요. 되돌릴까요?')) return;
+    if (fields.body !== beforeAi.aiBody && !await askConfirm('AI 초안을 넣은 뒤 고친 내용도 함께 사라져요. 되돌릴까요?')) return;
     change({ title: beforeAi.title, body: beforeAi.body, hashtags: beforeAi.hashtags });
     setTagText(beforeAi.hashtags.map(t => `#${t}`).join(' '));
     setBeforeAi(null);

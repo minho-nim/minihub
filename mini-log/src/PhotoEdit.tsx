@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { askConfirm } from './confirm';
 import { Modal } from './Modal';
 import { COLORS, fontCss, uid, type Layer, type TextBg } from './thumbDraw';
 import { listFonts, loadFont, type MyFont } from './myFonts';
@@ -280,9 +281,9 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
     if (dirty && !(await save())) return;
     setCurId(photos[to].id);
   }
-  function close() {
+  async function close() {
     if (typing) { doneTyping(); return; }
-    if (dirty && !window.confirm('저장하지 않은 고친 내용이 있어요. 닫을까요?')) return;
+    if (dirty && !await askConfirm('저장하지 않은 고친 내용이 있어요. 닫을까요?')) return;
     onClose();
   }
 

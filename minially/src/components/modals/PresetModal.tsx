@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { askConfirm } from '../../utils/confirm';
 import { Preset, ScheduleCategory, RecurrenceType } from '../../types';
 import { X, Trash2, Plus, Clock } from 'lucide-react';
 
@@ -287,8 +288,8 @@ export const PresetModal: React.FC<PresetModalProps> = ({
               {isEdit && onDelete && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (confirm('이 프리셋을 삭제하시겠습니까?')) {
+                  onClick={async () => {
+                    if (await askConfirm('이 프리셋을 삭제하시겠습니까?')) {
                       onDelete(initialPreset!.id!);
                       onClose();
                     }

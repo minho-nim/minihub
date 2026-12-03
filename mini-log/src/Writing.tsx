@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { askConfirm } from './confirm';
 import { Skeleton } from './Skeleton';
 import { Popover } from './Modal';
 import { api } from '../../shared/client/api';
@@ -153,7 +154,7 @@ export function VersionHistory({ draftId, onRestore, onError }: { draftId: strin
                   <span className={`version-kind k-${v.kind}`}>{KIND[v.kind] ?? v.kind}</span>
                   <span className="muted small">{when(v.created_at)} · {v.body.replace(/\s/g, '').length.toLocaleString('ko-KR')}자</span>
                   <button type="button" className="btn small ghost" aria-expanded={shown === v.id} onClick={() => setShown(shown === v.id ? null : v.id)}>{shown === v.id ? '접기' : '보기'}</button>
-                  <button type="button" className="btn small" onClick={() => { if (window.confirm(`'${KIND[v.kind]}'(${when(v.created_at)}) 판으로 제목·본문을 되돌릴까요? 지금 글은 되돌리기 알림에서 다시 불러올 수 있어요.`)) { onRestore(v); setOpen(false); } }}>이 판으로</button>
+                  <button type="button" className="btn small" onClick={async () => { if (await askConfirm(`'${KIND[v.kind]}'(${when(v.created_at)}) 판으로 제목·본문을 되돌릴까요? 지금 글은 되돌리기 알림에서 다시 불러올 수 있어요.`)) { onRestore(v); setOpen(false); } }}>이 판으로</button>
                 </div>
                 {shown === v.id && <div className="version-body"><b>{v.title || '(제목 없음)'}</b><p>{v.body}</p></div>}
               </li>

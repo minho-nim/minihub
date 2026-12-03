@@ -17,7 +17,7 @@ const versionFile = (): Plugin => ({
 
 export default defineConfig({
   // 켤 때 새 버전 알림이 version.json과 비교할 이 화면의 커밋
-  define: { __APP_COMMIT__: JSON.stringify(commitSha()) },
+  define: { __APP_COMMIT__: JSON.stringify(commitSha()), __APP_BUILT__: JSON.stringify(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)) },
   plugins: [
     versionFile(),
     react(),
@@ -29,7 +29,7 @@ export default defineConfig({
         id: '/',
         name: '미니허브 (MINIHUB) · 미니 가족 대시보드',
         short_name: '미니허브',
-        description: '미니어리·미니로그를 한곳에서 보는 대시보드와 AI 사용량',
+        description: '미니로그·미니어리 활동을 한곳에 모아 보고 비교하는 대시보드',
         lang: 'ko',
         theme_color: '#FFF9F4',
         background_color: '#FFF9F4',

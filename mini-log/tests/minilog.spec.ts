@@ -1,9 +1,9 @@
-import { newDraft } from './helpers';
+import { newDraft, acceptNextConfirm } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
 
 async function login(page: Page, code: string) {
-  await page.addInitScript(() => { try { localStorage.setItem('minilog.stuck.off', '1'); } catch { /* 없음 */ } }); // 일부러 오류를 내는 시험이라 막힘 안내는 끈다
+  await page.addInitScript(() => { try { localStorage.setItem('minilog.stuck.off', '1'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); } catch { /* 없음 */ } }); // 일부러 오류를 내는 시험이라 막힘 안내는 끈다
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(code);
   await page.getByRole('button', { name: '로그인' }).click();
@@ -45,13 +45,14 @@ test('원고를 만들고 AI 초안·자동 저장·승인·삭제를 한다', a
   await page.getByRole('button', { name: /가짜 Gemini가 쓴 제목/ }).first().click() /* 새로고침해도 원고가 열려 있어 목록 쪽(첫째)을 누름 */;
   await expect(page.getByLabel('본문')).toHaveValue('직접 고친 본문');
   await expect(page.locator('.badge')).toHaveText('승인됨');
-  page.once('dialog', d => d.accept());
+  await acceptNextConfirm(page);
   { const t = page.getByRole('button', { name: '원고 메뉴' }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await page.getByRole('button', { name: '삭제' }).click();
   await expect(page.getByText('아직 원고가 없어요')).toBeVisible();
 });
 
 test('AI 초안으로 바꾼 뒤 되돌리기로 이전 제목·본문·해시태그를 다시 불러오고 저장한다', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('confirm.on', '1')); // Q4 앱 확인 창을 직접 누른다
   await login(page, CODE_C);
   await newDraft(page);
   await page.getByLabel('제목').fill('내가 먼저 쓴 제목');
@@ -60,15 +61,17 @@ test('AI 초안으로 바꾼 뒤 되돌리기로 이전 제목·본문·해시�
   await page.getByLabel(/직접 겪은 내용/).fill('토요일 오후에 동네 빵집에 다녀왔어요. 소금빵이 맛있었어요.');
   await expect(page.getByText('저장됨')).toBeVisible();
   await expect(page.getByRole('button', { name: 'AI 초안 되돌리기' })).toHaveCount(0);
-  const asked: string[] = [];
-  page.on('dialog', d => { asked.push(d.message()); void d.accept(); });
+  // Q4: 브라우저 기본 창 대신 앱 확인 창
+  const ask = page.getByRole('alertdialog');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
+  await expect(ask).toContainText('되돌리기');
+  await ask.getByRole('button', { name: '확인' }).click();
   await expect(page.getByLabel('제목')).toHaveValue('가짜 Gemini가 쓴 제목');
-  expect(asked[0]).toContain('되돌리기');
   // AI 초안을 고친 뒤 되돌리면 한 번 더 묻는다
   await page.getByLabel('본문').fill('AI 초안을 조금 고침');
   await page.getByRole('button', { name: 'AI 초안 되돌리기' }).click();
-  expect(asked[1]).toContain('고친 내용도 함께 사라져요');
+  await expect(ask).toContainText('고친 내용도 함께 사라져요');
+  await ask.getByRole('button', { name: /네, 할게요|확인/ }).click();
   await expect(page.getByLabel('제목')).toHaveValue('내가 먼저 쓴 제목');
   await expect(page.getByLabel('본문')).toHaveValue('내가 먼저 쓴 본문');
   await expect(page.getByLabel('해시태그')).toHaveValue('#내태그');
@@ -81,6 +84,7 @@ test('AI 초안으로 바꾼 뒤 되돌리기로 이전 제목·본문·해시�
 });
 
 test('Gemini 호출 제한·한도 초과를 알기 쉽게 알린다', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('confirm.on', '1')); // Q4 앱 확인 창을 직접 누른다
   await login(page, CODE_C);
   await newDraft(page);
   await page.getByLabel(/직접 겪은 내용/).fill('RATE-LIMIT 시험용 경험 글입니다.');
@@ -93,12 +97,13 @@ test('Gemini 호출 제한·한도 초과를 알기 쉽게 알린다', async ({ 
   await page.getByLabel(/직접 겪은 내용/).fill('OVERLOAD-ONCE 시험용 경험 글입니다.');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
   await expect(page.getByLabel('제목')).toHaveValue(/가짜 Gemini가 쓴 제목/);
-  page.on('dialog', d => { void d.accept(); }); // 이미 쓴 원고를 덮어쓸지 묻는 창
   await page.getByLabel(/직접 겪은 내용/).fill('OVERLOAD-ALWAYS 시험용 경험 글입니다.');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '확인' }).click(); // 이미 쓴 원고를 덮어쓸지 묻는 앱 확인 창
   await expect(page.getByRole('alert')).toContainText('붐벼요');
   await page.getByLabel(/직접 겪은 내용/).fill('BAD-REQUEST 시험용 경험 글입니다.');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '확인' }).click();
   await expect(page.getByRole('alert')).toContainText('요청을 받지 않았어요');
 });
 

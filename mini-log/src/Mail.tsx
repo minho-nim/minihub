@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { askConfirm } from './confirm';
 import { api } from '../../shared/client/api';
 import { Help } from './Help';
 import { SafeMailHtml } from './MailHtml';
@@ -273,9 +274,9 @@ export function MailView({ onBack, onCampaigns, onWaiting, seed = null, onSeedUs
                     <div className="reply-tabs" role="tablist" aria-label="답장 안">
                       {open.reply_options!.map(o => (
                         <button key={o.style} type="button" role="tab" aria-selected={reply.style === o.style} className={`chip-btn${reply.style === o.style ? ' on' : ''}`} disabled={busy !== null}
-                          onClick={() => {
+                          onClick={async () => {
                             if (reply.style === o.style) return;
-                            if (reply.dirty && !window.confirm('고친 답장 대신 다른 안으로 바꿀까요? 고친 내용은 사라져요.')) return;
+                            if (reply.dirty && !await askConfirm('고친 답장 대신 다른 안으로 바꿀까요? 고친 내용은 사라져요.')) return;
                             setReply(r => r && { ...r, doc: docFromText(o.body), dirty: true, style: o.style });
                           }}>{STYLE_LABEL[o.style]}</button>
                       ))}

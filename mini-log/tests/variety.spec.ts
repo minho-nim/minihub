@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, newDraft } from './helpers';
+import { login, newDraft, acceptNextConfirm } from './helpers';
 import { firstSentence, mostSimilar, overlap, pickVariety, repeatedPhrases, varietyBlock } from '../functions/_variety';
 
 test('원고 차별성 규칙: 최근 3편에 쓴 방식은 피하고, 첫 문장·되풀이 표현을 피할 것으로 넘기고, 겹침을 잰다', () => {
@@ -51,7 +51,7 @@ test('AI 초안: 글 전개를 고르면 그 방식으로, 자동이면 글마�
   await expect(page.getByLabel('본문')).not.toHaveValue(/\(방식: 독자가 물을 법한 질문/);
   await expect(page.getByRole('status').filter({ hasText: '이번 초안:' })).not.toContainText('묻고 답하기');
   // 같은 전개로 다시 쓰면 앞 원고와 거의 같아져 겹침을 알려 준다
-  page.once('dialog', d => { void d.accept(); });
+  await acceptNextConfirm(page);
   await page.getByLabel('글 전개').selectOption('qna');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
   await expect(page.getByRole('status').filter({ hasText: '겹쳐요' })).toBeVisible();

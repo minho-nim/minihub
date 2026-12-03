@@ -352,3 +352,13 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
 .set-table .tag { display: inline-block; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
 .set-table .tag.on { color: var(--ok, #24704A); border-color: color-mix(in srgb, var(--ok, #24704A) 40%, var(--line)); }
 .set-table thead .tag.on { color: var(--app, #F2493E); border-color: color-mix(in srgb, var(--app, #F2493E) 40%, var(--line)); }
+
+/* L4·O1·O2 출시 준비: 오류 받이 카드, 문의·의견, 버전 줄 */
+.crash { display: grid; gap: 10px; border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); }
+.report-box { display: grid; gap: 8px; }
+.report-form { display: grid; gap: 6px; }
+.report-list ul, .report-list-plain { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.report-list li, .report-list-plain li { display: grid; gap: 2px; padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.report-err { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; }
+.report-card { display: grid; gap: 16px; }
+.app-version { text-align: center; font-variant-numeric: tabular-nums; }

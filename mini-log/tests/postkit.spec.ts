@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, pngBytes, newDraft } from './helpers';
+import { login, pngBytes, newDraft, acceptNextConfirm } from './helpers';
 import { fullText, instagramText, pasteBody, photoFileName } from '../src/publishKit';
 import { eulReul, splitBody } from '../src/PostPreview';
 
@@ -120,7 +120,7 @@ test('올리기 보조: 한 번에·따로 복사, 사진 번호 붙여 받기, 
   await expect(page.locator('.post-kit')).toHaveCount(0);
 
   // 다른 시험(빈 목록 확인)에 영향이 없게 지운다
-  page.once('dialog', d => d.accept());
+  await acceptNextConfirm(page);
   { const t = page.getByRole('button', { name: '원고 메뉴' }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await page.getByRole('button', { name: '삭제' }).click();
 });
