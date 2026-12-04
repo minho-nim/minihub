@@ -17,6 +17,10 @@ export interface Layer {
   align?: Align;
   /** 글자 꾸미기(자막 레시피) id: 획·그림자·빛·배경을 한 번에(textDeco.ts) */
   deco?: string;
+  /** 기울기(도, -30~30). 0이나 없으면 똑바로 */
+  rot?: number;
+  /** 글자색 자동: 글자 밑 사진이 밝으면 진한 글자, 어두우면 흰 글자(옮기면 다시 맞춤, 색을 직접 고르면 꺼짐) */
+  auto?: boolean;
 }
 export type Ratio = '1:1' | '4:5' | '4:3' | '9:16';
 /** 바탕: photo(사진 꽉 채움) · grid(모눈 노트, 사진은 상자) · poster(단색, 사진은 상자) · note(손글씨 종이 + 토몽이, 화면에서 뺀 틀) */
@@ -237,6 +241,8 @@ export function drawTextLayer(ctx: CanvasRenderingContext2D, l: Layer, H: number
     const m = layout(ctx, l);
     const box = textBox(l, H, m);
     const cy = l.y * H, bx = box.left + m.w / 2, pad = m.pad;
+    const rot = l.rot ? (l.rot * Math.PI) / 180 : 0;
+    if (rot) { const ox = box.x + box.w / 2, oy = box.y + box.h / 2; ctx.save(); ctx.translate(ox, oy); ctx.rotate(rot); ctx.translate(-ox, -oy); }
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     if (l.bg === 'band') { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, cy - m.h / 2 - pad, W, m.h + pad * 2); }
     if (l.bg === 'box') {
@@ -258,7 +264,8 @@ export function drawTextLayer(ctx: CanvasRenderingContext2D, l: Layer, H: number
       ctx.beginPath(); ctx.ellipse(bx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
     }
     const dc = findDeco(l.deco);
-    if (l.bg === 'none' && paper === 'photo' && !dc) { ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = l.size * 0.25; }
+    // 진한 글자는 밝은 그림자(사진 위 진한 글자가 뭉개지지 않게)
+    if (l.bg === 'none' && paper === 'photo' && !dc) { ctx.shadowColor = isDarkColor(l.color) ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.45)'; ctx.shadowBlur = l.size * 0.25; }
     m.split.forEach((segs, i) => {
       const total = segs.reduce((n, x) => n + x.w, 0);
       let x = l.align === 'left' ? box.left : l.align === 'right' ? box.left + m.w - total : bx - total / 2;
@@ -272,8 +279,31 @@ export function drawTextLayer(ctx: CanvasRenderingContext2D, l: Layer, H: number
       }
     });
     ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.letterSpacing = '0px';
-    return { x: box.x, y: box.y, w: box.w, h: box.h };
+    if (rot) ctx.restore();
+    return turned(box, l.rot);
   }
+/** 기울인 글자가 차지하는 곳(돌린 네모를 감싸는 네모) */
+function turned(b: Rect, deg?: number): Rect {
+  if (!deg) return { x: b.x, y: b.y, w: b.w, h: b.h };
+  const a = (deg * Math.PI) / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+  const w = b.w * c + b.h * sn, h = b.w * sn + b.h * c;
+  return { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, w, h };
+}
+/** 글자가 차지하는 곳(그리지 않고 재기, px). 자리 찾기(thumbSpot)가 쓴다 */
+export function layerRect(l: Layer, H: number): Rect | null {
+  mctx ??= measureCtx();
+  if (!mctx) return null;
+  const m = layout(mctx, l);
+  mctx.letterSpacing = '0px';
+  return turned(textBox(l, H, m), l.rot);
+}
+/** 진한 색인지(밝기 0.45 아래) */
+export function isDarkColor(hex: string): boolean {
+  const n = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!n) return false;
+  const v = parseInt(n[1], 16);
+  return ((v >> 16) * 0.299 + ((v >> 8) & 255) * 0.587 + (v & 255) * 0.114) / 255 < 0.45;
+}
 
 /** 그리기. 누를 수 있는 것(글자·사진)의 자리를 그린 순서대로 돌려준다 */
 export function drawThumb(ctx: CanvasRenderingContext2D, p: PhotoSrc | null, s: ThumbState, o: DrawOpts = {}): Hit[] {
@@ -380,7 +410,7 @@ export const corners = (r: Rect): [number, number][] => [[r.x, r.y], [r.x + r.w,
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
-const font = (v: unknown): FontKey | undefined => (v === 'sans' || v === 'hand' || v === 'serif' || (typeof v === 'string' && /^my:[\w-]{1,40}$/.test(v)) ? v as FontKey : undefined);
+const font = (v: unknown): FontKey | undefined => (v === 'sans' || v === 'hand' || v === 'serif' || (typeof v === 'string' && /^(my|kit):[\w-]{1,40}$/.test(v)) ? v as FontKey : undefined);
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 export function cleanState(raw: unknown, photoIds: string[]): ThumbState | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -398,6 +428,11 @@ export function cleanState(raw: unknown, photoIds: string[]): ThumbState | null 
     if (HEX.test(l.accentColor as string)) out.accentColor = l.accentColor as string;
     if (font(l.accentFont)) out.accentFont = font(l.accentFont);
     if (l.align === 'left' || l.align === 'right') out.align = l.align;
+    // 다시 열어도 꾸미기·기울기·글자색 자동이 남게(전에는 빠졌음)
+    if (typeof l.deco === 'string' && findDeco(l.deco)) out.deco = l.deco;
+    const rot = Math.round(num(l.rot, -30, 30, 0));
+    if (rot) out.rot = rot;
+    if (l.auto === true) out.auto = true;
     return [out];
   });
   const b = v.box as Record<string, unknown> | undefined;

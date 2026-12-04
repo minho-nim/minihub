@@ -4,6 +4,7 @@ import { TEMPLATES, type PhotoSrc, type ThumbState, type ThumbText } from './thu
 import { makeDrafts, pickMyFont, withMyFont, type MyDraftFont } from './thumbDrafts';
 import { listFonts } from './myFonts';
 import { DraftCard } from './ThumbDraftCard';
+import { fitDrafts } from './thumbSpot';
 
 // 준비된 썸네일(시안 1A · 2026-12-04 소유자 요청 "사람 손 덜 타게"): 제목과 사진이 생기면 썸네일을 열지 않아도 시안 8장을 미리 만들어 두고,
 // 추천 1장(원고 분위기로 고른 '자막 레시피')을 앞에 보여 준다. 누르면 편집기가 그 시안으로 열린다(저장·내보내기는 사람이 한다).
@@ -37,9 +38,10 @@ export function ThumbReady({ draftId, title, photoId, canAi, onUse }: { draftId:
     return () => { alive = false; };
   }, [photoId]);
   if (!ready || ready.key !== key) return <p className="muted small" role="status" style={{ margin: 0 }}>썸네일 시안을 준비하는 중…</p>;
-  const list = withMyFont(makeDrafts(key, ready.text, '1:1', null), font);
-  const order = font ? ORDER_MINE : ORDER;
   const base: ThumbState = { photoId, ratio: '1:1', zoom: 1, ox: 0, oy: 0, guide: false, ...TEMPLATES[0].make(key) };
+  // 시안 B: 사진 꽉 시안의 글자는 사진의 빈 곳으로(편집기도 같은 계산이라 누르면 같은 자리로 열린다)
+  const list = fitDrafts(withMyFont(makeDrafts(key, ready.text, '1:1', null), font), base, src);
+  const order = font ? ORDER_MINE : ORDER;
   const shown = (more ? [...order, ...list.map((_, i) => i).filter(i => !order.includes(i))] : order).filter(i => list[i]);
   return (
     <div className="thumb-ready" role="group" aria-label="준비된 썸네일">
