@@ -25,9 +25,9 @@ test('제안 후보: 협찬 없이 글로 쓴 가게·두 달 넘은 예전 협�
 
 test('오늘 보드 새 공고 칸 → 보러 가기 누르면 체험단 찾기가 펼쳐져 있다, 제안서 화면에 후보 칸', async ({ page }) => {
   await login(page, CODE_C);
-  const card = page.getByRole('region', { name: '새 공고' });
-  await expect(card).toContainText(/전체 \d+개|내 조건 \d+개/);
-  await card.getByRole('button', { name: '보러 가기 →' }).click();
+  const card = page.getByRole('region', { name: '이번 주' }); // 시안 3: 새 공고는 '이번 주' 카드의 한 칸
+  await expect(card.getByRole('button', { name: '새 공고 보러 가기' })).toContainText(/전체 \d+|지역·분야를 정하면/);
+  await card.getByRole('button', { name: '새 공고 보러 가기' }).click();
   await expect(page.locator('details.finder')).toHaveAttribute('open', '');
   await page.evaluate(() => { location.hash = '#proposal'; });
   await expect(page.getByText(/후보가 아직 없어요|내 기록에서 찾은 후보/)).toBeVisible();

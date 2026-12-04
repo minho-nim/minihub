@@ -9,11 +9,14 @@ import { todayExternal } from './_extCal';
 import { PAYMENT_DAYS } from './_sponsorFlow';
 import { matchFeed, type FeedItem } from './_campaignFeed';
 import { feedItems } from './_feedRefresh';
-import { excludedBy, readExcludes } from '../src/campaignRules';
+import { excludedBy, readAutoPick, readExcludes } from '../src/campaignRules';
+import { createCampaign } from './_campaigns';
 
 export type BriefKind = 'deadline' | 'apply' | 'reply' | 'suggest' | 'post' | 'event' | 'payment' | 'fix' | 'feed' | 'after';
 export interface BriefItem { kind: BriefKind; title: string; sub: string; target: string; rank: number }
-export interface Brief { today: string; items: BriefItem[]; counts: { posted_week: number; receivable: number; waiting: number; suggest: number; events: number } }
+/** 앱이 사람 대신 미리 해 둔 일(첫 화면 '자동으로 해 둔 일'): 오늘 담은 공고, 하루 안에 준비한 썸네일, 하루 안에 분류한 메일·만든 답장 초안 */
+export interface AutoDone { campaigns: number; thumbs: number; mails: number; replies: number }
+export interface Brief { today: string; items: BriefItem[]; counts: { posted_week: number; receivable: number; waiting: number; suggest: number; events: number }; auto?: AutoDone }
 
 const DAY = 86400000;
 /** 올린 뒤 챙기기를 오늘 할 일에 두는 시간(게시 뒤 3시간) */
@@ -71,13 +74,19 @@ export async function buildBrief(db: D1Database, user: UserName, now = Date.now(
     items.push({ kind: 'event', title: `오늘 일정 ${events.length}개`, sub: cut(`${first}${events.length > 2 ? ` 외 ${events.length - 2}개` : ''}`, 40), target: 'calendar', rank: 15 });
   }
   // 새 공고(시안 체험단 3A): 공개 목록 캐시에서 어제 이후 처음 본 공고 중 내 지역·분야에 맞고, 제외 품목이 아니고, 아직 안 담은 것
+  // 자동 담기(시안 2): 오늘 아침 예약 작업이 '관심'에 담은 공고 수를 먼저 알린다
+  const picked = await autoPickedToday(db, user, now);
+  if (picked) items.push({ kind: 'feed', title: `공고 ${picked}개를 관심에 담아 뒀어요`, sub: '내 지역·분야에 맞는 새 공고 · 신청은 사이트에서', target: 'campaigns', rank: 30 });
   const fresh = await newFeedFor(db, user, now);
   if (fresh.length) items.push({ kind: 'feed', title: `내 조건 새 공고 ${fresh.length}개`, sub: cut(fresh.slice(0, 2).map(i => i.brand).join(' · ') + (fresh.length > 2 ? ` 외 ${fresh.length - 2}개` : ''), 40), target: 'campaigns', rank: 50 });
   items.sort((a, b) => a.rank - b.rank);
 
   const week = await db.prepare("SELECT COUNT(*) AS n FROM minilog_drafts WHERE user = ? AND status = 'published' AND published_at >= ?").bind(user, now - 7 * DAY).first<{ n: number }>();
   const receivable = camps.filter(c => ['in_progress', 'posted'].includes(c.status)).reduce((s, c) => s + (c.amount || 0), 0);
-  return { today, items: items.slice(0, 10), counts: { posted_week: week?.n ?? 0, receivable, waiting: mails.length, suggest: camps.filter(c => c.suggest).length, events: events.length } };
+  const thumbs = (await db.prepare("SELECT COUNT(*) AS n FROM minilog_drafts WHERE user = ? AND status != 'published' AND thumb_auto IS NOT NULL AND json_extract(thumb_auto, '$.at') >= ?").bind(user, now - DAY).first<{ n: number }>().catch(() => null))?.n ?? 0;
+  const sorted = await db.prepare("SELECT SUM(CASE WHEN kind NOT IN ('unknown', 'outgoing') THEN 1 ELSE 0 END) AS mails, SUM(CASE WHEN status = 'drafted' THEN 1 ELSE 0 END) AS replies FROM minilog_mails WHERE user = ? AND received_at >= ?").bind(user, now - DAY).first<{ mails: number | null; replies: number | null }>().catch(() => null);
+  const auto: AutoDone = { campaigns: picked, thumbs, mails: sorted?.mails ?? 0, replies: sorted?.replies ?? 0 };
+  return { today, auto, items: items.slice(0, 10), counts: { posted_week: week?.n ?? 0, receivable, waiting: mails.length, suggest: camps.filter(c => c.suggest).length, events: events.length } };
 }
 
 /** 어제 이후 처음 본 공개 공고 중 내 조건(계정에 저장한 지역·분야)에 맞는 것. 캐시만 읽는다(여기서 사이트를 열지 않음) */
@@ -92,6 +101,40 @@ export async function newFeedFor(db: D1Database, user: UserName, now = Date.now(
   const all: FeedItem[] = rows.flatMap(r => { try { return JSON.parse(r.items) as FeedItem[]; } catch { return []; } });
   const saved = new Set((await db.prepare("SELECT source_url FROM minilog_campaigns WHERE user = ? AND source_url != ''").bind(user).all<{ source_url: string }>()).results.map(r => r.source_url));
   return matchFeed(all, region, topic).filter(i => (i.seen_at ?? 0) >= now - DAY && !saved.has(i.url) && !excludedBy(`${i.title} ${i.brand} ${i.provided} ${i.tags.join(' ')}`, ex) && (i.days_left === null || i.days_left >= 0));
+}
+
+/** 오늘(한국 날짜) 자동으로 담은 공고 수 */
+export async function autoPickedToday(db: D1Database, user: UserName, now = Date.now()): Promise<number> {
+  return (await db.prepare('SELECT COUNT(*) AS n FROM minilog_auto_seen WHERE user = ? AND added_on = ?').bind(user, kstToday(now)).first<{ n: number }>().catch(() => null))?.n ?? 0;
+}
+
+/** 체험단 자동 담기(아침 예약 작업): 내 조건에 맞는 새 공고를 하루 정해 둔 개수까지 '관심'에 담는다.
+ *  마감까지 2일 넘게 남은 것만, 한 번 담은 주소는 사람이 빼도 다시 담지 않는다(같은 날 두 번 불러도 개수를 넘지 않음). 신청은 하지 않는다 */
+export async function autoPick(db: D1Database, user: UserName, now = Date.now()): Promise<number> {
+  const pref = await db.prepare('SELECT campaign_auto FROM minilog_prefs WHERE user = ?').bind(user).first<{ campaign_auto: string | null }>().catch(() => null);
+  let cfg = readAutoPick(null);
+  try { cfg = readAutoPick(JSON.parse(pref?.campaign_auto ?? 'null')); } catch { /* 기본값 */ }
+  if (!cfg.on) return 0;
+  const today = kstToday(now);
+  const room = cfg.per_day - await autoPickedToday(db, user, now);
+  if (room <= 0) return 0;
+  const seen = new Set((await db.prepare('SELECT url FROM minilog_auto_seen WHERE user = ?').bind(user).all<{ url: string }>()).results.map(r => r.url));
+  const picks = (await newFeedFor(db, user, now)).filter(i => !seen.has(i.url) && (i.days_left === null || i.days_left > 2)).slice(0, room);
+  let added = 0;
+  for (const it of picks) {
+    // 같은 주소를 먼저 기록해 두 번 담기지 않게 한다(동시에 두 번 불려도 하나만 통과)
+    const claim = await db.prepare('INSERT OR IGNORE INTO minilog_auto_seen (user, url, added_on) VALUES (?, ?, ?)').bind(user, it.url, today).run();
+    if (!(claim as { meta?: { changes?: number } }).meta?.changes) continue;
+    const c = await createCampaign(db, user, {
+      brand: it.brand.slice(0, 60) || '체험단', title: it.title.slice(0, 100), provided: it.provided.slice(0, 200), status: 'interested', source_url: it.url,
+      apply_by: it.days_left !== null ? kstToday(now + it.days_left * DAY) : null,
+      memo: `${it.from ?? '디너의여왕'} 공고 · 자동으로 담음${it.region ? ` · ${it.region}` : ''}${it.tags.length ? ` · ${it.tags.join('·')}` : ''}`.slice(0, 500),
+    });
+    if (typeof c === 'string') continue;
+    await db.prepare('UPDATE minilog_campaigns SET auto = 1 WHERE user = ? AND id = ?').bind(user, c.id).run();
+    added++;
+  }
+  return added;
 }
 
 /* ───────── 웹 푸시(빈 알림 + VAPID) ───────── */
@@ -172,10 +215,12 @@ export async function morningPush(db: D1Database, env: HubEnv, users: readonly U
   if (!keys) return { skipped: 'no_keys' as const };
   const today = kstToday(now);
   await feedItems(db, env, now).catch(() => null); // 아침에 공개 공고 목록을 한 번 새로 읽어 둔다(6시간 캐시)
-  const result: Record<string, { sent: number; gone: number; failed: number; items: number }> = {};
+  const result: Record<string, { sent: number; gone: number; failed: number; items: number; picked: number }> = {};
   for (const user of users) {
+    // 알림을 켜지 않은 사람도 자동 담기는 한다(첫 화면 '자동으로 해 둔 일'에서 확인)
+    const picked = await autoPick(db, user, now).catch(e => { console.error(`auto pick ${user}: ${String(e).slice(0, 200)}`); return 0; });
     const subs = (await db.prepare('SELECT endpoint FROM minilog_push WHERE user = ? AND (last_sent_on IS NULL OR last_sent_on != ?) LIMIT 10').bind(user, today).all<{ endpoint: string }>()).results;
-    const r = { sent: 0, gone: 0, failed: 0, items: 0 };
+    const r = { sent: 0, gone: 0, failed: 0, items: 0, picked };
     result[user] = r;
     if (!subs.length) continue;
     r.items = (await buildBrief(db, user, now, env)).items.length;

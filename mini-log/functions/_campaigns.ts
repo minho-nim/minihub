@@ -22,6 +22,8 @@ export interface Campaign {
   suggest: Suggest | null;
   /** 게시 완료로 바꾼 날(한국 시간). 정산 확인(게시 14일 뒤)에 쓴다 */
   posted_on: string | null;
+  /** 아침 예약 작업이 내 조건으로 자동으로 담은 공고 */
+  auto: boolean;
 }
 export interface Suggest { status: Status; reason: string }
 export function cleanSuggest(v: unknown): Suggest | null {
@@ -32,10 +34,10 @@ export function cleanSuggest(v: unknown): Suggest | null {
 export async function suggestStatus(db: D1Database, user: UserName, id: string, s: Suggest) {
   await db.prepare('UPDATE minilog_campaigns SET suggest = ? WHERE user = ? AND id = ? AND status != ?').bind(JSON.stringify(s), user, id, s.status).run();
 }
-const COLUMNS = "id, kind, brand, title, provided, amount, deadline, status, paid_on, draft_id, memo, guide, pitch, COALESCE(source_url, '') AS source_url, apply_by, created_at, updated_at, suggest, posted_on";
-type Row = Omit<Campaign, 'guide' | 'pitch' | 'suggest'> & { guide: string | null; pitch: string | null; suggest: string | null };
+const COLUMNS = "id, kind, brand, title, provided, amount, deadline, status, paid_on, draft_id, memo, guide, pitch, COALESCE(source_url, '') AS source_url, apply_by, created_at, updated_at, suggest, posted_on, auto";
+type Row = Omit<Campaign, 'guide' | 'pitch' | 'suggest' | 'auto'> & { guide: string | null; pitch: string | null; suggest: string | null; auto: number | null };
 const parse = (s: string | null) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
-const toCampaign = (r: Row): Campaign => ({ ...r, guide: r.guide ? cleanGuide(JSON.parse(r.guide)) : null, pitch: r.pitch ? cleanPitch(JSON.parse(r.pitch)) : null, suggest: r.suggest ? cleanSuggest(parse(r.suggest)) : null });
+const toCampaign = (r: Row): Campaign => ({ ...r, guide: r.guide ? cleanGuide(JSON.parse(r.guide)) : null, pitch: r.pitch ? cleanPitch(JSON.parse(r.pitch)) : null, suggest: r.suggest ? cleanSuggest(parse(r.suggest)) : null, auto: r.auto === 1 });
 /** 제안 기록 값 검사. 틀리면 null */
 export function cleanPitch(v: unknown): Pitch | null {
   if (!v || typeof v !== 'object') return null;
@@ -70,7 +72,7 @@ export function validDate(value: string) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
-type Patch = Partial<Omit<Campaign, 'id' | 'created_at' | 'updated_at'>>;
+type Patch = Partial<Omit<Campaign, 'id' | 'created_at' | 'updated_at' | 'auto'>>;
 
 /** 사용자가 보낸 값 검사. 틀리면 오류 문구. */
 export function readCampaign(body: Record<string, unknown>): Patch | string {
@@ -143,7 +145,7 @@ async function ownsDraft(db: D1Database, user: UserName, draftId: string | null 
 }
 
 /** 정산 완료인데 받은 날짜가 없으면 오늘(한국 시간)로 채운다. */
-function normalize(next: Omit<Campaign, 'id' | 'created_at' | 'updated_at'>) {
+function normalize<T extends Omit<Campaign, 'id' | 'created_at' | 'updated_at' | 'auto'>>(next: T) {
   if (next.kind !== 'sponsor' && !next.brand) next.brand = next.kind === 'ad' ? '광고 수익' : '기타 수익';
   if (next.status === 'paid' && !next.paid_on) next.paid_on = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   if (next.status === 'posted' && !next.posted_on) next.posted_on = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);

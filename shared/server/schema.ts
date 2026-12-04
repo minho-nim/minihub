@@ -55,6 +55,8 @@ const TABLES = [
   // 글감: 참고 블로그(사용자별, 최근 글 제목만), 마지막 추천 결과
   "CREATE TABLE IF NOT EXISTS minilog_watch (user TEXT NOT NULL, blog_id TEXT NOT NULL, titles TEXT NOT NULL DEFAULT '[]', synced_at INTEGER, created_at INTEGER NOT NULL, PRIMARY KEY (user, blog_id))",
   // 달력 구독 주소: 주소에 든 비밀값은 해시만 저장(사람마다 하나, 다시 만들면 이전 주소는 끊김)
+  // 체험단 자동 담기 기록: 한 번 담은 공고 주소는 사람이 빼도 다시 담지 않는다(하루 개수도 여기서 센다)
+  'CREATE TABLE IF NOT EXISTS minilog_auto_seen (user TEXT NOT NULL, url TEXT NOT NULL, added_on TEXT NOT NULL, PRIMARY KEY (user, url))',
   'CREATE TABLE IF NOT EXISTS minilog_ics (user TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS minilog_goals (user TEXT PRIMARY KEY, monthly INTEGER NOT NULL, updated_at INTEGER NOT NULL)', // 한 달 수익 목표(원)
   // 블로그 구조: 카테고리(2단까지), 글 배치(item = 'post:<글키>' 또는 'draft:<원고id>'), 주제 묶음(대표 글 + 세부 글)
@@ -161,6 +163,9 @@ const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_fonts', 'shared', 'INTEGER'], // 글씨체 같이 쓰기(1·NULL = 다른 계정도 씀, 0 = 나만). 올리면 기본으로 같이 씀(소유자 결정 2026-11-30)
   ['minilog_prefs', 'campaign_finder', 'TEXT'],
   ['minilog_prefs', 'blog_direction', 'TEXT'], // 내 블로그 방향 한 줄·시리즈(묶음 ④) JSON {line, series[]} // 체험단 찾기 지역·분야 JSON {region, topic}(아침 '새 공고' 알림에 씀)
+  ['minilog_drafts', 'thumb_auto', 'TEXT'], // 썸네일 자동 준비(시안 1A): JSON {key: 제목, text: AI가 짠 글자 또는 null, at}. 같은 제목이면 AI를 다시 부르지 않는다
+  ['minilog_campaigns', 'auto', 'INTEGER'], // 1이면 아침 예약 작업이 내 조건으로 '관심'에 자동으로 담은 공고(사람이 빼거나 단계를 바꿀 수 있음)
+  ['minilog_prefs', 'campaign_auto', 'TEXT'], // 체험단 자동 담기 설정 JSON {on, per_day}(없으면 켬·하루 5개)
   ['minilog_prefs', 'post_types', 'TEXT'], // 글 종류 설정(JSON: 순서·숨김·기본 뼈대 고침·새 글 종류) // 첫 안내 3단계를 다 봄(1, 계정 기반)
 ];
 

@@ -1912,3 +1912,24 @@ body { background: var(--page-bg); }
 .site-text { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; min-width: 0; }
 .site-text .muted { flex-basis: 100%; overflow-wrap: anywhere; }
 .site-list .btn { flex-shrink: 0; }
+
+/* 체험단 자동 담기(시안 2) */
+.badge.auto { background: transparent; color: var(--ok); border: 1px solid var(--ok); }
+.auto-pick { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.auto-pick label { display: inline-flex; align-items: center; gap: 6px; }
+.auto-pick select { width: auto; min-height: 36px; padding: 4px 8px; }
+
+/* 준비된 썸네일(시안 1A) */
+.thumb-ready { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.thumb-draft.best { outline: 3px solid var(--app); outline-offset: 1px; }
+
+/* 첫 화면 정리(시안 3): 자동으로 해 둔 일 · 이번 주 한 카드 · 연결 한 줄 */
+.auto-done { border: 1px solid var(--ok); border-radius: 14px; padding: 12px 14px; background: var(--surface); }
+.auto-done ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.auto-done li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line); }
+.auto-done li:first-child { border-top: 0; }
+.week-sum { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.week-sum button { width: 100%; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.week-sum b { font-size: 1.125rem; }
+.today-links { margin: 0; padding: 0 4px; }
+@media (max-width: 760px) { .today { padding-bottom: 72px; } }
