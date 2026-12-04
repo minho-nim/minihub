@@ -1861,7 +1861,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 </div>
                 {thumbOpen && photos && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker key={`${thumbPhoto ?? 'first'}-${thumbPreset?.pick ?? ''}`} photos={photos} title={fields.title} onMessage={setMessage} initialPhotoId={thumbPhoto} draftId={draft.id} canAi={gemini} onAddPhoto={addThumbPhoto} preset={thumbPreset} /></Suspense>}
                 {/* 시안 1A: 제목·사진이 생기면 썸네일을 열지 않아도 시안을 미리 만들어 둔다 */}
-                {!thumbOpen && photos && photos.length > 0 && fields.title.trim() && <Suspense fallback={null}><ThumbReady draftId={draft.id} title={fields.title} photoId={photos[0].id} canAi={gemini} onUse={p => { setThumbPreset(p); setThumbOpen(true); }} /></Suspense>}
+                {!thumbOpen && photos && photos.length > 0 && fields.title.trim() && <Suspense fallback={null}><ThumbReady draftId={draft.id} title={fields.title} photoId={chosenThumbPhoto(draft.id, thumbPhoto, photos)} canAi={gemini} onUse={p => { setThumbPreset(p); setThumbOpen(true); }} /></Suspense>}
               </li>
               <li>
                 <span className="kit-label">사진 받기</span>
@@ -1965,4 +1965,12 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       )}
     </article>
   );
+}
+
+/** 준비된 썸네일에 쓸 사진(2026-12-04 소유자 "고르는 게 우선"): 썸네일용으로 고른 사진 → 편집기에서 마지막으로 쓰던 사진(이 기기) → 첫 번째 사진 */
+function chosenThumbPhoto(draftId: string, picked: string | null, photos: { id: string }[]): string {
+  const has = (id: unknown): id is string => typeof id === 'string' && photos.some(p => p.id === id);
+  if (has(picked)) return picked;
+  try { const saved = (JSON.parse(localStorage.getItem('minilog-thumb:' + draftId) ?? 'null') as { photoId?: unknown } | null)?.photoId; if (has(saved)) return saved; } catch { /* 저장된 것이 없거나 읽을 수 없으면 첫 사진 */ }
+  return photos[0].id;
 }

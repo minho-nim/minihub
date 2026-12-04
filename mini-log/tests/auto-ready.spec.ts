@@ -54,3 +54,34 @@ test('제목·사진이 생기면 썸네일을 열지 않아도 시안이 준비
   expect(errors).toEqual([]);
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
 });
+
+test('준비된 썸네일은 고른 사진을 쓴다(2026-12-04 소유자 "고르는 게 우선"): 편집기에서 마지막으로 쓴 사진 → 없으면 첫 사진', async ({ page }) => {
+  test.setTimeout(120000);
+  await login(page, CODE_C);
+  const id = await newDraft(page);
+  const file = page.locator('input[type=file]').first();
+  await file.setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer: pngPixels(240, 180, () => [220, 30, 30]) });
+  await expect(page.getByText('1/20장')).toBeVisible();
+  await file.setInputFiles({ name: 'blue.png', mimeType: 'image/png', buffer: pngPixels(240, 180, () => [30, 30, 220]) });
+  await expect(page.getByText('2/20장')).toBeVisible();
+  await page.getByLabel('제목').fill('고른 사진 확인');
+  await expect(page.getByText('저장됨')).toBeVisible();
+  const ready = page.getByRole('group', { name: '준비된 썸네일' });
+  // 카드 전체 평균 색으로 어느 사진인지 본다(빨강이면 R>B, 파랑이면 B>R)
+  const tint = async () => {
+    await expect(ready.locator('canvas').first()).toBeVisible({ timeout: 30000 });
+    await page.waitForTimeout(500);
+    return ready.locator('canvas').first().evaluate((c: HTMLCanvasElement) => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let r = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; b += d[i + 2]; }
+      return r > b ? 'red' : 'blue';
+    });
+  };
+  await expect.poll(tint).toBe('red'); // 고른 것이 없으면 첫 사진
+  const photos = (await page.evaluate(async id => (await fetch(`/api/drafts/${id}/photos`)).json(), id)) as { photos: { id: string }[] };
+  await page.evaluate(([id, pid]) => localStorage.setItem('minilog-thumb:' + id, JSON.stringify({ photoId: pid })), [id, photos.photos[1].id]);
+  await page.reload();
+  await expect.poll(tint).toBe('blue'); // 편집기에서 마지막으로 쓴 사진
+  await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
+});
