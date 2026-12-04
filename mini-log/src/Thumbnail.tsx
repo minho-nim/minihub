@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { api } from '../../shared/client/api';
 import { listFonts, type MyFont } from './myFonts';
 import { loadFontKey } from './fontKit';
@@ -9,8 +9,9 @@ import {
   type Align, type FontKey, type Hit, type Layer, type PhotoSrc, type Rect, type ThumbState, type ThumbText,
 } from './thumbDraw';
 import { autoMask, blankMask, brushLine, copyMask, cutFor, fitsImage, floodErase, loadMask, refreshCut, remeasure, saveMask, type Mask } from './thumbCutout';
-import { makeDrafts, makeReelsDrafts, type Draft } from './thumbDrafts';
+import { makeDrafts, makeReelsDrafts, type Draft, pickMyFont, withMyFont, type MyDraftFont } from './thumbDrafts';
 import { DraftCard } from './ThumbDraftCard';
+import { autoColors, cutArea, findSpots, fitDrafts, groupRect, readGrid, shiftLayers, type Grid, type Spot } from './thumbSpot';
 import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
 
 // 썸네일 편집기: 내가 올린 사진 위에 글자를 얹어 블로그 대표 이미지(1:1·4:5·4:3)를 브라우저에서 만든다(그림 생성·서버 저장 없음).
@@ -72,7 +73,7 @@ function moveBy(s: ThumbState, id: string, dx: number, dy: number): ThumbState {
 
 export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null, draftId, canAi = false, onAddPhoto, preset }: { photos: { id: string; name: string }[]; title: string; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void; initialPhotoId?: string | null; draftId?: string; canAi?: boolean;
   /** 자동으로 준비해 둔 시안(시안 1A): 열자마자 이 시안을 넣는다 */
-  preset?: { text: Partial<ThumbText> | null; pick: number };
+  preset?: { text: Partial<ThumbText> | null; pick: number; font?: MyDraftFont | null };
   /** 휴대폰 사진을 바로 골라 원고에 올린다(올린 사진을 돌려줌) */
   onAddPhoto?: (file: File) => Promise<{ id: string } | null> }) {
   const startTitle = title.trim() || '제목을 적어 주세요';
@@ -161,11 +162,32 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   useEffect(() => {
     if (!img || autoDrafts.current) return;
     autoDrafts.current = true;
-    const list = makeDrafts(startTitle, preset?.text ?? null, nowRef.current.s.ratio, null);
-    setDrafts({ list, src: { img: img.el, w: img.w, h: img.h, cut: null } });
+    // shortcut: 편집기를 열자마자 만드는 시안은 글씨체 목록이 아직 안 왔을 수 있어 '내 글씨체' 시안이 빠질 수 있음. 'AI 시안' 버튼을 누르면 들어감
+    const src = { img: img.el, w: img.w, h: img.h, cut: null };
+    // 시안 B: 사진 꽉 시안의 글자가 음식·얼굴 위에 있으면 빈 곳으로(준비된 썸네일과 같은 계산이라 고른 시안 그대로 들어간다)
+    const list = fitDrafts(withMyFont(makeDrafts(startTitle, preset?.text ?? null, nowRef.current.s.ratio, null), preset?.font ?? pickMyFont(fonts)), nowRef.current.s, src);
+    setDrafts({ list, src });
     // 자동으로 준비해 둔 시안을 골라 왔으면 바로 넣는다(AI를 다시 부르지 않음)
     if (preset) { if (preset.text) setAiText(preset.text); const d = list[preset.pick] ?? list[0]; if (d) pickDraft(d); }
   }, [img, startTitle]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 시안 A 바로 자리 잡기: 새로 열면 제목을 사진의 가장 빈 곳에, 글자색은 바탕 밝기에 맞춰(그림자 글자). 고친 적이 있으면 건드리지 않는다
+  const placed = useRef(!!restored || !!preset);
+  useEffect(() => {
+    if (!img || placed.current) return;
+    placed.current = true;
+    setHist(h => {
+      if (h.past.length || h.now.s.paper !== 'photo' || h.now.s.layers.length !== 1) return h;
+      const s = h.now.s, Hh = height(s.ratio);
+      const src = { img: img.el, w: img.w, h: img.h, cut: null };
+      const g = readGrid(src, s);
+      if (!g) return h;
+      let layers = [fitLayer({ ...s.layers[0], bg: 'none', auto: true, size: 92 }, W * 0.86)];
+      const r = groupRect(layers, Hh);
+      const best = r ? findSpots(g, r, null, s.ratio)[0] : undefined;
+      if (best) layers = shiftLayers(layers, best.dy);
+      return { ...h, now: { ...h.now, s: { ...s, layers: autoColors(layers, g, Hh) } } };
+    });
+  }, [img]); // eslint-disable-line react-hooks/exhaustive-deps
   // 이 사진을 전에 오려 둔 모양이 있으면 불러온다
   useEffect(() => {
     if (!pid || !img || baseRef.current[pid] || nowRef.current.masks[pid]) return;
@@ -227,6 +249,21 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   const set = (patch: Partial<ThumbState>, key?: string) => edit(n => ({ ...n, s: { ...n.s, ...patch } }), key);
   const layer = state.layers.find(l => l.id === selected) ?? null;
   const setLayer = (patch: Partial<Layer>, key?: string) => edit(n => ({ ...n, s: { ...n.s, layers: n.s.layers.map(l => (l.id === selected ? { ...l, ...patch } : l)) } }), key);
+  /* ---------- 글자 자리 찾기(시안 A·C) ---------- */
+  // 사진 꽉 바탕일 때 사진을 칸으로 읽어 둔다(확대·옮김·어둡게가 바뀌면 다시). 오려낸 제품이 있으면 그 테두리는 피한다
+  const spotView = useMemo(() => {
+    if (!img || framed(state) || state.paper === 'note') return null;
+    const src = srcOf(hist.now);
+    return { grid: readGrid(src, state), avoid: cutArea(src, state) };
+  }, [img, mask, state.ratio, state.zoom, state.ox, state.oy, state.dim, state.paper]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gridRef = useRef<Grid | null>(null); gridRef.current = spotView?.grid ?? null;
+  const spotTarget = layer ? [layer] : state.layers;
+  const spotRect = spotView?.grid && spotTarget.length ? groupRect(spotTarget, H) : null;
+  const spots: Spot[] = spotView?.grid && spotRect ? findSpots(spotView.grid, spotRect, spotView.avoid, state.ratio) : [];
+  /** 추천 자리로: 고른 글자(없으면 글자 전부)를 위아래로 옮기고, 글자색 자동인 글자는 새 자리 밝기에 맞춘다 */
+  const toSpot = (sp: Spot) => edit(n => ({ ...n, s: { ...n.s, layers: autoColors(shiftLayers(n.s.layers, sp.dy, layer?.id ?? null), gridRef.current, height(n.s.ratio)) } }));
+  /** 옮긴 뒤: 글자색 자동인 글자를 새 자리에 맞춘다(되돌리기 한 칸에 같이 들어감) */
+  const recolor = () => setHist(h => { const layers = autoColors(h.now.s.layers, gridRef.current, height(h.now.s.ratio)); return layers === h.now.s.layers || layers.every((l, i) => l === h.now.s.layers[i]) ? h : { ...h, now: { ...h.now, s: { ...h.now.s, layers } } }; });
 
   /* ---------- 배경 지우기 ---------- */
   /** 오려낸 모양 켜기: 제품이 지금 사진 자리에 꽉 차게 상자를 맞춘다(사진 꽉 바탕이면 단색 바탕으로) */
@@ -424,6 +461,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
       return;
     }
     finish();
+    if (g?.kind === 'move' || g?.kind === 'resize' || g?.kind === 'pinch') recolor();
     drawNow();
   }
   function leave() { if (brushAt.current && !gesture.current) { brushAt.current = null; drawNow(); } }
@@ -494,7 +532,9 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     }
     const cutInfo = withCut && im && m ? { bbox: cutFor(im.el, im.w, im.h, m).bbox, w: im.w, h: im.h } : null;
     const src = im ? { img: im.el, w: im.w, h: im.h, cut: m ? cutFor(im.el, im.w, im.h, m) : null } : null;
-    setDrafts({ list: draftKind === 'reels' ? makeReelsDrafts(startTitle, text, cutInfo) : makeDrafts(startTitle, text, state.ratio, cutInfo), src });
+    const made = withMyFont(draftKind === 'reels' ? makeReelsDrafts(startTitle, text, cutInfo) : makeDrafts(startTitle, text, state.ratio, cutInfo), pickMyFont(fonts));
+    // 시안 B·C: 사진 꽉 시안은 글자를 사진의 빈 곳으로(오려낸 제품이 있으면 피해서)
+    setDrafts({ list: fitDrafts(made, state, src), src });
   }
   function pickDraft(d: Draft) {
     edit(n => ({ ...n, s: { ...n.s, ...d.s, layers: d.s.layers ?? n.s.layers } }));
@@ -618,6 +658,12 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
           {toPhotos && <button type="button" className="btn small primary" onClick={() => { void shareJpg(); }}>사진 앱에 저장</button>}
           {busy && <span className="small muted" role="status">{busy}</span>}
         </div>
+        {tool === 'move' && spots.length > 0 && (
+          <div className="thumb-spots" role="group" aria-label="추천 자리">
+            <span className="small muted">{layer ? '고른 글자' : '글자'} 추천 자리{spotView?.avoid ? ' · 오려낸 제품은 피해요' : ''}</span>
+            {spots.map((sp, i) => <button key={sp.y.toFixed(2)} type="button" className="btn small ghost" aria-pressed={Math.abs(sp.dy) < 0.011} onClick={() => toSpot(sp)}>{i === 0 ? '가장 빈 곳 · ' : ''}{sp.where}</button>)}
+          </div>
+        )}
         {full && (
           <div className="thumb-full-bar">
             <div className="style-tabs" role="group" aria-label="편집 도구">
@@ -632,8 +678,10 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
                 <textarea id="thumb-quick-text" className="textarea" aria-label="고른 글자 내용" rows={1} value={layer.text} maxLength={60} onChange={e => setLayer({ text: e.target.value }, 'text')} />
                 <div className="ai-row">
                   <label className="small thumb-range">크기<input type="range" min={16} max={260} value={layer.size} onChange={e => setLayer({ size: Number(e.target.value) }, 'size')} /></label>
+                  <TiltRange value={layer.rot ?? 0} onChange={v => setLayer({ rot: v || undefined }, 'rot')} />
+                  <FontSelect value={layer.font} choices={fontChoices} onChange={f => setLayer({ font: f, deco: undefined })} />
                   <div className="thumb-colors" role="group" aria-label="고른 글자 색">
-                    {COLORS.map(c => <button key={c} type="button" aria-label={`글자 색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c })} />)}
+                    {COLORS.map(c => <button key={c} type="button" aria-label={`글자 색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c, auto: undefined })} />)}
                   </div>
                 </div>
               </div>
@@ -692,10 +740,16 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
         ) : layer ? (
           <div className="thumb-layer" role="group" aria-label="고른 글자">
             <textarea id="thumb-text" className="textarea" aria-label="글자 내용" rows={2} value={layer.text} maxLength={60} onChange={e => setLayer({ text: e.target.value }, 'text')} />
-            <label className="small thumb-range">크기<input type="range" min={16} max={260} value={layer.size} onChange={e => setLayer({ size: Number(e.target.value) }, 'size')} /></label>
-            <div className="thumb-colors" role="group" aria-label="글자 색">
-              {COLORS.map(c => <button key={c} type="button" aria-label={`색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c })} />)}
+            <div className="ai-row">
+              <label className="small thumb-range">크기<input type="range" min={16} max={260} value={layer.size} onChange={e => setLayer({ size: Number(e.target.value) }, 'size')} /></label>
+              <TiltRange value={layer.rot ?? 0} onChange={v => setLayer({ rot: v || undefined }, 'rot')} />
             </div>
+            <div className="thumb-colors" role="group" aria-label="글자 색">
+              {COLORS.map(c => <button key={c} type="button" aria-label={`색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c, auto: undefined })} />)}
+            </div>
+            {paper === 'photo' && layer.bg === 'none' && !layer.deco && (
+              <label className="small check"><input type="checkbox" checked={!!layer.auto} onChange={e => edit(n => ({ ...n, s: { ...n.s, layers: autoColors(n.s.layers.map(l => (l.id === layer.id ? { ...l, auto: e.target.checked || undefined } : l)), gridRef.current, height(n.s.ratio)) } }))} /> 글자색 자동 <span className="muted">(밑 사진이 밝으면 진하게, 어두우면 희게)</span></label>
+            )}
             <div className="thumb-accent" role="group" aria-label="강조 단어">
               <label className="small" htmlFor="thumb-accent">강조 단어 <span className="muted">(색·글씨체를 이 부분만 바꿔요)</span></label>
               <input id="thumb-accent" className="input" maxLength={20} value={layer.accent ?? ''} placeholder="예) 소금빵" onChange={e => setLayer({ accent: e.target.value || undefined }, 'accent')} />
@@ -709,7 +763,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
                 </div>
               </>}
             </div>
-            <DecoPicker value={layer.deco} onPick={id => setLayer(decoPatch(id))} font={layer.font} onFont={k => setLayer({ font: k })} />
+            <DecoPicker value={layer.deco} onPick={id => setLayer(decoPatch(id))} font={layer.font} onFont={k => setLayer({ font: k })} myFonts={fonts} />
             {fonts.length === 0 && <p className="muted small" style={{ margin: 0 }}>내 글씨체는 분석 &gt; 블로그 &gt; 세팅 점검에서 올리면 여기서 골라 쓸 수 있어요.</p>}
             <div className="ai-row">
               {/* '말풍선' 바탕은 화면에서 뺌(소유자 결정 2026-11-29). 이미 들어간 글자는 그대로 그린다 */}
@@ -769,6 +823,28 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
         <button type="button" className="btn primary" onClick={() => { void (toPhotos ? shareJpg() : exportJpg()); }}>{toPhotos ? '사진 앱에 저장' : '썸네일 받기(JPG)'}</button>
       </div>
     </div>
+  );
+}
+
+/** 기울기: -30~30도, 0으로 버튼 */
+function TiltRange({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <span className="thumb-tilt">
+      <label className="small thumb-range">기울기 <span className="muted">{value}°</span><input type="range" min={-30} max={30} step={1} value={value} onChange={e => onChange(Number(e.target.value))} /></label>
+      {value !== 0 && <button type="button" className="btn ghost small" onClick={() => onChange(0)}>똑바로</button>}
+    </span>
+  );
+}
+/** 크게 편집에서 쓰는 글씨체 고르기(꾸미기 글씨체는 '무료 글씨체'로 보임) */
+function FontSelect({ value, choices, onChange }: { value: FontKey; choices: [FontKey, string][]; onChange: (f: FontKey) => void }) {
+  const known = choices.some(([k]) => k === value);
+  return (
+    <label className="small thumb-range">글씨체
+      <select className="input" value={value} onChange={e => onChange(e.target.value as FontKey)}>
+        {!known && <option value={value}>무료 글씨체(꾸미기)</option>}
+        {choices.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </select>
+    </label>
   );
 }
 

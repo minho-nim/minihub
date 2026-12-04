@@ -14,8 +14,8 @@ export function DraftCard({ draft, index, base, src, onPick, recommended = false
     const draw = () => { ctx.setTransform(w / W, 0, 0, w / W, 0, 0); drawThumb(ctx, src, s, { export: true }); ctx.setTransform(1, 0, 0, 1, 0, 0); };
     draw();
     void document.fonts?.ready.then(draw);
-    // 자막 레시피 시안은 글씨체 모음을 불러온 뒤 다시 그린다
-    const kits = [...new Set(s.layers.map(l => l.font).filter(f => f.startsWith('kit:')))];
+    // 자막 레시피·내 글씨체 시안은 글씨체를 불러온 뒤 다시 그린다
+    const kits = [...new Set(s.layers.map(l => l.font).filter(f => f.startsWith('kit:') || f.startsWith('my:')))];
     if (kits.length) void Promise.all(kits.map(loadFontKey)).then(draw);
   });
   return (

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from './confirm';
 import { Modal } from './Modal';
-import { COLORS, fontCss, uid, type Layer, type TextBg } from './thumbDraw';
+import { COLORS, fontCss, layerRect, uid, type Layer, type TextBg } from './thumbDraw';
+import { findSpots, gridFromImage } from './thumbSpot';
 import { listFonts, type MyFont } from './myFonts';
 import { loadFontKey } from './fontKit';
 import { DecoPicker } from './DecoPicker';
@@ -113,6 +114,18 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
   const doRedo = () => { const p = redo.current.pop(); if (!p) return; undo.current.push(sRef.current); setS(p); bump(n => n + 1); };
   const setText = (id: string, patch: Partial<Layer>, record = true) => update(cur => ({ ...cur, texts: cur.texts.map(t => (t.id === id ? { ...t, ...patch } : t)) }), record);
   const selText = s.texts.find(t => t.id === sel) ?? null;
+  // 글자 추천 자리(시안 A·C와 같은 계산): 글자 없이 그린 사진을 칸으로 읽어, 고른 글자를 위아래로 옮길 빈 곳 3곳
+  const photoKey = JSON.stringify({ ...s, texts: [] });
+  const spotGrid = useMemo(() => {
+    if (!img) return null;
+    const r = renderEdit(img, { ...s, texts: [] }, { max: 240 });
+    return { grid: gridFromImage(r.canvas, r.canvas.width, r.canvas.height), H: r.H };
+  }, [img, photoKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const textSpots = (() => {
+    if (!selText || !spotGrid?.grid) return [];
+    const r = layerRect(selText, spotGrid.H);
+    return r ? findSpots(spotGrid.grid, { x: r.x / 1080, y: r.y / spotGrid.H, w: r.w / 1080, h: r.h / spotGrid.H }, null, '1:1') : [];
+  })();
 
   // 미리보기(작게 그려 빠르게) + 고르기 상자·맞춤선·삼등분선
   useEffect(() => {
@@ -407,7 +420,7 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
                       <div className="pe-row" role="group" aria-label="글씨체">
                         {fontChoices.map(([f, n]) => <button key={f} type="button" className="chip-btn small" style={{ fontFamily: fontCss(f) }} aria-pressed={selText.font === f} onClick={() => setText(selText.id, { font: f })}>{n}</button>)}
                       </div>
-                      <DecoPicker value={selText.deco} onPick={id => setText(selText.id, decoPatch(id))} font={selText.font} onFont={k => setText(selText.id, { font: k })} />
+                      <DecoPicker value={selText.deco} onPick={id => setText(selText.id, decoPatch(id))} font={selText.font} onFont={k => setText(selText.id, { font: k })} myFonts={myFonts} />
                       <div className="pe-row" role="group" aria-label="글자 바탕">
                         {BG_NAMES.map(([b, n]) => <button key={b} type="button" className="chip-btn small" aria-pressed={selText.bg === b} onClick={() => setText(selText.id, { bg: b })}>{n}</button>)}
                       </div>
@@ -419,6 +432,13 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
                         {PALETTE.map(c => <button key={c} type="button" className="pe-color" style={{ background: c }} aria-label={`색 ${c}`} aria-pressed={selText.color === c} onClick={() => setText(selText.id, { color: c })} />)}
                       </div>
                       <Slider name="글자 크기" min={16} max={400} step={1} value={selText.size} onStart={snapshot} onChange={v => setText(selText.id, { size: v }, false)} />
+                      <Slider name="글자 기울기" min={-30} max={30} step={1} unit="°" value={selText.rot ?? 0} onStart={snapshot} onChange={v => setText(selText.id, { rot: v || undefined }, false)} onReset={() => setText(selText.id, { rot: undefined })} />
+                      {textSpots.length > 0 && (
+                        <div className="pe-row" role="group" aria-label="글자 추천 자리">
+                          <span className="small muted">추천 자리</span>
+                          {textSpots.map((sp, i) => <button key={sp.y.toFixed(2)} type="button" className="chip-btn small" aria-pressed={Math.abs(sp.dy) < 0.011} onClick={() => setText(selText.id, { y: Math.min(0.98, Math.max(0.02, selText.y + sp.dy)) })}>{i === 0 ? '가장 빈 곳 · ' : ''}{sp.where}</button>)}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <p className="muted small pe-hint">{s.texts.length ? '사진 위 글자를 누르면 고를 수 있어요. 끌어서 옮기고, 두 손가락(휠)으로 크기를 바꾸고, 두 번 누르면 글자를 고쳐요.' : '글자를 넣고 사진 위에서 끌어 자리를 정해요.'}</p>

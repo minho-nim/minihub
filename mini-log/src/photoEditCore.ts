@@ -1,4 +1,5 @@
 import { drawTextLayer, type Layer, type FontKey, type TextBg, type Align } from './thumbDraw';
+import { deco } from './textDeco';
 
 // 사진 고치기 계산(그리기·검사). 화면(PhotoEdit.tsx)과 시험이 같이 쓴다.
 // 고친 설정은 원본에 다시 적용하는 방식이라(원본 보관), 몇 번을 다시 고쳐도 화질이 떨어지지 않는다.
@@ -52,9 +53,15 @@ export function readEdit(raw: string | null | undefined): EditState {
     const l = (x ?? {}) as Record<string, unknown>;
     const text = str(l.text, 200);
     if (!text.trim()) return [];
-    const font = typeof l.font === 'string' && /^my:[0-9a-f-]{36}$/.test(l.font) ? (l.font as FontKey) : pick(l.font, FONTS, 'sans');
-    return [{ id: str(l.id, 20) || Math.random().toString(36).slice(2, 9), text, x: num(l.x, 0, 1, 0.5), y: num(l.y, 0, 1, 0.5), size: Math.round(num(l.size, 16, 400, 72)),
-      color: typeof l.color === 'string' && COLOR.test(l.color) ? l.color : '#FFFFFF', bg: pick(l.bg, BGS, 'none'), font, bold: l.bold !== false, align: pick(l.align, ALIGNS, 'center') }];
+    // 무료 글씨체 모음(kit:)·자막 꾸미기·기울기도 남긴다(전에는 다시 열면 빠졌음)
+    const font = typeof l.font === 'string' && /^(my:[0-9a-f-]{36}|kit:[\w-]{1,40})$/.test(l.font) ? (l.font as FontKey) : pick(l.font, FONTS, 'sans');
+    const out: Layer = { id: str(l.id, 20) || Math.random().toString(36).slice(2, 9), text, x: num(l.x, 0, 1, 0.5), y: num(l.y, 0, 1, 0.5), size: Math.round(num(l.size, 16, 400, 72)),
+      color: typeof l.color === 'string' && COLOR.test(l.color) ? l.color : '#FFFFFF', bg: pick(l.bg, BGS, 'none'), font, bold: l.bold !== false, align: pick(l.align, ALIGNS, 'center') };
+    if (typeof l.deco === 'string' && deco(l.deco)) out.deco = l.deco;
+    if (typeof l.accentColor === 'string' && COLOR.test(l.accentColor)) out.accentColor = l.accentColor;
+    const rot = Math.round(num(l.rot, -30, 30, 0));
+    if (rot) out.rot = rot;
+    return [out];
   });
   return {
     v: 2, rot: ([0, 90, 180, 270] as number[]).includes(v.rot as number) ? (v.rot as EditState['rot']) : 0,

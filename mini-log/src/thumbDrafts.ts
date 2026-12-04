@@ -20,6 +20,19 @@ function pickDeco(title: string, text: Partial<ThumbText> | null) {
 /** 꾸미기를 입힌 글자(글씨체·색은 꾸미기 값) */
 const D = (id: string, l: Omit<T, 'font' | 'color' | 'bold' | 'bg'> & Partial<T>): Layer => ({ ...L({ font: 'sans', color: '#FFFFFF', bold: false, bg: 'none', ...l }), ...decoPatch(id) });
 
+/** 올린 글씨체 중 시안에 쓸 것: 내가 올린 것 중 가장 최근, 없으면 같이 쓰는 글씨체 중 가장 최근 */
+export function pickMyFont(fonts: { id: string; name: string; created_at: number; mine?: boolean }[]): MyDraftFont | null {
+  const sorted = [...fonts].sort((a, b) => Number(b.mine !== false) - Number(a.mine !== false) || b.created_at - a.created_at);
+  return sorted[0] ? { id: sorted[0].id, name: sorted[0].name } : null;
+}
+export type MyDraftFont = { id: string; name: string };
+/** 내 글씨체 시안 1장(2026-12-04 소유자 요청): 자막 레시피 시안(8번째)의 모양은 그대로, 모든 글자를 올린 글씨체로 바꿔 맨 뒤에 더한다 */
+export function withMyFont(list: Draft[], font: MyDraftFont | null | undefined): Draft[] {
+  const base = list[7] ?? list[0];
+  if (!font || !base?.s.layers) return list;
+  const key = `my:${font.id}` as const;
+  return [...list, { name: `내 글씨체 · ${font.name}`, s: { ...base.s, layers: base.s.layers.map(l => ({ ...l, font: key, accentFont: l.accentFont ? key : l.accentFont })) } }];
+}
 export function makeDrafts(title: string, text: Partial<ThumbText> | null, ratio: Ratio, cut: CutInfo): Draft[] {
   const v = fill(title, text ?? undefined);
   const H = height(ratio);
