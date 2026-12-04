@@ -17,7 +17,7 @@ test('릴스 커버 글자 규칙: 여러 글씨 칸, 원고에 없는 숫자는
   expect(readThumbText({ title: '제목', number: '많이' }, src)!.number).toBe(''); // 숫자가 아님
 
   const withCut = makeReelsDrafts('성수 소금빵', t, { bbox: { x: 60, y: 30, w: 120, h: 120 }, w: 240, h: 180 });
-  expect(withCut.map(d => d.name)).toEqual(['릴스 훅 3단', '릴스 숫자 강조', '릴스 글자 뒤 사물', '릴스 자막바', '릴스 스티커 태그', '릴스 목록', '릴스 질문']);
+  expect(withCut.map(d => d.name)).toEqual(['릴스 훅 3단', '릴스 숫자 강조', '릴스 글자 뒤 사물', '릴스 자막바', '릴스 스티커 태그', '릴스 목록', '릴스 질문', expect.stringMatching(/^릴스 자막 레시피 · /)]);
   for (const d of withCut) {
     expect(d.s.ratio).toBe('9:16');
     expect(d.s.layers!.length).toBeGreaterThanOrEqual(2); // 글씨가 여러 개
@@ -37,7 +37,7 @@ test('릴스 커버 글자 규칙: 여러 글씨 칸, 원고에 없는 숫자는
   expect(behind({ ...withCut[5].s, layers: [], photoId: null, ratio: '9:16', dim: 0, zoom: 1, ox: 0, oy: 0, guide: false }, fake)).toBe(false); // 단색 바탕은 원래 오려낸 모양
 });
 
-test('썸네일: 릴스 커버·글씨 여러 개 → AI가 짠 머리말·정보·태그·목록·질문으로 9:16 시안 7장, 골라서 넣기', async ({ page }) => {
+test('썸네일: 릴스 커버·글씨 여러 개 → AI가 짠 머리말·정보·태그·목록·질문으로 9:16 시안 8장(자막 레시피 포함), 골라서 넣기', async ({ page }) => {
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -52,9 +52,9 @@ test('썸네일: 릴스 커버·글씨 여러 개 → AI가 짠 머리말·정�
   await expect(page.getByText('저장됨')).toBeVisible();
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
   await page.getByRole('group', { name: '시안 종류' }).getByRole('button', { name: '릴스 커버·글씨 여러 개' }).click();
-  await page.getByRole('button', { name: 'AI 릴스 시안 7장' }).click();
+  await page.getByRole('button', { name: 'AI 릴스 시안 8장' }).click();
   const cards = page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ });
-  await expect(cards).toHaveCount(7, { timeout: 60000 });
+  await expect(cards).toHaveCount(8, { timeout: 60000 });
   await expect(page.getByRole('button', { name: '시안 3: 릴스 큰 제목' })).toBeVisible(); // 오려내기를 안 켰으면 큰 제목
   await page.getByRole('button', { name: '시안 5: 릴스 스티커 태그' }).click();
   const preview = page.getByRole('img', { name: /^썸네일 미리보기/ });

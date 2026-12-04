@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { askConfirm } from './confirm';
 import { Modal } from './Modal';
 import { COLORS, fontCss, uid, type Layer, type TextBg } from './thumbDraw';
-import { listFonts, loadFont, type MyFont } from './myFonts';
+import { listFonts, type MyFont } from './myFonts';
+import { loadFontKey } from './fontKit';
+import { DecoPicker } from './DecoPicker';
+import { decoPatch } from './textDeco';
 import { cropGeom, FILTERS, isStart, mergeEdit, readEdit, renderEdit, RATIOS, START, TONES, type EditState, type Part, type ToneKey } from './photoEditCore';
 
 // 원고 사진 고치기(소유자 요청 2026-11-29: 실제 편집 앱처럼, 인스타 게시물 고치듯 편하게).
@@ -77,11 +80,11 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
   const [fontTick, setFontTick] = useState(0);
   useEffect(() => { void listFonts().then(setMyFonts); }, []);
   const fontChoices: [Layer['font'], string][] = [...FONT_NAMES, ...myFonts.map(f => [`my:${f.id}` as Layer['font'], f.name] as [Layer['font'], string])];
-  const usedFonts = [...new Set(s.texts.map(t => t.font).filter(f => f.startsWith('my:')).map(f => f.slice(3)))].join(',');
+  const usedFonts = [...new Set(s.texts.map(t => t.font).filter(f => f.startsWith('my:') || f.startsWith('kit:')))].join(',');
   useEffect(() => {
     if (!usedFonts) return;
     let alive = true;
-    void Promise.all(usedFonts.split(',').map(loadFont)).then(r => { if (alive) { setFontTick(t => t + 1); if (r.includes(false)) setMessage({ kind: 'error', text: '내 글씨체를 불러오지 못해 기본 글씨로 보여요.' }); } });
+    void Promise.all(usedFonts.split(',').map(loadFontKey)).then(r => { if (alive) { setFontTick(t => t + 1); if (r.includes(false)) setMessage({ kind: 'error', text: '글씨체를 불러오지 못해 기본 글씨로 보여요.' }); } });
     return () => { alive = false; };
   }, [usedFonts]);
   const view = useRef<HTMLCanvasElement>(null);
@@ -404,6 +407,7 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
                       <div className="pe-row" role="group" aria-label="글씨체">
                         {fontChoices.map(([f, n]) => <button key={f} type="button" className="chip-btn small" style={{ fontFamily: fontCss(f) }} aria-pressed={selText.font === f} onClick={() => setText(selText.id, { font: f })}>{n}</button>)}
                       </div>
+                      <DecoPicker value={selText.deco} onPick={id => setText(selText.id, decoPatch(id))} font={selText.font} onFont={k => setText(selText.id, { font: k })} />
                       <div className="pe-row" role="group" aria-label="글자 바탕">
                         {BG_NAMES.map(([b, n]) => <button key={b} type="button" className="chip-btn small" aria-pressed={selText.bg === b} onClick={() => setText(selText.id, { bg: b })}>{n}</button>)}
                       </div>

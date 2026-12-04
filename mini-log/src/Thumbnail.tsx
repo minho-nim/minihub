@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { api } from '../../shared/client/api';
-import { listFonts, loadFont, type MyFont } from './myFonts';
+import { listFonts, type MyFont } from './myFonts';
+import { loadFontKey } from './fontKit';
+import { DecoPicker } from './DecoPicker';
+import { decoPatch } from './textDeco';
 import {
   COLORS, PAPER_BOX, PAPER_COLORS, PHOTO, RATIOS, TEMPLATES, W, boxPx, cleanState, corners, drawThumb, fitCutBox, fitLayer, framed, height, imageRect, photoRect, reorder, toBox, uid,
   type Align, type FontKey, type Hit, type Layer, type PhotoSrc, type Rect, type ThumbState, type ThumbText,
@@ -90,7 +93,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   const [busy, setBusy] = useState('');
   const [drafts, setDrafts] = useState<{ list: Draft[]; src: PhotoSrc | null } | null>(null);
   const [withCut, setWithCut] = useState(false); // 배경 있는 사진도 괜찮다(소유자): 오려내기는 원할 때만
-  // 시안 종류: 블로그 썸네일(6장) · 릴스 커버(9:16, 글씨 여러 개, 7장)
+  // 시안 종류: 블로그 썸네일(8장) · 릴스 커버(9:16, 글씨 여러 개, 8장) — 마지막 한 장은 자막 레시피 꾸미기
   const [draftKind, setDraftKind] = useState<'blog' | 'reels'>('blog');
   const [tpl, setTpl] = useState(0);
   const [fonts, setFonts] = useState<MyFont[]>([]);
@@ -135,11 +138,11 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', esc); };
   }, [full]);
   // 내 글씨체를 쓰는 글자가 있으면 먼저 불러온 뒤 다시 그린다(못 읽으면 기본 글씨)
-  const usedFonts = [...new Set(state.layers.flatMap(l => [l.font, l.accentFont ?? l.font]).filter(f => f.startsWith('my:')).map(f => f.slice(3)))].join(',');
+  const usedFonts = [...new Set(state.layers.flatMap(l => [l.font, l.accentFont ?? l.font]).filter(f => f.startsWith('my:') || f.startsWith('kit:')))].join(',');
   useEffect(() => {
     if (!usedFonts) return;
     let alive = true;
-    void Promise.all(usedFonts.split(',').map(loadFont)).then(r => { if (alive) { setFontTick(t => t + 1); if (r.includes(false)) onMessage({ kind: 'error', text: '내 글씨체를 불러오지 못해 기본 글씨로 보여요.' }); } });
+    void Promise.all(usedFonts.split(',').map(loadFontKey)).then(r => { if (alive) { setFontTick(t => t + 1); if (r.includes(false)) onMessage({ kind: 'error', text: '글씨체를 불러오지 못해 기본 글씨로 보여요.' }); } });
     return () => { alive = false; };
   }, [usedFonts, onMessage]);
 
@@ -150,7 +153,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     el.onerror = () => onMessage({ kind: 'error', text: '사진을 불러오지 못했어요.' });
     el.src = `/api/photos/${pid}`;
   }, [pid, onMessage]);
-  // 열자마자 시안 7장(원고 제목으로, AI·모델 기다림 없이). 지난번 작업을 이어 보는 중이면 띄우지 않는다
+  // 열자마자 시안 8장(원고 제목으로, AI·모델 기다림 없이). 지난번 작업을 이어 보는 중이면 띄우지 않는다
   const autoDrafts = useRef(!!restored);
   useEffect(() => {
     if (!img || autoDrafts.current) return;
@@ -470,7 +473,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     } catch (e) { onMessage({ kind: 'error', text: e instanceof Error ? e.message : '글자를 짜지 못했어요.' }); }
     finally { setBusy(''); }
   }
-  // 시안 7장: (원하면) 제품을 먼저 오려 내고, AI가 짠 글자를 디자인 공식대로 여러 배치에 넣는다
+  // 시안 8장: (원하면) 제품을 먼저 오려 내고, AI가 짠 글자를 디자인 공식대로 여러 배치에 넣는다
   async function makeAll() {
     setDrafts(null);
     const im = imgRef.current;
@@ -646,7 +649,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
           </div>
           {draftKind === 'reels' && <p className="muted small" style={{ margin: 0 }}>9:16 릴스 커버예요. 위·아래는 메뉴·설명에 가려질 수 있어 비워 두고, 중요한 글씨는 프로필 격자(가운데 3:4) 안에 둬요. '제품만 오려서 넣기'를 켜면 글자가 제품 뒤로 들어간 시안도 나와요.</p>}
           <div className="ai-row">
-            <button type="button" className="btn small primary" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{draftKind === 'reels' ? (canAi && draftId ? 'AI 릴스 시안 7장' : '릴스 시안 7장') : (canAi && draftId ? 'AI 시안 7장' : '시안 7장')}</button>
+            <button type="button" className="btn small primary" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{draftKind === 'reels' ? (canAi && draftId ? 'AI 릴스 시안 8장' : '릴스 시안 8장') : (canAi && draftId ? 'AI 시안 8장' : '시안 8장')}</button>
             {drafts && <span className="small muted">마음에 드는 시안을 누르면 바로 들어가요.</span>}
             <label className="small check"><input type="checkbox" checked={withCut} onChange={e => setWithCut(e.target.checked)} /> 제품만 오려서 넣기</label>
             {canAi && draftId && <button type="button" className="btn small" onClick={() => { void aiCompose(); }} disabled={!!busy}>AI로 글자 짜기</button>}
@@ -700,6 +703,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
                 </div>
               </>}
             </div>
+            <DecoPicker value={layer.deco} onPick={id => setLayer(decoPatch(id))} font={layer.font} onFont={k => setLayer({ font: k })} />
             {fonts.length === 0 && <p className="muted small" style={{ margin: 0 }}>내 글씨체는 분석 &gt; 블로그 &gt; 세팅 점검에서 올리면 여기서 골라 쓸 수 있어요.</p>}
             <div className="ai-row">
               {/* '말풍선' 바탕은 화면에서 뺌(소유자 결정 2026-11-29). 이미 들어간 글자는 그대로 그린다 */}
@@ -782,6 +786,9 @@ function DraftCard({ draft, index, base, src, onPick }: { draft: Draft; index: n
     const draw = () => { ctx.setTransform(w / W, 0, 0, w / W, 0, 0); drawThumb(ctx, src, s, { export: true }); ctx.setTransform(1, 0, 0, 1, 0, 0); };
     draw();
     void document.fonts?.ready.then(draw);
+    // 자막 레시피 시안은 글씨체 모음을 불러온 뒤 다시 그린다
+    const kits = [...new Set(s.layers.map(l => l.font).filter(f => f.startsWith('kit:')))];
+    if (kits.length) void Promise.all(kits.map(loadFontKey)).then(draw);
   });
   return (
     <button type="button" className="thumb-draft" aria-label={`시안 ${index + 1}: ${draft.name}`} onClick={onPick}>

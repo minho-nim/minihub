@@ -1,9 +1,11 @@
 import { fontFamily } from './myFonts';
+import { kitFamily } from './fontKit';
+import { deco as findDeco, drawDecoText } from './textDeco';
 
 // 썸네일 그리기(미리보기·시안·내보내기 공용). 사진은 내 사진 그대로 쓰고(그림 생성 없음), 글자는 캔버스에 직접 그린다.
 // 강조 규칙: 제목은 크고 굵게, 설명은 작게, 가게 이름은 가장 작게. 색·글씨체는 핵심 단어 하나(강조 단어)에만.
 /** 글씨체: 기본·손글씨·명조, 또는 내가 올린 글씨체('my:글씨체 id') */
-export type FontKey = 'sans' | 'hand' | 'serif' | `my:${string}`;
+export type FontKey = 'sans' | 'hand' | 'serif' | `my:${string}` | `kit:${string}`;
 export type Align = 'left' | 'center' | 'right';
 /** 글자 바탕. bubble(말풍선)은 화면 버튼에서 뺐고(소유자 결정 2026-11-29) 이미 들어간 글자만 그린다 */
 export type TextBg = 'none' | 'band' | 'box' | 'bubble' | 'pill' | 'chip';
@@ -13,6 +15,8 @@ export interface Layer {
   accent?: string; accentColor?: string; accentFont?: FontKey;
   /** x가 글자의 왼쪽·가운데·오른쪽 중 어디인지(기본 가운데) */
   align?: Align;
+  /** 글자 꾸미기(자막 레시피) id: 획·그림자·빛·배경을 한 번에(textDeco.ts) */
+  deco?: string;
 }
 export type Ratio = '1:1' | '4:5' | '4:3' | '9:16';
 /** 바탕: photo(사진 꽉 채움) · grid(모눈 노트, 사진은 상자) · poster(단색, 사진은 상자) · note(손글씨 종이 + 토몽이, 화면에서 뺀 틀) */
@@ -49,10 +53,14 @@ export const height = (ratio: Ratio) => (ratio === '1:1' ? 1080 : ratio === '4:5
 export const uid = () => Math.random().toString(36).slice(2, 9);
 const FONT = { sans: '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', hand: '"Nanum Pen Script", "Gaegu", cursive',
   serif: 'Georgia, "Noto Serif KR", "Nanum Myeongjo", AppleMyungjo, Batang, serif' };
-export const fontCss = (f: FontKey) => (f === 'sans' || f === 'hand' || f === 'serif' ? FONT[f] : `"${fontFamily(f.slice(3))}", ${FONT.sans}`);
+export const fontCss = (f: FontKey) => (f === 'sans' || f === 'hand' || f === 'serif' ? FONT[f] : f.startsWith('kit:') ? `"${kitFamily(f.slice(4))}", ${FONT.sans}` : `"${fontFamily(f.slice(3))}", ${FONT.sans}`);
+/** 무료 글씨체 모음(kit:)은 한 굵기만 있어 굵게를 흉내 내지 않는다 */
+const weight = (l: Layer, f: FontKey) => (f.startsWith('kit:') ? 400 : l.bold ? 800 : 500);
 /** AI·사람이 정한 썸네일 글자(틀에 넣는 재료). 릴스 커버처럼 글씨가 여러 개일 때:
  *  kicker 작은 머리말(지역·종류), info 정보 한 줄(가격·위치·시간), tags 짧은 태그 2~4개, list 목록 3개까지, question 질문 한 줄, number 크게 보일 숫자(원고에 있는 것) */
-export interface ThumbText { title: string; accent: string; sub: string; brand: string; tip: string; bubble: string; kicker?: string; info?: string; tags?: string[]; list?: string[]; question?: string; number?: string }
+export interface ThumbText { title: string; accent: string; sub: string; brand: string; tip: string; bubble: string; kicker?: string; info?: string; tags?: string[]; list?: string[]; question?: string; number?: string;
+  /** 글자 꾸미기(자막 레시피) id: AI가 원고 분위기로 고른 것 */
+  deco?: string }
 /** 강조 단어가 없으면 제목에서 가장 긴 낱말을 고른다 */
 const guessAccent = (title: string) => (title.match(/[가-힣A-Za-z0-9]{2,}/g) ?? []).sort((a, b) => b.length - a.length)[0] ?? '';
 export const fill = (title: string, t?: Partial<ThumbText>): ThumbText => {
@@ -163,8 +171,10 @@ type Seg = { t: string; acc: boolean; w: number };
 /** 글자 한 덩이의 줄·조각 너비 */
 function layout(ctx: CanvasRenderingContext2D, l: Layer) {
   const lines = (l.text || ' ').split('\n');
-  const base = `${l.bold ? 800 : 500} ${l.size}px ${fontCss(l.font)}`;
-  const accFont = l.accent ? `${l.bold ? 800 : 500} ${Math.round(l.size * ((l.accentFont ?? l.font) === 'hand' && l.font !== 'hand' ? 1.18 : 1))}px ${fontCss(l.accentFont ?? l.font)}` : base;
+  const base = `${weight(l, l.font)} ${l.size}px ${fontCss(l.font)}`;
+  const dc = findDeco(l.deco);
+  ctx.letterSpacing = dc?.ls ? `${Math.round(dc.ls * l.size)}px` : '0px';
+  const accFont = l.accent ? `${weight(l, l.accentFont ?? l.font)} ${Math.round(l.size * ((l.accentFont ?? l.font) === 'hand' && l.font !== 'hand' ? 1.18 : 1))}px ${fontCss(l.accentFont ?? l.font)}` : base;
   // 한 줄을 [앞, 강조, 뒤]로 나눠 너비를 잰다(강조 단어가 없으면 통째로)
   const split: Seg[][] = lines.map(t => {
     const i = l.accent ? t.indexOf(l.accent) : -1;
@@ -247,7 +257,8 @@ export function drawTextLayer(ctx: CanvasRenderingContext2D, l: Layer, H: number
       ctx.beginPath(); ctx.moveTo(bx + rx * 0.82, cy - ry * 0.15); ctx.lineTo(bx + rx + l.size * 0.7, cy); ctx.lineTo(bx + rx * 0.8, cy + ry * 0.25); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.ellipse(bx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
     }
-    if (l.bg === 'none' && paper === 'photo') { ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = l.size * 0.25; }
+    const dc = findDeco(l.deco);
+    if (l.bg === 'none' && paper === 'photo' && !dc) { ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = l.size * 0.25; }
     m.split.forEach((segs, i) => {
       const total = segs.reduce((n, x) => n + x.w, 0);
       let x = l.align === 'left' ? box.left : l.align === 'right' ? box.left + m.w - total : bx - total / 2;
@@ -255,12 +266,12 @@ export function drawTextLayer(ctx: CanvasRenderingContext2D, l: Layer, H: number
       for (const g of segs) {
         if (g.acc && paper === 'grid') { ctx.save(); ctx.shadowColor = 'transparent'; ctx.fillStyle = '#8FD6F0'; ctx.fillRect(x - 4, y + l.size * 0.02, g.w + 8, l.size * 0.42); ctx.restore(); }
         ctx.font = g.acc ? m.accFont : m.base;
-        ctx.fillStyle = g.acc ? (l.accentColor ?? l.color) : l.color;
-        ctx.fillText(g.t, x, y);
+        if (dc) drawDecoText(ctx, dc, g.t, x, y, l.size, g.w, g.acc, g.acc ? (l.accentColor ?? l.color) : l.color);
+        else { ctx.fillStyle = g.acc ? (l.accentColor ?? l.color) : l.color; ctx.fillText(g.t, x, y); }
         x += g.w;
       }
     });
-    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.letterSpacing = '0px';
     return { x: box.x, y: box.y, w: box.w, h: box.h };
   }
 
