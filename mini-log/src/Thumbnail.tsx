@@ -9,7 +9,7 @@ import {
   type Align, type FontKey, type Hit, type Layer, type PhotoSrc, type Rect, type ThumbState, type ThumbText,
 } from './thumbDraw';
 import { autoMask, blankMask, brushLine, copyMask, cutFor, fitsImage, floodErase, loadMask, refreshCut, remeasure, saveMask, type Mask } from './thumbCutout';
-import { makeDrafts, makeReelsDrafts, type Draft } from './thumbDrafts';
+import { makeDrafts, makeReelsDrafts, type Draft, pickMyFont, withMyFont, type MyDraftFont } from './thumbDrafts';
 import { DraftCard } from './ThumbDraftCard';
 import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
 
@@ -72,7 +72,7 @@ function moveBy(s: ThumbState, id: string, dx: number, dy: number): ThumbState {
 
 export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null, draftId, canAi = false, onAddPhoto, preset }: { photos: { id: string; name: string }[]; title: string; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void; initialPhotoId?: string | null; draftId?: string; canAi?: boolean;
   /** 자동으로 준비해 둔 시안(시안 1A): 열자마자 이 시안을 넣는다 */
-  preset?: { text: Partial<ThumbText> | null; pick: number };
+  preset?: { text: Partial<ThumbText> | null; pick: number; font?: MyDraftFont | null };
   /** 휴대폰 사진을 바로 골라 원고에 올린다(올린 사진을 돌려줌) */
   onAddPhoto?: (file: File) => Promise<{ id: string } | null> }) {
   const startTitle = title.trim() || '제목을 적어 주세요';
@@ -161,7 +161,8 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   useEffect(() => {
     if (!img || autoDrafts.current) return;
     autoDrafts.current = true;
-    const list = makeDrafts(startTitle, preset?.text ?? null, nowRef.current.s.ratio, null);
+    // shortcut: 편집기를 열자마자 만드는 시안은 글씨체 목록이 아직 안 왔을 수 있어 '내 글씨체' 시안이 빠질 수 있음. 'AI 시안' 버튼을 누르면 들어감
+    const list = withMyFont(makeDrafts(startTitle, preset?.text ?? null, nowRef.current.s.ratio, null), preset?.font ?? pickMyFont(fonts));
     setDrafts({ list, src: { img: img.el, w: img.w, h: img.h, cut: null } });
     // 자동으로 준비해 둔 시안을 골라 왔으면 바로 넣는다(AI를 다시 부르지 않음)
     if (preset) { if (preset.text) setAiText(preset.text); const d = list[preset.pick] ?? list[0]; if (d) pickDraft(d); }
@@ -494,7 +495,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     }
     const cutInfo = withCut && im && m ? { bbox: cutFor(im.el, im.w, im.h, m).bbox, w: im.w, h: im.h } : null;
     const src = im ? { img: im.el, w: im.w, h: im.h, cut: m ? cutFor(im.el, im.w, im.h, m) : null } : null;
-    setDrafts({ list: draftKind === 'reels' ? makeReelsDrafts(startTitle, text, cutInfo) : makeDrafts(startTitle, text, state.ratio, cutInfo), src });
+    setDrafts({ list: withMyFont(draftKind === 'reels' ? makeReelsDrafts(startTitle, text, cutInfo) : makeDrafts(startTitle, text, state.ratio, cutInfo), pickMyFont(fonts)), src });
   }
   function pickDraft(d: Draft) {
     edit(n => ({ ...n, s: { ...n.s, ...d.s, layers: d.s.layers ?? n.s.layers } }));
@@ -709,7 +710,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
                 </div>
               </>}
             </div>
-            <DecoPicker value={layer.deco} onPick={id => setLayer(decoPatch(id))} font={layer.font} onFont={k => setLayer({ font: k })} />
+            <DecoPicker value={layer.deco} onPick={id => setLayer(decoPatch(id))} font={layer.font} onFont={k => setLayer({ font: k })} myFonts={fonts} />
             {fonts.length === 0 && <p className="muted small" style={{ margin: 0 }}>내 글씨체는 분석 &gt; 블로그 &gt; 세팅 점검에서 올리면 여기서 골라 쓸 수 있어요.</p>}
             <div className="ai-row">
               {/* '말풍선' 바탕은 화면에서 뺌(소유자 결정 2026-11-29). 이미 들어간 글자는 그대로 그린다 */}

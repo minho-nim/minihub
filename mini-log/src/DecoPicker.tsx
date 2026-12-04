@@ -3,7 +3,8 @@ import { KIT, kitFamily, loadKit } from './fontKit';
 import { DECOS, drawDecoText, type Deco } from './textDeco';
 
 // 글자 꾸미기 고르기(썸네일·사진 고치기 공용). 펼칠 때만 글씨체를 불러와 작은 견본을 그린다(앱 첫 화면 무게는 그대로).
-export function DecoPicker({ value, onPick, font, onFont }: { value?: string; onPick: (id: string | null) => void; font?: string; onFont?: (key: `kit:${string}`) => void }) {
+/** myFonts: 올린 글씨체(같이 쓰는 다른 계정 것 포함). 꾸미기 모양(획·그림자)은 그대로 두고 글씨체만 내 것으로 바꿀 수 있다(2026-12-04 소유자 요청) */
+export function DecoPicker({ value, onPick, font, onFont, myFonts = [] }: { value?: string; onPick: (id: string | null) => void; font?: string; onFont?: (key: `kit:${string}` | `my:${string}`) => void; myFonts?: { id: string; name: string }[] }) {
   const [open, setOpen] = useState(!!value);
   // 꾸미기가 들어간 글자(AI 시안 등)를 고르면 펼쳐서 보여 준다
   useEffect(() => { if (value) setOpen(true); }, [value]);
@@ -16,10 +17,11 @@ export function DecoPicker({ value, onPick, font, onFont }: { value?: string; on
           {DECOS.map(d => <Swatch key={d.id} d={d} on={value === d.id} onPick={() => onPick(d.id)} />)}
         </div>
         {onFont && (
-          <label className="small deco-font">무료 글씨체 모음
-            <select className="input" value={font?.startsWith('kit:') ? font.slice(4) : ''} onChange={e => { if (e.target.value) onFont(`kit:${e.target.value}`); }}>
+          <label className="small deco-font">글씨체 바꾸기 <span className="muted">내 글씨체 · 무료 글씨체 모음</span>
+            <select className="input" value={font?.startsWith('kit:') ? font.slice(4) : font?.startsWith('my:') && myFonts.some(f => `my:${f.id}` === font) ? font : ''} onChange={e => { const v = e.target.value; if (v) onFont(v.startsWith('my:') ? v as `my:${string}` : `kit:${v}`); }}>
               <option value="">글씨체 고르기</option>
-              {KIT.map(f => <option key={f.id} value={f.id}>{f.name} · {f.kind}</option>)}
+              {myFonts.length > 0 && <optgroup label="내 글씨체">{myFonts.map(f => <option key={f.id} value={`my:${f.id}`}>{f.name}</option>)}</optgroup>}
+              <optgroup label="무료 글씨체 모음">{KIT.map(f => <option key={f.id} value={f.id}>{f.name} · {f.kind}</option>)}</optgroup>
             </select>
           </label>
         )}

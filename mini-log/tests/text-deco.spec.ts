@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
 import { login, newDraft, pngPixels } from './helpers';
@@ -52,10 +53,16 @@ test('썸네일: AI 시안의 자막 레시피를 고르고, 글자 꾸미기에
   await page.getByLabel('제목').fill('성수 소금빵 맛집');
   await expect(page.getByText('저장됨')).toBeVisible();
   expect(fonts).toEqual([]); // 앱을 열 때는 글씨체 모음을 받지 않는다
+  // 내 글씨체 하나를 올려 둔다(꾸미기 글씨체 목록에서 고르기 시험용, 끝나면 지움)
+  const up = await page.request.post('/api/fonts', { data: readFileSync('public/fonts/hankyoreh.woff2'), headers: { origin: new URL(page.url()).origin, 'content-type': 'application/octet-stream', 'x-font-name': encodeURIComponent('내 꾸미기 글씨') } });
+  expect(up.status()).toBe(201);
+  const fid = (await up.json()).font.id as string;
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
   await page.getByRole('button', { name: 'AI 시안 8장' }).click();
   const pick = page.getByRole('button', { name: '시안 8: 자막 레시피 · 포인트 컬러' }); // 가짜 AI가 'pink'를 고름
   await expect(pick).toBeVisible({ timeout: 60000 });
+  // 올린 글씨체가 있으면 자막 레시피 모양 그대로 '내 글씨체' 시안이 9번째로 더해진다
+  await expect(page.getByRole('button', { name: '시안 9: 내 글씨체 · 내 꾸미기 글씨' })).toBeVisible();
   await pick.click();
   await expect(page.getByLabel('글자 내용')).toHaveValue('성수 소금빵\n오픈런 후기');
   await expect.poll(() => fonts).toContain('200 /fonts/chosun-gulim.woff2');
@@ -67,6 +74,12 @@ test('썸네일: AI 시안의 자막 레시피를 고르고, 글자 꾸미기에
   await expect.poll(() => fonts).toContain('200 /fonts/hankyoreh.woff2');
   await box.getByLabel('무료 글씨체 모음').selectOption('flowershop');
   await expect.poll(() => fonts).toContain('200 /fonts/flowershop-daughter.woff2');
+  // 올린 글씨체도 같은 목록('내 글씨체' 묶음)에서 고른다: 꾸미기 모양은 그대로, 글씨체만 바뀐다
+  await expect(box.getByRole('option', { name: '내 꾸미기 글씨' })).toHaveCount(1);
+  await box.getByLabel('무료 글씨체 모음').selectOption(`my:${fid}`);
+  await expect.poll(() => fonts).toContain(`200 /api/fonts/${fid}`);
+  await expect(box.getByLabel('무료 글씨체 모음')).toHaveValue(`my:${fid}`);
+  await expect(box.getByRole('button', { name: /이중획 타이틀/ })).toHaveAttribute('aria-pressed', 'true');
   await box.getByRole('button', { name: '꾸미기 없음' }).click();
   await expect(box.getByRole('button', { name: '꾸미기 없음' })).toHaveAttribute('aria-pressed', 'true');
   for (const w of [1400, 390]) {
@@ -75,8 +88,24 @@ test('썸네일: AI 시안의 자막 레시피를 고르고, 글자 꾸미기에
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `test-results/text-deco-${w}.png` });
   }
+  // 준비된 썸네일에도 '내 글씨체' 시안이 추천 다음(두 번째)에 오고, 누르면 편집기가 그 글씨체로 열린다
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.reload();
+  const ready = page.getByRole('group', { name: '준비된 썸네일' });
+  await expect(ready).toBeVisible({ timeout: 30000 });
+  await expect(ready.locator('.thumb-draft').nth(1)).toHaveAccessibleName('시안 9: 내 글씨체 · 내 꾸미기 글씨');
+  for (const w of [1400, 390]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await ready.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/my-font-ready-${w}.png` });
+  }
+  await ready.locator('.thumb-draft').nth(1).click();
+  await expect(page.getByRole('group', { name: '글꼴', exact: true }).getByRole('button', { name: '내 꾸미기 글씨' })).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
+  await page.evaluate(async fid => { await fetch(`/api/fonts/${fid}`, { method: 'DELETE' }); }, fid);
 });
 
 test('체험단 찾기: 사이트 100곳을 특징으로 찾고 링크 연결하기로 연다', async ({ page }) => {

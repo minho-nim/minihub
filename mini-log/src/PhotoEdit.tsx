@@ -407,7 +407,7 @@ export function PhotoEdit({ photos, startId, onClose, onSaved }: {
                       <div className="pe-row" role="group" aria-label="글씨체">
                         {fontChoices.map(([f, n]) => <button key={f} type="button" className="chip-btn small" style={{ fontFamily: fontCss(f) }} aria-pressed={selText.font === f} onClick={() => setText(selText.id, { font: f })}>{n}</button>)}
                       </div>
-                      <DecoPicker value={selText.deco} onPick={id => setText(selText.id, decoPatch(id))} font={selText.font} onFont={k => setText(selText.id, { font: k })} />
+                      <DecoPicker value={selText.deco} onPick={id => setText(selText.id, decoPatch(id))} font={selText.font} onFont={k => setText(selText.id, { font: k })} myFonts={myFonts} />
                       <div className="pe-row" role="group" aria-label="글자 바탕">
                         {BG_NAMES.map(([b, n]) => <button key={b} type="button" className="chip-btn small" aria-pressed={selText.bg === b} onClick={() => setText(selText.id, { bg: b })}>{n}</button>)}
                       </div>

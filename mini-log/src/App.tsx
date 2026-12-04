@@ -1100,7 +1100,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const [thumbOpen, setThumbOpen] = useState(false);
   const [thumbPhoto, setThumbPhoto] = useState<string | null>(null);
   /** 준비된 썸네일에서 고른 시안(편집기가 이 시안으로 열림) */
-  const [thumbPreset, setThumbPreset] = useState<{ text: Partial<ThumbText> | null; pick: number } | undefined>(undefined);
+  const [thumbPreset, setThumbPreset] = useState<{ text: Partial<ThumbText> | null; pick: number; font?: { id: string; name: string } | null } | undefined>(undefined);
   // 인스타 게시물 글: 처음엔 규칙으로 만든 글, 'AI로 인스타 글 쓰기'를 누르면 AI 글. 고친 내용은 이 화면에서만(저장 안 함)
   const [insta, setInsta] = useState<string | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
