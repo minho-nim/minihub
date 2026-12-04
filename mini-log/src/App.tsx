@@ -379,7 +379,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
   // '내 글' 화면에 넘기는 조각: 여러 개 지우기 막대, 이전 원고 더 보기
   const pickBar = drafts && drafts.length > 0 ? (
           <div className="pick-bar">
-            {!picking ? <button type="button" className="btn ghost small" onClick={() => { setPicking(true); setPicked(new Set()); }}>여러 개 지우기</button> : (
+            {!picking ? <button type="button" className="link-btn pick-open" onClick={() => { setPicking(true); setPicked(new Set()); }}>여러 개 지우기</button> : (
               <>
                 <button type="button" className="btn ghost small" onClick={() => setPicked(p => (p.size === drafts.length ? new Set() : new Set(drafts.map(d => d.id))))}>{picked.size === drafts.length ? '모두 풀기' : '모두 고르기'}</button>
                 <button type="button" className="btn small danger" disabled={!picked.size || removing} onClick={() => { void removePicked(); }}>{removing ? '지우는 중…' : `${picked.size}개 지우기`}</button>
@@ -453,7 +453,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         {drafts && drafts.length > 0 && <WeekRhythm drafts={drafts} />}
         {drafts && drafts.length > 0 && (
           <div className="pick-bar">
-            {!picking ? <button type="button" className="btn ghost small" onClick={() => { setPicking(true); setPicked(new Set()); }}>여러 개 지우기</button> : (
+            {!picking ? <button type="button" className="link-btn pick-open" onClick={() => { setPicking(true); setPicked(new Set()); }}>여러 개 지우기</button> : (
               <>
                 <button type="button" className="btn ghost small" onClick={() => setPicked(p => (p.size === drafts.length ? new Set() : new Set(drafts.map(d => d.id))))}>{picked.size === drafts.length ? '모두 풀기' : '모두 고르기'}</button>
                 <button type="button" className="btn small danger" disabled={!picked.size || removing} onClick={() => { void removePicked(); }}>{removing ? '지우는 중…' : `${picked.size}개 지우기`}</button>
@@ -503,8 +503,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
             <button type="button" className="top-search" onClick={openPalette}><NavIcon name="search" size={16} /><span>원고·화면 찾기, 바로 이동</span><kbd aria-hidden="true">Ctrl K</kbd></button>
             {/* R1: 새 원고는 옆 메뉴 버튼 하나로(위 막대 '+ 원고'는 숨김) */}
             {SHOW_DUP_NEW && <button type="button" className="btn small" onClick={() => { void create(); }} disabled={creating}>+ 원고</button>}
-            <button type="button" className="btn small" onClick={() => go('campaigns')}>+ 협찬</button>
-            <button type="button" className="btn small" onClick={() => go('calendar')}>+ 일정</button>
+            <button type="button" className="btn small soft" onClick={() => go('campaigns')}>+ 협찬</button>
+            <button type="button" className="btn small soft" onClick={() => go('calendar')}>+ 일정</button>
           </div>
         )}
         {sharePhotos && drafts && <SharedPhotos drafts={drafts} onClose={() => setSharePhotos(false)} onUpload={async (draftId, files, progress) => {
@@ -1345,7 +1345,13 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const typesHidden = Math.max(0, typeList.length - typesShown.length);
   // 원고 편집 2단(Buffer 작성 화면처럼): 쓰는 칸 옆에 점검·미리보기·올리기. '집중'을 누르면 옆 칸을 접는다(기기에 기억)
   const [focus, setFocus] = useState(() => { try { return localStorage.getItem('minilog.focus') === '1'; } catch { return false; } });
-  const [wmode, setWmode] = useState<'step' | 'all'>(() => { try { return localStorage.getItem('minilog.editor.mode') === 'step' ? 'step' : 'all'; } catch { return 'all'; } });
+  // M1(2026-12-04 소유자 승인): 휴대폰은 고른 적이 없으면 '한 단계씩'(지금 단계만 펼침)이 기본. 데스크톱은 그대로 '한 화면에 다'
+  const [wmode, setWmode] = useState<'step' | 'all'>(() => {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('minilog.editor.mode'); } catch { /* 기억 없음 */ }
+    if (saved === 'step' || saved === 'all') return saved;
+    return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches ? 'step' : 'all';
+  });
   const setMode = (m: 'step' | 'all') => { setWmode(m); try { localStorage.setItem('minilog.editor.mode', m); } catch { /* 기억 못 해도 됨 */ } };
   // 한 단계씩: 처음엔 아직 안 끝난 첫 단계부터(사진이 없으면 사진부터)
   const [wstep, setWstep] = useState(() => (!draft.experience.trim() ? 0 : !draft.body.trim() ? 2 : draft.status === 'draft' ? 3 : 4));

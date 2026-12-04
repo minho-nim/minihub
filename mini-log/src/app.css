@@ -1937,3 +1937,58 @@ body { background: var(--page-bg); }
 .week-sum b { font-size: 1.125rem; }
 .today-links { margin: 0; padding: 0 4px; }
 @media (max-width: 760px) { .today { padding-bottom: 72px; } }
+
+/* M2(2026-12-04): 보조 버튼 한 모양(연한 주황 테두리). 글자·밑줄로만 보이던 '제목 후보·태그 묶음·판 기록·촬영 체크·상위 글 참고' */
+.btn.soft { background: color-mix(in srgb, var(--app-soft) 45%, var(--surface, #fff)); border-color: color-mix(in srgb, var(--app) 40%, transparent); color: var(--text); font-weight: 600; }
+.btn.soft:hover:not(:disabled) { background: var(--app-soft); }
+.prep-box:not([open]) > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--app) 40%, transparent); background: color-mix(in srgb, var(--app-soft) 45%, var(--surface, #fff)); color: var(--text); text-decoration: none; font-weight: 600; }
+.prep-box:not([open]) > summary:hover { background: var(--app-soft); }
+.prep-box:not([open]) { display: inline-block; margin-right: 6px; }
+/* M3(2026-12-04): 원고 점검을 차분하게. 진한 주황 바탕 대신 흰 바탕+주황 점, 진행 막대, '전체 보기' 한 줄 */
+.check-list li { background: var(--surface, #fff); border: 1px solid var(--line); }
+.check-list li.no .check-box { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--app); margin: 0 5px; }
+.check-list li.ok { border-color: transparent; }
+.check-left b { color: inherit; }
+.check-bar { height: 6px; border-radius: 6px; background: var(--surface-2); margin: 4px 0 2px; max-width: 220px; overflow: hidden; }
+.check-bar i { display: block; height: 100%; border-radius: 6px; background: #24704A; }
+.check-all { white-space: nowrap; flex: none; }
+/* M4(2026-12-04): 진행 흐름 지금 단계 버튼은 한 줄로(다른 칸이 줄어듦), 연결 줄은 + 버튼에 가리지 않게 */
+.flow-steps { display: flex; }
+.flow-steps li { flex: 1 1 0; min-width: 0; }
+.flow-steps li.now { flex: 0 0 auto; }
+.flow-steps li.now button { white-space: nowrap; padding: 0 8px; }
+.today-links { line-height: 1.6; }
+@media (max-width: 760px) { .today-links { padding-right: 72px; } }
+
+/* M5(2026-12-04): 내 글 칩 한 줄(휴대폰은 옆으로 넘김), 이달의 소식·여러 개 지우기는 글자 버튼 */
+.mine-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.mine-chips::-webkit-scrollbar { display: none; }
+.mine-chips .chip-btn { flex: 0 0 auto; white-space: nowrap; }
+.mine-head .mine-news { font-size: 0.9rem; color: var(--app-ink, #9A4A00); text-decoration: none; min-height: 36px; padding: 0 4px; }
+.mine-head .mine-news:hover { text-decoration: underline; }
+.pick-bar .pick-open { font-size: 0.85rem; font-weight: 600; color: var(--muted); min-height: 32px; }
+
+/* M6: 협찬 칩 한 줄, 단계판·업체별은 뒤에 작게 */
+.camp-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.camp-tabs::-webkit-scrollbar { display: none; }
+.camp-tabs button { flex: 0 0 auto; white-space: nowrap; }
+.camp-tabs button.tab-alt { border-style: dashed; font-weight: 600; }
+.camp-tabs button.tab-alt:first-of-type, .camp-tabs button:not(.tab-alt) + .tab-alt { margin-left: 8px; }
+
+/* M7: 수요 예측을 짧게(데스크톱은 표처럼 한 줄, 휴대폰은 한 칸 카드), 날짜는 글자처럼 보이되 눌러서 바꾼다 */
+.datalab-link { color: var(--app-ink, #9A4A00); font-weight: 700; text-decoration: none; }
+.datalab-link::after { content: ' ↗'; }
+.datalab-link:hover { text-decoration: underline; }
+.idea-list li.demand .small-input[type="date"] { border-color: transparent; background: transparent; padding: 0 4px; width: auto; color: var(--text); font-weight: 600; }
+.idea-list li.demand .small-input[type="date"]:hover, .idea-list li.demand .small-input[type="date"]:focus { border-color: var(--line); background: var(--surface); }
+@media (min-width: 900px) {
+  .idea-list li.demand { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 14px; align-items: center; }
+  .idea-list li.demand > .idea-head { grid-column: 1; }
+  .idea-list li.demand > :not(.idea-head):not(.idea-actions) { grid-column: 1; }
+  .idea-list li.demand > .idea-actions { grid-column: 3; grid-row: 1 / span 3; margin-top: 0; flex-wrap: nowrap; }
+}
+
+/* M8: 기록 없는 안내는 격자 한 줄 전체로 */
+.dash-grid > .dash-empty { grid-column: 1 / -1; }
+.dash-zero { padding: 14px 16px; }
+

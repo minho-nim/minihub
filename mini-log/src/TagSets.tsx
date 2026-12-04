@@ -57,7 +57,7 @@ export function TagSets({ tags, onApply }: { tags: string[]; onApply: (tags: str
           <button type="button" className="btn ghost small" onClick={() => setOpen(false)}>취소</button>
         </div>
       ) : (
-        <button type="button" className="btn ghost small" disabled={!tags.length} onClick={() => setOpen(true)}>지금 태그를 묶음으로 저장</button>
+        <button type="button" className="btn soft small" disabled={!tags.length} onClick={() => setOpen(true)}>지금 태그를 묶음으로 저장</button>
       )}
       {message && <p className={message.kind === 'error' ? 'error small' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
     </div>

@@ -241,10 +241,11 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
         <Ring done={done} total={items.length} />
         <div style={{ minWidth: 0 }}>
           <h2 id="d-check" className="step-title" style={{ margin: 0 }}>원고 점검</h2>
-          <p className="check-left" style={{ margin: 0 }}>{items.length - done ? <>남은 할 일 <b>{items.length - done}개</b> / {items.length}개</> : <>다 지켰어요 · {items.length}개</>}</p>
+          <p className="check-left" style={{ margin: 0 }}>{items.length - done ? <>{items.length - done}개 남았어요 <span className="muted">/ {items.length}개</span></> : <>다 지켰어요 · {items.length}개</>}</p>
+          <div className="check-bar" aria-hidden="true"><i style={{ width: `${items.length ? Math.round(done / items.length * 100) : 0}%` }} /></div>
           <p className="muted small" style={{ margin: 0 }}>{guide ? `${guide.brand} 가이드 기준` : '기본 점검(협찬에 원고를 연결하면 가이드도 봐요)'}</p>
         </div>
-        <button type="button" className="btn ghost small" style={{ marginLeft: 'auto' }} onClick={() => setShowAll(v => !v)}>{showAll ? '못 지킨 것만' : '전체 보기'}</button>
+        <button type="button" className="btn ghost small check-all" style={{ marginLeft: 'auto' }} onClick={() => setShowAll(v => !v)}>{showAll ? '못 지킨 것만' : '전체 보기'}</button>
       </div>
       {/* R3: 아직 제목·본문이 비었으면 주황 경고 대신 회색 '해 둘 일' 한 줄(누르면 펼침) */}
       {blank && !showAll
@@ -259,7 +260,7 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
                 <span className="check-main"><span id={`ck-${n}`}>{i.label}</span>{!i.ok && i.hint && <span className="muted small check-hint">{i.hint}</span>}</span>
                 {!i.ok && (i.fill && onFill
                   ? <button type="button" className="btn small check-go" onClick={() => onFill(i.fill!)} aria-describedby={`ck-${n}`}>{i.fill === 'privacy' ? '확인하기' : i.fill === 'adtop' ? '위로 옮기기' : '넣기'}</button>
-                  : <button type="button" className="btn ghost small check-go" onClick={() => goFix(i.label)} aria-describedby={`ck-${n}`}>고치기</button>)}
+                  : <button type="button" className="btn soft small check-go" onClick={() => goFix(i.label)} aria-describedby={`ck-${n}`}>고치기</button>)}
               </li>
             ))}
           </ul>

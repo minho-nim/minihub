@@ -414,8 +414,9 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
       <section className="card step" aria-labelledby="camp-list">
         <div className="row-between">
           <h2 id="camp-list" className="step-title">기록</h2>
-          <div className="style-tabs" role="tablist" aria-label="보기">
-            {FILTERS.map(([key, label]) => <button key={key} role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
+          <div className="style-tabs camp-tabs" role="tablist" aria-label="보기">
+            {/* M6(2026-12-04): 칩은 한 줄(휴대폰은 옆으로 넘김), 보는 방식(단계판·업체별)은 뒤쪽 작은 글자로 */}
+            {[...FILTERS.filter(([k]) => k !== 'board' && k !== 'brand'), ...FILTERS.filter(([k]) => k === 'board' || k === 'brand')].map(([key, label]) => <button key={key} role="tab" className={key === 'board' || key === 'brand' ? 'tab-alt' : undefined} aria-selected={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
           </div>
         </div>
         {filter === 'wish' && plan && <WeekLight load={weekLoad(items ?? [], plan.writing, plan.posted_days, todayKst())} />}

@@ -110,12 +110,12 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
 
   return (
     <div className="today" aria-label="오늘 보드">
-      <FirstCheck name={name} drafts={drafts.length} onGo={t => onGo(t)} onCreate={onCreate} />
       {brief?.style_new ? <StyleNudge count={brief.style_new} onOpen={() => onGo('style')} /> : null}
       {brief?.auto && <AutoDoneBox auto={brief.auto} onGo={onGo} />}
-      <SourceSwitch note={source === 'naver' ? '네이버 일정·메일만' : '구글 일정·Gmail만'} />
       {brief === null ? <Skeleton rows={3} label="오늘 할 일을 불러오는 중…" /> : <BriefCard hero name={name} data={brief} onGo={t => onGo(t === 'drafts' ? 'calendar' : t)} drafts={drafts} onOpenDraft={onOpenDraft} onCreate={onCreate} onIdeas={() => onGo('ideas')}>
         <div className="today-side">
+          {/* M4: 보는 계정 칩은 그 칩이 거르는 일정·메일 카드 바로 위로 */}
+          <SourceSwitch note={source === 'naver' ? '네이버 일정·메일만' : '구글 일정·Gmail만'} />
           <section className="card step" aria-labelledby="t-week">
             <div className="row-between"><h2 id="t-week" className="step-title">다가오는 7일</h2><button type="button" className="link-btn small" onClick={() => onGo('calendar')}>캘린더 →</button></div>
             <div className="week-strip" aria-hidden="true">
@@ -168,7 +168,9 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
           <NewFeedCell onGo={() => { openFinderNext(); onGo('campaigns'); }} />
         </ul>
       </section>
-      <section className="small muted today-links" aria-label="연결 계정">연결: {mail === null || gcal === null ? '확인하는 중…' : links.map(([n, on]) => `${n} ${on ? '✓' : '✕'}`).join(' · ')} <button type="button" className="link-btn small" onClick={() => { focusSettings('connect'); onGo('settings'); }}>설정 →</button></section>
+      {/* M4(2026-12-04): 시작하기는 인사·할 일 아래로(맨 위에서 내림) */}
+      <FirstCheck name={name} drafts={drafts.length} onGo={t => onGo(t)} onCreate={onCreate} />
+      <section className="small muted today-links" aria-label="연결 계정">연결{mail === null || gcal === null ? '' : ` ${links.filter(([, on]) => on).length}/${links.length}`}: {mail === null || gcal === null ? '확인하는 중…' : links.map(([n, on]) => `${n} ${on ? '✓' : '✕'}`).join(' · ')} <button type="button" className="link-btn small" onClick={() => { focusSettings('connect'); onGo('settings'); }}>설정 →</button></section>
     </div>
   );
 }
