@@ -1,3 +1,4 @@
+import { deco, decoPatch } from './textDeco';
 import { TEMPLATES, W, fill, fitCutBox, fitLayer, height, toBox, uid, type Align, type Layer, type Ratio, type Rect, type ThumbState, type ThumbText } from './thumbDraw';
 
 // AI 시안: AI는 원고에서 글자만 짠다(제목·강조 단어·설명·가게 이름). 배치는 디자인 공식으로 앱이 정한다.
@@ -9,6 +10,15 @@ export type CutInfo = { bbox: Rect; w: number; h: number } | null;
 
 type T = Omit<Layer, 'id'>;
 const L = (l: T): Layer => ({ id: uid(), ...l });
+/** 자막 레시피 꾸미기: AI가 고른 것, 없으면 제목으로 정해진 하나(같은 제목이면 늘 같은 틀) */
+const MAIN_DECOS = ['double', 'point', 'readable', 'pink', 'clean', 'cutout'];
+function pickDeco(title: string, text: Partial<ThumbText> | null) {
+  if (text?.deco && deco(text.deco)) return text.deco;
+  let h = 0; for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return MAIN_DECOS[h % MAIN_DECOS.length];
+}
+/** 꾸미기를 입힌 글자(글씨체·색은 꾸미기 값) */
+const D = (id: string, l: Omit<T, 'font' | 'color' | 'bold' | 'bg'> & Partial<T>): Layer => ({ ...L({ font: 'sans', color: '#FFFFFF', bold: false, bg: 'none', ...l }), ...decoPatch(id) });
 
 export function makeDrafts(title: string, text: Partial<ThumbText> | null, ratio: Ratio, cut: CutInfo): Draft[] {
   const v = fill(title, text ?? undefined);
@@ -93,6 +103,16 @@ export function makeDrafts(title: string, text: Partial<ThumbText> | null, ratio
     ]);
     drafts.push({ name: '사진·태그·큰 제목', s: { paper: 'photo', dim: 0, fade: true, layers, cut: false, photoAt: 0, zoom: 1, ox: 0, oy: 0 } });
   }
+  // 자막 레시피: 사진을 꽉 채우고 AI가 고른 꾸미기(캡컷 자막 레시피 글씨체·획·그림자)로 제목을 얹는다
+  {
+    const id = pickDeco(title, text);
+    const t = titleAt(0.36, sz(120));
+    const layers = fit([
+      D(id, { text: v.title, x: 0.5, y: t.y, size: sz(120), accent: v.accent || undefined }),
+      ...(v.sub ? [D(id === 'marker' ? 'clean' : id, { text: v.sub, x: 0.5, y: Math.min(0.9, t.bottom + 0.08), size: sz(44) })] : []),
+    ]);
+    drafts.push({ name: `자막 레시피 · ${deco(id)?.name ?? ''}`, s: { paper: 'photo', dim: 0.12, shadow: false, layers, cut: false, photoAt: 0, zoom: 1, ox: 0, oy: 0 } });
+  }
   return drafts;
 }
 
@@ -164,5 +184,14 @@ export function makeReelsDrafts(title: string, text: Partial<ThumbText> | null, 
     L({ text: text?.question || `${oneLine}?`.replace(/\?\?$/, '?'), x: 0.5, y: 0.42, size: 112, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true }),
     L({ text: v.tip || v.sub, x: 0.5, y: 0.56, size: 68, color: '#FFE07A', bg: 'none', font: 'hand', bold: false }),
   ]) } });
+  // 릴스 자막 레시피: 머리말 + 큰 제목 + 정보 한 줄을 AI가 고른 꾸미기로
+  {
+    const id = pickDeco(title, text);
+    drafts.push({ name: `릴스 자막 레시피 · ${deco(id)?.name ?? ''}`, s: { ...full, dim: 0.1, layers: fit([
+      D('point', { text: kicker, x: 0.5, y: 0.22, size: 48, accent: kicker }),
+      D(id, { text: v.title, x: 0.5, y: 0.42, size: 128, accent: v.accent || undefined }),
+      ...(info ? [D(id === 'marker' ? 'clean' : id, { text: info, x: 0.5, y: 0.6, size: 50 })] : []),
+    ]) } });
+  }
   return drafts;
 }

@@ -298,7 +298,7 @@ createServer((req, res) => {
     }
     if (prompt.includes('블로그 썸네일에 넣을 글자를 짜는')) {
       // 강조 단어가 제목에 없으면 서버가 비운다 → 여기서는 있는 단어로
-      return ok({ title: '성수 소금빵\n오픈런 후기', accent: '소금빵', sub: '겉바속촉 버터 향 3,500원', brand: '구름베이커리 성수', tip: '아침 8시 반이 덜 붐벼요', bubble: '또 갈 거야!',
+      return ok({ deco: 'pink', title: '성수 소금빵\n오픈런 후기', accent: '소금빵', sub: '겉바속촉 버터 향 3,500원', brand: '구름베이커리 성수', tip: '아침 8시 반이 덜 붐벼요', bubble: '또 갈 거야!',
         kicker: '성수 빵집', info: '소금빵 3,500원 · 8시 오픈', tags: ['#겉바속촉', '웨이팅', '버터향', '주차', '다섯번째'], list: ['소금빵', '앙버터', '바게트'], question: '오픈런 할 만할까?', number: '99,999원' }); // 원고에 없는 숫자는 서버가 비운다
     }
     if (prompt.includes('네이버 블로그 소개글을 쓰는 도우미')) {

@@ -655,7 +655,7 @@ select.input { appearance: auto; }
 .mail-tools .tool[aria-pressed="true"] { background: var(--sig-soft); border-color: transparent; }
 .mail-tools .tool-italic { font-style: italic; } .mail-tools .tool-underline { text-decoration: underline; } .mail-tools .tool-strikeThrough { text-decoration: line-through; }
 .tool-select { min-height: 36px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; padding: 0 6px; }
-.mail-compose { min-height: 180px; max-height: 60vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card, #fff); line-height: 1.6; overflow-wrap: anywhere; }
+.mail-compose { min-height: 180px; max-height: 60vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); line-height: 1.6; overflow-wrap: anywhere; }
 .mail-compose:focus { outline: 2px solid var(--sig-soft); }
 .mail-compose blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line); color: var(--muted, #666); }
 .mail-compose ul, .mail-compose ol { margin: 0; padding-left: 22px; }
@@ -1892,3 +1892,23 @@ body { background: var(--page-bg); }
 .confirm-layer { position: fixed; inset: 0; z-index: 90; background: rgba(43, 34, 51, .36); display: grid; place-items: center; padding: 16px; }
 .confirm-box { width: min(100%, 400px); background: var(--surface); color: var(--text); border-radius: 16px; padding: 18px; display: grid; gap: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.25); overflow-wrap: anywhere; }
 .confirm-acts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* 글자 꾸미기(자막 레시피) 고르기 */
+.deco-pick { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.deco-pick > summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; gap: 6px; }
+.deco-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 8px 0; }
+.deco-item { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 2px solid transparent; border-radius: 10px; background: var(--surface); text-align: left; cursor: pointer; min-width: 0; }
+.deco-item[aria-pressed="true"] { border-color: var(--app); }
+.deco-item canvas { width: 100%; height: auto; border-radius: 6px; display: block; }
+.deco-item span { overflow-wrap: anywhere; }
+.deco-none { display: grid; place-items: center; aspect-ratio: 300 / 120; border-radius: 6px; background: var(--surface-2); font-size: 13px; }
+.deco-font { display: flex; flex-direction: column; gap: 4px; max-width: 320px; }
+
+/* 체험단 사이트 100곳 */
+.sites { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: grid; gap: 8px; }
+.sites > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.site-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.site-list li { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.site-text { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; min-width: 0; }
+.site-text .muted { flex-basis: 100%; overflow-wrap: anywhere; }
+.site-list .btn { flex-shrink: 0; }

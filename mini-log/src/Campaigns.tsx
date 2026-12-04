@@ -10,6 +10,7 @@ import { GuideChips, GuideFill, type Guide, type GuideResult } from './GuideFill
 import { StepSheet, goStep } from './Modal';
 import { campaignsCsv, downloadCsv } from './csvExport';
 import { AD_SOURCE_LABEL, parseAdCsv, type AdSource } from './adsImport';
+import { CampaignSites } from './CampaignSites';
 import { loadPrefs, PLATFORMS, savePrefs, searchUrl, peekOpenFinder, takeOpenFinder, type Shared } from './campaignFinder';
 import { CampaignFeed } from './CampaignFeed';
 import { emptyExcludes, preApplyCheck, readExcludes, weekLoad, type Excludes } from './campaignRules';
@@ -717,6 +718,7 @@ function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual, serverFind
           <a className="btn small" href={searchUrl(prefs)} target="_blank" rel="noopener noreferrer">네이버에서 찾기</a>
           {PLATFORMS.map(([name, url]) => <a key={url} className="btn small" href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
         </div>
+        <CampaignSites />
         {onExcludes && <ExcludeEditor value={excludes} onChange={onExcludes} />}
         <UrlImport onAdded={onAdded} onManual={onManual} />
         <AiCampaignSearch region={prefs.region} topic={prefs.topic} savedUrls={savedUrls} onAdded={onAdded} />
