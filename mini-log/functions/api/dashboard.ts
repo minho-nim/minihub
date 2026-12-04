@@ -13,7 +13,7 @@ export const onRequestGet = async (ctx: HubContext) => {
   const [ai, tasks, errors, statuses, publishedThisMonth, photos, expiring] = await Promise.all([
     db.prepare("SELECT COUNT(*) AS calls, SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) AS errors, COALESCE(SUM(input_tokens), 0) AS input_tokens, COALESCE(SUM(output_tokens), 0) AS output_tokens FROM ai_usage WHERE user = ? AND app = 'minilog' AND created_at >= ?")
       .bind(user, since).first<{ calls: number; errors: number | null; input_tokens: number; output_tokens: number }>(),
-    db.prepare("SELECT task, COUNT(*) AS calls, COALESCE(SUM(input_tokens + output_tokens), 0) AS tokens FROM ai_usage WHERE user = ? AND app = 'minilog' AND created_at >= ? GROUP BY task ORDER BY calls DESC")
+    db.prepare("SELECT task, COUNT(*) AS calls, COALESCE(SUM(input_tokens + output_tokens), 0) AS tokens FROM ai_usage WHERE user = ? AND app = 'minilog' AND created_at >= ? GROUP BY task ORDER BY calls DESC, MAX(created_at) DESC")
       .bind(user, since).all<{ task: string; calls: number; tokens: number }>(),
     db.prepare("SELECT error_code, COUNT(*) AS count FROM ai_usage WHERE user = ? AND app = 'minilog' AND created_at >= ? AND status = 'error' GROUP BY error_code ORDER BY count DESC")
       .bind(user, since).all<{ error_code: string; count: number }>(),
