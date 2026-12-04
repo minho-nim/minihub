@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, goMenu } from './helpers';
 import { diffText, shiftMonth, sumSummaries } from '../../shared/client/report';
 import { reportComments } from '../../shared/server/report';
 
@@ -73,7 +73,7 @@ test('월간 보고: 그달 글·조회·공감·수익·지난달 비교, 달 �
   expect(JSON.stringify(api)).not.toContain('본문 앞부분'); // 글 내용(요약)은 넣지 않음
 
   // 화면: 2026년 11월로 이동
-  await page.getByRole('button', { name: '월간보고', exact: true }).click();
+  await goMenu(page, '월간보고');
   await expect(page.getByRole('heading', { name: '월간 보고' })).toBeVisible();
   for (let i = 0; i < 36 && (await page.locator('.month-nav .cal-month').innerText()) !== '2026년 11월'; i++) await page.getByRole('button', { name: '지난달' }).click();
   await expect(page.locator('.report-title')).toHaveText('2026년 11월 블로그 보고');
@@ -97,6 +97,7 @@ test('월간 보고: 그달 글·조회·공감·수익·지난달 비교, 달 �
   await expect(page.locator('#r-ai')).toBeHidden();
   await expect(page.locator('.report-summary li', { hasText: '받은 금액' })).toBeHidden(); // 요약의 수익 문장도
   await page.emulateMedia({ media: 'screen' });
+  await page.locator('.pdf-menu > summary').click(); // L4A: PDF 고르기는 'PDF ▾' 안
   await page.getByLabel('PDF에 수익 넣기').check();
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('#r-rev')).toBeVisible();
@@ -137,7 +138,7 @@ test('누적 합계·월별 내역: 12개월, 이번 달 줄은 월간 보고 �
   expect(history.total.posts).toBeGreaterThanOrEqual(report.summary.posts);
   expect(history.total.revenue).toBeGreaterThanOrEqual(report.summary.revenue);
 
-  await page.getByRole('button', { name: '월간보고' }).click();
+  await goMenu(page, '월간보고');
   const section = page.getByRole('region', { name: '누적 합계·월별 내역' });
   await expect(section.getByLabel('누적 합계')).toContainText(`${history.total.posts.toLocaleString('ko-KR')}개`);
   await expect(section.locator('tbody tr')).toHaveCount(12);

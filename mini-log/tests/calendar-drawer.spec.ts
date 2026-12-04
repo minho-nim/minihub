@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, useMonthView } from './helpers';
+import { login, useMonthView, goMenu } from './helpers';
 
 const kst = (days = 0) => new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10);
 
@@ -22,7 +22,7 @@ test('캘린더 서랍: 날짜 없는 원고를 버튼이나 끌어 놓기로 �
     await fetch('/api/plan', { method: 'PUT', body: JSON.stringify({ days: [0, 1, 2, 3, 4, 5, 6] }) });
   });
   await page.reload();
-  await page.getByRole('button', { name: '캘린더', exact: true }).click();
+  await goMenu(page, '캘린더');
   const drawer = page.getByRole('list', { name: '날짜 없는 원고' });
   await expect(drawer.getByRole('listitem')).toHaveCount(2);
 

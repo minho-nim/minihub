@@ -6,7 +6,7 @@ import { autoPick, buildBrief } from '../functions/_brief';
 import { listCampaigns } from '../functions/_campaigns';
 import { readAutoPick } from '../src/campaignRules';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, goMenu } from './helpers';
 
 const item = (id: string, brand: string, days: number | null, seen: number) => ({ source: 'dinnerqueen', from: '디너의여왕', id, url: `https://dinnerqueen.net/taste/${id}`, title: `[서울 성수] ${brand}`, brand, region: '서울 성수', provided: '2인 식사', tags: ['방문'], days_left: days, applied: 1, quota: 5, seen_at: seen });
 
@@ -51,7 +51,7 @@ test('협찬 화면: 자동 담기 켜기·하루 개수는 계정에 저장되�
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   await page.getByRole('tab', { name: '관심·신청' }).click();
   const finder = page.locator('details.finder');
   if (!(await finder.evaluate(e => (e as HTMLDetailsElement).open))) await finder.locator('> summary').click();
@@ -61,7 +61,7 @@ test('협찬 화면: 자동 담기 켜기·하루 개수는 계정에 저장되�
   await box.getByRole('checkbox').uncheck();
   await expect.poll(async () => (await page.evaluate(async () => (await (await fetch('/api/campaigns/plan')).json()).auto))).toEqual({ on: false, per_day: 10 });
   await page.reload();
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   await page.getByRole('tab', { name: '관심·신청' }).click();
   if (!(await finder.evaluate(e => (e as HTMLDetailsElement).open))) await finder.locator('> summary').click();
   await expect(box.getByRole('checkbox')).not.toBeChecked();

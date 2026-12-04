@@ -39,6 +39,8 @@ export function ReportView({ user, onBack, onProposal }: { user: string; onBack:
   const s: MonthSummary | undefined = report?.summary;
   const p: MonthSummary | undefined = report?.prev;
   const isThisMonth = month === thisMonthKst();
+  // L4A: 올린 글·조회·받은 금액이 다 0이면 0 카드 대신 안내 한 줄
+  const empty = !!(report && s && report.posts.length === 0 && s.views === 0 && s.revenue === 0);
 
   return (
     <article className={`stack report${withRevenue ? '' : ' pdf-no-revenue'}${withAi ? '' : ' pdf-no-ai'}`} aria-labelledby="report-title">
@@ -47,33 +49,28 @@ export function ReportView({ user, onBack, onProposal }: { user: string; onBack:
           <button className="btn ghost back" onClick={onBack}>← 목록</button>
           <h1 id="report-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>월간 보고</h1>
         </div>
-        <div className="month-nav">
-          <button className="btn small" onClick={() => setMonth(m => shiftMonth(m, -1))} aria-label="지난달">‹</button>
-          <span className="cal-month" aria-live="polite">{monthLabel(month)}</span>
-          <button className="btn small" onClick={() => setMonth(m => shiftMonth(m, 1))} disabled={isThisMonth} aria-label="다음 달">›</button>
+        <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="month-nav">
+            <button className="btn small" onClick={() => setMonth(m => shiftMonth(m, -1))} aria-label="지난달">‹</button>
+            <span className="cal-month" aria-live="polite">{monthLabel(month)}</span>
+            <button className="btn small" onClick={() => setMonth(m => shiftMonth(m, 1))} disabled={isThisMonth} aria-label="다음 달">›</button>
+          </div>
+          {/* L4A(2026-12-04): PDF 버튼 두 곳 → 'PDF ▾' 하나(월간 보고·제안서, 넣을 것 고르기) */}
+          <details className="pdf-menu">
+            <summary className="btn small">PDF ▾</summary>
+            <div className="pdf-menu-panel" role="group" aria-label="PDF 만들기">
+              <button className="btn primary small" onClick={() => window.print()} disabled={!report}>월간 보고 PDF</button>
+              <span className="small muted">이 달 기록을 A4로. 인쇄 창에서 <b>"PDF로 저장"</b>을 고르세요.</span>
+              <div className="pdf-options">
+                <label className="check"><input type="checkbox" checked={withRevenue} onChange={e => setWithRevenue(e.target.checked)} /> PDF에 수익 넣기</label>
+                <label className="check"><input type="checkbox" checked={withAi} onChange={e => setWithAi(e.target.checked)} /> PDF에 AI 사용량 넣기</label>
+              </div>
+              <PdfFontPick />
+              {onProposal && <><hr /><button className="btn small" onClick={onProposal}>제안서 PDF 만들기 →</button><span className="small muted">업체에 보낼 A4 한 장 소개서</span></>}
+            </div>
+          </details>
         </div>
       </div>
-
-      {/* 소유자: 필요한 건 제안용 PDF → 제안서(미디어킷)로 바로 가는 길을 먼저 */}
-      {onProposal && (
-        <section className="card step no-print report-pitch" aria-label="제안용 PDF">
-          <div className="publish-row" style={{ alignItems: 'center' }}>
-            <span style={{ flex: '1 1 220px' }}><b>업체에 보낼 제안용 PDF</b><br /><span className="small muted">내 블로그 소개·숫자·협찬 경험을 A4 한 장 제안서로 만들어요.</span></span>
-            <button className="btn primary" onClick={onProposal}>제안서 PDF 만들기 →</button>
-          </div>
-        </section>
-      )}
-      <section className="card step no-print" aria-label="월간 보고 PDF로 저장">
-        <div className="publish-row" style={{ alignItems: 'center' }}>
-          <span className="small" style={{ flex: '1 1 220px' }}>이 달 기록을 A4 <b>월간 보고서</b>로 저장해요(내 기록·진행 중인 업체에 결과 보고용). 인쇄 창에서 <b>"PDF로 저장"</b>을 고르세요.</span>
-          <button className="btn" onClick={() => window.print()} disabled={!report}>월간 보고 PDF</button>
-          <PdfFontPick />
-        </div>
-        <div className="pdf-options">
-          <label className="check"><input type="checkbox" checked={withRevenue} onChange={e => setWithRevenue(e.target.checked)} /> PDF에 수익 넣기</label>
-          <label className="check"><input type="checkbox" checked={withAi} onChange={e => setWithAi(e.target.checked)} /> PDF에 AI 사용량 넣기</label>
-        </div>
-      </section>
 
       {error && <p className="error" role="alert">{error}</p>}
       {!report && !error && <Skeleton rows={3} />}
@@ -88,6 +85,13 @@ export function ReportView({ user, onBack, onProposal }: { user: string; onBack:
             </p>
           </header>
 
+          {empty ? (
+            <section className="card step report-empty" aria-label="빈 달">
+              <b>{isThisMonth ? '이번 달 올린 글이 아직 없어요' : '이 달 기록이 없어요'}</b>
+              <p className="muted small" style={{ margin: '4px 0 8px' }}>블로그 탭에서 글을 가져오거나 협찬 수익을 적으면 숫자가 채워져요.</p>
+              <button type="button" className="btn small" onClick={() => setMonth(m => shiftMonth(m, -1))}>지난달 보기</button>
+            </section>
+          ) : <>
           {report.comments.length > 0 && (
             <section className="card step report-summary" aria-labelledby="r-sum">
               <h3 id="r-sum" className="step-title">이달의 요약</h3>
@@ -137,8 +141,8 @@ export function ReportView({ user, onBack, onProposal }: { user: string; onBack:
             <p style={{ margin: 0 }} className="small">호출 {formatNumber(s.ai_calls)}번({diffText(s.ai_calls, p.ai_calls)}) · 토큰 {formatNumber(s.ai_tokens)} · 오류 {formatNumber(s.ai_errors)}</p>
           </section>
 
+          </>}
           <p className="report-foot muted small">조회·공감은 블로그 통계 캡처나 직접 적은 숫자 기준이라 실제와 조금 다를 수 있어요. · 미니로그로 만든 보고서</p>
-          {report.posts.length === 0 && s.revenue === 0 && <div className="profile no-print"><Tomong kind="minilog" size={44} /><p className="muted small" style={{ margin: 0 }}>이 달 기록이 아직 없어요. 지난달(‹)도 볼 수 있어요.</p></div>}
         </>
       )}
       <HistorySection current={month} onPick={m => { setMonth(m); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />

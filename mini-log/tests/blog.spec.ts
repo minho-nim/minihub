@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes, acceptNextConfirm } from './helpers';
+import { login, pngBytes, acceptNextConfirm, goMenu } from './helpers';
 
 test('블로그 여러 개를 연결해 RSS 글을 가져오고, 원고와 짝짓고, 통계로 조회수 순위를 만든다', async ({ page }) => {
   await login(page, CODE_C);
@@ -8,7 +8,7 @@ test('블로그 여러 개를 연결해 RSS 글을 가져오고, 원고와 짝�
     const d = (await (await fetch('/api/drafts', { method: 'POST' })).json()).draft;
     await fetch(`/api/drafts/${d.id}`, { method: 'PUT', body: JSON.stringify({ title: '소금빵 원고', status: 'published', published_url: 'https://blog.naver.com/PostView.naver?blogId=myblog&logNo=223000000001' }) });
   });
-  await page.getByRole('button', { name: '블로그', exact: true }).click();
+  await goMenu(page, '블로그');
   await page.getByLabel('블로그 아이디').fill('nobody');
   await page.getByRole('button', { name: '연결하고 가져오기' }).click();
   await expect(page.getByRole('alert')).toContainText('nobody: 그 블로그를 찾지 못했어요.');
@@ -69,7 +69,7 @@ test('블로그 여러 개를 연결해 RSS 글을 가져오고, 원고와 짝�
   await expect(page.locator('.post')).toHaveCount(3);
 
   await page.reload();
-  await page.getByRole('button', { name: '대시보드', exact: true }).click();
+  await goMenu(page, '대시보드');
   await expect(page.locator('section', { hasText: '조회수 TOP 3' }).locator('li').first()).toContainText('앰플 한 달 사용기');
 });
 

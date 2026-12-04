@@ -5,13 +5,28 @@ import { login, newDraft } from './helpers';
 test('넓은 화면 메뉴: 묶음 이름 아래 한 줄에 하나, 지금 화면 표시, 블로그 안에서 구조로 바꿔 보기, 설정은 맨 아래', async ({ page }) => {
   await login(page, CODE_D);
   const nav = page.getByRole('navigation', { name: '미니로그 메뉴' });
-  await expect(nav.getByRole('group')).toHaveText([/쓰기.*내 글.*글감.*문체.*캘린더/, /협찬.*협찬.*메일/, /분석.*대시보드.*월간보고.*블로그/] /* 메뉴 4-1×4-2로 바뀜(소유자 결정) */);
-  await nav.getByRole('button', { name: '블로그', exact: true }).click();
-  await expect(nav.getByRole('button', { name: '블로그', exact: true })).toHaveAttribute('aria-current', 'true');
+  // L5(2026-12-04 소유자 A+B): 지금 묶음만 펼치고, 분석은 한 칸 + 화면 위 탭
+  await expect(nav.getByRole('group')).toHaveText([/^쓰기$/, /^협찬/, /^분석$/]);
+  await nav.getByRole('button', { name: '쓰기 묶음' }).click();
+  await expect(page).toHaveURL(/#mine$/);
+  await expect(nav.getByRole('group', { name: '쓰기' })).toHaveText(/쓰기.*내 글.*글감.*문체.*캘린더/);
+  await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeHidden();
+  await nav.getByRole('button', { name: '분석 묶음' }).click();
+  await expect(page).toHaveURL(/#dashboard$/);
+  await expect(nav.getByRole('button', { name: '분석 묶음' })).toHaveAttribute('aria-current', 'true');
+  await expect(nav.getByRole('button', { name: '글감', exact: true })).toBeHidden();
+  const tabs = page.getByRole('navigation', { name: '분석 메뉴' });
+  await tabs.getByRole('button', { name: '블로그', exact: true }).click();
+  await expect(tabs.getByRole('button', { name: '블로그', exact: true })).toHaveAttribute('aria-current', 'true');
   await page.getByRole('group', { name: '블로그 화면 고르기' }).getByRole('button', { name: '블로그 구조' }).click();
   await expect(page).toHaveURL(/#structure$/);
   await expect(page.getByRole('heading', { name: '블로그 구조' })).toBeVisible();
-  await expect(nav.getByRole('button', { name: '블로그', exact: true })).toHaveAttribute('aria-current', 'true'); // 구조도 '블로그' 칸에 불
+  await expect(tabs.getByRole('button', { name: '블로그', exact: true })).toHaveAttribute('aria-current', 'true'); // 구조도 '블로그' 칸에 불
+  for (const w of [1400, 1280]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/nav-l5-${w}.png` });
+  }
   await page.getByRole('button', { name: '설정', exact: true }).click();
   await expect(page).toHaveURL(/#settings$/);
   await expect(page.locator('.m-tabs')).toBeHidden(); // 넓은 화면에는 아래 탭 없음

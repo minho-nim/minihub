@@ -24,7 +24,7 @@ export function pngPixels(width: number, height: number, color: (x: number, y: n
 
 export async function login(page: Page, code: string) {
   // 막혔을 때 안내 팝업은 일부러 오류를 내는 시험을 가리지 않게 끈다(stuck-help 시험만 켠다)
-  await page.addInitScript(() => { try { if (!sessionStorage.getItem('stuck.on')) localStorage.setItem('minilog.stuck.off', '1'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); if (!localStorage.getItem('minilog.editor.mode')) localStorage.setItem('minilog.editor.mode', 'all'); } catch { /* 없음 */ } });
+  await page.addInitScript(() => { try { if (!sessionStorage.getItem('stuck.on')) localStorage.setItem('minilog.stuck.off', '1'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); if (!localStorage.getItem('minilog.editor.mode')) localStorage.setItem('minilog.editor.mode', 'all'); if (!localStorage.getItem('minilog.today.more')) localStorage.setItem('minilog.today.more', '1'); if (!localStorage.getItem('minilog.editor.tools')) localStorage.setItem('minilog.editor.tools', '1'); } catch { /* 없음 */ } });
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(code);
   await page.getByRole('button', { name: '로그인' }).click();
@@ -60,3 +60,19 @@ export async function acceptNextConfirm(page: Page) {
 }
 /** 마지막으로 물은 확인 창 문장 */
 export const lastConfirm = (page: Page) => page.evaluate(() => localStorage.getItem('minilog.confirm.last') ?? '');
+
+/** L5(2026-12-04): 옆 메뉴는 지금 묶음만 펼친다. 접힌 메뉴는 묶음을 먼저 누르고, 분석(대시보드·월간보고·블로그)은 화면 위 탭으로 고른다 */
+const MENU_GROUP: Record<string, string> = { '내 글': '쓰기', '글감': '쓰기', '문체': '쓰기', '캘린더': '쓰기', '협찬': '협찬', '메일': '협찬', '대시보드': '분석', '월간보고': '분석', '블로그': '분석' };
+export async function goMenu(page: Page, name: string) {
+  const nav = page.getByRole('navigation', { name: '미니로그 메뉴' });
+  const group = MENU_GROUP[name];
+  if (group === '분석') {
+    const tabs = page.getByRole('navigation', { name: '분석 메뉴' });
+    if (!(await tabs.isVisible())) await nav.getByRole('button', { name: '분석 묶음' }).click();
+    await tabs.getByRole('button', { name, exact: true }).click();
+    return;
+  }
+  const btn = nav.getByRole('button', { name, exact: true });
+  if (!(await btn.isVisible())) await nav.getByRole('button', { name: `${group} 묶음` }).click();
+  await btn.click();
+}

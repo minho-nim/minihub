@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, newDraft } from './helpers';
+import { login, newDraft, goMenu } from './helpers';
 import { checkDraft } from '../src/DraftCheck';
 
 test('원고 점검 규칙: 가이드 키워드·해시태그·사진·글자 수를 본다', () => {
@@ -27,7 +27,7 @@ test('가이드로 채우기: 붙여 넣은 글로 칸을 채우고, 연결한 �
   await expect(check).toContainText('기본 점검');
 
   await page.goto('/');
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   await page.getByRole('button', { name: '새 협찬' }).click();
   await page.getByRole('button', { name: '✨ 가이드로 채우기' }).click();
   // 내부 주소는 거절 → 글 붙여넣기로 돌아감
@@ -73,7 +73,7 @@ test('가이드로 채우기: 붙여 넣은 글로 칸을 채우고, 연결한 �
 test('가이드로 채우기: 캡처 사진으로도 채운다', async ({ page }) => {
   const { pngBytes } = await import('./helpers');
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   await page.getByRole('button', { name: '새 협찬' }).click();
   await page.getByRole('button', { name: '✨ 가이드로 채우기' }).click();
   await page.getByRole('tab', { name: '캡처' }).click();

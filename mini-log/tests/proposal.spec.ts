@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, goMenu } from './helpers';
 import { defaultDm, defaultMail, EMPTY_PITCH, instagramDmHref, mailtoHref, priceLine, sentence, type ProposalForm, type ProposalStats } from '../src/proposalKit';
 
 const form: ProposalForm = { blog_name: '토몽이의 동네 기록', topic: '동네 카페', intro: '솔직한 동네 기록', about: '', audience: '', strengths: '', offers: '- 체험단\n- 제품 리뷰', cases: '', price: '원고료 10만 원부터', show_price: false, contact_email: 'me@example.com', contact_extra: '' };
@@ -66,7 +66,7 @@ test('제안서: AI 초안 → 고치고 저장 → 미리보기·PDF(단가 옵
   expect(stats.top[0].title).toBe('동네 빵집 소금빵 후기');
   expect(stats.brands).toContain('보고시험카페');
 
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   { const t = page.getByRole('button', { name: '협찬 메뉴' }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await page.getByRole('button', { name: '제안서·메일 만들기' }).click();
   await expect(page).toHaveURL(/#proposal$/);

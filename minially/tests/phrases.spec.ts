@@ -100,6 +100,7 @@ test('요청한 12단계: 프리셋 CRUD, 새로고침, 일정 연동, 백업과
   await modal.getByRole('button', { name: '뒤로', exact: true }).first().click();
   await page.getByRole('dialog', { name: '새 일정', exact: true }).getByRole('button', { name: '취소', exact: true }).click();
   await page.locator('header').getByRole('button', { name: '설정 및 프리셋' }).click();
+  await page.getByRole('button', { name: '공유·백업', exact: true }).click(); // N1A
   await page.getByRole('button', { name: '백업/복원', exact: true }).click();
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: /JSON 백업 다운로드/ }).click();
@@ -201,6 +202,7 @@ test('모바일 설정 관리, 프리셋 관리·삭제 실패와 재시도, 메
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.locator('header').getByRole('button', { name: '설정 및 프리셋' }).click();
+  await page.getByRole('button', { name: '내 단어', exact: true }).click(); // N1A
   await page.getByRole('button',{name:'프리셋 추가', exact: true }).click();
   await page.getByLabel('새 프리셋', { exact: true }).fill('모바일 설정 프리셋');
   await page.getByRole('button', { name: '프리셋 저장', exact: true }).click();

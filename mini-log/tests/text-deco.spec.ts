@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, newDraft, pngPixels } from './helpers';
+import { login, newDraft, pngPixels, goMenu } from './helpers';
 import { makeDrafts, makeReelsDrafts } from '../src/thumbDrafts';
 import { DECOS, decoPatch } from '../src/textDeco';
 import { KIT } from '../src/fontKit';
@@ -112,7 +112,7 @@ test('체험단 찾기: 사이트 100곳을 특징으로 찾고 링크 연결하
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   await page.getByRole('tab', { name: '관심·신청' }).click();
   const finder = page.locator('details.finder');
   if (!(await finder.evaluate(e => (e as HTMLDetailsElement).open))) await finder.locator('> summary').click();

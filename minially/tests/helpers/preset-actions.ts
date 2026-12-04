@@ -17,9 +17,15 @@ export async function presetSearch(root: Locator) {
  return search;
 }
 export async function saveCurrentTitle(root: Locator) {
+ // N3A(2026-12-04): 상세 옵션에서 빼고, 쓰는 중 저장은 프리셋 패널 '적용 옵션' 안에(등록 뒤에는 알림 줄에서 물음)
  const save=root.getByRole('button',{name:'프리셋으로 저장',exact:true});
- if(!await save.isVisible())await root.getByRole('button',{name:'+ 상세 옵션 (메모)',exact:true}).click();
+ let opened=false;
+ if(!await save.isVisible()){
+  if(!await root.locator('summary[aria-label="프리셋 적용 옵션"]').isVisible()){await root.getByRole('button',{name:'프리셋',exact:true}).click();opened=true;}
+  if(!await save.isVisible())await root.locator('summary[aria-label="프리셋 적용 옵션"]').click();
+ }
  await save.click();
+ if(opened)await root.getByRole('button',{name:'프리셋 패널 닫기'}).click();
 }
 
 /** 프리셋 창에서 그룹 펼치기(11-04 #8·#10부터 그룹을 눌러야 목록이 보임). 이름을 안 주면 펼쳐진 게 없을 때 첫 그룹 */

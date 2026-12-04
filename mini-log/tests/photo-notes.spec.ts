@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes, newDraft } from './helpers';
+import { login, pngBytes, newDraft, goMenu } from './helpers';
 import { factCheck, qualityCheck } from '../src/DraftCheck';
 import { emptyOutline } from '../src/PhotoNotes';
 
@@ -78,7 +78,7 @@ test('체험단 공고: 관심으로 담고 → 신청 → 선정까지 목록�
   const bad = await page.evaluate(async () => (await fetch('/api/campaigns', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ brand: 'x', status: 'interested', source_url: 'javascript:alert(1)' }) })).status);
   expect(bad).toBe(400);
 
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   await page.getByRole('button', { name: '새 협찬' }).click();
   await page.getByLabel('상태').selectOption({ label: '관심' });
   await page.getByLabel('업체').fill('공고빵집');

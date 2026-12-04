@@ -412,13 +412,24 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
       )}
 
       <section className="card step" aria-labelledby="camp-list">
+        {/* L6A(2026-12-04): 보는 방식(목록·단계판·업체별)은 오른쪽 따로, 상태 탭은 목록일 때만 4개(취소는 '전체' 안에서) */}
         <div className="row-between">
           <h2 id="camp-list" className="step-title">기록</h2>
-          <div className="style-tabs camp-tabs" role="tablist" aria-label="보기">
-            {/* M6(2026-12-04): 칩은 한 줄(휴대폰은 옆으로 넘김), 보는 방식(단계판·업체별)은 뒤쪽 작은 글자로 */}
-            {[...FILTERS.filter(([k]) => k !== 'board' && k !== 'brand'), ...FILTERS.filter(([k]) => k === 'board' || k === 'brand')].map(([key, label]) => <button key={key} role="tab" className={key === 'board' || key === 'brand' ? 'tab-alt' : undefined} aria-selected={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
+          <div className="seg camp-view" role="tablist" aria-label="보는 방식">
+            {([['list', '목록'], ['board', '단계판'], ['brand', '업체별']] as const).map(([key, label]) => {
+              const on = key === 'list' ? filter !== 'board' && filter !== 'brand' : filter === key;
+              return <button key={key} type="button" role="tab" aria-selected={on} onClick={() => setFilter(key === 'list' ? 'open' : key)}>{label}</button>;
+            })}
           </div>
         </div>
+        {filter !== 'board' && filter !== 'brand' && (
+          <div className="row camp-status" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="style-tabs camp-tabs" role="tablist" aria-label="협찬 거르기">
+              {([['open', '진행 중'], ['wish', '관심·신청'], ['paid', '정산 완료'], ['all', '전체']] as [Filter, string][]).map(([key, label]) => <button key={key} role="tab" aria-selected={key === 'all' ? filter === 'all' || filter === 'cancelled' : filter === key} onClick={() => setFilter(key)}>{label}</button>)}
+            </div>
+            {(filter === 'all' || filter === 'cancelled') && <button type="button" className="btn small ghost" aria-pressed={filter === 'cancelled'} onClick={() => setFilter(filter === 'cancelled' ? 'all' : 'cancelled')}>{filter === 'cancelled' ? '취소만 보는 중 ✕' : '취소만 보기'}</button>}
+          </div>
+        )}
         {filter === 'wish' && plan && <WeekLight load={weekLoad(items ?? [], plan.writing, plan.posted_days, todayKst())} />}
         {filter === 'wish' && <Finder savedUrls={(items ?? []).map(c => c.source_url).filter(Boolean)} onAdded={c => setItems(list => [c as Campaign, ...(list ?? [])])}
           excludes={plan?.excludes ?? emptyExcludes()} onExcludes={plan ? next => { void saveExcludes(next); } : undefined} serverFinder={plan?.finder}

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, newDraft } from './helpers';
+import { login, newDraft, goMenu } from './helpers';
 import { perfRows } from '../src/ChannelStats';
 
 test('글별 채널 성과 계산: 블로그+올린 곳 숫자를 글 한 줄로, 반응(좋아요+댓글+저장) 많은 순', () => {
@@ -47,7 +47,7 @@ test('올린 곳 숫자: 올렸어요를 누른 곳만 칸이 생기고, 저장�
   await other.close();
 
   // 내 글 → 채널 성과
-  await page.getByRole('button', { name: '내 글', exact: true }).first().click();
+  await goMenu(page, '내 글');
   await page.getByRole('group', { name: '보기' }).getByRole('button', { name: '채널 성과' }).click();
   const table = page.getByRole('table', { name: '글별 채널 성과' });
   const row = table.getByRole('row').filter({ hasText: '성과판 시험 글' });

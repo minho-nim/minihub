@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, newDraft } from './helpers';
+import { login, newDraft, goMenu } from './helpers';
 
 test('댓글 답글 초안(4A): 붙여 넣은 댓글마다 원고로 답글 초안, 원고에 없는 건 확인 필요, 복사만(앱이 달지 않음)', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -43,7 +43,7 @@ test('이달의 글 소식(4B): 그달 게시한 글만 골라 메일 소식·�
     return out;
   });
   await page.reload();
-  await page.getByRole('button', { name: '내 글', exact: true }).first().click();
+  await goMenu(page, '내 글');
   await page.getByRole('button', { name: '이달의 소식' }).click();
   const dlg = page.getByRole('dialog', { name: '이달의 글 소식' });
   const list = dlg.getByRole('list', { name: '소식에 넣을 글' });

@@ -1995,3 +1995,54 @@ body { background: var(--page-bg); }
 .row-between > .camp-tabs { min-width: 0; flex: 1 1 100%; }
 @media (min-width: 761px) { .row-between > .camp-tabs { flex: 0 1 auto; } }
 .row-between:has(> .camp-tabs) { min-width: 0; max-width: 100%; }
+/* 점검 보강 1A·2A: 경험 문장·같이 보면 좋은 내 글 */
+.story-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.story-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; min-width: 0; }
+.story-text { min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
+.story-list .btn { flex: none; }
+.related-posts { border-top: 1px solid var(--line, #eee); margin-top: 8px; padding-top: 4px; }
+/* L6A: 협찬 보는 방식 */
+.seg button[aria-selected="true"] { background: var(--app-soft); color: var(--text); }
+.camp-view { flex: none; }
+.camp-status { margin: 0 0 10px; }
+/* L4A: 월간 보고 PDF ▾ */
+.pdf-menu { position: relative; }
+.pdf-menu > summary { list-style: none; cursor: pointer; }
+.pdf-menu > summary::-webkit-details-marker { display: none; }
+.pdf-menu-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(300px, calc(100vw - 32px)); display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--card-line); box-shadow: 0 8px 24px rgba(43, 34, 51, 0.14); }
+.pdf-menu-panel hr { border: 0; border-top: 1px solid var(--card-line); margin: 2px 0; width: 100%; }
+.pdf-menu-panel .pdf-options { display: grid; gap: 4px; }
+.report-empty { text-align: left; }
+@media print { .pdf-menu { display: none !important; } }
+/* L2A: 오늘 '더 보기' */
+.today-more { margin-top: 4px; }
+.today-more > summary { cursor: pointer; list-style: none; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--card-line); color: var(--muted); font-weight: 700; font-size: 0.9rem; min-height: 44px; }
+.today-more > summary::-webkit-details-marker { display: none; }
+.today-more > summary::after { content: ' ▾'; }
+.today-more[open] > summary::after { content: ' ▴'; }
+.today-more-body { display: grid; gap: 14px; margin-top: 12px; min-width: 0; }
+
+/* L5(2026-12-04): 옆 메뉴는 지금 묶음만 펼침 · 분석은 한 칸 + 화면 위 탭 */
+.side .views button.group-head { min-height: 40px; font-size: 0.95rem; font-weight: 800; gap: 10px; }
+.side .views button.group-head[aria-expanded="true"] { background: transparent; box-shadow: none; }
+.group-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--surface-2); margin: 0 0 12px; }
+.group-tabs button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+.group-tabs button[aria-current="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+/* L1A(2026-12-04): 옆 칸은 '지금 할 일' 한 칸 · 카드 도구는 '도구 ▾' */
+.side-now { display: grid; gap: 8px; }
+.side-now-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side-now .side-fold { min-width: 36px; }
+.side-now > .btn { justify-self: start; }
+.ed-left { display: none; }
+@media (min-width: 1200px) {
+  .ed-steps[data-side="on"] .ed-next { display: none; }
+  .ed-steps[data-side="on"] .ed-left { display: inline; }
+}
+@media (max-width: 1199px) { .side-now { display: none; } }
+.card-tools { border-top: 1px dashed var(--line); padding-top: 6px; }
+.card-tools > summary { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; list-style: none; }
+.card-tools > summary::-webkit-details-marker { display: none; }
+.card-tools-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-weight: 700; font-size: 0.875rem; }
+.card-tools[open] .card-tools-btn { background: var(--app-soft); border-color: transparent; }
+.card-tools-body { display: grid; gap: var(--gap); padding-top: 8px; }

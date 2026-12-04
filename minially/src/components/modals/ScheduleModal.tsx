@@ -45,6 +45,8 @@ import { CategoryActions, CategoryManager } from './CategoryManager';
 import { useScheduleDialog } from '../../hooks/useScheduleDialog';
 
 interface ScheduleModalProps extends CategoryActions {
+  /** N3A: 설정의 공통 알림(켜져 있으면 몇 분 전, 꺼져 있으면 null) */
+  defaultReminderMinutes?:number|null;
   registrationNotice?:RegistrationNoticeData|null;
   onDismissRegistration?:()=>void;
   onUndoRegistration?:()=>Promise<void>;
@@ -71,8 +73,10 @@ interface ScheduleModalProps extends CategoryActions {
   selectedDate?: string;
 }
 
+const SHOW_INLINE_PRESET_SAVE = false;
+
 export const ScheduleModal: React.FC<ScheduleModalProps> = ({
-  registrationNotice,onDismissRegistration,onUndoRegistration,
+  registrationNotice,onDismissRegistration,onUndoRegistration,defaultReminderMinutes,
   isOpen,
   onClose,
   onOpenNote,
@@ -436,7 +440,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
               <button type="button" className="shrink-0 min-h-8 px-3 rounded-lg bg-app-accent-ink text-white text-xs font-semibold" onClick={applyFill}>채우기</button>
             </div>}
             {(titleBlocks.length > 1 || titleBlocks.some(b => b.presetId)) && <div className="mt-2"><TitleBlockEditor blocks={titleBlocks} word="" onWordChange={() => {}} onChange={parts => { setTitleBlocks(parts); setTitle(parts.map(b => b.text).join(' ')); }} editable compact hideWordInput /></div>}
-            {inlinePresetsOpen && <InlinePresetPicker suggest={{ schedules, date, time: isAllDay ? undefined : startTime }} selectedBlocks={titleBlocks} options={<label className="flex items-center gap-2 text-xs min-h-9">적용 방식<select aria-label="프리셋 적용 방식" value={applyMode} onChange={e=>setApplyMode(e.target.value as 'replace'|'append')} className="min-h-9 bg-white border rounded-lg px-2"><option value="replace">제목 교체</option><option value="append">이어 붙이기</option></select></label>} presets={presets} presetGroups={presetGroups} onClose={() => { setInlinePresetsOpen(false); requestAnimationFrame(()=>titleInputRef.current?.focus({preventScroll:true})); }} onManage={() => { setPhraseModalInitialType('title'); setPhraseMode('manage'); setIsPhraseModalOpen(true); }} onAdd={(parts, preset) => {
+            {inlinePresetsOpen && <InlinePresetPicker suggest={{ schedules, date, time: isAllDay ? undefined : startTime }} selectedBlocks={titleBlocks} options={<><label className="flex items-center gap-2 text-xs min-h-9">적용 방식<select aria-label="프리셋 적용 방식" value={applyMode} onChange={e=>setApplyMode(e.target.value as 'replace'|'append')} className="min-h-9 bg-white border rounded-lg px-2"><option value="replace">제목 교체</option><option value="append">이어 붙이기</option></select></label>{!SHOW_INLINE_PRESET_SAVE && <button type="button" disabled={!title.trim() || savingPhrase} onClick={() => void handleSaveCurrentTitleAsPhrase()} className="mt-1 min-h-9 px-2 text-xs font-semibold text-app-accent-ink rounded-lg hover:bg-app-soft disabled:opacity-40">프리셋으로 저장</button>}</>} presets={presets} presetGroups={presetGroups} onClose={() => { setInlinePresetsOpen(false); requestAnimationFrame(()=>titleInputRef.current?.focus({preventScroll:true})); }} onManage={() => { setPhraseModalInitialType('title'); setPhraseMode('manage'); setIsPhraseModalOpen(true); }} onAdd={(parts, preset) => {
               const previous = titleInputRef.current?.value ?? title;
               const current = titleBlocks.map(b => b.text).join(' ') === previous ? titleBlocks : previous.trim() ? [{ id: crypto.randomUUID(), text: previous }] : [];
               const next = applyMode === 'append' ? [...current, ...parts] : parts; setTitleHistory(history => [...history, { text: previous, blocks: titleBlocks }]); setTitleBlocks(next); setTitle(next.map(b => b.text).join(' ')); trackUse(preset); setPhraseMessage(''); setApplyMode('append');
@@ -510,14 +514,16 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
             {/* Collapsed by default */}
             {showAdditionalOptions && (
               <div className="space-y-3 pt-2 border-t border-app-line animate-in fade-in">
-              <button type="button" disabled={!title.trim() || savingPhrase} onClick={() => void handleSaveCurrentTitleAsPhrase()} className="min-h-9 text-xs text-app-accent-ink disabled:opacity-40">프리셋으로 저장</button>
+              {/* N3A(2026-12-04 소유자): '프리셋으로 저장'은 등록 뒤 알림 줄에서 묻는다(여기 버튼은 코드만 남김) */}
+              {SHOW_INLINE_PRESET_SAVE && <button type="button" disabled={!title.trim() || savingPhrase} onClick={() => void handleSaveCurrentTitleAsPhrase()} className="min-h-9 text-xs text-app-accent-ink disabled:opacity-40">프리셋으로 저장</button>}
                 <div className="space-y-2">
                   {occurrence && <p className="text-xs text-app-muted">반복 일정입니다. 저장할 때 바꿀 범위를 고릅니다.</p>}
                   {<>
-                    <RepeatPicker key={isOpen ? initialSchedule?.id || "new" : "closed"} idPrefix="schedule" value={repeat} onChange={setRepeat} date={date} />
+                    {/* N3A: 반복과 알림을 한 줄에, 알림은 고르기 칸 하나 */}
+                    <RepeatPicker key={isOpen ? initialSchedule?.id || "new" : "closed"} idPrefix="schedule" value={repeat} onChange={setRepeat} date={date}
+                      aside={<ScheduleReminderField compact value={reminderMinutes} onChange={setReminderMinutes} allDay={isAllDay} defaultMinutes={defaultReminderMinutes}/>} />
                   </>}
                 </div>
-                <ScheduleReminderField value={reminderMinutes} onChange={setReminderMinutes} allDay={isAllDay}/>
                 {isAppleMobile() && <RecordAlarmField id={initialSchedule?.id || scheduleDraftId.current} title={title} date={date} startTime={startTime} allDay={isAllDay} on={recordOn} onChange={setRecordOn} />}
                 {/* Memo with Memo Phrase Selector */}
                 <div>

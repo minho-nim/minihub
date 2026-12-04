@@ -496,41 +496,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   return (
     <div className="calendar-view max-w-4xl mx-auto flex h-full min-h-0 w-full flex-col gap-1 sm:gap-1.5">
-      <div role="group" aria-label="일정 만들기" className="flex flex-wrap items-center justify-end gap-1.5">
-        {/* View Mode Toggle */}
-        <div className="mr-auto shrink-0 flex h-9 items-stretch p-0.5 bg-app-soft rounded-lg border border-app-line text-xs">
-          <button
-            type="button"
-            onClick={() => setViewMode('month')} data-shortcut="month"
-            className={`relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden flex items-center px-3 md:px-2.5 rounded-md transition-all cursor-pointer font-medium ${
-              viewMode === 'month'
-                ? 'bg-white text-app-ink shadow-2xs font-semibold'
-                : 'text-app-muted hover:text-app-ink'
-            }`}
-          >
-            월간
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('week')} data-shortcut="week"
-            className={`relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden flex items-center px-3 md:px-2.5 rounded-md transition-all cursor-pointer font-medium ${
-              viewMode === 'week'
-                ? 'bg-white text-app-ink shadow-2xs font-semibold'
-                : 'text-app-muted hover:text-app-ink'
-            }`}
-          >
-            주간
-          </button>
-        </div>
-        {/* 프리셋·카테고리 관리는 자주 쓰지 않아 ⋯ 메뉴 안으로(시안 2, 2026-12-04 소유자 "2345ㄱ") */}
-        <MoreMenu compact label="달력 더보기" title="프리셋·카테고리 관리" className="border border-app-line rounded-lg bg-white" items={[{ label: '프리셋', hint: '자주 쓰는 단어 관리', icon: Tags, onClick: () => onOpenPresetModal() }, { label: '카테고리', hint: '일정 색·분류 관리', icon: Palette, onClick: onOpenCategoryModal }]} />
-        <button type="button" onClick={() => onOpenNewScheduleModal(selectedDate)} className="hidden md:inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-app-accent-ink text-white text-xs font-semibold"><Plus className="w-3.5 h-3.5" aria-hidden="true" />일정 등록</button>
-        {/* 휴대폰: 엄지가 닿는 오른쪽 아래에 떠 있는 + 버튼(아래 탭 바로 위) */}
-        <button type="button" aria-label="일정 등록" onClick={() => onOpenNewScheduleModal(selectedDate)} className="calendar-fab md:hidden fixed right-4 z-30 w-14 h-14 rounded-full bg-app-accent-ink text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform"><Plus className="w-7 h-7" aria-hidden="true" /></button>
-      </div>
-      {/* Month/Week Navigation & Mode Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 sm:px-2 pt-1">
-        <div className="flex items-center gap-2">
+      {/* N4B(2026-12-04 소유자): 달력 위 두 줄(보기·등록 / 월 이동)을 한 줄로: ‹ 월 › 오늘 · 월간/주간 · ⋯ · + 일정 등록 */}
+      <div role="group" aria-label="일정 만들기" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-1 sm:px-0">
+        <div className="flex items-center gap-2 mr-auto">
           <div className="flex items-center">
             <button
               type="button"
@@ -563,8 +531,40 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             오늘
           </button>
         </div>
-        {headerExtra}
+        <div className="flex items-center gap-1.5">
+        {/* View Mode Toggle */}
+        <div className="shrink-0 flex h-9 items-stretch p-0.5 bg-app-soft rounded-lg border border-app-line text-xs">
+          <button
+            type="button"
+            onClick={() => setViewMode('month')} data-shortcut="month"
+            className={`relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden flex items-center px-3 md:px-2.5 rounded-md transition-all cursor-pointer font-medium ${
+              viewMode === 'month'
+                ? 'bg-white text-app-ink shadow-2xs font-semibold'
+                : 'text-app-muted hover:text-app-ink'
+            }`}
+          >
+            월간
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('week')} data-shortcut="week"
+            className={`relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden flex items-center px-3 md:px-2.5 rounded-md transition-all cursor-pointer font-medium ${
+              viewMode === 'week'
+                ? 'bg-white text-app-ink shadow-2xs font-semibold'
+                : 'text-app-muted hover:text-app-ink'
+            }`}
+          >
+            주간
+          </button>
+        </div>
+        {/* 프리셋·카테고리 관리는 자주 쓰지 않아 ⋯ 메뉴 안으로(시안 2, 2026-12-04 소유자 "2345ㄱ") */}
+        <MoreMenu compact label="달력 더보기" title="프리셋·카테고리 관리" className="border border-app-line rounded-lg bg-white" items={[{ label: '프리셋', hint: '자주 쓰는 단어 관리', icon: Tags, onClick: () => onOpenPresetModal() }, { label: '카테고리', hint: '일정 색·분류 관리', icon: Palette, onClick: onOpenCategoryModal }]} />
+        <button type="button" onClick={() => onOpenNewScheduleModal(selectedDate)} className="hidden md:inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-app-accent-ink text-white text-xs font-semibold"><Plus className="w-3.5 h-3.5" aria-hidden="true" />일정 등록</button>
+        {/* 휴대폰: 엄지가 닿는 오른쪽 아래에 떠 있는 + 버튼(아래 탭 바로 위) */}
+        <button type="button" aria-label="일정 등록" onClick={() => onOpenNewScheduleModal(selectedDate)} className="calendar-fab md:hidden fixed right-4 z-30 w-14 h-14 rounded-full bg-app-accent-ink text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform"><Plus className="w-7 h-7" aria-hidden="true" /></button>
+        </div>
       </div>
+      {headerExtra && <div className="flex justify-end px-1 sm:px-2">{headerExtra}</div>}
 
       {/* Main Container: Unified Calendar Surface */}
       <SwipePager preload gap={24} touchAction="pinch-zoom" pageKey={viewMode + selectedDate} previousKey={pageId(shiftCalendarPage(selectedDate, viewMode, -1))} currentKey={pageId(selectedDate)} nextKey={pageId(shiftCalendarPage(selectedDate, viewMode, 1))} previous={renderPage(shiftCalendarPage(selectedDate, viewMode, -1), true)} next={renderPage(shiftCalendarPage(selectedDate, viewMode, 1), true)} onPrevious={handlePrev} onNext={handleNext} data-calendar-swipe className="calendar-surface flex min-h-0 flex-1 flex-col overflow-hidden">

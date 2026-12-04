@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Post } from '../functions/_blog';
 import { CODE_D } from '../playwright.config';
-import { login, newDraft } from './helpers';
+import { login, newDraft, goMenu } from './helpers';
 
 // 인기 SNS·블로그 관리 도구(Buffer·Later·Planoly·Canva·Metricool)에서 가져온 기능 중 규칙 부분
 
@@ -65,7 +65,8 @@ test('한 달 계획: 게시 요일을 고르고 수요 예측 글감을 골라 
   });
   expect(setup).toEqual([200, 200, 200, 200, 400, 400, 400, 400]);
 
-  await page.getByRole('button', { name: '글감', exact: true }).click();
+  await goMenu(page, '글감');
+  await page.getByRole('tab', { name: '시기·계획' }).click(); // L3A 탭
   const plan = page.locator('section').filter({ has: page.getByRole('heading', { name: /한 달 계획 한 번에 짜기/ }) });
   for (const day of ['월', '수', '금']) {
     const btn = plan.getByRole('group', { name: '게시 요일' }).getByRole('button', { name: day, exact: true });

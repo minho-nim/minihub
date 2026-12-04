@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes, newDraft } from './helpers';
+import { login, pngBytes, newDraft, goMenu } from './helpers';
 
 test('내 대시보드에 원고·AI·사진·삭제 예정이 본인 것만 보인다', async ({ page, browser }) => {
   await login(page, CODE_C);
@@ -14,7 +14,7 @@ test('내 대시보드에 원고·AI·사진·삭제 예정이 본인 것만 보
   await page.getByRole('button', { name: '게시 완료' }).click();
   await expect(page.locator('.badge')).toHaveText('게시됨');
 
-  await page.getByRole('button', { name: '대시보드' }).click();
+  await goMenu(page, '대시보드');
   await expect(page.getByRole('heading', { name: '내 대시보드' })).toBeVisible();
   const kpi = (label: RegExp) => page.locator('.kpi').filter({ hasText: label }).locator('.value');
   expect(Number(await kpi(/게시한 글/).innerText())).toBeGreaterThanOrEqual(1);

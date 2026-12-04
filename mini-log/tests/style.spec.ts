@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, newDraft, acceptNextConfirm } from './helpers';
+import { login, newDraft, acceptNextConfirm, goMenu } from './helpers';
 
 const post = '토요일에 다녀온 동네 빵집 후기예요. 진짜 오랜만에 소금빵을 먹었는데 완전 추천이에요 ㅎㅎ '.repeat(4);
 const other = '이번에 방문한 카페를 정리합니다. 메뉴와 가격, 주차 정보를 순서대로 알려 드릴게요. '.repeat(5);
 
 test('내 문체를 분석하고, AI 초안이 기본으로 내 문체를 쓴다(남은 못 봄)', async ({ page, browser }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '문체', exact: true }).click();
+  await goMenu(page, '문체');
   await expect(page.getByText('아직 정리하지 않았어요')).toBeVisible();
   await page.getByLabel('글 1').fill('짧은 글');
   await expect(page.getByRole('button', { name: '문체 분석하기' })).toBeDisabled();
@@ -18,7 +18,7 @@ test('내 문체를 분석하고, AI 초안이 기본으로 내 문체를 쓴다
   await expect(page.getByText('친근한 존댓말로 짧게 끊어 쓰는 문체예요')).toBeVisible();
   await expect(page.getByLabel('자주 쓰는 표현')).toContainText('완전 추천');
   await page.reload();
-  await page.getByRole('button', { name: '문체', exact: true }).click();
+  await goMenu(page, '문체');
   await expect(page.getByText('친근한 존댓말로 짧게 끊어 쓰는 문체예요')).toBeVisible();
   await expect(page.getByLabel('글 2')).toHaveValue('두 번째 글입니다.');
 
@@ -38,7 +38,7 @@ test('내 문체를 분석하고, AI 초안이 기본으로 내 문체를 쓴다
 
 test('참고 블로그 문체를 추가·분석하고 원고에서 고르면 쓰는 방식만 참고한다', async ({ page, browser }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '문체', exact: true }).click();
+  await goMenu(page, '문체');
   await page.getByRole('button', { name: '+ 참고 블로그' }).click();
   await page.getByLabel('이름', { exact: true }).fill('카페 블로거');
   await page.getByLabel('출처 메모(선택)').fill('https://blog.naver.com/cafe');
@@ -70,7 +70,7 @@ test('참고 블로그 문체를 추가·분석하고 원고에서 고르면 쓰
   expect(statuses).toEqual([404, 404, 404]);
 
   // 참고 문체를 지우면 그 원고는 내 문체로 돌아감
-  await page.getByRole('button', { name: '문체', exact: true }).click();
+  await goMenu(page, '문체');
   await page.getByRole('tab', { name: /카페 블로거/ }).click();
   await acceptNextConfirm(page);
   await page.getByRole('button', { name: '참고 문체 지우기' }).click();
@@ -119,7 +119,7 @@ test('더 내 스타일로: 고쳐서 승인한 원고만 모아 문체를 다�
   expect(await ready()).toBe(Math.min(before + 1, 5));
 
   // ③ 문체 화면: 제안 → 바뀔 내용 확인 → 그대로 두면 안 바뀜 → 다시 제안 → 적용
-  await page.getByRole('button', { name: '문체', exact: true }).click();
+  await goMenu(page, '문체');
   const summaryBefore = await page.locator('.profile-summary').innerText();
   await page.getByRole('button', { name: '더 내 스타일로' }).click();
   const box = page.getByRole('region', { name: '바뀔 내 문체' });
@@ -129,7 +129,7 @@ test('더 내 스타일로: 고쳐서 승인한 원고만 모아 문체를 다�
   await box.getByRole('button', { name: '그대로 두기' }).click();
   await expect(page.locator('.profile-summary')).toHaveText(summaryBefore);
   await page.reload();
-  await page.getByRole('button', { name: '문체', exact: true }).click();
+  await goMenu(page, '문체');
   await expect(page.locator('.profile-summary')).toHaveText(summaryBefore);
   await page.getByRole('button', { name: '더 내 스타일로' }).click();
   await page.getByRole('region', { name: '바뀔 내 문체' }).getByRole('button', { name: '적용' }).click();

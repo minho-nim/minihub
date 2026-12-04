@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes, useMonthView } from './helpers';
+import { login, pngBytes, useMonthView, goMenu } from './helpers';
 
 const kst = (days = 0) => new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10);
 
@@ -38,7 +38,7 @@ test('인스타 격자: 첫 사진이 표지로 보이고, 두 칸을 누르면 
   expect(covers.ok.covers).toEqual({ [made.two]: made.photo });
 
   await page.reload();
-  await page.getByRole('button', { name: '캘린더', exact: true }).click();
+  await goMenu(page, '캘린더');
   const grid = page.getByRole('list', { name: '인스타 프로필 격자' });
   const tiles = grid.getByRole('button');
   await expect(tiles).toHaveCount(2);
