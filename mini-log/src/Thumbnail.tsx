@@ -10,6 +10,7 @@ import {
 } from './thumbDraw';
 import { autoMask, blankMask, brushLine, copyMask, cutFor, fitsImage, floodErase, loadMask, refreshCut, remeasure, saveMask, type Mask } from './thumbCutout';
 import { makeDrafts, makeReelsDrafts, type Draft } from './thumbDrafts';
+import { DraftCard } from './ThumbDraftCard';
 import { canReadClipboard, imagesFromPaste, readClipboardImages } from './clipboardPhotos';
 
 // 썸네일 편집기: 내가 올린 사진 위에 글자를 얹어 블로그 대표 이미지(1:1·4:5·4:3)를 브라우저에서 만든다(그림 생성·서버 저장 없음).
@@ -69,7 +70,9 @@ function moveBy(s: ThumbState, id: string, dx: number, dy: number): ThumbState {
   return { ...s, layers: s.layers.map(l => (l.id === id ? { ...l, x: c(l.x + dx / W), y: c(l.y + dy / H) } : l)) };
 }
 
-export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null, draftId, canAi = false, onAddPhoto }: { photos: { id: string; name: string }[]; title: string; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void; initialPhotoId?: string | null; draftId?: string; canAi?: boolean;
+export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null, draftId, canAi = false, onAddPhoto, preset }: { photos: { id: string; name: string }[]; title: string; onMessage: (m: { kind: 'error' | 'info'; text: string }) => void; initialPhotoId?: string | null; draftId?: string; canAi?: boolean;
+  /** 자동으로 준비해 둔 시안(시안 1A): 열자마자 이 시안을 넣는다 */
+  preset?: { text: Partial<ThumbText> | null; pick: number };
   /** 휴대폰 사진을 바로 골라 원고에 올린다(올린 사진을 돌려줌) */
   onAddPhoto?: (file: File) => Promise<{ id: string } | null> }) {
   const startTitle = title.trim() || '제목을 적어 주세요';
@@ -154,12 +157,15 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     el.src = `/api/photos/${pid}`;
   }, [pid, onMessage]);
   // 열자마자 시안 8장(원고 제목으로, AI·모델 기다림 없이). 지난번 작업을 이어 보는 중이면 띄우지 않는다
-  const autoDrafts = useRef(!!restored);
+  const autoDrafts = useRef(!!restored && !preset);
   useEffect(() => {
     if (!img || autoDrafts.current) return;
     autoDrafts.current = true;
-    setDrafts({ list: makeDrafts(startTitle, null, nowRef.current.s.ratio, null), src: { img: img.el, w: img.w, h: img.h, cut: null } });
-  }, [img, startTitle]);
+    const list = makeDrafts(startTitle, preset?.text ?? null, nowRef.current.s.ratio, null);
+    setDrafts({ list, src: { img: img.el, w: img.w, h: img.h, cut: null } });
+    // 자동으로 준비해 둔 시안을 골라 왔으면 바로 넣는다(AI를 다시 부르지 않음)
+    if (preset) { if (preset.text) setAiText(preset.text); const d = list[preset.pick] ?? list[0]; if (d) pickDraft(d); }
+  }, [img, startTitle]); // eslint-disable-line react-hooks/exhaustive-deps
   // 이 사진을 전에 오려 둔 모양이 있으면 불러온다
   useEffect(() => {
     if (!pid || !img || baseRef.current[pid] || nowRef.current.masks[pid]) return;
@@ -776,24 +782,3 @@ function Order({ onMove }: { onMove: (dir: 1 | -1) => void }) {
 }
 
 /** 시안 한 장(작은 미리보기). 누르면 편집기에 넣는다 */
-function DraftCard({ draft, index, base, src, onPick }: { draft: Draft; index: number; base: ThumbState; src: PhotoSrc | null; onPick: () => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const s: ThumbState = { ...base, ...draft.s, layers: draft.s.layers ?? base.layers, guide: false };
-  const H = height(s.ratio), w = 240, h = Math.round((w * H) / W);
-  useEffect(() => {
-    const ctx = ref.current?.getContext('2d');
-    if (!ctx) return;
-    const draw = () => { ctx.setTransform(w / W, 0, 0, w / W, 0, 0); drawThumb(ctx, src, s, { export: true }); ctx.setTransform(1, 0, 0, 1, 0, 0); };
-    draw();
-    void document.fonts?.ready.then(draw);
-    // 자막 레시피 시안은 글씨체 모음을 불러온 뒤 다시 그린다
-    const kits = [...new Set(s.layers.map(l => l.font).filter(f => f.startsWith('kit:')))];
-    if (kits.length) void Promise.all(kits.map(loadFontKey)).then(draw);
-  });
-  return (
-    <button type="button" className="thumb-draft" aria-label={`시안 ${index + 1}: ${draft.name}`} onClick={onPick}>
-      <canvas ref={ref} width={w} height={h} aria-hidden="true" />
-      <span className="small">{draft.name}</span>
-    </button>
-  );
-}

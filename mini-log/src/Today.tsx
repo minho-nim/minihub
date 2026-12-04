@@ -112,6 +112,7 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
     <div className="today" aria-label="오늘 보드">
       <FirstCheck name={name} drafts={drafts.length} onGo={t => onGo(t)} onCreate={onCreate} />
       {brief?.style_new ? <StyleNudge count={brief.style_new} onOpen={() => onGo('style')} /> : null}
+      {brief?.auto && <AutoDoneBox auto={brief.auto} onGo={onGo} />}
       <SourceSwitch note={source === 'naver' ? '네이버 일정·메일만' : '구글 일정·Gmail만'} />
       {brief === null ? <Skeleton rows={3} label="오늘 할 일을 불러오는 중…" /> : <BriefCard hero name={name} data={brief} onGo={t => onGo(t === 'drafts' ? 'calendar' : t)} drafts={drafts} onOpenDraft={onOpenDraft} onCreate={onCreate} onIdeas={() => onGo('ideas')}>
         <div className="today-side">
@@ -158,39 +159,50 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
         </section>
       )}
 
-      <div className="today-sum">
-        <section className="card step" aria-labelledby="t-blog">
-          <div className="row-between"><h2 id="t-blog" className="step-title">내 블로그</h2><button type="button" className="link-btn small" onClick={() => onGo('blog')}>블로그 →</button></div>
-          <p className="small" style={{ margin: 0 }}>이번 주 게시 <b>{brief?.counts.posted_week ?? 0}편</b> · 권장 3~5편</p>
-        </section>
-        {(brief?.counts.receivable || paidMonth) ? <section className="card step" aria-labelledby="t-money">
-          <div className="row-between"><h2 id="t-money" className="step-title">받을 돈</h2><button type="button" className="link-btn small" onClick={() => onGo('campaigns')}>협찬 →</button></div>
-          <p className="small" style={{ margin: 0 }}>정산 대기 <b>{won(brief?.counts.receivable ?? 0)}</b> · {Number(today.slice(5, 7))}월 받음 <b>{won(paidMonth)}</b></p>
-        </section> : null}
-        <NewFeedCard onGo={() => { openFinderNext(); onGo('campaigns'); }} />
-        <section className="card step" aria-labelledby="t-acc">
-          <div className="row-between"><h2 id="t-acc" className="step-title">연결 계정</h2><button type="button" className="link-btn small" onClick={() => { focusSettings('connect'); onGo('settings'); }}>설정 →</button></div>
-          <p className="small" style={{ margin: 0 }}>{mail === null || gcal === null ? '확인하는 중…' : links.map(([n, on]) => `${n} ${on ? '✓' : '✕'}`).join(' · ')}</p>
-        </section>
-      </div>
+      {/* 시안 3: 블로그·받을 돈·새 공고를 '이번 주' 한 카드에 숫자로, 연결 계정은 맨 아래 한 줄 */}
+      <section className="card step today-week" aria-labelledby="t-sum">
+        <h2 id="t-sum" className="step-title">이번 주</h2>
+        <ul className="week-sum">
+          <li><button type="button" onClick={() => onGo('blog')}><span className="muted small">게시</span><b>{brief?.counts.posted_week ?? 0}편</b><span className="muted small">권장 3~5편</span></button></li>
+          {(brief?.counts.receivable || paidMonth) ? <li><button type="button" onClick={() => onGo('campaigns')}><span className="muted small">정산 대기</span><b>{won(brief?.counts.receivable ?? 0)}</b><span className="muted small">{Number(today.slice(5, 7))}월 받음 {won(paidMonth)}</span></button></li> : null}
+          <NewFeedCell onGo={() => { openFinderNext(); onGo('campaigns'); }} />
+        </ul>
+      </section>
+      <section className="small muted today-links" aria-label="연결 계정">연결: {mail === null || gcal === null ? '확인하는 중…' : links.map(([n, on]) => `${n} ${on ? '✓' : '✕'}`).join(' · ')} <button type="button" className="link-btn small" onClick={() => { focusSettings('connect'); onGo('settings'); }}>설정 →</button></section>
     </div>
   );
 }
 
-/** 오늘 보드: 새 체험단 공고(디너의여왕 공개 목록·알림 메일, 서버가 6시간마다 자동으로 모음) 수와 내 지역·분야에 맞는 수 */
-function NewFeedCard({ onGo }: { onGo: () => void }) {
+/** 오늘 보드 '이번 주': 새 체험단 공고(공개 목록·알림 메일, 서버가 6시간마다 모음) 수와 내 지역·분야에 맞는 수 */
+function NewFeedCell({ onGo }: { onGo: () => void }) {
   const [feed, setFeed] = useState<{ items: FeedItem[]; error?: string } | null>(null);
   useEffect(() => { api<{ items: FeedItem[]; error?: string }>('/api/campaigns/feed').then(setFeed).catch(() => setFeed({ items: [], error: 'x' })); }, []);
   const prefs = loadPrefs();
   const mine = feed ? matchFeed(feed.items, prefs.region, prefs.topic) : [];
   const soon = mine.filter(i => i.days_left !== null && i.days_left <= 2).length;
+  const has = !!(prefs.region || prefs.topic);
   return (
-    <section className="card step" aria-labelledby="t-feed">
-      <div className="row-between"><h2 id="t-feed" className="step-title">새 공고</h2><button type="button" className="link-btn small" onClick={onGo}>보러 가기 →</button></div>
-      <p className="small" style={{ margin: 0 }}>
-        {feed === null ? '불러오는 중…' : feed.error && !feed.items.length ? '지금은 불러오지 못했어요.'
-          : prefs.region || prefs.topic ? <>내 조건 <b>{mine.length}개</b>{soon ? <> · 곧 마감 <b>{soon}</b></> : null} · 전체 {feed.items.length}개</> : <>전체 <b>{feed.items.length}개</b> · 지역·분야를 정하면 골라 줘요</>}
-      </p>
+    <li><button type="button" onClick={onGo} aria-label="새 공고 보러 가기">
+      <span className="muted small">새 공고</span>
+      <b>{feed === null ? '…' : feed.error && !feed.items.length ? '—' : `${has ? mine.length : feed.items.length}개`}</b>
+      <span className="muted small">{feed === null ? '불러오는 중' : feed.error && !feed.items.length ? '지금은 못 불러옴' : has ? `내 조건${soon ? ` · 곧 마감 ${soon}` : ''} · 전체 ${feed.items.length}` : '지역·분야를 정하면 골라 줘요'}</span>
+    </button></li>
+  );
+}
+
+/** 시안 3: 앱이 사람 대신 미리 해 둔 일. 하나도 없으면 보이지 않는다(누르면 그 화면에서 확인·되돌리기) */
+function AutoDoneBox({ auto, onGo }: { auto: NonNullable<Brief['auto']>; onGo: (t: Target | 'ideas') => void }) {
+  const rows: [string, string, Target][] = [];
+  if (auto.campaigns) rows.push([`체험단 공고 ${auto.campaigns}개를 관심에 담음`, '확인', 'campaigns']);
+  if (auto.thumbs) rows.push([`썸네일 시안 준비 · 원고 ${auto.thumbs}개`, '보기', 'drafts']);
+  if (auto.mails) rows.push([`메일 ${auto.mails}통 분류${auto.replies ? ` · 답장 초안 ${auto.replies}통` : ''}`, '메일함', 'mail']);
+  if (!rows.length) return null;
+  return (
+    <section className="auto-done" aria-labelledby="t-auto">
+      <h2 id="t-auto" className="step-title">자동으로 해 둔 일<span className="step-sub">보내기·신청·게시는 직접 해요</span></h2>
+      <ul>
+        {rows.map(([t, b, go]) => <li key={t}><span className="small">{t}</span><button type="button" className="link-btn small" onClick={() => onGo(go)}>{b} →</button></li>)}
+      </ul>
     </section>
   );
 }

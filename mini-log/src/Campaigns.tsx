@@ -13,11 +13,11 @@ import { AD_SOURCE_LABEL, parseAdCsv, type AdSource } from './adsImport';
 import { CampaignSites } from './CampaignSites';
 import { loadPrefs, PLATFORMS, savePrefs, searchUrl, peekOpenFinder, takeOpenFinder, type Shared } from './campaignFinder';
 import { CampaignFeed } from './CampaignFeed';
-import { emptyExcludes, preApplyCheck, readExcludes, weekLoad, type Excludes } from './campaignRules';
+import { AUTO_PER_DAY, emptyExcludes, preApplyCheck, readAutoPick, readExcludes, weekLoad, type AutoPick, type Excludes } from './campaignRules';
 import { AffiliateIncome, AiCampaignSearch, ExcludeEditor, MallLinks, PreApply, ProgressBars, UrlImport, WeekLight, type Progress } from './CampaignTools';
 
 /** 체험단 계획 자료(시안 3AB·4B·5AB): 제외 품목, 지난 게시일, 쓰는 중 원고 수, 일정 있는 날, 원고 진행 */
-interface Plan { excludes: Excludes; finder?: { region: string; topic: string }; posted_days: string[]; writing: number; busy_days: string[]; progress: Record<string, Progress> }
+interface Plan { excludes: Excludes; finder?: { region: string; topic: string }; auto?: AutoPick; posted_days: string[]; writing: number; busy_days: string[]; progress: Record<string, Progress> }
 
 // 협찬·광고 캠페인과 수익 기록(본인만 보는 계약 정보)
 export type Kind = 'sponsor' | 'ad' | 'other' | 'affiliate';
@@ -28,6 +28,8 @@ export interface Campaign {
   source_url: string; apply_by: string | null; created_at: number; updated_at: number;
   /** 게시 완료로 바꾼 날(정산 확인 알림) */
   posted_on?: string | null;
+  /** 아침 예약 작업이 내 조건으로 자동으로 담은 공고 */
+  auto?: boolean;
 }
 /** 먼저 제안한 기록(제안 화면의 '보낸 걸로 기록') */
 export interface PitchLog { on: string; via: 'mail' | 'dm'; reply: 'waiting' | 'yes' | 'no' }
@@ -213,6 +215,19 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
   }
 
   /** 목록에서 바로 다음 단계로(관심 → 신청함 → 선정). 선정되면 진행 중 목록으로 옮겨 간다. */
+  async function saveAuto(next: AutoPick) {
+    setPlan(p => p ? { ...p, auto: next } : p);
+    try { await api('/api/campaigns/plan', { method: 'PUT', body: { auto: next } }); }
+    catch (e) { setMessage({ kind: 'error', text: e instanceof Error ? e.message : '자동 담기 설정을 저장하지 못했어요.' }); }
+  }
+  /** 자동으로 담은 공고 빼기(같은 공고는 다시 담지 않음) */
+  async function drop(c: Campaign) {
+    try {
+      await api(`/api/campaigns/${c.id}`, { method: 'DELETE' });
+      setItems(list => (list ?? []).filter(x => x.id !== c.id));
+      setMessage({ kind: 'info', text: `${c.brand}: 관심에서 뺐어요. 이 공고는 다시 담지 않아요.` });
+    } catch (e) { setMessage({ kind: 'error', text: e instanceof Error ? e.message : '빼지 못했어요.' }); }
+  }
   async function advance(c: Campaign) {
     const next = NEXT[c.status];
     if (!next) return;
@@ -406,6 +421,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
         {filter === 'wish' && plan && <WeekLight load={weekLoad(items ?? [], plan.writing, plan.posted_days, todayKst())} />}
         {filter === 'wish' && <Finder savedUrls={(items ?? []).map(c => c.source_url).filter(Boolean)} onAdded={c => setItems(list => [c as Campaign, ...(list ?? [])])}
           excludes={plan?.excludes ?? emptyExcludes()} onExcludes={plan ? next => { void saveExcludes(next); } : undefined} serverFinder={plan?.finder}
+          auto={plan ? readAutoPick(plan.auto) : undefined} onAuto={next => { void saveAuto(next); }}
           onManual={url => setEditing({ id: null, form: { ...EMPTY, status: 'interested', source_url: /^https:\/\//.test(url) ? url : '' } })} />}
         {items === null && !message && <Skeleton rows={4} />}
         {items && filter === 'brand' && (brands.length === 0
@@ -443,6 +459,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
                     <span className="c-meta">
                       <span className={`badge s-${c.status}`}>{STATUS_LABEL[c.status]}</span>
                       {c.kind !== 'sponsor' && <span className="badge">{KIND_LABEL[c.kind]}</span>}
+                      {c.auto && c.status === 'interested' && <span className="badge auto">자동으로 담음</span>}
                       {c.apply_by && c.status === 'interested' && <span className={`dday${dDay(c.apply_by).includes('지남') ? ' late' : ''}`}>신청 {c.apply_by.slice(5).replace('-', '/')} · {dDay(c.apply_by)}</span>}
                       {c.deadline && OPEN.includes(c.status) && <span className={`dday${dDay(c.deadline).includes('지남') ? ' late' : ''}`}>{c.deadline.slice(5).replace('-', '/')} · {dDay(c.deadline)}</span>}
                       {c.status === 'paid' && c.paid_on && <span className="muted small">{c.paid_on.slice(5).replace('-', '/')} 받음</span>}
@@ -463,6 +480,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
                     <button type="button" className="btn small ghost" onClick={() => { void decide(c, false); }}>아니에요</button>
                   </div>
                 )}
+                {c.auto && c.status === 'interested' && <button className="btn small ghost" aria-label={`${c.brand} 관심에서 빼기`} onClick={() => { void drop(c); }}>빼기</button>}
                 {c.status === 'interested' && <button className="btn small ghost" aria-expanded={checking === c.id} onClick={() => setChecking(v => v === c.id ? null : c.id)}>신청 전 확인</button>}
                 {NEXT[c.status] && <button className="btn small" onClick={() => { void advance(c); }}>{NEXT[c.status]![1]}</button>}
                 {c.source_url && /^https:\/\//.test(c.source_url) && <a className="btn ghost small" href={c.source_url} target="_blank" rel="noopener noreferrer">공고 열기</a>}
@@ -670,7 +688,7 @@ function AdImport({ onDone, onClose }: { onDone: () => void; onClose: () => void
 
 const MORE_KEY = 'minilog.finder.more';
 /** 체험단 찾기: 내 지역·분야로 검색 화면을 연다(미니로그는 공고 사이트를 긁지 않음). 고른 공고는 주소를 붙여 넣거나 휴대폰 공유로 담는다. */
-function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual, serverFinder }: { savedUrls: string[]; onAdded: (c: unknown) => void; excludes: Excludes; onExcludes?: (next: Excludes) => void; onManual: (url: string) => void; serverFinder?: { region: string; topic: string } }) {
+function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual, serverFinder, auto, onAuto }: { savedUrls: string[]; onAdded: (c: unknown) => void; excludes: Excludes; onExcludes?: (next: Excludes) => void; onManual: (url: string) => void; serverFinder?: { region: string; topic: string }; auto?: AutoPick; onAuto: (next: AutoPick) => void }) {
   const [prefs, setPrefs] = useState(loadPrefs);
   // 지역·분야는 계정에도 저장해 아침 '새 공고' 알림에 쓴다(이 기기에 없으면 계정 것을 가져옴)
   const synced = useRef(false);
@@ -702,6 +720,15 @@ function Finder({ savedUrls, onAdded, excludes, onExcludes, onManual, serverFind
       <summary>체험단 찾기 <span className="muted small">{[prefs.region, prefs.topic].filter(Boolean).join(' · ') || '지역·분야를 정해 두세요'}</span></summary>
       {/* U8: 조건을 정해 둔 사람은 새 공고가 맨 위, 나머지 찾는 방법은 '더 찾기'(연 상태는 이 기기에 기억). 처음엔 조건부터 */}
       {hasPrefs && feed}
+      {auto && (
+        <div className="auto-pick" role="group" aria-label="자동 담기">
+          <label className="small"><input type="checkbox" checked={auto.on} onChange={e => onAuto({ ...auto, on: e.target.checked })} /> 아침마다 맞는 새 공고를 관심에 자동으로 담기</label>
+          <label className="small">하루 <select className="input" aria-label="하루에 담을 공고 수" value={auto.per_day} disabled={!auto.on} onChange={e => onAuto({ ...auto, per_day: Number(e.target.value) as AutoPick['per_day'] })}>
+            {AUTO_PER_DAY.map(n => <option key={n} value={n}>{n}개</option>)}
+          </select> 까지</label>
+          <span className="muted small">{prefs.region || prefs.topic ? '마감 3일 넘게 남은 공고만, 제외 품목은 빼고 담아요. 신청은 사이트에서 직접 해요.' : '지역이나 분야를 정하면 자동으로 담기 시작해요.'}</span>
+        </div>
+      )}
       <details className="finder-more" open={moreOpen || !hasPrefs} onToggle={e => { const on = (e.currentTarget as HTMLDetailsElement).open; if (hasPrefs && on !== moreOpen) { setMoreOpen(on); try { localStorage.setItem(MORE_KEY, on ? '1' : ''); } catch { /* 이번 화면만 */ } } }}>
         <summary className="small"><b>더 찾기</b> <span className="muted">AI · 주소로 담기 · 사이트 · 쇼핑몰 · 조건·제외 품목</span></summary>
         <div className="form-grid">

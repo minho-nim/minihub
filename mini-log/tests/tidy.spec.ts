@@ -156,7 +156,7 @@ test('오늘 보드: 다가오는 7일·답장할 메일·진행 흐름·요약�
   await expect(campRow.getByRole('button', { name: '입금 확인 ▶' })).toBeVisible();
   const draftRow = flow.locator('.flow-row', { hasText: '오늘보드 원고' });
   await expect(draftRow.getByRole('button', { name: '점검·승인 ▶' })).toBeVisible();
-  await expect(board.getByRole('region', { name: '받을 돈' })).toContainText('40,000원');
+  await expect(board.getByRole('region', { name: '이번 주' })).toContainText('40,000원'); // 시안 3: 받을 돈은 '이번 주' 카드 안
   await expect(board.getByRole('region', { name: '연결 계정' })).toContainText('네이버 메일 ✓');
   // 진행 흐름에서 지금 단계를 누르면 그 화면으로
   await draftRow.getByRole('button', { name: '점검·승인 ▶' }).click();

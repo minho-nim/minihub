@@ -7,7 +7,8 @@ export function fakeD1(sqlite = new DatabaseSync(':memory:'), seen: string[] = [
     bind: (...next: unknown[]) => statement(sql, next),
     all: async <T>() => ({ results: sqlite.prepare(sql).all(...(values as never[])) as T[] }),
     first: async <T>() => (sqlite.prepare(sql).get(...(values as never[])) as T) ?? null,
-    run: async () => sqlite.prepare(sql).run(...(values as never[])),
+    // 실제 D1처럼 meta.changes도 돌려준다(INSERT OR IGNORE로 한 번만 하기 확인용)
+    run: async () => { const r = sqlite.prepare(sql).run(...(values as never[])); return { ...r, meta: { changes: Number(r.changes) } }; },
     _run: () => sqlite.prepare(sql).run(...(values as never[])),
   });
   return {

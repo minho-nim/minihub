@@ -109,3 +109,11 @@ export function preApplyCheck(c: LoadCampaign & { provided?: string; guide?: { m
   items.push({ label: '대가 표시 문구', ok: true, hint: '원고에 넣을 수 있어요(원고 점검이 챙겨요)' });
   return items;
 }
+
+/** 체험단 자동 담기 설정: 아침마다 내 조건에 맞는 새 공고를 '관심'에 담는다(신청은 사람이 직접). 없으면 켬·하루 5개 */
+export interface AutoPick { on: boolean; per_day: 3 | 5 | 10 }
+export const AUTO_PER_DAY = [3, 5, 10] as const;
+export function readAutoPick(v: unknown): AutoPick {
+  const o = (v ?? {}) as Record<string, unknown>;
+  return { on: o.on !== false, per_day: (AUTO_PER_DAY as readonly unknown[]).includes(o.per_day) ? o.per_day as AutoPick['per_day'] : 5 };
+}

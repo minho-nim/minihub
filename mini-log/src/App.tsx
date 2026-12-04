@@ -1,3 +1,4 @@
+import type { ThumbText } from './thumbDraw';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { askConfirm } from './confirm';
 import { Skeleton } from './Skeleton';
@@ -74,6 +75,7 @@ import { applyTheme, type Theme } from '../../shared/client/theme';
 import { CampaignsView, type ComposeSeed, dDay, STATUS_LABEL as CAMPAIGN_STATUS, won, type Status as CampaignStatus } from './Campaigns';
 // 처음 화면에 안 쓰는 큰 화면은 열 때 불러온다(첫 화면 파일을 가볍게)
 const ThumbnailMaker = lazy(() => import('./Thumbnail').then(m => ({ default: m.ThumbnailMaker })));
+const ThumbReady = lazy(() => import('./ThumbReady').then(m => ({ default: m.ThumbReady })));
 const CardNews = lazy(() => import('./CardNews').then(m => ({ default: m.CardNews })));
 const StructureView = lazy(() => import('./Structure').then(m => ({ default: m.StructureView })));
 const CalendarView = lazy(() => import('./Calendar').then(m => ({ default: m.CalendarView<Draft> })));
@@ -1097,6 +1099,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const [downloading, setDownloading] = useState(false);
   const [thumbOpen, setThumbOpen] = useState(false);
   const [thumbPhoto, setThumbPhoto] = useState<string | null>(null);
+  /** 준비된 썸네일에서 고른 시안(편집기가 이 시안으로 열림) */
+  const [thumbPreset, setThumbPreset] = useState<{ text: Partial<ThumbText> | null; pick: number } | undefined>(undefined);
   // 인스타 게시물 글: 처음엔 규칙으로 만든 글, 'AI로 인스타 글 쓰기'를 누르면 AI 글. 고친 내용은 이 화면에서만(저장 안 함)
   const [insta, setInsta] = useState<string | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
@@ -1852,10 +1856,12 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               <li className="kit-wide" id="ed-thumb">
                 <span className="kit-label">썸네일</span>
                 <div className="kit-buttons">
-                  <button className="btn small" aria-expanded={thumbOpen} onClick={() => setThumbOpen(v => !v)} disabled={!photos}>{thumbOpen ? '썸네일 닫기' : '썸네일 만들기'}</button>
+                  <button className="btn small" aria-expanded={thumbOpen} onClick={() => { setThumbPreset(undefined); setThumbOpen(v => !v); }} disabled={!photos}>{thumbOpen ? '썸네일 닫기' : '썸네일 만들기'}</button>
                   <span className="muted small">{photos?.length ? '사진 위에 제목을 얹어 대표 이미지(1:1·4:3)로' : '휴대폰 사진을 바로 골라서 만들 수 있어요.'}</span>
                 </div>
-                {thumbOpen && photos && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker key={thumbPhoto ?? 'first'} photos={photos} title={fields.title} onMessage={setMessage} initialPhotoId={thumbPhoto} draftId={draft.id} canAi={gemini} onAddPhoto={addThumbPhoto} /></Suspense>}
+                {thumbOpen && photos && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker key={`${thumbPhoto ?? 'first'}-${thumbPreset?.pick ?? ''}`} photos={photos} title={fields.title} onMessage={setMessage} initialPhotoId={thumbPhoto} draftId={draft.id} canAi={gemini} onAddPhoto={addThumbPhoto} preset={thumbPreset} /></Suspense>}
+                {/* 시안 1A: 제목·사진이 생기면 썸네일을 열지 않아도 시안을 미리 만들어 둔다 */}
+                {!thumbOpen && photos && photos.length > 0 && fields.title.trim() && <Suspense fallback={null}><ThumbReady draftId={draft.id} title={fields.title} photoId={photos[0].id} canAi={gemini} onUse={p => { setThumbPreset(p); setThumbOpen(true); }} /></Suspense>}
               </li>
               <li>
                 <span className="kit-label">사진 받기</span>
