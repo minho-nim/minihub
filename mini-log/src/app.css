@@ -1992,3 +1992,6 @@ body { background: var(--page-bg); }
 .dash-grid > .dash-empty { grid-column: 1 / -1; }
 .dash-zero { padding: 14px 16px; }
 
+.row-between > .camp-tabs { min-width: 0; flex: 1 1 100%; }
+@media (min-width: 761px) { .row-between > .camp-tabs { flex: 0 1 auto; } }
+.row-between:has(> .camp-tabs) { min-width: 0; max-width: 100%; }
