@@ -76,6 +76,7 @@ import { useKeyboardOutsideGuard } from './hooks/useKeyboardOutsideGuard';
 import { useScheduleReminders } from './hooks/useScheduleReminders';
 import { UndoToast } from './components/common/UndoToast';
 import { RegistrationNotice, type RegistrationNoticeData } from './components/common/RegistrationNotice';
+import { RecordAlarmBar } from './components/common/RecordAlarmBar';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { UpdateNotice } from './components/common/UpdateNotice';
 import { ConfirmDeleteDialog } from './components/modals/ConfirmDeleteDialog';
@@ -759,6 +760,7 @@ export default function App() {
 
       {registrationNotice && !(daySheetOpen&&activeTab==='calendar') && !scheduleModalOpen && !presetLibraryOpen && !dateCopyModalOpen && !moveModalOpen && !searchModalOpen && !settingsModalOpen && !deleteTarget && !taskDeleteTarget && <RegistrationNotice key={registrationNotice.id} notice={registrationNotice} onDismiss={()=>setRegistrationNotice(null)} onUndo={registrationNotice.undoId&&undoNotice?.id===registrationNotice.undoId?()=>handleUndo(undoNotice):undefined}/>}
 
+      <RecordAlarmBar schedules={schedules} hidden={!!registrationNotice || scheduleModalOpen || presetLibraryOpen || dateCopyModalOpen || moveModalOpen || searchModalOpen || settingsModalOpen || !!deleteTarget || !!taskDeleteTarget} />
       {/* Main View Area (Mobile Optimized Max Width) */}
       <main className={`app-main-content flex-1 min-h-0 ${activeTab === 'notes' ? 'max-w-[1600px] md:pb-4' : 'max-w-4xl md:pb-12'} w-full mx-auto p-3 sm:p-4 pb-24`}>
         {/* 1. Calendar View (Default) */}

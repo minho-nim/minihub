@@ -1,4 +1,6 @@
 import {ScheduleReminderField} from '../common/ScheduleReminderField';
+import { RecordAlarmField } from '../common/RecordAlarmField';
+import { getRecordAlarm, isAppleMobile, saveRecordChoice } from '../../utils/recordAlarm';
 import { RegistrationNotice, type RegistrationNoticeData } from '../common/RegistrationNotice';
 import { MultipleDateSelection } from '../common/MultipleDateSelection';
 import { CategoryGrid } from '../common/CategoryGrid';
@@ -132,6 +134,8 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   const isEditing = Boolean(initialSchedule?.id);
   // 프리셋 추천 고도화(2026-12-04 소유자 "S1, 124 ㄱ, 기존 화면을 해치지 않게"): ① 글자 치면 자동완성 ② 평소처럼 채우기 한 줄 ④ 리듬 카드. 모두 눌러야만 들어간다
   const [acOpen, setAcOpen] = useState(false), [rhythmOff, setRhythmOff] = useState(false);
+  // 녹음 알람(아이폰에서만, 이 기기에 기억)
+  const [recordOn, setRecordOn] = useState(false);
 
   const [categoryPanel, setCategoryPanel] = useState<'select' | 'manage' | null>(null);
   const [datePanel, setDatePanel] = useState(false);
@@ -178,7 +182,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     setShowAdditionalOptions(Boolean(note || originalRule || initialSchedule?.reminderMinutes!==undefined)); setExtraDates([]); setDatePanel(initialBatch);
     setIsPhraseModalOpen(false); setInlinePresetsOpen(false); setPhraseMode('select'); setPhraseModalInitialType('title'); setCategoryPanel(null); setPanelDirty(false); setPanelBusy(false); setHasSaved(false); scheduleDraftId.current = crypto.randomUUID(); setContinuousAdd(false); setDeleting(false); setAskScope(false);
     closeGuard.cancel(); panelGuard.cancel();
-    setAcOpen(false); setRhythmOff(false); setSaveError(''); setApplyMode('append'); setTitleHistory([]); setPhraseMessage(''); titlePhraseDraftId.current = null;
+    setAcOpen(false); setRhythmOff(false); const rec = isAppleMobile() && !!initialSchedule?.id && !!getRecordAlarm(initialSchedule.id)?.on; setRecordOn(rec); if (rec) setShowAdditionalOptions(true); setSaveError(''); setApplyMode('append'); setTitleHistory([]); setPhraseMessage(''); titlePhraseDraftId.current = null;
     baseline.current = snapshot(t, d, all, start, end, cat, note, done, [], parts);
     const timer = window.setTimeout(() => titleInputRef.current?.focus(), 80);
     return () => window.clearTimeout(timer);
@@ -319,6 +323,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       await onSave(newSchedule, false, rule, scope);
       onClose();
     }
+    if (isAppleMobile() && !(!isEditing && allDates.length > 1)) saveRecordChoice(newSchedule.id, trimmedTitle, recordOn);
     return true;
     } catch {
       setSaveError('일정을 저장하지 못했습니다. 입력 내용을 확인하고 다시 시도해 주세요.');
@@ -513,6 +518,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                   </>}
                 </div>
                 <ScheduleReminderField value={reminderMinutes} onChange={setReminderMinutes} allDay={isAllDay}/>
+                {isAppleMobile() && <RecordAlarmField id={initialSchedule?.id || scheduleDraftId.current} title={title} date={date} startTime={startTime} allDay={isAllDay} on={recordOn} onChange={setRecordOn} />}
                 {/* Memo with Memo Phrase Selector */}
                 <div>
                   <div className="flex items-center justify-between mb-1">

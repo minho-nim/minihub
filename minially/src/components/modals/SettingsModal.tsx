@@ -7,6 +7,7 @@ import { SyncPanel } from '../common/SyncPanel';
 import { isDemo, endDemo } from '../../sync/demoMode';
 import { SharePanel } from '../common/SharePanel';
 import { ReminderSetting } from '../common/ReminderSetting';
+import { RecordAlarmGuide } from '../common/RecordAlarmGuide';
 import { syncEngine, confirmAndLogout } from '../../sync/syncEngine';
 import {
   Preset,
@@ -362,6 +363,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </button>
                 )}
 
+                {isIOS && <RecordAlarmGuide />}
                 {isIOS && (
                   <div className="p-3 bg-white border border-app-line rounded-xl text-xs space-y-1">
                     <p className="font-bold text-app-ink">iOS Safari 설치 방법:</p>
