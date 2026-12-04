@@ -65,7 +65,7 @@ const SharePanelInner: React.FC<Props> = ({ settings, categories, onUpdateSettin
     <div className="space-y-3">
       <section className={box} aria-label="내 일정 공유">
         <div className="flex items-center gap-1.5"><Share2 className="w-4 h-4 text-app-accent-ink" /><h4 className="text-sm font-bold text-app-ink">내 일정 공유하기</h4></div>
-        <p className="text-[11px] text-app-muted">공유 코드를 받은 사람은 내가 고른 카테고리의 일정을 <b>볼 수만</b> 있어요. 고치거나 지울 수는 없어요.</p>
+        <p className="text-xs text-app-muted">공유 코드를 받은 사람은 내가 고른 카테고리의 일정을 <b>볼 수만</b> 있어요. 고치거나 지울 수는 없어요.</p>
         {!share.code ? (
           <button type="button" disabled={busy} onClick={start} className={primary + ' w-full'}>공유 코드 만들기</button>
         ) : (
@@ -87,7 +87,7 @@ const SharePanelInner: React.FC<Props> = ({ settings, categories, onUpdateSettin
                   </label>
                 ))}
               </div>
-              {!share.categoryIds.length && <p className="mt-1 text-[11px] text-red-600">고른 카테고리가 없어서 지금은 아무 일정도 보이지 않아요.</p>}
+              {!share.categoryIds.length && <p className="mt-1 text-xs text-red-600">고른 카테고리가 없어서 지금은 아무 일정도 보이지 않아요.</p>}
             </fieldset>
             <label className="flex items-center gap-2 text-xs text-app-ink"><input type="checkbox" checked={share.includeTasks} onChange={e => void saveShare({ includeTasks: e.target.checked })} />할 일도 공유하기(전체)</label>
             <div className="flex gap-2">
@@ -100,7 +100,7 @@ const SharePanelInner: React.FC<Props> = ({ settings, categories, onUpdateSettin
 
       <section className={box} aria-label="같이 보기">
         <div className="flex items-center gap-1.5"><Users className="w-4 h-4 text-app-accent-ink" /><h4 className="text-sm font-bold text-app-ink">같이 보기</h4></div>
-        <p className="text-[11px] text-app-muted">다른 사람에게 받은 공유 코드를 넣으면 그 사람의 일정이 내 달력에 다른 색으로 보여요. 내 PC·폰에 같이 저장돼요.</p>
+        <p className="text-xs text-app-muted">다른 사람에게 받은 공유 코드를 넣으면 그 사람의 일정이 내 달력에 다른 색으로 보여요. 내 PC·폰에 같이 저장돼요.</p>
         {views.map(view => (
           <div key={view.id} className="flex items-center gap-2 p-2 rounded-lg bg-white border border-app-line">
             <input type="color" aria-label={`${view.label} 색상`} value={view.color} onChange={e => void updateView(view.id, { color: e.target.value })} className="w-6 h-6 shrink-0 rounded-full border-0 p-0 cursor-pointer" />

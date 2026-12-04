@@ -28,7 +28,7 @@ export const SharedScheduleDetail: React.FC<{ schedule: Schedule | null; owner: 
           <div className="flex gap-2"><dt className="w-10 text-app-muted">시간</dt><dd>{time}</dd></div>
           {schedule.memo && <div className="flex gap-2"><dt className="w-10 shrink-0 text-app-muted">메모</dt><dd className="whitespace-pre-wrap break-words">{schedule.memo}</dd></div>}
         </dl>
-        <p className="text-[11px] text-app-muted">공유 받은 일정은 볼 수만 있어요.</p>
+        <p className="text-xs text-app-muted">공유 받은 일정은 볼 수만 있어요.</p>
       </div>
     </div>
   );

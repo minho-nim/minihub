@@ -9,7 +9,9 @@ for(const width of [390,1280]){
     await db.importAllData({categories:[{id:'work',name:'업무',color:'#B4A2D3',isUserManaged:true}],presets:[{id:'focus',type:'title',text:'집중'},{id:'meeting',type:'title',text:'회의'}],schedules:[],recurrenceRules:[],recurrenceExceptions:[]});
    });await page.reload();
    const toolbar=page.getByRole('group',{name:'일정 만들기'}),header=page.locator('header').first();
-   for(const name of ['프리셋','카테고리','일정 등록'])expect((await toolbar.getByRole('button',{name,exact:true}).boundingBox())!.height).toBeLessThanOrEqual(32);
+   for(const name of width<768?['달력 더보기']:['달력 더보기','일정 등록'])expect((await toolbar.getByRole('button',{name,exact:true}).boundingBox())!.height).toBeLessThanOrEqual(32);
+   // 휴대폰은 일정 등록이 엄지 닿는 오른쪽 아래 + 버튼(44px 이상)
+   if(width<768){const fab=(await toolbar.getByRole('button',{name:'일정 등록',exact:true}).boundingBox())!;expect(fab.height).toBeGreaterThanOrEqual(44);expect(fab.x+fab.width).toBeGreaterThan(width-40);}
    const a=(await toolbar.boundingBox())!,b=(await header.boundingBox())!;expect(a.y-b.y-b.height).toBeLessThanOrEqual(6);
    await page.getByRole('button',{name:'일정 검색',exact:true}).filter({visible:true}).first().click();
    const search=page.getByRole('dialog',{name:'일정 검색',exact:true});await search.getByRole('searchbox',{name:'일정 검색어'}).fill('검색 유지');

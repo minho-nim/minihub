@@ -140,7 +140,7 @@ export const DateCopyModal: React.FC<DateCopyModalProps> = ({
                       )}
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-medium text-app-ink truncate">{schedule.title}</p>
-                        <p className="text-[11px] text-app-muted">
+                        <p className="text-xs text-app-muted">
                           {schedule.startTime || '종일'}
                         </p>
                       </div>

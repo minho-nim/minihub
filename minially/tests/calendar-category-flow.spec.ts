@@ -19,7 +19,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
         });
       });
       await page.reload();
-      await page.getByRole('button', { name: '카테고리', exact: true }).click();
+      await page.getByRole('button', { name: '달력 더보기', exact: true }).click(); await page.getByRole('button', { name: '카테고리', exact: true }).click();
       const category = page.getByRole('dialog', { name: '카테고리 관리', exact: true });
       await category.locator('[data-category-id="custom"]').getByRole('button', { name: '수정', exact: true }).click();
       await expect(category.getByLabel('직접 색상 선택', { exact: true })).toHaveCount(0);
@@ -28,7 +28,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
       await expect.poll(() => page.evaluate(async () => { const path = '/src/db/indexedDB.ts'; return (await (await import(path)).getAllCategories()).find((item: any) => item.id === 'custom')?.color; })).toBe('#CF8FA8');
       await category.getByRole('button', { name: '카테고리 관리 닫기' }).click();
       await page.getByRole('button', { name: '할 일', exact: true }).filter({ visible: true }).first().click();
-      await page.getByRole('button', { name: '캘린더 일정 가져오기', exact: true }).click();
+      await page.getByRole('button', { name: '할 일 더보기', exact: true }).click(); await page.getByRole('button', { name: '캘린더 일정 가져오기', exact: true }).click();
       const calendar = page.getByRole('dialog', { name: '캘린더 일정 가져오기', exact: true });
       await expect(calendar.getByRole('article')).toContainText('오늘 약속');
       await calendar.getByRole('button',{name:'오늘 약속 완료',exact:true}).click();

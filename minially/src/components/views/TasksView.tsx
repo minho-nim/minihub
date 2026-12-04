@@ -17,8 +17,10 @@ import {
   ChevronDown,
   ChevronUp,
   Settings2, Check, RotateCcw, ListChecks, X, Plus,
+  CalendarPlus, CalendarClock, CalendarDays,
 } from 'lucide-react';
-import { getTodayDateString, formatKoreanDate } from '../../utils/dateHelpers';
+import { getTodayDateString, formatKoreanDate, formatFriendlyDate } from '../../utils/dateHelpers';
+import { MoreMenu } from '../common/MoreMenu';
 
 interface TasksViewProps {
   tasks: Task[];
@@ -200,7 +202,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void run(async () => { await onToggleTaskStatus(task.id); })}
-                        aria-label={isDone ? '할 일 완료 해제' : '할 일 완료'}
+                        aria-label={task.title + (isDone ? ' 완료 취소' : ' 완료')}
                         aria-pressed={isDone}
                         className="w-9 h-9 -ml-1 flex items-center justify-center text-stone-300 hover:text-app-accent-ink transition-colors cursor-pointer shrink-0"
                       >
@@ -223,12 +225,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       </p>
 
                       <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-app-muted">
-                        <button type="button" aria-label={task.title+' 날짜 변경'} onClick={()=>setDateTarget(task)} className="flex items-center gap-1 font-mono text-app-accent-ink hover:underline"><Calendar className="w-3 h-3"/>{task.dueDate || '날짜 선택'}</button>
+                        <button type="button" aria-label={task.title+' 날짜 변경'} title={task.dueDate || undefined} onClick={()=>setDateTarget(task)} className="flex items-center gap-1 text-app-accent-ink hover:underline"><Calendar className="w-3 h-3"/>{task.dueDate ? formatFriendlyDate(task.dueDate, todayStr) : '날짜 선택'}</button>
                         {task.categoryId && categories.some(category=>category.id===task.categoryId) && <span className="rounded px-1.5 py-0.5 bg-app-soft text-app-accent-ink">{categories.find(category=>category.id===task.categoryId)?.name}</span>}
                         {(task.linkedScheduleId || scheduleTaskIds.includes(task.id)) && onOpenSchedule && <button type="button" onClick={()=>onOpenSchedule(task)} className="text-app-accent-ink hover:underline">원본 일정</button>}
-                        {!task.linkedScheduleId && !scheduleTaskIds.includes(task.id) && onCreateSchedule && !task.id.startsWith('shared~') && <button type="button" onClick={()=>onCreateSchedule(task)} className="text-app-accent-ink hover:underline">일정으로 등록</button>}
                         {task.sourceNoteId && onOpenNote && <button type="button" onClick={()=>onOpenNote(task.sourceNoteId!)} className="text-app-accent-ink hover:underline">원본 메모</button>}
-                        {isDone && <span className="inline-flex items-center gap-0.5 text-[11px] rounded bg-[#8F526C] px-1.5 py-0.5 font-semibold text-white"><Check aria-hidden="true" className="h-3 w-3"/>완료</span>}
+                        {isDone && <span className="inline-flex items-center gap-0.5 font-semibold text-app-accent-ink"><Check aria-hidden="true" className="h-3 w-3"/>완료</span>}
 
                         {hasChecklist && (
                           <button
@@ -275,15 +276,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                   {/* Single Delete Action */}
                   {!isSelectMode && (
-                    <div className="flex shrink-0 items-center gap-1"><button type="button" onClick={()=>void run(async()=>{await onToggleTaskStatus(task.id);})} aria-label={task.title+(isDone?' 완료 취소':' 완료')} title={isDone?'완료 취소':'완료'} className="min-h-8 rounded-lg px-2 text-xs text-app-accent-ink">{isDone?<RotateCcw aria-hidden="true" className="h-4 w-4"/>:<Check aria-hidden="true" className="h-4 w-4"/>}</button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteTask(task.id)}
-                      className="p-1.5 text-app-muted hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
-                      title="삭제"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button></div>
+                    // 완료는 왼쪽 동그라미 하나로, 나머지는 ⋯ 안에(시안 3)
+                    <MoreMenu label={task.title+' 더보기'} items={[
+                      ...(!task.linkedScheduleId && !scheduleTaskIds.includes(task.id) && onCreateSchedule && !task.id.startsWith('shared~') ? [{ label: '일정으로 등록', hint: '캘린더에 바로 올리기', icon: CalendarPlus, accent: true, onClick: () => onCreateSchedule(task) }] : []),
+                      { label: '날짜 바꾸기', hint: '다른 날로 옮기기', icon: CalendarClock, onClick: () => setDateTarget(task) },
+                      { label: '삭제', hint: '확인하고 지워요', icon: Trash2, danger: true, onClick: () => onDeleteTask(task.id) },
+                    ]} />
                   )}
                 </div>
               );
@@ -301,27 +299,17 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
         {/* Completion & Select Mode Toggle */}
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={()=>setImporting(true)} className="relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden h-9 shrink-0 rounded-lg border border-app-outline bg-white px-2.5 text-xs text-app-accent-ink">미완료 가져오기</button>
-          <button type="button" onClick={()=>{setCompletionFilter('all');onOpenCalendar();}} aria-haspopup="dialog" aria-label="캘린더 일정 가져오기" title="캘린더 일정 가져오기" className="relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-app-outline bg-white px-2.5 text-xs text-app-accent-ink"><Calendar aria-hidden="true" className="h-4 w-4" /></button>
           <div role="group" aria-label="할 일 완료 필터" className="flex h-9 items-stretch p-0.5 bg-app-soft rounded-lg border border-app-line text-xs">
             {([['all','모두'],['pending','미완료'],['completed','완료']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={completionFilter===value} onClick={()=>setCompletionFilter(value)} className={'relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[\'\'] md:after:hidden px-2.5 rounded-md '+(completionFilter===value?'bg-white font-semibold text-app-ink':'text-app-muted')}>{label}</button>)}
           </div>
 
-          <button
-            type="button"
-            aria-label={isSelectMode?'선택 취소':'선택'} title={isSelectMode?'선택 취소':'선택'}
-            onClick={() => {
-              setIsSelectMode(!isSelectMode);
-              setSelectedTaskIds([]);
-            }}
-            className={`relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden h-8 px-2.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
-              isSelectMode
-                ? 'bg-app-accent-ink text-white border-app-accent'
-                : 'bg-white text-app-muted border-app-line hover:text-app-ink'
-            }`}
-          >
-            {isSelectMode ? <X aria-hidden="true" className="h-4 w-4"/> : <ListChecks aria-hidden="true" className="h-4 w-4"/>}
-          </button>
+          {isSelectMode && <button type="button" aria-label="선택 취소" title="선택 취소" onClick={()=>{setIsSelectMode(false);setSelectedTaskIds([]);}} className="h-9 px-2.5 text-xs font-semibold rounded-lg border bg-app-accent-ink text-white border-app-accent flex items-center gap-1"><X aria-hidden="true" className="h-4 w-4"/>선택 취소</button>}
+          {/* 가끔 쓰는 버튼은 ⋯ 안으로(시안 3: 도구 줄을 한 줄로) */}
+          <MoreMenu label="할 일 더보기" className="ml-auto border border-app-line rounded-lg bg-white" items={[
+            { label: '미완료 가져오기', hint: '지난 할 일을 오늘로', icon: RotateCcw, onClick: () => setImporting(true) },
+            { label: '캘린더 일정 가져오기', hint: '일정을 할 일로', icon: CalendarDays, onClick: () => { setCompletionFilter('all'); onOpenCalendar(); } },
+            ...(isSelectMode ? [] : [{ label: '여러 개 선택', hint: '한 번에 완료·삭제', icon: ListChecks, onClick: () => { setIsSelectMode(true); setSelectedTaskIds([]); } }]),
+          ]} />
         </div>
       </div>
 

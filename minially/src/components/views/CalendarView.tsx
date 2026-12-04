@@ -1,6 +1,7 @@
 import { SwipePager } from '../common/SwipePager';
 import { calendarPageDays, shiftCalendarPage } from '../../utils/calendarPages';
 import { CalendarDateMenu } from '../common/CalendarDateMenu';
+import { MoreMenu } from '../common/MoreMenu';
 import { compareSchedules } from '../../utils/scheduleOrder';
 import { holidaysOn, longWeekends } from '../../utils/koreanHolidays';
 import { buildRuns, layoutWeek, type SpanSlot } from '../../utils/scheduleSpans';
@@ -25,6 +26,7 @@ import {
   CalendarRange,
   Star,
   Repeat,
+  Tags, Palette,
 } from 'lucide-react';
 
 interface CalendarViewProps {
@@ -333,7 +335,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         const schedule=slot.schedule;
                         const color=categoryMap.get(schedule.category)?.color || '#DCA78F';
                         const label=slot.showTitle?schedule.title:''; // 글자 수로 자르지 않고 칸 너비만큼 보인다(좁은 폰에서 5글자 안팎)
-                        return <div key={schedule.id} data-calendar-title data-span={slot.length>1?slot.length:undefined} title={schedule.title} aria-label={schedule.title} className={'calendar-chip overflow-hidden whitespace-nowrap text-clip px-[3px] py-0.5 text-[10px] tracking-[-0.04em] leading-[18px] '+spanShape(slot)+' '+(schedule.completed?'line-through text-app-muted':schedule.isImportant?'font-bold':'font-normal')} style={{borderLeft:slot.joinsPrev?undefined:'3px solid '+color,backgroundColor:color+'2E',color:schedule.completed?undefined:`color-mix(in srgb, ${color} 45%, #4A3A40)`}}>{slot.showTitle&&schedule.isImportant&&<span aria-label="중요 일정" className="mr-0.5">★</span>}{slot.showTitle&&schedule.recurrenceRuleId&&<Repeat aria-label="반복 일정" className="inline w-2 h-2 mr-px -mt-px opacity-70"/>}{preview?<span className="cal-pv" data-label={label||'\u00a0'}/>:(label||'\u00a0')}</div>;
+                        return <div key={schedule.id} data-calendar-title data-span={slot.length>1?slot.length:undefined} title={schedule.title} aria-label={schedule.title} className={'calendar-chip overflow-hidden whitespace-nowrap text-clip px-[3px] py-0.5 text-[10px] tracking-[-0.04em] leading-[18px] '+spanShape(slot)+' '+(schedule.completed?'opacity-50 text-app-muted':schedule.isImportant?'font-bold':'font-normal')} style={{borderLeft:slot.joinsPrev?undefined:'3px solid '+color,backgroundColor:color+'2E',color:schedule.completed?undefined:`color-mix(in srgb, ${color} 45%, #4A3A40)`}}>{slot.showTitle&&schedule.isImportant&&<span aria-label="중요 일정" className="mr-0.5">★</span>}{slot.showTitle&&schedule.recurrenceRuleId&&<Repeat aria-label="반복 일정" className="inline w-2 h-2 mr-px -mt-px opacity-70"/>}{preview?<span className="cal-pv" data-label={label||'\u00a0'}/>:(label||'\u00a0')}</div>;
                       })}
                       {daySchedules.length>1&&<span className="calendar-compact-count hidden absolute top-2 right-1 text-[9px] text-app-muted">+{daySchedules.length-1}</span>}
                       {hidden>0&&<p className="calendar-extra-count text-[9px] leading-3 text-app-muted text-right">+{hidden}개</p>}
@@ -357,7 +359,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             }}
                             className={`px-1.5 py-0.5 text-[11px] truncate leading-tight flex items-center gap-1 transition-all ${spanShape(slot)} ${
                               s.completed
-                                ? 'line-through text-app-muted/70 bg-stone-100'
+                                ? 'opacity-50 text-app-muted bg-stone-100'
                                 : 'text-app-ink hover:shadow-2xs'
                             }`}
                             style={{
@@ -396,7 +398,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {bands.map(b => { const cat = categoryMap.get(b.schedule.category); return (
                 <button key={b.schedule.id} type="button" data-week-band={preview ? undefined : b.schedule.id} title={b.schedule.title} aria-label={`${b.schedule.title} ${b.days}일 일정`}
                   onClick={e => { e.stopPropagation(); onEditSchedule(b.schedule); }}
-                  className={`absolute h-[18px] !min-h-0 px-1.5 text-[10px] sm:text-[11px] font-bold text-white text-left truncate cursor-pointer ${b.cutLeft ? 'rounded-l-none' : 'rounded-l-md'} ${b.cutRight ? 'rounded-r-none' : 'rounded-r-md'} ${b.schedule.completed ? 'opacity-50 line-through' : ''}`}
+                  className={`absolute h-[18px] !min-h-0 px-1.5 text-[10px] sm:text-[11px] font-bold text-white text-left truncate cursor-pointer ${b.cutLeft ? 'rounded-l-none' : 'rounded-l-md'} ${b.cutRight ? 'rounded-r-none' : 'rounded-r-md'} ${b.schedule.completed ? 'opacity-50' : ''}`}
                   style={{ top: b.lane * 22 + 2, left: `calc(${(b.start / 7) * 100}% + 2px)`, width: `calc(${((b.end - b.start + 1) / 7) * 100}% - 4px)`, background: cat?.color || '#9E5873' }}>
                   {b.cutLeft ? '‹ ' : ''}{b.schedule.title} ({b.days}일){b.cutRight ? ' ›' : ''}
                 </button>
@@ -468,7 +470,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           data-week-color={cat?.color || '#DCA78F'}
                           className={`p-1.5 rounded-lg text-xs transition-all ${
                             s.completed
-                              ? 'bg-stone-50 text-app-muted/70 line-through'
+                              ? 'bg-stone-50 text-app-muted opacity-60'
                               : 'text-app-ink hover:shadow-2xs'
                           }`}
                           style={{ backgroundColor: s.completed ? undefined : `${cat?.color || '#DCA78F'}22`, borderLeft: `3px solid ${cat?.color || '#DCA78F'}` }}
@@ -520,9 +522,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             주간
           </button>
         </div>
-        <button type="button" onClick={() => onOpenPresetModal()} className="min-h-8 relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden px-2.5 rounded-lg border border-app-outline bg-white text-xs text-app-accent-ink">프리셋</button>
-        <button type="button" onClick={onOpenCategoryModal} className="min-h-8 relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden shrink-0 whitespace-nowrap px-2.5 rounded-lg border border-app-outline bg-white text-xs text-app-accent-ink">카테고리</button>
-        <button type="button" onClick={() => onOpenNewScheduleModal(selectedDate)} className="min-h-8 relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden px-2.5 rounded-lg bg-app-accent-ink text-white text-xs font-semibold">일정 등록</button>
+        {/* 프리셋·카테고리 관리는 자주 쓰지 않아 ⋯ 메뉴 안으로(시안 2, 2026-12-04 소유자 "2345ㄱ") */}
+        <MoreMenu compact label="달력 더보기" title="프리셋·카테고리 관리" className="border border-app-line rounded-lg bg-white" items={[{ label: '프리셋', hint: '자주 쓰는 단어 관리', icon: Tags, onClick: () => onOpenPresetModal() }, { label: '카테고리', hint: '일정 색·분류 관리', icon: Palette, onClick: onOpenCategoryModal }]} />
+        <button type="button" onClick={() => onOpenNewScheduleModal(selectedDate)} className="hidden md:inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-app-accent-ink text-white text-xs font-semibold"><Plus className="w-3.5 h-3.5" aria-hidden="true" />일정 등록</button>
+        {/* 휴대폰: 엄지가 닿는 오른쪽 아래에 떠 있는 + 버튼(아래 탭 바로 위) */}
+        <button type="button" aria-label="일정 등록" onClick={() => onOpenNewScheduleModal(selectedDate)} className="calendar-fab md:hidden fixed right-4 z-30 w-14 h-14 rounded-full bg-app-accent-ink text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform"><Plus className="w-7 h-7" aria-hidden="true" /></button>
       </div>
       {/* Month/Week Navigation & Mode Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 sm:px-2 pt-1">

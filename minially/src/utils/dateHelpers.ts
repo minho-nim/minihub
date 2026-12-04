@@ -22,6 +22,22 @@ export function formatShortDate(dateStr: string): string {
   }
 }
 
+/** 사람이 읽기 쉬운 날짜: 오늘·내일·어제, 아니면 "12월 8일(월)"(올해가 아니면 연도까지) */
+export function formatFriendlyDate(dateStr: string, today = getTodayDateString()): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!m) return dateStr;
+  const t = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today);
+  const at = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (t) {
+    const diff = Math.round((at.getTime() - new Date(Number(t[1]), Number(t[2]) - 1, Number(t[3])).getTime()) / 86400000);
+    if (diff === 0) return '오늘';
+    if (diff === 1) return '내일';
+    if (diff === -1) return '어제';
+  }
+  const md = `${Number(m[2])}월 ${Number(m[3])}일(${DAYS_KR[at.getDay()]})`;
+  return t && t[1] === m[1] ? md : `${m[1]}년 ${md}`;
+}
+
 export function getTodayDateString(): string {
   const now = new Date();
   const y = now.getFullYear();

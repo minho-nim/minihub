@@ -117,6 +117,11 @@
 
 /* Float navigation above the OS home gesture area without blocking that area. */
 :root { --app-safe-bottom: env(safe-area-inset-bottom, 0px); --mobile-nav-height: 56px; --mobile-nav-offset: max(10px, var(--app-safe-bottom)); }
+.calendar-fab {
+  bottom: calc(var(--mobile-nav-offset) + var(--mobile-nav-height) + 12px);
+  box-shadow: 0 8px 20px -8px rgba(94, 65, 78, 0.55);
+}
+
 .mobile-bottom-nav {
   bottom: var(--mobile-nav-offset);
   width: min(360px, calc(100% - 32px));

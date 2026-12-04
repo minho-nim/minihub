@@ -101,7 +101,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             </div>
           ) : (
             <>
-              <div className="px-3 py-1 text-[11px] font-semibold text-app-muted flex items-center justify-between">
+              <div className="px-3 py-1 text-xs font-semibold text-app-muted flex items-center justify-between">
                 <span>검색 결과</span>
                 <span>{results.length}건</span>
               </div>
@@ -123,12 +123,12 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                         {item.title}
                       </span>
                       {item.completed && (
-                        <span className="text-[10px] text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md font-medium">
+                        <span className="text-xs text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md font-medium">
                           완료
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-app-muted">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-app-muted">
                       <span className="flex items-center gap-1 font-mono">
                         <Calendar className="w-3 h-3 text-app-accent-ink" />
                         {formatKoreanDate(item.date)}
@@ -139,7 +139,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                           {item.startTime}
                         </span>
                       )}
-                      <span className="bg-app-soft text-app-accent-ink px-1.5 py-0.2 rounded text-[10px] font-semibold">
+                      <span className="bg-app-soft text-app-accent-ink px-1.5 py-0.2 rounded text-xs font-semibold">
                         {catMap.get(item.category) || item.category || '미분류'}
                       </span>
                     </div>

@@ -14,7 +14,7 @@ for (const width of [390,1280]) {
       await page.reload();await page.getByRole('button',{name:'할 일',exact:true}).filter({visible:true}).first().click();
       await expect(page.getByRole('button',{name:'예정',exact:true})).toHaveCount(0);
       await page.getByRole('button',{name:'다음 날짜 할 일'}).click();
-      await page.getByRole('button',{name:'캘린더 일정 가져오기'}).click();
+      await page.getByRole('button', { name: '할 일 더보기', exact: true }).click(); await page.getByRole('button',{name:'캘린더 일정 가져오기'}).click();
       const dialog=page.getByRole('dialog',{name:'캘린더 일정 가져오기'});
       await expect(dialog.getByRole('article')).toContainText('내일 일정');
       await dialog.getByRole('button',{name:'내일 일정 일정 가져오기',exact:true}).click();

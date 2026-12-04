@@ -35,7 +35,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="hidden md:flex items-center p-0.5 bg-app-soft rounded-xl border border-app-line">
           <button
             type="button"
-            onClick={() => onTabChange('calendar')}
+            onClick={() => onTabChange('calendar')} title="캘린더 (단축키 1)"
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'calendar'
                 ? 'bg-white text-app-ink shadow-2xs'
@@ -43,11 +43,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <Calendar className="w-3.5 h-3.5 text-app-accent-ink" />
-            <span>캘린더</span><kbd aria-hidden="true" className="hidden lg:inline px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-muted leading-4">1</kbd>
+            <span>캘린더</span>
           </button>
           <button
             type="button"
-            onClick={() => onTabChange('tasks')}
+            onClick={() => onTabChange('tasks')} title="할 일 (단축키 2)"
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'tasks'
                 ? 'bg-white text-app-ink shadow-2xs'
@@ -55,9 +55,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <CheckSquare className="w-3.5 h-3.5 text-app-accent-ink" />
-            <span>할 일</span><kbd aria-hidden="true" className="hidden lg:inline px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-muted leading-4">2</kbd>
+            <span>할 일</span>
           </button>
-          <button type="button" onClick={() => onTabChange('notes')} className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'notes' ? 'bg-white text-app-ink shadow-2xs' : 'text-app-muted hover:text-app-ink'}`}><FileText className="w-3.5 h-3.5 text-app-accent-ink"/><span>메모</span><kbd aria-hidden="true" className="hidden lg:inline px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-muted leading-4">3</kbd></button>
+          <button type="button" title="메모 (단축키 3)" onClick={() => onTabChange('notes')} className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'notes' ? 'bg-white text-app-ink shadow-2xs' : 'text-app-muted hover:text-app-ink'}`}><FileText className="w-3.5 h-3.5 text-app-accent-ink"/><span>메모</span></button>
         </div>
 
         {/* Action icons: Search, PWA, Settings */}

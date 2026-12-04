@@ -66,13 +66,13 @@ export const SyncPanel: React.FC<{ variant?: 'settings' | 'login' }> = ({ varian
 
       {!connected && isDemo() ? (
         <>
-          <p className="text-[11px] text-app-muted">지금은 체험 모드예요. 체험 기록은 이 기기에만 있고 다른 기기와 맞추지 않아요. 코드로 로그인하려면 체험을 끝내 주세요(체험 데이터는 지워져요).</p>
+          <p className="text-xs text-app-muted">지금은 체험 모드예요. 체험 기록은 이 기기에만 있고 다른 기기와 맞추지 않아요. 코드로 로그인하려면 체험을 끝내 주세요(체험 데이터는 지워져요).</p>
           <button type="button" onClick={() => void endDemo()} className="w-full py-2 text-xs font-bold rounded-lg bg-app-accent-ink text-white cursor-pointer">체험 끝내고 로그인하기</button>
         </>
       ) : connected ? (
         <>
           <p role="status" className={`text-xs ${status.kind === 'error' ? 'text-red-600' : 'text-app-muted'}`}>{statusText(status)}</p>
-          <p className="text-[11px] text-app-muted">로그인되어 있어요. 같은 코드로 로그인한 기기끼리 일정·할 일·문구·카테고리·설정이 자동으로 맞춰져요.</p>
+          <p className="text-xs text-app-muted">로그인되어 있어요. 같은 코드로 로그인한 기기끼리 일정·할 일·문구·카테고리·설정이 자동으로 맞춰져요.</p>
           <MyCode />
           <div className="flex gap-2">
             <button type="button" disabled={status.kind === 'syncing'} onClick={() => void syncEngine.syncNow()}
@@ -93,18 +93,18 @@ export const SyncPanel: React.FC<{ variant?: 'settings' | 'login' }> = ({ varian
           <button type="button" disabled={busy} onClick={() => void connect('merge', choice)}
             className="w-full text-left p-2.5 rounded-lg border border-app-line bg-white hover:bg-app-soft disabled:opacity-60 cursor-pointer">
             <p className="text-xs font-bold text-app-ink">합치기 (추천)</p>
-            <p className="text-[11px] text-app-muted">이 기기 데이터와 서버 데이터를 모두 남겨요.</p>
+            <p className="text-xs text-app-muted">이 기기 데이터와 서버 데이터를 모두 남겨요.</p>
           </button>
           <button type="button" disabled={busy} onClick={async () => { if (await askConfirm('이 기기 데이터를 지우고 서버 데이터로 바꿀까요?')) void connect('server', choice); }}
             className="w-full text-left p-2.5 rounded-lg border border-app-line bg-white hover:bg-app-soft disabled:opacity-60 cursor-pointer">
             <p className="text-xs font-bold text-app-ink">서버 데이터로 바꾸기</p>
-            <p className="text-[11px] text-app-muted">이 기기 데이터는 지우고 서버 데이터만 써요.</p>
+            <p className="text-xs text-app-muted">이 기기 데이터는 지우고 서버 데이터만 써요.</p>
           </button>
-          <button type="button" disabled={busy} onClick={() => setChoice(null)} className="text-[11px] text-app-muted underline cursor-pointer">취소</button>
+          <button type="button" disabled={busy} onClick={() => setChoice(null)} className="text-xs text-app-muted underline cursor-pointer">취소</button>
         </div>
       ) : (
         <>
-          <p className="text-[11px] text-app-muted">받은 코드를 입력하세요. 한 번 로그인하면 이 기기에 저장되어 다음부터 자동으로 로그인돼요. 같은 코드를 쓰는 PC와 폰은 데이터가 자동으로 맞춰져요.</p>
+          <p className="text-xs text-app-muted">받은 코드를 입력하세요. 한 번 로그인하면 이 기기에 저장되어 다음부터 자동으로 로그인돼요. 같은 코드를 쓰는 PC와 폰은 데이터가 자동으로 맞춰져요.</p>
           <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (!busy && code.trim()) void start(); }}>
             <input value={code} onChange={e => setCode(e.target.value)} placeholder="코드" aria-label="연결 코드"
               autoComplete="off" autoCapitalize="characters" spellCheck={false}
@@ -135,12 +135,12 @@ function MyCode() {
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-1.5 min-w-0">
-        <span className="shrink-0 text-[11px] text-app-muted">내 코드</span>
+        <span className="shrink-0 text-xs text-app-muted">내 코드</span>
         <code aria-label="내 연결 코드" className="flex-1 min-w-0 truncate px-2 py-1 rounded-md border border-app-line bg-white text-xs font-bold tracking-[0.14em] text-app-ink">{shown ? groups(code) : masked}</code>
         <button type="button" aria-label={shown ? '내 연결 코드 가리기' : '내 연결 코드 보기'} title={shown ? '가리기' : '10초 동안 보기'} aria-pressed={shown} onClick={() => setShown(v => !v)} className="shrink-0 w-7 h-7 flex items-center justify-center rounded-md border border-app-line bg-white text-app-muted hover:text-app-ink cursor-pointer">{shown ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}</button>
         <button type="button" aria-label="내 연결 코드 복사" title="복사" onClick={() => void copy()} className="shrink-0 w-7 h-7 flex items-center justify-center rounded-md border border-app-line bg-white text-app-muted hover:text-app-ink cursor-pointer"><Copy className="w-3.5 h-3.5" /></button>
       </div>
-      <p role="status" className="text-[11px] text-app-muted">{note || '다른 기기에서 이 코드로 로그인하면 같이 맞춰져요. 다른 사람에게 보여 주지 마세요.'}</p>
+      <p role="status" className="text-xs text-app-muted">{note || '다른 기기에서 이 코드로 로그인하면 같이 맞춰져요. 다른 사람에게 보여 주지 마세요.'}</p>
     </div>
   );
 }

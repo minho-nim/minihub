@@ -26,7 +26,7 @@ test('카테고리가 하나도 없어도 간편·상세 등록이 되고 미분
 
 test('카테고리가 1개뿐이고 일정이 쓰고 있어도 삭제되고 일정은 미분류', async ({ page }) => {
   await page.evaluate(async date => { const path = '/src/db/indexedDB.ts'; const db = await import(path); await db.saveCategory({ id: 'only', name: '하나뿐', color: '#CF8FA8' }); await db.saveSchedule({ id: 's', title: '분류된 일정', date, category: 'only', completed: false }); }, today());
-  await page.reload(); await page.getByRole('button', { name: '카테고리', exact: true }).click();
+  await page.reload(); await page.getByRole('button', { name: '달력 더보기', exact: true }).click(); await page.getByRole('button', { name: '카테고리', exact: true }).click();
   const row = page.locator('[data-category-id="only"]');
   await row.getByRole('button', { name: '삭제', exact: true }).click();
   const confirm = row.getByRole('group', { name: '카테고리 삭제 확인' });

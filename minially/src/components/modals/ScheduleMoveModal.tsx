@@ -71,7 +71,7 @@ export const ScheduleMoveModal: React.FC<ScheduleMoveModalProps> = ({
           <div>
             <span className="text-app-muted block mb-1">선택된 일정</span>
             <p className="font-semibold text-sm text-app-ink truncate">{schedule.title}</p>
-            <p className="text-[11px] text-app-muted mt-0.5">
+            <p className="text-xs text-app-muted mt-0.5">
               현재: {formatKoreanDate(schedule.date)} {schedule.startTime && `(${schedule.startTime})`}
             </p>
           </div>

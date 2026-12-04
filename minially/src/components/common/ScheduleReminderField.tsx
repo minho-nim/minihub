@@ -14,10 +14,10 @@ export function ScheduleReminderField({value,onChange,allDay}:{value:number|null
    <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-app-ink"><Bell className="w-3.5 h-3.5" aria-hidden="true"/>알림</span>
    <div role="radiogroup" aria-label="일정별 알림" className="flex min-w-0 overflow-x-auto rounded-lg border border-app-line bg-white [scrollbar-width:none]">
     {OPTIONS.map(([key,short,full],i)=>{const on=current===key;return <button key={key} type="button" role="radio" aria-checked={on} aria-label={full} title={full} disabled={allDay&&key!=='default'&&key!=='off'} onClick={()=>void change(key)}
-     className={`shrink-0 px-2 min-h-7 text-[11px] whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-default ${i?'border-l border-app-line':''} ${on?'bg-app-accent-ink text-white font-bold':'text-app-muted hover:text-app-ink'}`}>{short}</button>;})}
+     className={`shrink-0 px-2 min-h-7 text-xs whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-default ${i?'border-l border-app-line':''} ${on?'bg-app-accent-ink text-white font-bold':'text-app-muted hover:text-app-ink'}`}>{short}</button>;})}
    </div>
   </div>
-  <p className="text-[11px] text-app-muted">{allDay?'시간을 정한 일정만 알림을 받을 수 있어요.':current==='default'?'설정의 공통 알림을 따라요 · 앱이 실행 중일 때 이 기기에서 알려요.':'앱이 실행 중일 때 이 기기에서 알려요.'}</p>
-  {message&&<p role="status" className="text-[11px] text-app-muted">{message}</p>}
+  <p className="text-xs text-app-muted">{allDay?'시간을 정한 일정만 알림을 받을 수 있어요.':current==='default'?'설정의 공통 알림을 따라요 · 앱이 실행 중일 때 이 기기에서 알려요.':'앱이 실행 중일 때 이 기기에서 알려요.'}</p>
+  {message&&<p role="status" className="text-xs text-app-muted">{message}</p>}
  </div>;
 }

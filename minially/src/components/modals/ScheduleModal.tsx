@@ -414,10 +414,10 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
             <DatePicker label="일정 날짜" value={date} onChange={next => { if (endDate && next) setEndDate(addDaysStr(next, Math.max(1, daysBetween(date || next, endDate)))); setDate(next); }} />
             <div className="flex items-center gap-2 min-w-0">
               <div role="radiogroup" aria-label="일정 기간" className="flex shrink-0 rounded-lg border border-app-line bg-white overflow-hidden">
-                {([['day', '하루'], ['period', '기간']] as const).map(([k, l], i) => { const on = (k === 'period') === !!endDate; return <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setEndDate(k === 'period' ? (endDate || (date ? addDaysStr(date, 1) : '')) : '')} className={`shrink-0 px-2.5 min-h-7 text-[11px] whitespace-nowrap cursor-pointer ${i ? 'border-l border-app-line' : ''} ${on ? 'bg-app-accent-ink text-white font-bold' : 'text-app-muted hover:text-app-ink'}`}>{l}</button>; })}
+                {([['day', '하루'], ['period', '기간']] as const).map(([k, l], i) => { const on = (k === 'period') === !!endDate; return <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setEndDate(k === 'period' ? (endDate || (date ? addDaysStr(date, 1) : '')) : '')} className={`shrink-0 px-2.5 min-h-7 text-xs whitespace-nowrap cursor-pointer ${i ? 'border-l border-app-line' : ''} ${on ? 'bg-app-accent-ink text-white font-bold' : 'text-app-muted hover:text-app-ink'}`}>{l}</button>; })}
               </div>
-              {endDate ? <span className="text-[11px] text-app-muted min-w-0 truncate">{periodDays({ date, endDate }) > 1 ? `${periodDays({ date, endDate })}일 · 달력에 띠로 보여요` : '끝나는 날을 시작일 뒤로 골라 주세요'}</span>
-                : <span className="text-[11px] text-app-muted min-w-0 truncate">여행·출장처럼 며칠 이어지면 '기간'</span>}
+              {endDate ? <span className="text-xs text-app-muted min-w-0 truncate">{periodDays({ date, endDate }) > 1 ? `${periodDays({ date, endDate })}일 · 달력에 띠로 보여요` : '끝나는 날을 시작일 뒤로 골라 주세요'}</span>
+                : null}
             </div>
             {endDate && <DatePicker label="끝나는 날" value={endDate} onChange={setEndDate} />}
           </div>

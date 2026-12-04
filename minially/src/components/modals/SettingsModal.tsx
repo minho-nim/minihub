@@ -116,11 +116,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="hidden md:block px-4 py-2 border-b border-app-line bg-white shrink-0" aria-label="자주 쓰는 단축키" role="group">
           <div className="flex items-center justify-between mb-1">
             <span className="inline-flex items-center gap-1 text-xs font-bold text-app-ink"><Keyboard className="w-3.5 h-3.5" aria-hidden="true" />자주 쓰는 단축키</span>
-            {onOpenShortcuts && <button type="button" onClick={() => { if (requestClose() !== false) onOpenShortcuts(); }} className="text-[11px] text-app-muted hover:text-app-ink cursor-pointer">전체 보기 <kbd className="px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold">?</kbd></button>}
+            {onOpenShortcuts && <button type="button" onClick={() => { if (requestClose() !== false) onOpenShortcuts(); }} className="text-xs text-app-muted hover:text-app-ink cursor-pointer">전체 보기 <kbd className="px-1 rounded border border-app-line bg-app-canvas text-xs font-bold">?</kbd></button>}
           </div>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-0.5">
             {([['새 일정', 'N'], ['오늘로', 'T'], ['월간 / 주간', 'M  W'], ['검색', 'Ctrl K']] as const).map(([label, key]) => (
-              <div key={label} className="flex items-center justify-between text-[11px]"><dt className="text-app-muted">{label}</dt><dd><kbd className="px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-ink">{key}</kbd></dd></div>
+              <div key={label} className="flex items-center justify-between text-xs"><dt className="text-app-muted">{label}</dt><dd><kbd className="px-1 rounded border border-app-line bg-app-canvas text-xs font-bold text-app-ink">{key}</kbd></dd></div>
             ))}
           </dl>
         </div>
@@ -219,7 +219,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="p-3 bg-app-canvas border border-app-line rounded-xl flex items-center justify-between">
                   <div>
                     <p className="text-xs font-bold text-app-ink">시작 요일</p>
-                    <p className="text-[11px] text-app-muted">
+                    <p className="text-xs text-app-muted">
                       달력의 첫 번째 요일을 설정합니다.
                     </p>
                   </div>
@@ -252,7 +252,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="p-3 bg-app-canvas border border-app-line rounded-xl flex items-center justify-between">
                   <div>
                     <p className="text-xs font-bold text-app-ink">완료 일정 달력 표시</p>
-                    <p className="text-[11px] text-app-muted">
+                    <p className="text-xs text-app-muted">
                       완료된 일정도 달력에 취소선으로 표시합니다.
                     </p>
                   </div>
@@ -298,7 +298,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   <Download className="w-5 h-5 text-app-accent-ink mb-1.5" />
                   <p className="text-xs font-bold text-app-ink">JSON 백업 다운로드</p>
-                  <p className="text-[11px] text-app-muted mt-0.5">파일로 내보내기</p>
+                  <p className="text-xs text-app-muted mt-0.5">파일로 내보내기</p>
                 </button>
 
                 <div
@@ -315,16 +315,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                   <Upload className="w-5 h-5 text-app-accent-ink mb-1.5" />
                   <p className="text-xs font-bold text-app-ink">JSON 백업 복원</p>
-                  <p className="text-[11px] text-app-muted mt-0.5">파일에서 불러오기</p>
+                  <p className="text-xs text-app-muted mt-0.5">파일에서 불러오기</p>
                 </div>
               </div>
 
-              <label className="flex items-start gap-2 text-[11px] text-app-muted leading-5">
+              <label className="flex items-start gap-2 text-xs text-app-muted leading-5">
                 <input type="checkbox" className="mt-1 accent-app-accent" checked={replaceAll} disabled={backupBusy} onChange={event => setReplaceAll(event.target.checked)} />
                 <span>복원할 때 <b className="text-app-ink">전부 바꾸기</b>(지금 데이터를 지우고 백업 내용으로). 끄면 합치기: 없는 항목은 더하고 더 최신인 것만 바꿔요.</span>
               </label>
               {backupStatus && <p role="status" className="text-xs text-app-muted">{backupStatus}</p>}
-              {backupDetail && <p className="text-[11px] text-app-muted">{backupDetail}</p>}
+              {backupDetail && <p className="text-xs text-app-muted">{backupDetail}</p>}
             </div>
           )}
 
@@ -365,7 +365,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {isIOS && (
                   <div className="p-3 bg-white border border-app-line rounded-xl text-xs space-y-1">
                     <p className="font-bold text-app-ink">iOS Safari 설치 방법:</p>
-                    <ol className="list-decimal list-inside space-y-1 text-[11px] text-app-muted">
+                    <ol className="list-decimal list-inside space-y-1 text-xs text-app-muted">
                       <li>Safari 하단의 <span className="font-semibold text-app-ink">공유 버튼</span>을 누릅니다.</li>
                       <li>메뉴에서 <span className="font-semibold text-app-ink">'홈 화면에 추가'</span>를 선택합니다.</li>
                       <li>우측 상단 <span className="font-semibold text-app-ink">'추가'</span>를 누르면 홈 화면에 설치됩니다.</li>
@@ -376,7 +376,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
           <div className="pt-4 flex items-center justify-between gap-2">
-            <p className="text-[10px] text-app-muted" aria-label="앱 버전" title={`빌드 ${__APP_VERSION__}`}>미니어리 {formatAppVersion(__APP_RELEASE__)} · 단축키 ?</p>
+            <p className="text-xs text-app-muted" aria-label="앱 버전" title={`빌드 ${__APP_VERSION__}`}>미니어리 {formatAppVersion(__APP_RELEASE__)} · 단축키 ?</p>
             {isDemo() && <button type="button" onClick={() => void endDemo()} className="px-3 py-1.5 text-xs font-bold rounded-lg border border-app-line text-app-muted hover:text-red-600 hover:border-red-200 cursor-pointer">체험 끝내기</button>}
             {syncEngine.connected && <button type="button" onClick={() => void confirmAndLogout()} className="px-3 py-1.5 text-xs font-bold rounded-lg border border-app-line text-app-muted hover:text-red-600 hover:border-red-200 cursor-pointer">로그아웃</button>}
           </div>
