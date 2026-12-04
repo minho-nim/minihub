@@ -38,12 +38,12 @@ interface SettingsModalProps extends CategoryActions {
   onImportBackup: (data: Partial<AppData>, mode: 'merge' | 'replace') => Promise<{ added: number; updated: number; kept: number } | null | void> | void;
 }
 
-type SettingsTab = 'notes' | 'presets' | 'categories' | 'calendar' | 'share' | 'backup' | 'pwa' | 'keys';
+type SettingsTab = 'notes' | 'presets' | 'categories' | 'calendar' | 'record' | 'share' | 'backup' | 'pwa' | 'keys';
 /** N1A(2026-12-04 소유자): 설정은 4묶음 목록으로 열고, 누르면 그 화면(위에 ‹ 뒤로). 묶음 안 화면이 둘 이상이면 작은 탭 */
 type SettingsGroup = 'words' | 'calendar' | 'shareBackup' | 'info';
 const SETTINGS_GROUPS: { id: SettingsGroup; title: string; sub: string; icon: typeof Bookmark; tabs: { id: SettingsTab; label: string }[] }[] = [
   { id: 'words', title: '내 단어', sub: '프리셋·카테고리·메모 서식', icon: Bookmark, tabs: [{ id: 'presets', label: '프리셋' }, { id: 'categories', label: '카테고리' }, { id: 'notes', label: '메모 서식' }] },
-  { id: 'calendar', title: '달력', sub: '시작 요일·알림·완료 표시', icon: Sliders, tabs: [{ id: 'calendar', label: '달력 설정' }] },
+  { id: 'calendar', title: '달력', sub: '시작 요일·알림·녹음 알림(아이폰)', icon: Sliders, tabs: [{ id: 'calendar', label: '달력 설정' }, { id: 'record', label: '녹음 알림' }] },
   { id: 'shareBackup', title: '공유·백업', sub: '일정 공유·동기화·백업 파일', icon: Users, tabs: [{ id: 'share', label: '공유' }, { id: 'backup', label: '백업/복원' }] },
   { id: 'info', title: '정보', sub: '단축키·앱 설치·버전', icon: Info, tabs: [{ id: 'keys', label: '단축키' }, { id: 'pwa', label: '앱 설치' }] },
 ];
@@ -360,6 +360,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* TAB 5: PWA INSTALL */}
           {activeTab === 'share' && <SharePanel settings={settings} categories={categories} onUpdateSettings={onUpdateSettings} />}
 
+          {activeTab === 'record' && <RecordAlarmGuide />}
+
           {activeTab === 'pwa' && (
             <div className="space-y-3"><DesktopAppPanel/>{!window.miniallyDesktop&&<>
               <div>
@@ -391,7 +393,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </button>
                 )}
 
-                {isIOS && <RecordAlarmGuide />}
                 {isIOS && (
                   <div className="p-3 bg-white border border-app-line rounded-xl text-xs space-y-1">
                     <p className="font-bold text-app-ink">iOS Safari 설치 방법:</p>

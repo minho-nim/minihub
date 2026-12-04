@@ -75,7 +75,7 @@ test('월간 보고: 그달 글·조회·공감·수익·지난달 비교, 달 �
   // 화면: 2026년 11월로 이동
   await goMenu(page, '월간보고');
   await expect(page.getByRole('heading', { name: '월간 보고' })).toBeVisible();
-  for (let i = 0; i < 36 && (await page.locator('.month-nav .cal-month').innerText()) !== '2026년 11월'; i++) await page.getByRole('button', { name: '지난달' }).click();
+  for (let i = 0; i < 36 && (await page.locator('.month-nav .cal-month').innerText()) !== '2026년 11월'; i++) await page.getByRole('button', { name: '지난달', exact: true }).click();
   await expect(page.locator('.report-title')).toHaveText('2026년 11월 블로그 보고');
   await expect(page.locator('.kpi', { hasText: '게시한 글' }).locator('.value')).toHaveText(`${expected.posts}개`);
   await expect(page.locator('.kpi', { hasText: '조회수 합계' }).locator('.value')).toHaveText(expected.views.toLocaleString('ko-KR'));
