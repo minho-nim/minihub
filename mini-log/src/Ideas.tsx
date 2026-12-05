@@ -6,6 +6,7 @@ import { EmptyState } from './EmptyState';
 import { api } from '../../shared/client/api';
 import { Tomong } from './Tomong';
 import { blogInfo } from './Blog';
+import { ConnectGate } from './ConnectGate';
 
 // 글감 추천: 다가오는 시기 + 참고 블로그 최근 글 제목 + 내 블로그·일정 → AI가 글감 제안
 export interface Idea { topic: string; title: string; reason: string; hashtags: string[]; source: string; shots?: string[] }
@@ -216,7 +217,12 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
       <section className="card step" aria-labelledby="demand-title" hidden={tab !== 'when'}>
         <h2 id="demand-title" className="step-title">다음 4주 수요 예측{data && <span className="step-sub">내 글 기준 · {shortDay(data.demand.from)}~{shortDay(data.demand.to)}</span>}</h2>
         <Help short={'작년 이맘때 잘 된 내 글, 다가오는 시기, 꾸준히 잘 되는 태그로 쓸 주제와 올릴 날을 골라요.'}>AI를 부르지 않고 내 블로그 기록으로만 계산해요. 작년 같은 때(52주 전) 올린 글 중 조회수가 내 보통 글 이상인 것, 앞으로 6주 안의 시기(2주 전에 올리기)와 내가 예전에 쓴 같은 시기 글, 글 2편 이상에서 평균 조회수가 높은데 30일 넘게 안 쓴 태그를 보여 줘요. 조회수는 블로그 화면에서 마지막으로 넣은 누적 숫자라 오래된 글이 조금 유리해요. 검색량(네이버 데이터랩)은 아직 연결하지 않았어요.</Help>
-        {data && data.demand.items.length > 0 && <TrendKey res={trend.res} onChanged={trend.reload} />}
+        {data && data.demand.items.length > 0 && (
+          <ConnectGate id="naver-key" title="네이버 검색량 키" what="주제마다 최근 검색량 그래프를 보여 줘요(키가 없으면 데이터랩 바로가기만)." connected={trend.res ? trend.res.connected : null}
+            steps={['네이버 개발자센터에서 애플리케이션을 등록해요(데이터랩·검색 API)', 'Client ID와 Client Secret을 복사해요', '여기 붙여 넣고 저장을 눌러요(이 계정만, 암호화해 저장)']}>
+            <TrendKey res={trend.res} onChanged={trend.reload} />
+          </ConnectGate>
+        )}
         {trend.error && <p className="error small" role="alert" style={{ margin: 0 }}>{trend.error}</p>}
         {data && (data.demand.items.length > 0 ? (
           <ul className="idea-list" aria-label="수요 예측">

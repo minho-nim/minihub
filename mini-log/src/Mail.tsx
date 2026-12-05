@@ -10,6 +10,7 @@ import { DealCard, DealStrip } from './DealCard';
 import { ConnectCard } from './Connect';
 import type { Campaign } from './Campaigns';
 import { docFromText, docToHtml, docToText, type MailDoc } from '../functions/_mailDoc';
+import { ConnectGate } from './ConnectGate';
 
 // 메일: 네이버·Gmail에서 15분마다 받은 메일을 한 메일함에 모아 메일 앱처럼(왼쪽 목록·오른쪽 읽기) 보고, 서식 있는 답장·새 메일을 쓴다.
 // AI가 협찬 관련을 골라 협찬·캘린더에 담고 답장 초안을 써 두지만, 보내기는 사람이 '보내기 → 보내기 확정'을 눌러야만 된다.
@@ -169,7 +170,12 @@ export function MailView({ onBack, onCampaigns, onWaiting, seed = null, onSeedUs
       </div>
       {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
       {/* 아직 연결 안 됨: 관리자 비밀값 대신 여기서 바로 연결(그림 따라하기·붙여 넣기·연결 시험) */}
-      {data && !data.connected && <ConnectCard inMail onConnected={() => { api<MailData>('/api/mail').then(apply).catch(e => fail(e, '메일을 불러오지 못했어요.')); }} />}
+      {data && !data.connected && (
+        <ConnectGate id="mail" title="네이버 메일" what="협찬 제안 메일을 모아 분류하고 답장 초안까지 만들어 둬요(보내기는 직접 눌러요)." connected={false}
+          steps={['네이버 메일 → 환경설정 → POP3/IMAP 설정에서 IMAP을 켜요', '네이버 보안 설정에서 애플리케이션 비밀번호를 만들어요', '여기 메일 주소와 그 비밀번호를 넣고 연결 시험을 눌러요']}>
+          <ConnectCard inMail onConnected={() => { api<MailData>('/api/mail').then(apply).catch(e => fail(e, '메일을 불러오지 못했어요.')); }} />
+        </ConnectGate>
+      )}
       {data?.error && <p className="error small" role="alert" style={{ margin: 0 }}>{data.error}</p>}
       {/* 로그인이 틀렸으면 오류 아래에 바로 다시 연결(그림 안내 창) */}
       {data?.connected && data.error && /로그인|비밀번호/.test(data.error) && <ConnectCard inMail onConnected={() => { api<MailData>('/api/mail').then(apply).catch(e => fail(e, '메일을 불러오지 못했어요.')); }} />}

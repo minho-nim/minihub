@@ -2,37 +2,37 @@ import { expect, test } from '@playwright/test';
 import { CODE_D } from '../playwright.config';
 import { login, newDraft } from './helpers';
 
-test('넓은 화면 메뉴: 묶음 이름 아래 한 줄에 하나, 지금 화면 표시, 블로그 안에서 구조로 바꿔 보기, 설정은 맨 아래', async ({ page }) => {
+test('넓은 화면 메뉴(③): 오늘·내 글·캘린더·협찬 + 도구함, 도구는 메뉴에 고정·풀기, 분석은 화면 위 탭, 설정은 맨 아래', async ({ page }) => {
   await login(page, CODE_D);
   const nav = page.getByRole('navigation', { name: '미니로그 메뉴' });
-  // L5(2026-12-04 소유자 A+B): 지금 묶음만 펼치고, 분석은 한 칸 + 화면 위 탭
-  await expect(nav.getByRole('group')).toHaveText([/^쓰기$/, /^협찬/, /^분석$/]);
-  // 2026-12-05 소유자 '목록들 접었다 열었다': 묶음 머리는 펴고 접기만(화면은 안 바뀜), 이 기기에 기억
-  const write = nav.getByRole('button', { name: '쓰기 묶음' });
-  await expect(write).toHaveAttribute('aria-expanded', 'false');
-  await write.click();
-  await expect(write).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('group', { name: '쓰기' })).toHaveText(/쓰기.*내 글.*글감.*문체.*캘린더/);
+  for (const name of ['내 글', '캘린더', '협찬']) await expect(nav.getByRole('button', { name, exact: true })).toBeVisible();
+  const tools = nav.getByRole('button', { name: '도구함 묶음' });
+  await expect(tools).toHaveAttribute('aria-expanded', 'false');
+  await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeHidden();
   await nav.getByRole('button', { name: '내 글', exact: true }).click();
   await expect(page).toHaveURL(/#mine$/);
-  await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeHidden();
-  await nav.getByRole('button', { name: '협찬 묶음' }).click();
+  await expect(nav.getByRole('button', { name: '내 글', exact: true })).toHaveAttribute('aria-current', 'true');
+  // 도구함을 펴면 글감·문체·메일·대시보드·월간보고·블로그
+  await tools.click();
+  await expect(tools).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('group', { name: '도구함' })).toHaveText(/도구함.*글감.*문체.*메일.*대시보드.*월간보고.*블로그/);
+  await page.screenshot({ path: 'test-results/nav-tools-open-1400.png' });
+  // 메일을 메뉴에 고정하면 도구함을 접어도 보이고, 새로고침해도 기억
+  await nav.getByRole('button', { name: '메뉴에 고정: 메일' }).click();
+  await tools.click();
+  await expect(tools).toHaveAttribute('aria-expanded', 'false');
   await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeVisible();
-  await page.screenshot({ path: 'test-results/nav-fold-open-1400.png' });
-  // 지금 보는 묶음(쓰기)을 접어도 머리에 표시가 남는다
-  await write.click();
-  await expect(write).toHaveAttribute('aria-expanded', 'false');
-  await expect(nav.getByRole('button', { name: '내 글', exact: true })).toBeHidden();
-  await expect(nav.locator('.view-group.has-current')).toHaveAttribute('aria-label', '쓰기');
-  await page.screenshot({ path: 'test-results/nav-fold-closed-1400.png' });
-  await page.reload();
-  await expect(write).toHaveAttribute('aria-expanded', 'false');
-  await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeVisible();
-  await nav.getByRole('button', { name: '협찬 묶음' }).click();
-  await nav.getByRole('button', { name: '분석 묶음' }).click();
-  await expect(page).toHaveURL(/#dashboard$/);
-  await expect(nav.getByRole('button', { name: '분석 묶음' })).toHaveAttribute('aria-current', 'true');
   await expect(nav.getByRole('button', { name: '글감', exact: true })).toBeHidden();
+  await page.reload();
+  await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeVisible();
+  await page.screenshot({ path: 'test-results/nav-tools-pinned-1400.png' });
+  // 고정 풀기는 도구함 안에서
+  await tools.click();
+  await nav.getByRole('button', { name: '고정 풀기: 메일' }).click();
+  await expect(nav.getByRole('group', { name: '도구함' }).getByRole('button', { name: '메일', exact: true })).toBeVisible();
+  // 분석 화면은 화면 위 탭으로 서로 오간다
+  await nav.getByRole('button', { name: '대시보드', exact: true }).click();
+  await expect(page).toHaveURL(/#dashboard$/);
   const tabs = page.getByRole('navigation', { name: '분석 메뉴' });
   await tabs.getByRole('button', { name: '블로그', exact: true }).click();
   await expect(tabs.getByRole('button', { name: '블로그', exact: true })).toHaveAttribute('aria-current', 'true');
@@ -43,31 +43,33 @@ test('넓은 화면 메뉴: 묶음 이름 아래 한 줄에 하나, 지금 화�
   for (const w of [1400, 1280]) {
     await page.setViewportSize({ width: w, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: `test-results/nav-l5-${w}.png` });
+    await page.screenshot({ path: `test-results/nav-tools-${w}.png` });
   }
   await page.getByRole('button', { name: '설정', exact: true }).click();
   await expect(page).toHaveURL(/#settings$/);
   await expect(page.locator('.m-tabs')).toBeHidden(); // 넓은 화면에는 아래 탭 없음
 });
 
-test('휴대폰 메뉴: 아래 탭 4개·묶음 안 칩·새 원고 둥근 버튼, 원고를 쓰는 동안은 아래 탭을 숨긴다', async ({ page }) => {
+test('휴대폰 메뉴(③): 아래 탭 오늘·내 글·캘린더·협찬·도구함, 도구함 안 칩, 원고를 쓰는 동안은 아래 탭을 숨긴다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, CODE_D);
   const tabs = page.getByRole('navigation', { name: '미니로그 묶음' });
-  await expect(tabs.getByRole('button')).toHaveText(['오늘', '쓰기', '협찬', '분석']); // 큰 묶음 4개(소유자 결정)
+  await expect(tabs.getByRole('button')).toHaveText(['오늘', '내 글', '캘린더', '협찬', '도구함']);
   await expect(page.getByRole('navigation', { name: '미니로그 메뉴' })).toBeHidden();
   await tabs.getByRole('button', { name: '협찬 묶음' }).click();
   await expect(page).toHaveURL(/#campaigns$/);
-  const chips = page.getByRole('navigation', { name: '협찬 메뉴' });
+  await tabs.getByRole('button', { name: '도구함 묶음' }).click();
+  await expect(page).toHaveURL(/#ideas$/);
+  const chips = page.getByRole('navigation', { name: '도구함 메뉴' });
   await chips.getByRole('button', { name: '메일', exact: true }).click();
   await expect(page).toHaveURL(/#mail$/);
-  await tabs.getByRole('button', { name: '쓰기 묶음' }).click();
-  await expect(page).toHaveURL(/#mine$/);
-  await page.getByRole('navigation', { name: '쓰기 메뉴' }).getByRole('button', { name: '캘린더', exact: true }).click(); // 캘린더는 '쓰기' 묶음 안으로
+  await expect(tabs.getByRole('button', { name: '도구함 묶음' })).toHaveAttribute('aria-current', 'true');
+  await tabs.getByRole('button', { name: '캘린더 묶음' }).click();
   await expect(page).toHaveURL(/#calendar$/);
   await page.getByRole('button', { name: '설정' }).click();
   await expect(page).toHaveURL(/#settings$/);
-  await tabs.getByRole('button', { name: '쓰기 묶음' }).click();
+  await tabs.getByRole('button', { name: '내 글 묶음' }).click();
+  await expect(page).toHaveURL(/#mine$/);
   await newDraft(page);
   await expect(page.getByLabel('제목')).toBeVisible();
   await expect(tabs).toBeHidden();

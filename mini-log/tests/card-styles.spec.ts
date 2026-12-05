@@ -23,7 +23,7 @@ test('카드뉴스 모양: 블로그형(흰 바탕+사진+아래 글, 첫 장 �
   await page.getByLabel('제목').fill('엄마랑 도쿄여행 1일차');
   await page.getByLabel('본문').fill('■ 판샤오샤오 와이탄점\n처음 보는 스타일이라 다시 먹고 싶은 곳이에요.\n버터 향이 정말 진해요.');
   await page.getByLabel('해시태그').fill('#엄마랑 #도쿄여행');
-  { const t = page.getByRole('button', { name: /다른 곳에도 올리기/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); }
+  { const t = page.getByRole('button', { name: /^더 올리기/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); }
   await page.getByRole('button', { name: '카드뉴스 7장 만들기' }).click();
   await expect(page.locator('.card-canvas')).toHaveCount(7);
 
@@ -69,7 +69,7 @@ test('여행형 첫 장 음식 콜라주: 첫 사진은 배경, 나머지에서 
   await expect(page.getByRole('img', { name: /^사진 2:/ })).toBeVisible();
   await page.getByLabel('제목').fill('상하이에서 먹고 온 것들');
   await page.getByLabel('본문').fill('■ 판샤오샤오\n꼬치가 맛있어요.');
-  { const t = page.getByRole('button', { name: /다른 곳에도 올리기/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); }
+  { const t = page.getByRole('button', { name: /^더 올리기/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); }
   await page.getByRole('button', { name: '카드뉴스 7장 만들기' }).click();
   await page.getByRole('group', { name: '카드 모양' }).getByRole('button', { name: /여행형/ }).click();
   // 첫 장에 음식 사진도 고른다(배경 → 음식 순서)

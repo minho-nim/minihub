@@ -18,6 +18,7 @@ type Sort = 'recent' | 'views' | 'likes';
 const num = (n: number | null) => (n === null ? '—' : formatNumber(n));
 /** 블로그 키 → 보여 줄 이름·플랫폼·주소(네이버: 아이디, 티스토리: 'tistory:이름') */
 import { SourceSwitch, useSource } from './source';
+import { ConnectGate } from './ConnectGate';
 
 export function blogInfo(key: string) {
   if (key.startsWith('tistory:')) { const name = key.slice(8); return { name, platform: '티스토리', home: `https://${name}.tistory.com` }; }
@@ -127,6 +128,9 @@ export function BlogView({ onBack, onOpenDraft, canAi = false }: { onBack: () =>
       {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
 
       <SourceSwitch note={source === 'naver' ? '네이버 블로그 글만 보여요' : '구글 계정에 연결된 블로그는 없어요. 블로그 글은 전체·네이버에서 봐요'} />
+      {/* ④(2026-12-05): 블로그가 하나도 없으면 '연결 먼저' 카드부터(구조·통계는 블로그 주소가 있어야 채워진다) */}
+      <ConnectGate id="blog" title="블로그 주소" what="내 글 목록·조회수·구조 점검을 채워요(공개 RSS만, 로그인 없음)." connected={blog ? blog.blogs.length > 0 : null}
+        steps={['네이버는 blog.naver.com/아이디, 티스토리는 이름.tistory.com을 확인해요', '아래 칸에 붙여 넣고 연결하고 가져오기를 눌러요', '글·통계가 채워지면 블로그 구조에서 점검해요']}>
       <section className="card step" aria-labelledby="link-title">
         <h2 id="link-title" className="step-title">블로그 연결(네이버·티스토리)<span className="step-sub">{blog?.blogs.length ?? 0}/5개</span></h2>
         <Help short={<>네이버 아이디나 티스토리 주소를 적어요(공개 RSS만, 로그인 없음).</>}>네이버는 blog.naver.com/<b>아이디</b>, 티스토리는 <b>이름</b>.tistory.com 주소를 적어요. 블로그가 여러 개면 하나씩 더하면 돼요. 공개 RSS로 최근 글 목록만 가져오고, 로그인하거나 비밀번호를 받지 않아요.</Help>
@@ -153,6 +157,7 @@ export function BlogView({ onBack, onOpenDraft, canAi = false }: { onBack: () =>
         {blog && blog.blogs.length > 1 && <button className="btn" style={{ justifySelf: 'start' }} onClick={() => { void syncAll(); }} disabled={busy !== null}>{busy === 'sync' ? '가져오는 중…' : '모두 다시 가져오기'}</button>}
         {busy === 'sync' && <span className="ai-busy" role="status"><Tomong kind="minilog" size={28} bounce /><span className="hand">블로그 글을 가져오고 있어요</span></span>}
       </section>
+      </ConnectGate>
 
       {blog && blog.posts.length > 0 && (
         <section className="card step" aria-labelledby="stats-title">

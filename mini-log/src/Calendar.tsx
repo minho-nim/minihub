@@ -5,6 +5,7 @@ import { CalendarFeed } from './CalendarFeed';
 import { InstaGrid } from './InstaGrid';
 import { SourceSwitch, useSource } from './source';
 import { STATUS_LABEL as CAMPAIGN_STATUS, todayKst, type Campaign } from './Campaigns';
+import { ConnectGate } from './ConnectGate';
 
 // 콘텐츠 캘린더: 게시 예정 원고·게시 완료 원고·협찬 마감을 한 달 달력에(모두 본인 것, 날짜는 한국 시간)
 export interface CalendarDraft { id: string; title: string; status: 'draft' | 'approved' | 'published'; planned_on: string | null; published_at: number | null; cover_id?: string | null }
@@ -260,9 +261,13 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
         <InstaGrid drafts={drafts} today={today} onSaved={onSaved} rhythm={rhythm} />
       </div>
       </div>}
-      <GoogleCalendarCard gcal={gcal} onChanged={loadGcal} />
+      {/* ④(2026-12-05): 연결이 없으면 입력 칸 대신 '연결 먼저' 카드부터 */}
+      <ConnectGate id="gcal" title="구글 캘린더" what="구글 일정이 이 달력에 회색으로 겹쳐 보여요(읽기만, 구글 일정은 바꾸지 않아요)." connected={gcal ? gcal.connected : null}
+        steps={['PC에서 구글 캘린더 → 설정 → 내 캘린더를 열어요', "‘캘린더 통합’의 ‘iCal 형식의 비공개 주소’를 복사해요", '여기 붙여 넣고 연결을 눌러요']}>
+        <GoogleCalendarCard gcal={gcal} onChanged={loadGcal} />
+      </ConnectGate>
       {ncal?.available && <NaverCalendarCard ncal={ncal} onChanged={loadNcal} />}
-      <CalendarFeed />
+      <CalendarFeed gate />
     </article>
   );
 }

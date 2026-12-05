@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { askConfirm } from './confirm';
 import { api } from '../../shared/client/api';
 import { Help } from './Help';
+import { ConnectGate } from './ConnectGate';
 
 // 휴대폰 달력 구독: 주소를 한 번 등록하면 협찬 마감·방문일·게시 예정·다시 연락할 날이 기본 달력에 뜨고 전날 오전 9시에 알림
-export function CalendarFeed() {
+export function CalendarFeed({ gate = false }: { /** 캘린더 화면: 꺼져 있으면 '연결 먼저' 카드부터(설정에서는 바로 보임) */ gate?: boolean } = {}) {
   const [on, setOn] = useState<boolean | null>(null);
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,7 +32,14 @@ export function CalendarFeed() {
   }
   const webcal = url.replace(/^https?:/, 'webcal:');
 
-  return (
+  if (gate && on === false && !url) return (
+    <ConnectGate id="feed" title="휴대폰 달력 알림" what="협찬 마감·방문일·게시 예정이 휴대폰 기본 달력에 뜨고 전날 오전 9시에 알려 줘요." connected={false}
+      steps={['구독 주소 만들기를 눌러요', "휴대폰에서 ‘달력에 추가’를 누르거나 주소를 달력 앱 구독에 붙여 넣어요", '이후 일정은 저절로 갱신돼요']}>
+      {feedCard()}
+    </ConnectGate>
+  );
+  return feedCard();
+  function feedCard() { return (
     <section className="card step" aria-labelledby="feed-title">
       <div className="row-between">
         <h2 id="feed-title" className="step-title">휴대폰 달력에 알림 받기<span className="step-sub">{on === null ? '' : on ? '켜짐' : '꺼짐'}</span></h2>
@@ -54,5 +62,5 @@ export function CalendarFeed() {
       )}
       {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
     </section>
-  );
+  ); }
 }

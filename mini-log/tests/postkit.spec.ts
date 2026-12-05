@@ -77,7 +77,7 @@ test('올리기 보조: 한 번에·따로 복사, 사진 번호 붙여 받기, 
   await expect(kit.getByRole('link', { name: /네이버 블로그 글쓰기/ })).toHaveAttribute('href', 'https://blog.naver.com/GoBlogWrite.naver');
 
   // 인스타 게시물 글: 규칙 글 → AI 글(자연스러운 한국어 규칙) → 고치기 → 복사
-  { const t = page.getByRole('button', { name: /다른 곳에도 올리기/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
+  { const t = page.getByRole('button', { name: /^더 올리기/ }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); } // 화면 정리로 메뉴·접기 안에 들어가 먼저 연다
   await kit.getByRole('button', { name: '인스타 게시물 글 만들기' }).click();
   const ig = page.getByRole('dialog', { name: '인스타 게시물' }); // 소유자 결정(2026-11-29): 실제 게시물 모양 팝업
   const insta = page.getByLabel('인스타 게시물 글');

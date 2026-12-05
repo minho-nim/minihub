@@ -25,7 +25,26 @@ export function usePhone() {
 }
 
 /** 급한 일이 없을 때도 '지금 할 일' 하나를 버튼으로: 쓰던 원고 이어 쓰기 → 없으면 새 원고·글감 */
-interface DraftLite { id: string; title: string; status: string; updated_at: number }
+interface DraftLite { id: string; title: string; status: string; updated_at: number; body?: string }
+
+/** ① 진행 줄: 가장 최근 원고가 어디까지 왔는지(글감 → 쓰기 → 올리기 → 돌아보기) */
+const FLOW = ['글감', '쓰기', '올리기', '돌아보기'];
+const WEEK_MS = 7 * 86400000;
+function draftFlow(drafts: DraftLite[]): { name: string; now: number } | null {
+  const latest = [...drafts].sort((a, b) => b.updated_at - a.updated_at)[0];
+  if (!latest) return null;
+  const name = `‘${(latest.title.trim() || '제목 없는 원고').slice(0, 20)}’`;
+  if (latest.status === 'published') return Date.now() - latest.updated_at * (latest.updated_at < 1e12 ? 1000 : 1) < WEEK_MS ? { name, now: 3 } : null;
+  return { name, now: latest.status === 'draft' ? 1 : 2 };
+}
+
+/** ① '나중에': 오늘만 뒤로 미룬 할 일(이 기기 기억, 날이 바뀌면 비움) */
+const LATER_KEY = 'minilog.today.later';
+const itemKey = (it: { kind: string; title: string }) => `${it.kind}:${it.title}`;
+function loadLater(day: string): string[] {
+  try { const v = JSON.parse(localStorage.getItem(LATER_KEY) ?? 'null') as { day: string; keys: string[] } | null; return v?.day === day && Array.isArray(v.keys) ? v.keys.filter(k => typeof k === 'string') : []; } catch { return []; }
+}
+function saveLater(day: string, keys: string[]) { try { localStorage.setItem(LATER_KEY, JSON.stringify({ day, keys: [...new Set(keys)].slice(-30) })); } catch { /* 기억만 못 함 */ } }
 /** 숫자가 0에서 올라가며 보인다(0.6초, 동작 줄이기 설정이면 바로) */
 function CountUp({ to, format = n => String(n) }: { to: number; format?: (n: number) => string }) {
   const [n, setN] = useState(() => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? to : 0));
@@ -39,8 +58,11 @@ function CountUp({ to, format = n => String(n) }: { to: number; format?: (n: num
   return <>{format(n)}</>;
 }
 
-export function BriefCard({ name, onGo, drafts = [], onOpenDraft, onCreate, onIdeas, data, hero = false, children }: { name: string; onGo: (target: BriefItem['target']) => void; drafts?: DraftLite[]; onOpenDraft?: (id: string) => void; onCreate?: () => void; onIdeas?: () => void; /** 이미 읽어 온 브리핑(오늘 보드가 함께 쓴다). 없으면 직접 읽는다 */ data?: Brief | null; /** 오늘 보드: 가장 급한 일 하나를 크게, 나머지는 '그다음 할 일'로 */ hero?: boolean; /** 오늘 보드: '그다음 할 일' 옆에 둘 칸 */ children?: ReactNode }) {
+export function BriefCard({ name, onGo, drafts = [], onOpenDraft, onCreate, onIdeas, data, hero = false, autoCount = 0, children }: { name: string; onGo: (target: BriefItem['target']) => void; drafts?: DraftLite[]; onOpenDraft?: (id: string) => void; onCreate?: () => void; onIdeas?: () => void; /** 이미 읽어 온 브리핑(오늘 보드가 함께 쓴다). 없으면 직접 읽는다 */ data?: Brief | null; /** 오늘 보드: 가장 급한 일 하나를 크게, 나머지는 '그다음 할 일'로 */ hero?: boolean; /** 오늘 보드: 앱이 미리 해 둔 일 수(접기 줄에 보임) */ autoCount?: number; /** 오늘 보드: 접힌 칸 안에 둘 것 */ children?: ReactNode }) {
   const [own, setBrief] = useState<Brief | null>(null);
+  const [, bump] = useState(0);
+  const [moreOpen, setMoreState] = useState(() => { try { return localStorage.getItem('minilog.today.more') === '1'; } catch { return false; } });
+  const setMore = (v: boolean) => { setMoreState(v); try { localStorage.setItem('minilog.today.more', v ? '1' : '0'); } catch { /* 기억만 못 함 */ } };
   useEffect(() => { if (data !== undefined) return; let alive = true; api<Brief>('/api/brief').then(b => { if (alive) setBrief(b); }).catch(() => { /* 카드만 안 보임 */ }); return () => { alive = false; }; }, [data]);
   const brief = data !== undefined ? data : own;
   if (!brief) return null;
@@ -56,46 +78,77 @@ export function BriefCard({ name, onGo, drafts = [], onOpenDraft, onCreate, onId
     </div>
   ) : null;
   if (hero) {
-    const [first, ...rest] = brief.items;
+    // ①(2026-12-05 소유자 '12345 ㄱ'): 지금 할 일 하나만 크게, 위에 진행 줄, 나머지는 한 겹 접기
+    const later = loadLater(brief.today);
+    const order = [...brief.items.filter(it => !later.includes(itemKey(it))), ...brief.items.filter(it => later.includes(itemKey(it)))];
+    const first = order[0] && !later.includes(itemKey(order[0])) ? order[0] : undefined;
+    const rest = first ? order.slice(1) : order;
+    const then = first ? rest[0] : undefined;
+    /** 접힌 칸 목록: 위 '그다음'에 이미 보인 하나는 빼고 */
+    const others = then ? rest.slice(1) : rest;
+    const flow = draftFlow(drafts);
+    const foldParts = [others.length ? `다른 할 일 ${others.length}개` : '', autoCount ? `자동으로 해 둔 일 ${autoCount}개` : '', '일정·메일·이번 주'].filter(Boolean).join(' · ');
     return (
       <section className="brief brief-hero-mode" aria-labelledby="brief-title">
         <div className="brief-head"><h2 id="brief-title">좋은 하루예요{name ? `, ${name}님` : ''}</h2><span className="muted small">{dayLabel(brief.today)}</span></div>
+        {flow && (
+          <div className="today-flow-wrap">
+            <span className="small muted">{flow.name} 진행</span>
+            <ol className="today-flow" aria-label={`${flow.name} 진행`}>
+              {FLOW.map((st, i) => <li key={st} className={i < flow.now ? 'done' : i === flow.now ? 'now' : ''} aria-current={i === flow.now ? 'step' : undefined}>{st}{i < flow.now ? ' ✓' : ''}</li>)}
+            </ol>
+          </div>
+        )}
         <div className="brief-hero">
           {first ? (
             <>
-              <div className="brief-hero-t"><span className="small">오늘 할 일 {brief.items.length}개 중 1번째</span><b>{first.title}</b><span className="small">{first.sub}</span></div>
-              <button type="button" className="btn brief-hero-go" onClick={() => onGo(first.target)} aria-label={`열기: ${first.title}`}>바로 하기 →</button>
+              <div className="brief-hero-t"><span className="small">지금 할 일</span><b>{first.title}</b><span className="small">{first.sub}</span></div>
+              <div className="ai-row">
+                <button type="button" className="btn brief-hero-go" onClick={() => onGo(first.target)} aria-label={`열기: ${first.title}`}>이어서 하기 →</button>
+                <button type="button" className="btn ghost" onClick={() => { saveLater(brief.today, [...later, itemKey(first)]); bump(n => n + 1); }} aria-label={`나중에: ${first.title}`}>나중에</button>
+              </div>
             </>
           ) : (
             <>
-              <div className="brief-hero-t"><span className="small">오늘 급한 일은 없어요</span><b>{writing ? `‘${(writing.title.trim() || '제목 없는 원고').slice(0, 24)}’ 마무리하기` : '새 글 시작하기'}</b><span className="small">{writing ? '마감·답장은 없어요. 쓰던 원고를 이어서 마무리해 볼까요?' : '마감·답장·쓰던 원고가 없어요.'}</span></div>
+              <div className="brief-hero-t"><span className="small">{brief.items.length ? '남은 할 일은 모두 나중으로 미뤘어요' : '오늘 급한 일은 없어요'}</span><b>{writing ? `‘${(writing.title.trim() || '제목 없는 원고').slice(0, 24)}’ 마무리하기` : '새 글 시작하기'}</b><span className="small">{writing ? '쓰던 원고를 이어서 마무리해 볼까요?' : '마감·답장·쓰던 원고가 없어요. 새 글을 시작해 볼까요?'}</span></div>
               <div className="ai-row">
                 {writing && onOpenDraft && <button type="button" className="btn brief-hero-go" onClick={() => onOpenDraft(writing.id)}>‘{(writing.title.trim() || '제목 없는 원고').slice(0, 18)}’ 이어 쓰기 →</button>}
                 {!writing && onCreate && <button type="button" className="btn brief-hero-go" onClick={onCreate}>첫 글 쓰기 →</button>}
                 {onIdeas && <button type="button" className="btn ghost" onClick={onIdeas}>글감에서 고르기</button>}
+                {later.length > 0 && <button type="button" className="btn ghost" onClick={() => { saveLater(brief.today, []); bump(n => n + 1); }}>미룬 일 다시 보기</button>}
               </div>
             </>
           )}
         </div>
-        <div className="today-grid">
-          <section className="card step" aria-labelledby="brief-next-title">
-            <h3 id="brief-next-title" className="step-title">그다음 할 일<span className="step-sub">{rest.length}개</span></h3>
-            {rest.length === 0 ? <p className="muted small" style={{ margin: 0 }}>{first ? '이것만 하면 오늘 급한 일은 끝이에요.' : '급한 일이 생기면 여기에 순서대로 보여요.'}</p> : (
-              <ol className="brief-list">
-                {rest.slice(0, 5).map((it, i) => (
-                  <li key={`${it.kind}-${i}`}>
-                    <span className="brief-n" aria-hidden="true">{i + 2}</span>
-                    <span className="brief-t">{it.title}<small>{it.sub}</small></span>
-                    <button type="button" className="btn small" onClick={() => onGo(it.target)} aria-label={`열기: ${it.title}`}>열기</button>
-                  </li>
-                ))}
-              </ol>
+        {first && then && (
+          <div className="brief-then">
+            <span className="muted small">그다음</span>
+            <span className="brief-t">{then.title}<small>{later.includes(itemKey(then)) ? '나중에로 미룸 · ' : ''}{then.sub}</small></span>
+            <button type="button" className="btn small" onClick={() => onGo(then.target)} aria-label={`열기: ${then.title}`}>열기</button>
+          </div>
+        )}
+        <details className="today-more" open={moreOpen} onToggle={e => setMore((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary>{foldParts} {moreOpen ? '접기' : '펼치기'}</summary>
+          <div className="today-more-body">
+            {others.length > 0 && (
+              <section className="card step" aria-labelledby="brief-next-title">
+                <h3 id="brief-next-title" className="step-title">다른 할 일<span className="step-sub">{others.length}개</span></h3>
+                <ol className="brief-list">
+                  {others.slice(0, 8).map((it, i) => (
+                    <li key={`${it.kind}-${i}`}>
+                      <span className="brief-n" aria-hidden="true">{i + (first ? (then ? 3 : 2) : 1)}</span>
+                      <span className="brief-t">{it.title}<small>{later.includes(itemKey(it)) ? '나중에로 미룸 · ' : ''}{it.sub}</small></span>
+                      <button type="button" className="btn small" onClick={() => onGo(it.target)} aria-label={`열기: ${it.title}`}>열기</button>
+                    </li>
+                  ))}
+                </ol>
+                {others.length > 8 && <p className="muted small" style={{ margin: 0 }}>그 밖에 {others.length - 8}개 더 있어요</p>}
+              </section>
             )}
-            {rest.length > 5 && <p className="muted small" style={{ margin: 0 }}>그 밖에 {rest.length - 5}개 더 있어요</p>}
-          </section>
-          {children}
-        </div>
-        {kpis}
+            {children}
+            {kpis}
+          </div>
+        </details>
       </section>
     );
   }
