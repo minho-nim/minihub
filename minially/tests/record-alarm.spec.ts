@@ -221,7 +221,7 @@ test('녹음 알림 안내 끝 단계: 서버 예약이 멈췄으면 알려 주�
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = watch(page);
   await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
-  await page.route(/\/api\/sync/, r => r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
+  await page.route(/\/api\/sync/, r => r.abort());
   let cronAt = Date.now() - 3 * 3600000;
   await page.route(/\/api\/record-push$/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ public_key: 'k', devices: 1, cron_at: cronAt }) }));
   await page.addInitScript(() => {
