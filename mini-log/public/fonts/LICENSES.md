@@ -33,3 +33,4 @@
 | 에스코어드림 | s-core-dream-6.woff2 | S-Core | https://noonnu.cc/font_page/223 |
 | 부크크 고딕 | bookk-gothic-bold.woff2 | 부크크 | https://noonnu.cc/font_page/1082 |
 | 학교안심 별자리 | hakgyoansim-byeoljari.woff2 | 한국교육학술정보원 | https://noonnu.cc/font_page/1473 |
+| Black Han Sans(검은고딕) | black-han-sans.woff2 | Zess Type | https://github.com/google/fonts/tree/main/ofl/blackhansans (SIL OFL 1.1, 2026-12-05 투명자막용으로 추가, ttf를 woff2로만 바꿈) |

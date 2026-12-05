@@ -21,10 +21,18 @@ export interface Layer {
   rot?: number;
   /** 글자색 자동: 글자 밑 사진이 밝으면 진한 글자, 어두우면 흰 글자(옮기면 다시 맞춤, 색을 직접 고르면 꺼짐) */
   auto?: boolean;
+  /** 투명자막(글자 속 사진, 2026-12-05): 글자 모양 안에만 사진이 보인다(바탕이 'knock'일 때) */
+  knock?: boolean;
 }
 export type Ratio = '1:1' | '4:5' | '4:3' | '9:16';
-/** 바탕: photo(사진 꽉 채움) · grid(모눈 노트, 사진은 상자) · poster(단색, 사진은 상자) · note(손글씨 종이 + 토몽이, 화면에서 뺀 틀) */
-export type Paper = 'photo' | 'grid' | 'note' | 'poster';
+/** 바탕: photo(사진 꽉 채움) · grid(모눈 노트, 사진은 상자) · poster(단색, 사진은 상자) · note(손글씨 종이 + 토몽이, 화면에서 뺀 틀)
+ *  · knock(투명자막: 바깥은 검정·흰색·흐린 사진, 굵은 글자 안에만 사진) */
+export type Paper = 'photo' | 'grid' | 'note' | 'poster' | 'knock';
+/** 투명자막 바깥 */
+export type KnockBg = 'black' | 'white' | 'blur';
+export const KNOCK_BGS: [KnockBg, string][] = [['black', '검정'], ['white', '흰색'], ['blur', '흐린 사진']];
+/** 투명자막 기본 글씨체(굵어서 사진이 잘 보임) */
+export const KNOCK_FONT: FontKey = 'kit:black-han';
 /** 사진 상자(단색·모눈 바탕): 가운데 cx·cy와 너비 w는 캔버스 폭·높이에 대한 비율 */
 export interface PhotoBox { cx: number; cy: number; w: number; h: number }
 /** zoom 1~3, ox·oy -1~1: 사진을 상자에 꽉 채운 뒤 남는 만큼 어디를 보여 줄지(0이 가운데) */
@@ -42,6 +50,8 @@ export interface ThumbState {
   bgColor?: string;
   /** 사진 꽉 바탕에서 아래쪽만 점점 어둡게(글자가 아래에 있을 때) */
   fade?: boolean;
+  /** 투명자막 바깥(바탕이 knock일 때) */
+  knockBg?: KnockBg;
 }
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Hit = Rect & { id: string };
@@ -76,7 +86,7 @@ export const fill = (title: string, t?: Partial<ThumbText>): ThumbText => {
 export const PAPER_BOX: Record<'grid' | 'poster', PhotoBox> = { grid: { cx: 0.5, cy: 0.54, w: 0.84, h: 0.4 }, poster: { cx: 0.5, cy: 0.54, w: 0.8, h: 0.48 } };
 
 /** hidden: 화면에서 뺀 틀(코드는 남김, 소유자 결정 2026-11-29: 토몽이 말풍선 빼기) */
-export const TEMPLATES: { name: string; hidden?: boolean; make: (title: string, t?: Partial<ThumbText>) => Pick<ThumbState, 'dim' | 'layers' | 'paper'> }[] = [
+export const TEMPLATES: { name: string; hidden?: boolean; make: (title: string, t?: Partial<ThumbText>) => Pick<ThumbState, 'dim' | 'layers' | 'paper'> & { knockBg?: KnockBg } }[] = [
   { name: '아래 띠', make: title => ({ dim: 0, paper: 'photo', layers: [{ id: uid(), text: title, x: 0.5, y: 0.86, size: 64, color: '#FFFFFF', bg: 'band', font: 'sans', bold: true }] }) },
   { name: '가운데 큰 글씨', make: title => ({ dim: 0.35, paper: 'photo', layers: [
     { id: uid(), text: title, x: 0.5, y: 0.5, size: 92, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true },
@@ -99,6 +109,11 @@ export const TEMPLATES: { name: string; hidden?: boolean; make: (title: string, 
     { id: uid(), text: v.title, x: 0.5, y: 0.25, size: 112, color: '#1C1C22', bg: 'none', font: 'serif', bold: true },
     { id: uid(), text: v.sub, x: 0.5, y: 0.86, size: 30, color: '#3A3A40', bg: 'none', font: 'serif', bold: false },
     ...(v.brand ? [{ id: uid(), text: v.brand, x: 0.5, y: 0.93, size: 24, color: '#1C1C22', bg: 'none' as const, font: 'serif' as const, bold: true }] : []),
+  ] }; } },
+  // 투명자막(2026-12-05 소유자 승인 시안): 위 작은 글 → 크고 굵은 글자 안에 사진. 기본 검정 바깥·가운데
+  { name: '글자 속 사진', make: (title, t) => { const v = fill(title, t); return { dim: 0, paper: 'knock', knockBg: 'black', layers: [
+    { id: uid(), text: v.kicker || v.brand || '솔직 후기', x: 0.5, y: 0.3, size: 40, color: '#FFFFFF', bg: 'none', font: 'sans', bold: true },
+    { id: uid(), text: v.title, x: 0.5, y: 0.52, size: 220, color: '#FFFFFF', bg: 'none', font: KNOCK_FONT, bold: false, knock: true },
   ] }; } },
   { name: 'T3 토몽이 말풍선', hidden: true, make: (title, t) => { const v = fill(title, t); return { dim: 0, paper: 'note', layers: [
     { id: uid(), text: v.title, x: 0.5, y: 0.16, size: 104, color: '#1C1C22', bg: 'none', font: 'hand', bold: false, accent: v.accent, accentColor: '#E37D12', accentFont: 'hand' },
@@ -305,6 +320,21 @@ export function isDarkColor(hex: string): boolean {
   return ((v >> 16) * 0.299 + ((v >> 8) & 255) * 0.587 + (v & 255) * 0.114) / 255 < 0.45;
 }
 
+/** 투명자막 글자: 다른 캔버스에 글자 모양을 그리고 그 모양 안에만 사진을 채워 얹는다(사진 확대·옮기기는 그대로 따른다) */
+function drawKnockLayer(ctx: CanvasRenderingContext2D, l: Layer, H: number, s: ThumbState, p: PhotoSrc): Rect {
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const o = off.getContext('2d');
+  if (!o) return drawTextLayer(ctx, l, H, 'knock');
+  const rect = drawTextLayer(o, { ...l, color: '#000000', accentColor: '#000000', bg: 'none', deco: undefined }, H, 'knock');
+  o.globalCompositeOperation = 'source-in';
+  const r = imageRect(s, p);
+  o.drawImage(p.img, r.x, r.y, r.w, r.h);
+  if (s.dim > 0) { o.fillStyle = `rgba(0,0,0,${s.dim})`; o.fillRect(0, 0, W, H); }
+  ctx.drawImage(off, 0, 0);
+  return rect;
+}
+
 /** 그리기. 누를 수 있는 것(글자·사진)의 자리를 그린 순서대로 돌려준다 */
 export function drawThumb(ctx: CanvasRenderingContext2D, p: PhotoSrc | null, s: ThumbState, o: DrawOpts = {}): Hit[] {
   const H = height(s.ratio);
@@ -322,10 +352,19 @@ export function drawThumb(ctx: CanvasRenderingContext2D, p: PhotoSrc | null, s: 
   } else if (paper === 'note') {
     ctx.fillStyle = '#FFFDF8'; ctx.fillRect(0, 0, W, H);
     drawTomong(ctx, W * 0.78, H * 0.74, W * 0.17);
+  } else if (paper === 'knock') {
+    const bg = s.knockBg ?? 'black';
+    ctx.fillStyle = bg === 'white' ? '#FFFFFF' : '#111111'; ctx.fillRect(0, 0, W, H);
+    if (bg === 'blur' && p) {
+      const r = imageRect(s, p);
+      // 흐림을 못 하는 브라우저(예전 사파리)는 어둡게만 된다
+      ctx.save(); ctx.filter = 'blur(28px)'; ctx.drawImage(p.img, r.x - W * 0.05, r.y - H * 0.05, r.w * 1.1, r.h * 1.1); ctx.restore();
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H);
+    }
   } else {
     ctx.fillStyle = '#E8E2DD'; ctx.fillRect(0, 0, W, H);
   }
-  const dark = paper === 'photo' || (paper === 'poster' && (s.bgColor ?? '#FFFFFF').toUpperCase() === '#1C1C22');
+  const dark = paper === 'photo' || (paper === 'knock' && s.knockBg !== 'white') || (paper === 'poster' && (s.bgColor ?? '#FFFFFF').toUpperCase() === '#1C1C22');
 
   const drawPhoto = () => {
     const b = boxPx(s);
@@ -343,6 +382,8 @@ export function drawThumb(ctx: CanvasRenderingContext2D, p: PhotoSrc | null, s: 
       if (s.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${s.dim})`; ctx.fillRect(b.x, b.y, b.w, b.h); }
       ctx.restore();
       if (paper === 'grid') { ctx.lineWidth = 6; ctx.strokeStyle = '#1C1C22'; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, radius); ctx.stroke(); }
+    } else if (paper === 'knock') {
+      // 사진은 글자 안에만(아래 drawText). 여기서는 누를 자리만
     } else {
       if (p) { const r = imageRect(s, p); ctx.drawImage(p.img, r.x, r.y, r.w, r.h); }
       if (s.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${s.dim})`; ctx.fillRect(0, 0, W, H); }
@@ -351,7 +392,10 @@ export function drawThumb(ctx: CanvasRenderingContext2D, p: PhotoSrc | null, s: 
     hits.push({ id: PHOTO, ...photoRect(s, p) });
   };
 
-  const drawText = (l: Layer) => { hits.push({ id: l.id, ...drawTextLayer(ctx, l, H, paper) }); };
+  const drawText = (l: Layer) => {
+    if (paper === 'knock' && l.knock && p) { hits.push({ id: l.id, ...drawKnockLayer(ctx, l, H, s, p) }); return; }
+    hits.push({ id: l.id, ...drawTextLayer(ctx, l, H, paper) });
+  };
 
   // 글자 뒤 사물(사진 꽉 바탕 + 오려낸 모양): 사진은 맨 뒤, 오려낸 제품만 글자 위에 한 번 더 그려 글자가 뒤로 들어간 것처럼
   const order: (Layer | typeof PHOTO | 'front')[] = drawOrder(s);
@@ -417,7 +461,7 @@ export function cleanState(raw: unknown, photoIds: string[]): ThumbState | null 
   const v = raw as Record<string, unknown>;
   const ratio = RATIOS.some(([r]) => r === v.ratio) ? v.ratio as Ratio : null;
   if (!ratio || !Array.isArray(v.layers)) return null;
-  const paper: Paper = v.paper === 'grid' || v.paper === 'poster' || v.paper === 'note' ? v.paper : 'photo';
+  const paper: Paper = v.paper === 'grid' || v.paper === 'poster' || v.paper === 'note' || v.paper === 'knock' ? v.paper : 'photo';
   const layers: Layer[] = (v.layers as unknown[]).slice(0, 12).flatMap(x => {
     if (!x || typeof x !== 'object') return [];
     const l = x as Record<string, unknown>;
@@ -433,6 +477,7 @@ export function cleanState(raw: unknown, photoIds: string[]): ThumbState | null 
     const rot = Math.round(num(l.rot, -30, 30, 0));
     if (rot) out.rot = rot;
     if (l.auto === true) out.auto = true;
+    if (l.knock === true) out.knock = true;
     return [out];
   });
   const b = v.box as Record<string, unknown> | undefined;
@@ -440,6 +485,6 @@ export function cleanState(raw: unknown, photoIds: string[]): ThumbState | null 
   return {
     photoId: typeof v.photoId === 'string' && photoIds.includes(v.photoId) ? v.photoId : photoIds[0] ?? null,
     ratio, paper, layers, box, dim: num(v.dim, 0, 0.7, 0), zoom: num(v.zoom, 1, 3, 1), ox: num(v.ox, -1, 1, 0), oy: num(v.oy, -1, 1, 0), guide: v.guide !== false,
-    cut: v.cut === true, shadow: v.shadow === true, fade: v.fade === true, photoAt: Math.round(num(v.photoAt, 0, 12, 0)), bgColor: HEX.test(v.bgColor as string) ? v.bgColor as string : undefined,
+    cut: v.cut === true, shadow: v.shadow === true, fade: v.fade === true, photoAt: Math.round(num(v.photoAt, 0, 12, 0)), knockBg: KNOCK_BGS.some(([k]) => k === v.knockBg) ? v.knockBg as KnockBg : undefined, bgColor: HEX.test(v.bgColor as string) ? v.bgColor as string : undefined,
   };
 }

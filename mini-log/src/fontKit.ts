@@ -29,6 +29,8 @@ export const KIT: KitFont[] = [
   { id: 'jeju-myeongjo', name: '제주명조', file: 'jeju-myeongjo.woff2', maker: '제주도청', link: 'https://noonnu.cc/font_page/50', kind: '명조' },
   { id: 's-core', name: '에스코어드림', file: 's-core-dream-6.woff2', maker: 'S-Core', link: 'https://noonnu.cc/font_page/223', kind: '고딕' },
   { id: 'bookk', name: '부크크 고딕', file: 'bookk-gothic-bold.woff2', maker: '부크크', link: 'https://noonnu.cc/font_page/1082', kind: '고딕' },
+  // 투명자막(글자 속 사진, 2026-12-05): 획이 굵어 글자 안에 사진이 잘 보인다. SIL OFL 1.1
+  { id: 'black-han', name: '검은고딕(Black Han Sans)', file: 'black-han-sans.woff2', maker: 'Zess Type', link: 'https://fonts.google.com/specimen/Black+Han+Sans', kind: '고딕' },
   { id: 'byeoljari', name: '학교안심 별자리', file: 'hakgyoansim-byeoljari.woff2', maker: '한국교육학술정보원', link: 'https://noonnu.cc/font_page/1473', kind: '손글씨' },
 ];
 const BY_ID = new Map(KIT.map(f => [f.id, f]));
