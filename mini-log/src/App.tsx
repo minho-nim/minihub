@@ -57,7 +57,8 @@ import { FixNote, FRESH_MS } from './FixNote';
 import { readShare } from './campaignFinder';
 import { PostPreview } from './PostPreview';
 import { DraftQuestions } from './DraftQuestions';
-import { OutlinePlanner, TitleIdeas, VersionHistory, type OutlineSection } from './Writing';
+import { OutlinePlanner, TitleIdeas, VersionHistory, type OutlineExtras, type OutlineSection } from './Writing';
+import { KeywordPick, PrePublish, type KeywordChoice } from './Keywords';
 import { SharedPhotos } from './SharedPhotos';
 import { SocialPosts } from './SocialPosts';
 import { OneGo } from './OneGo';
@@ -1452,8 +1453,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     };
   }, [flush]);
 
+  // K1: 고른 키워드(개요·초안은 서버가 읽고, 화면 점검은 메인 키워드를 핵심어로 쓴다)
+  const [kwChoice, setKwChoice] = useState<KeywordChoice | null>(null);
   /** experienceOverride: '먼저 질문 받기'에서 답을 붙인 경험 글(경험 칸도 그 글로 바뀜) */
-  async function generate(experienceOverride?: string, outline?: OutlineSection[]) {
+  async function generate(experienceOverride?: string, outline?: OutlineSection[], extras?: OutlineExtras) {
     const experience = typeof experienceOverride === 'string' ? experienceOverride : fields.experience;
     if (experience.trim().length < 10) { setMessage({ kind: 'error', text: '실제 방문·사용 경험을 10자 이상 적어 주세요.' }); return; }
     if (fields.body.trim() && !await askConfirm('지금 본문을 AI 초안으로 바꿀까요? 바꾼 뒤 이 화면에서 \'AI 초안 되돌리기\'로 지금 내용을 다시 불러올 수 있어요.')) return;
@@ -1461,13 +1464,13 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     const before = { title: fields.title, body: fields.body, hashtags: fields.hashtags };
     setAiBusy(true); setMessage(null);
     try {
-      const { draft: made, guide, variety, similar } = await api<{ draft: Draft; guide?: string | null; variety?: string | null; similar?: { id: string; title: string; percent: number } | null }>(`/api/drafts/${draft.id}/generate`, { body: { experience, post_type: fields.post_type, structure, ...(flow !== 'auto' ? { flow } : {}), ...(outline ? { outline } : {}) } });
+      const { draft: made, guide, variety, similar } = await api<{ draft: Draft; guide?: string | null; variety?: string | null; similar?: { id: string; title: string; percent: number } | null }>(`/api/drafts/${draft.id}/generate`, { body: { experience, post_type: fields.post_type, structure, ...(flow !== 'auto' ? { flow } : {}), ...(outline ? { outline } : {}), ...(extras?.intro ? { intro: extras.intro } : {}), ...(extras?.questions.length ? { questions: extras.questions } : {}) } });
       setAiNote({ variety: variety ?? null, similar: similar ?? null });
       setBeforeAi(before.title.trim() || before.body.trim() || before.hashtags.length ? { ...before, aiBody: made.body } : null);
       setFields({ title: made.title, body: made.body, experience: made.experience, hashtags: made.hashtags, status: made.status, style_id: made.style_id, post_type: made.post_type ?? 'none', planned_on: made.planned_on });
       setTagText(made.hashtags.map(t => `#${t}`).join(' '));
       onSaved(made);
-      setMessage({ kind: 'info', text: `AI 초안을 넣었어요${photos?.length ? `(사진 ${Math.min(photos.length, 8)}장 분석)` : ''}${outline ? ' · 고친 개요대로' : ''}${guide ? ` · ${guide} 협찬 가이드(필수 키워드·해시태그·광고 표시) 반영` : ''}. [작성자 확인 필요] 표시가 있으면 꼭 고쳐 주세요.` });
+      setMessage({ kind: 'info', text: `AI 초안을 넣었어요${photos?.length ? `(사진 ${Math.min(photos.length, 8)}장 분석)` : ''}${outline ? ' · 고친 개요대로' : ''}${kwChoice ? ` · 키워드 '${kwChoice.main}'` : ''}${guide ? ` · ${guide} 협찬 가이드(필수 키워드·해시태그·광고 표시) 반영` : ''}. [작성자 확인 필요] 표시가 있으면 꼭 고쳐 주세요.` });
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : 'AI 초안을 만들지 못했어요.' });
     } finally { setAiBusy(false); }
@@ -1740,13 +1743,14 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         </div>
         {photos && photos.length > 0 && <p className="muted small" style={{ margin: 0 }}>AI가 사진 {Math.min(photos.length, 8)}장도 함께 보고 써요{photos.length > 8 ? '(앞의 8장까지, 나머지는 사진 메모로)' : ''}.</p>}
         <ExperienceFields outline={pickedDef?.outline ?? []} value={fields.experience} onChange={experience => change({ experience })} sponsor={sponsorSeed} />
+        {gemini && <KeywordPick draftId={draft.id} title={fields.title} experience={fields.experience} disabled={aiBusy} onChoice={setKwChoice} onError={text => setMessage({ kind: 'error', text })} />}
         <div className="ai-row">
           <button className={`btn${stage === 'write' ? ' primary' : ''}`} onClick={() => { void generate(); }} disabled={aiBusy || !gemini}>
             {aiBusy ? 'AI가 쓰는 중…' : 'AI로 초안 만들기'}
           </button>
           {beforeAi && !aiBusy && <button type="button" className="btn ghost" onClick={undoAi}>AI 초안 되돌리기</button>}
           {gemini && !aiBusy && <OutlinePlanner draftId={draft.id} experience={fields.experience} postType={fields.post_type} structure={structure} disabled={aiBusy}
-            onWrite={sections => { void generate(undefined, sections); }} onError={text => setMessage({ kind: 'error', text })} />}
+            onWrite={(sections, extras) => { void generate(undefined, sections, extras); }} onError={text => setMessage({ kind: 'error', text })} />}
           {aiBusy && <span className="ai-busy" role="status"><Tomong kind="minilog" size={36} bounce /><span className="hand">토몽이가 열심히 쓰고 있어요</span></span>}
           <button type="button" className="btn ghost ai-more" aria-expanded={aiMore} onClick={() => setAiMore(v => !v)}>자세히 설정 {aiMore ? '▴' : '▾'}</button>
         </div>
@@ -1850,7 +1854,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       <div id="ed-check" className="jump-target" />
       <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} aiPhotos={(photos ?? []).filter(p => p.ai).length} experience={fields.experience} onFill={fill} privacyPending={privacyPending} postType={fields.post_type}
         sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} recentPublished={recentPublished} canAi={gemini}
-        myPosts={myPosts} onAppend={text => change({ body: fields.body.replace(/\s+$/, '') + text })} />
+        myPosts={myPosts} onAppend={text => change({ body: fields.body.replace(/\s+$/, '') + text })} keyword={kwChoice?.main} />
+      {gemini && <PrePublish draftId={draft.id} body={fields.body} disabled={aiBusy || editLocked} onBody={body => change({ body })} onError={text => setMessage({ kind: 'error', text })} />}
       <AffiliateBox body={fields.body} onBody={body => change({ body })} draftId={draft.id} canAi={gemini} />
 
       <section className="card step" aria-labelledby="s4" id="ed-publish" data-wstep="4">

@@ -2,11 +2,12 @@ import { json, readJson, type HubContext } from '../../../../../shared/server/d1
 import { callGemini } from '../../../../../shared/server/ai';
 import { LIMITS } from '../../../_drafts';
 import { aiFail, draftContext, ownDraft } from '../../../_draftContext';
-import { cleanOutline, outlinePrompt, parseJson } from '../../../_writing';
+import { cleanIntros, cleanOutline, cleanQuestions, outlinePrompt, parseJson } from '../../../_writing';
+import { getChoice, keywordBlock } from '../../../_keywords';
 import { isPostType, isStructure, STRUCTURES } from '../../../_postTypes';
 import { isCustomKey, typeGuide } from '../../../_typeSettings';
 
-// POST /api/drafts/:id/outline { experience, post_type, structure } → { sections: [{heading, points, photos}] }
+// POST /api/drafts/:id/outline { experience, post_type, structure } → { sections: [{heading, points, photos, exp, keyword, chars}], questions, intros }
 // 본문을 쓰기 전에 소제목·문단별 내용·사진 번호를 먼저 보여 준다. 사람이 고친 개요는 generate에 { outline }으로 넘긴다.
 export const onRequestPost = async (ctx: HubContext) => {
   const own = await ownDraft(ctx);
@@ -19,15 +20,16 @@ export const onRequestPost = async (ctx: HubContext) => {
   const structure = isStructure(body?.structure) ? body.structure : 'basic';
   const typeText = await typeGuide(own.db, own.user, postType);
   const c = await draftContext(ctx.env, own.db, own.user, own.draft);
+  const keywords = keywordBlock(await getChoice(own.db, own.user, own.draft.id));
   try {
     const { text } = await callGemini({
       env: ctx.env, db: own.db, user: own.user, app: 'minilog', task: 'draft_outline', images: c.images, json: true,
       prompt: outlinePrompt({ experience, title: own.draft.title, photoCount: c.photos.length, notes: c.notes, style: c.style, guide: c.guide,
-        typeGuide: typeText, structureGuide: STRUCTURES[structure].guide }),
+        typeGuide: typeText, structureGuide: STRUCTURES[structure].guide, keywords }),
     });
-    const raw = parseJson(text) as { sections?: unknown } | null;
+    const raw = parseJson(text) as { sections?: unknown; questions?: unknown; intros?: unknown } | null;
     const sections = cleanOutline(raw?.sections, c.photos.length);
     if (!sections) return json({ error: 'AI가 개요를 만들지 못했어요. 다시 시도해 주세요.', code: 'bad_response' }, 502);
-    return json({ sections, photos: c.photos.length });
+    return json({ sections, photos: c.photos.length, questions: cleanQuestions(raw?.questions), intros: cleanIntros(raw?.intros) });
   } catch (error) { return aiFail(error); }
 };

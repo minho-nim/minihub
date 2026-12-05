@@ -163,6 +163,7 @@ const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_fonts', 'shared', 'INTEGER'], // 글씨체 같이 쓰기(1·NULL = 다른 계정도 씀, 0 = 나만). 올리면 기본으로 같이 씀(소유자 결정 2026-11-30)
   ['minilog_prefs', 'campaign_finder', 'TEXT'],
   ['minilog_prefs', 'blog_direction', 'TEXT'], // 내 블로그 방향 한 줄·시리즈(묶음 ④) JSON {line, series[]} // 체험단 찾기 지역·분야 JSON {region, topic}(아침 '새 공고' 알림에 씀)
+  ['minilog_drafts', 'keywords', 'TEXT'], // 고른 키워드(K1): JSON {main, subs[]}. 개요·초안·발행 전 점검이 같이 쓴다
   ['minilog_drafts', 'thumb_auto', 'TEXT'], // 썸네일 자동 준비(시안 1A): JSON {key: 제목, text: AI가 짠 글자 또는 null, at}. 같은 제목이면 AI를 다시 부르지 않는다
   ['minilog_campaigns', 'auto', 'INTEGER'], // 1이면 아침 예약 작업이 내 조건으로 '관심'에 자동으로 담은 공고(사람이 빼거나 단계를 바꿀 수 있음)
   ['minilog_prefs', 'campaign_auto', 'TEXT'], // 체험단 자동 담기 설정 JSON {on, per_day}(없으면 켬·하루 5개)
