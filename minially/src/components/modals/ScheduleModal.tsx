@@ -138,7 +138,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   const isEditing = Boolean(initialSchedule?.id);
   // 프리셋 추천 고도화(2026-12-04 소유자 "S1, 124 ㄱ, 기존 화면을 해치지 않게"): ① 글자 치면 자동완성 ② 평소처럼 채우기 한 줄 ④ 리듬 카드. 모두 눌러야만 들어간다
   const [acOpen, setAcOpen] = useState(false), [rhythmOff, setRhythmOff] = useState(false);
-  // 녹음 알림(일정에 저장·동기화, 서버가 시작 시각에 웹 푸시). 예전 '아이폰 미리 알림' 방식(RecordAlarmField)은 화면에서 뺐다(코드는 남김)
+  // 녹음 알림(일정에 저장·동기화, 서버가 시작 시각에 웹 푸시)
   const [record, setRecord] = useState<RecordPlace | null>(null);
   const recordBaseline = useRef('null');
 

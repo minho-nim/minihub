@@ -33,7 +33,7 @@ test.describe('아이폰', () => {
     await expect(field.getByRole('status')).toContainText('로그인(동기화)한 뒤에');
     await expect(field).toContainText('이름만(위치 확인 없음)');
     await field.getByRole('button', { name: '지금 여기' }).click();
-    await expect(field).toContainText('위치 확인 가능');
+    await expect(field).toContainText('위치 참고 가능');
     await expect(field).toContainText('카페 2층');
     await field.scrollIntoViewIfNeeded();
     await noOverflow(page);
@@ -77,7 +77,7 @@ test.describe('아이폰', () => {
     expect(errors).toEqual([]);
   });
 
-  test('설정 › 달력 › 녹음 알림: 한눈에·준비 단계·단축어 하나', async ({ page, context }) => {
+  test('설정 › 달력 › 녹음 알림: 한 단계씩 넘기며 준비(소개 → 홈 화면 → 로그인 → 알림 → 단축어 → 끝)', async ({ page, context }) => {
     const errors = watch(page);
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
@@ -87,25 +87,48 @@ test.describe('아이폰', () => {
     await settings.getByRole('button', { name: '달력', exact: true }).click();
     await settings.getByRole('button', { name: '녹음 알림', exact: true }).click();
     const guide = settings.locator('[data-record-guide]');
-    await expect(guide.getByRole('region', { name: '녹음 알림 한눈에' })).toContainText('녹음 시작 · 주간 회의');
-    await expect(guide.getByRole('region', { name: '홈 화면에 추가' })).toContainText('홈 화면에 추가');
-    await expect(guide.getByRole('region', { name: '로그인(동기화)' })).toContainText('내 연결 코드로 로그인');
-    const on = guide.getByRole('region', { name: '이 기기에서 알림 켜기' });
-    await expect(on.getByRole('button', { name: '녹음 알림 켜기' })).toBeDisabled();
-    await expect(on).toContainText('먼저 홈 화면에 추가한 앱으로 열어 주세요.');
-    const shortcut = guide.getByRole('region', { name: '(선택) 녹음 단축어 하나 만들기' });
-    await shortcut.getByRole('button', { name: '단축어 이름 복사' }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('미니어리 녹음 시작');
-    await expect(shortcut.getByRole('button', { name: '녹음 시작 시험' })).toBeVisible();
+    await expect(guide.getByRole('region', { name: '녹음 알림 소개' })).toContainText('녹음 시작 · 주간 회의');
+    await expect(guide.getByRole('button', { name: '이전 단계' })).toBeDisabled();
     await noOverflow(page);
     await page.screenshot({ path: 'test-results/record-guide-390.png' });
-    await shortcut.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: 'test-results/record-guide-390-b.png' });
+    await guide.getByRole('button', { name: '시작하기' }).click();
+    await expect(guide.getByRole('region', { name: '홈 화면에 추가' })).toContainText('1 / 4 · 아이폰만');
+    await page.screenshot({ path: 'test-results/record-guide-390-home.png' });
+    await guide.getByRole('button', { name: '추가했어요' }).click();
+    const login = guide.getByRole('region', { name: '로그인(동기화)' });
+    await expect(login).toContainText('2 / 4');
+    await guide.getByRole('button', { name: '이전 단계' }).click();
+    await expect(guide.getByRole('region', { name: '홈 화면에 추가' })).toBeVisible();
+    await guide.getByRole('button', { name: '추가했어요' }).click();
+    // 로그인 안 했으면 '로그인하러 가기'가 공유 화면으로 보낸다
+    await login.getByRole('button', { name: '로그인하러 가기' }).click();
+    await expect(settings.getByRole('button', { name: '공유', exact: true })).toBeVisible();
+    await settings.getByRole('button', { name: '설정 목록으로' }).click().catch(() => {});
+    await page.screenshot({ path: 'test-results/record-guide-390-login.png' });
+    expect(errors).toEqual([]);
+  });
+
+  test('녹음 알림 안내: 로그인 전에는 로그인 단계에서 멈춘다(진행 막대 2칸)', async ({ page, context }) => {
+    const errors = watch(page);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: '설정 및 프리셋' }).click();
+    const settings = page.getByRole('dialog', { name: '설정', exact: true });
+    await settings.getByRole('button', { name: '달력', exact: true }).click();
+    await settings.getByRole('button', { name: '녹음 알림', exact: true }).click();
+    const guide = settings.locator('[data-record-guide]');
+    await guide.getByRole('button', { name: '시작하기' }).click();
+    await guide.getByRole('button', { name: '추가했어요' }).click();
+    // 로그인 단계는 로그인해야 넘어가므로, 알림 단계는 진행 막대 대신 데이터 속성으로 확인
+    await expect(guide).toHaveAttribute('data-step', 'login');
+    await expect(guide.getByRole('progressbar', { name: '녹음 알림 준비' })).toHaveAttribute('aria-valuenow', '2');
+    await noOverflow(page);
     expect(errors).toEqual([]);
   });
 });
 
-test('PC: 일정 창에도 녹음 알림(휴대폰과 같이 쓰려고), 화면 위 줄은 없고 설정은 휴대폰에서 켜라고 안내', async ({ page }) => {
+test('PC: 일정 창에도 녹음 알림, 화면 위 줄은 없고 안내는 홈 화면·단축어 단계 없이', async ({ page }) => {
   const errors = watch(page);
   await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
   await page.setViewportSize({ width: 1400, height: 900 });
@@ -121,8 +144,10 @@ test('PC: 일정 창에도 녹음 알림(휴대폰과 같이 쓰려고), 화면 
   await settings.getByRole('button', { name: '달력', exact: true }).click();
   await settings.getByRole('button', { name: '녹음 알림', exact: true }).click();
   const guide = settings.locator('[data-record-guide]');
-  await expect(guide).toContainText('휴대폰의 미니어리에서도 켜 주세요');
-  await expect(guide.getByRole('region', { name: '홈 화면에 추가' })).toHaveCount(0);
+  await expect(guide.getByRole('region', { name: '녹음 알림 소개' })).toBeVisible();
+  await guide.getByRole('button', { name: '시작하기' }).click();
+  // PC는 홈 화면 단계가 없고 로그인부터(단축어 단계도 없음: 1 / 2)
+  await expect(guide.getByRole('region', { name: '로그인(동기화)' })).toContainText('1 / 2');
   await noOverflow(page);
   await page.screenshot({ path: 'test-results/record-guide-1400.png' });
   expect(errors).toEqual([]);

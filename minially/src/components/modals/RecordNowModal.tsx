@@ -7,7 +7,7 @@ import { isAppleMobile, runRecordShortcut, SHORTCUT_RECORD } from '../../utils/r
 
 type Geo = { kind: 'idle' | 'checking' | 'denied' } | { kind: 'done'; m: number };
 
-/** 녹음 알림을 눌러 열렸을 때: 그 장소 근처인지 GPS로 확인하고(앱이 열린 뒤에만, 좌표는 저장·전송하지 않음) 녹음 시작 버튼을 보여 준다.
+/** 녹음 알림을 눌러 열렸을 때: 녹음 시작 버튼이 주인공, GPS는 보조(2026-12-05 소유자 "gps는 보조 수단")로 그 장소 근처인지 참고만 보여 주고(앱이 열린 뒤에만, 좌표는 저장·전송하지 않음) 녹음 시작 버튼을 보여 준다.
  *  마이크는 앱이 켜지 않는다. 녹음은 아이폰 단축어 '미니어리 녹음 시작'(음성 메모)이 한다 */
 export function RecordNowModal({ info, onClose }: { info: RecordOpen; onClose: () => void }) {
   const hasSpot = info.lat !== undefined && info.lng !== undefined;
@@ -36,16 +36,16 @@ export function RecordNowModal({ info, onClose }: { info: RecordOpen; onClose: (
           {info.place && <p className="flex items-center gap-1 text-xs text-app-muted"><MapPin aria-hidden="true" className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{info.place}</span></p>}</div>
         <button type="button" aria-label="닫기" className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-app-muted" onClick={onClose}><X className="w-5 h-5" /></button>
       </div>
-      <div role="status" className={`rounded-xl border px-3 py-2.5 text-sm ${near ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : far ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-app-line bg-app-canvas text-app-ink'}`}>
+      <div role="status" className={`rounded-xl border px-3 py-2.5 text-sm ${near ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-app-line bg-app-canvas text-app-ink'}`}>
         {!hasSpot && <p>{info.place ? `${info.place}에 있으면 녹음을 시작하세요.` : '그 자리에 있으면 녹음을 시작하세요.'}</p>}
         {hasSpot && geo.kind === 'checking' && <p className="flex items-center gap-2"><Navigation aria-hidden="true" className="w-4 h-4 animate-pulse" />지금 위치를 확인하는 중…</p>}
         {hasSpot && geo.kind === 'idle' && <p>위치를 확인하려면 아래를 눌러 주세요.</p>}
         {near && <p className="flex items-center gap-2 font-semibold"><CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" />지금 그 장소 근처예요 · {distanceText(geo.m)}</p>}
-        {far && <p><b>그 장소에서 {distanceText(geo.m)} 떨어져 있어요.</b><br />다른 곳에 있으면 녹음하지 않아도 돼요.</p>}
-        {hasSpot && geo.kind === 'denied' && <p>위치를 확인하지 못했어요. 아이폰 설정 → 개인정보 보호 → 위치 서비스에서 허용하면 다음부터 확인해 드려요.</p>}
+        {far && <p>그 장소에서 {distanceText(geo.m)} 떨어져 있어요 <span className="text-app-muted">(위치는 참고용이에요)</span></p>}
+        {hasSpot && geo.kind === 'denied' && <p>위치는 확인하지 못했어요. 그 자리에 있으면 그냥 녹음을 시작하세요.</p>}
       </div>
       {iphone
-        ? <button type="button" onClick={runRecordShortcut} className={`w-full min-h-11 rounded-xl font-semibold inline-flex items-center justify-center gap-2 ${far ? 'bg-white border border-app-line text-app-ink' : 'bg-app-accent-ink text-white'}`}><Mic aria-hidden="true" className="w-4 h-4" />녹음 시작</button>
+        ? <button type="button" onClick={runRecordShortcut} className={`w-full min-h-11 rounded-xl font-semibold inline-flex items-center justify-center gap-2 bg-app-accent-ink text-white`}><Mic aria-hidden="true" className="w-4 h-4" />녹음 시작</button>
         : <p className="text-xs text-app-muted">휴대폰의 녹음 앱을 열어 녹음하세요.</p>}
       <div className="flex items-center justify-between gap-2 text-xs text-app-muted">
         {iphone ? <span>단축어 ‘{SHORTCUT_RECORD}’가 음성 메모로 녹음해요.</span> : <span />}

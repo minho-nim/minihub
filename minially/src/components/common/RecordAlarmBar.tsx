@@ -10,7 +10,7 @@ const HIDE = 'minially.recordAlarm.later';
 const readHidden = () => { try { return new Set<string>(JSON.parse(sessionStorage.getItem(HIDE) || '[]')); } catch { return new Set<string>(); } };
 
 /** 앱을 열어 둔 휴대폰에서: 녹음 알림을 켠 일정이 녹음할 때(시작 10분 전~끝)면 화면 위에 한 줄. 누르면 장소 확인·녹음 시작 창.
- *  (예전 '아이폰 미리 알림 넣기' 줄은 뺐다. 알림은 서버 웹 푸시가 보낸다) '나중에'는 이번 사용 동안만 숨긴다 */
+ *  (알림은 서버 웹 푸시가 보낸다) '나중에'는 이번 사용 동안만 숨긴다 */
 export function RecordAlarmBar({ schedules, hidden, onOpen }: { schedules: Schedule[]; hidden?: boolean; onOpen: (info: RecordOpen) => void }) {
   const [later, setLater] = useState(readHidden);
   const [, tick] = useState(0);

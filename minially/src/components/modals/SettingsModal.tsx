@@ -360,7 +360,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* TAB 5: PWA INSTALL */}
           {activeTab === 'share' && <SharePanel settings={settings} categories={categories} onUpdateSettings={onUpdateSettings} />}
 
-          {activeTab === 'record' && <RecordPushGuide />}
+          {activeTab === 'record' && <RecordPushGuide onGoLogin={() => openGroup('shareBackup')} />}
 
           {activeTab === 'pwa' && (
             <div className="space-y-3"><DesktopAppPanel/>{!window.miniallyDesktop&&<>

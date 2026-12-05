@@ -41,16 +41,16 @@ export function RecordField({ value, onChange, allDay }: { value: RecordPlace | 
     <label className="flex items-start gap-2 min-h-9 cursor-pointer">
       <input type="checkbox" className="mt-1" checked={on} onChange={e => { onChange(e.target.checked ? {} : null); setFound(null); setMsg(''); }} />
       <span className="min-w-0 flex-1"><span className="flex items-center gap-1 text-xs font-semibold text-app-ink"><Mic aria-hidden="true" className="w-3.5 h-3.5" />녹음 알림</span>
-        <span className="block text-xs text-app-muted">시작 시각에 ‘녹음 시작’ 알림이 와요. 알림을 열면 그 장소 근처인지 알려 드려요.</span></span>
+        <span className="block text-xs text-app-muted">시작 시각에 ‘녹음 시작’ 알림이 와요.</span></span>
     </label>
     {on && <>
       {value?.place || value?.lat !== undefined
         ? <div className="flex items-center gap-2 rounded-lg bg-white border border-app-line px-2 py-1.5">
             <MapPin aria-hidden="true" className="w-4 h-4 shrink-0 text-app-accent-ink" />
-            <span className="min-w-0 flex-1 text-xs"><b className="block truncate text-app-ink">{value.place || '고른 위치'}</b><span className="block text-app-muted">{value.lat !== undefined ? '위치 확인 가능' : '이름만(위치 확인 없음)'}</span></span>
+            <span className="min-w-0 flex-1 text-xs"><b className="block truncate text-app-ink">{value.place || '고른 위치'}</b><span className="block text-app-muted">{value.lat !== undefined ? '위치 참고 가능' : '이름만(위치 확인 없음)'}</span></span>
             <button type="button" aria-label="녹음 장소 지우기" className="w-8 h-8 rounded-full flex items-center justify-center text-app-muted" onClick={() => onChange({})}><X className="w-4 h-4" /></button>
           </div>
-        : <p className="text-xs text-app-muted">장소를 정하면 알림에 함께 보이고, 그 근처인지 확인해 드려요(선택).</p>}
+        : <p className="text-xs text-app-muted">장소는 선택이에요. 적어 두면 알림에 함께 보이고, 위치를 잡으면 근처인지 참고로 알려 드려요.</p>}
       <div className="flex gap-2">
         <input value={q} onChange={e => setQ(e.target.value.slice(0, 100))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void search(); } }} aria-label="녹음 장소 찾기" placeholder="장소 이름·주소" className="min-w-0 flex-1 min-h-9 px-2 rounded-lg border border-app-line bg-white text-app-ink text-sm" />
         <button type="button" className={btn + ' bg-app-accent-ink text-white'} onClick={() => void search()} disabled={!!busy}><Search aria-hidden="true" className="w-3.5 h-3.5" />{busy === 'search' ? '찾는 중' : '찾기'}</button>
