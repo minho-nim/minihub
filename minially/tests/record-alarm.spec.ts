@@ -115,6 +115,8 @@ test.describe('아이폰', () => {
     await expect(now).toContainText('3층 회의실');
     await expect(now.getByRole('status')).toContainText('그 장소에서 1.0km 떨어져 있어요');
     expect(new URL(page.url()).search).toBe('');
+    // 알림을 눌러 열렸으면(아이폰) 녹음 단축어를 바로 실행해 본다(누를 게 많다는 소유자 요청)
+    await expect(now).toContainText('녹음 단축어를 바로 열었어요');
     await context.setGeolocation(SPOT);
     await now.getByRole('button', { name: '위치 다시 확인' }).click();
     await expect(now.getByRole('status')).toContainText('근처예요');
@@ -133,7 +135,7 @@ test.describe('아이폰', () => {
     await settings.getByRole('button', { name: '달력', exact: true }).click();
     await settings.getByRole('button', { name: '녹음 알림', exact: true }).click();
     const guide = settings.locator('[data-record-guide]');
-    await expect(guide.getByRole('region', { name: '녹음 알림 소개' })).toContainText('녹음 시작 · 주간 회의');
+    await expect(guide.getByRole('region', { name: '녹음 알림 소개' })).toContainText('주간 회의 · 녹음 시작');
     await expect(guide.getByRole('button', { name: '이전 단계' })).toBeDisabled();
     await noOverflow(page);
     await page.screenshot({ path: 'test-results/record-guide-390.png' });

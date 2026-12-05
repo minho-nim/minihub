@@ -37,7 +37,7 @@ export function RecordPushGuide({ onGoLogin }: { onGoLogin?: () => void }) {
     <p className="text-center text-white text-3xl font-light">13:00</p>
     <div className="rounded-xl bg-white/95 p-2.5 flex gap-2 items-start">
       <span aria-hidden="true" className="w-7 h-7 shrink-0 rounded-lg border border-app-outline bg-app-canvas text-app-accent-ink flex items-center justify-center"><Mic className="w-4 h-4" /></span>
-      <span className="min-w-0 text-left"><b className="block text-xs text-app-ink truncate">녹음 시작 · 주간 회의</b><span className="block text-[11px] leading-4 text-app-muted">3층 회의실 · 눌러서 녹음하세요</span></span>
+      <span className="min-w-0 text-left"><b className="block text-xs text-app-ink truncate">주간 회의 · 녹음 시작</b><span className="block text-[11px] leading-4 text-app-muted">3층 회의실 · 눌러서 녹음하세요</span></span>
     </div>
   </div>;
 
@@ -95,7 +95,7 @@ export function RecordPushGuide({ onGoLogin }: { onGoLogin?: () => void }) {
           ? <><p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700"><Check aria-hidden="true" className="w-4 h-4" />이 기기에서 알림을 받아요</p><button type="button" className={primary} onClick={next}>다음</button></>
           : <>
             <button type="button" className={primary} disabled={!!busy || !loggedIn || (iphone && !standalone) || !supported}
-              onClick={() => run('on', async () => { await enableRecordPush(); await testRecordPush().catch(() => {}); }, '켰어요. 몇 초 안에 ‘녹음 시작 · 미니어리 시험’ 알림이 오면 성공이에요.')}>
+              onClick={() => run('on', async () => { await enableRecordPush(); await testRecordPush().catch(() => {}); }, '켰어요. 몇 초 안에 ‘녹음 알림 시험 · 녹음 시작’ 알림이 오면 성공이에요.')}>
               <Bell aria-hidden="true" className="w-4 h-4" />{busy === 'on' ? '켜는 중' : '녹음 알림 켜기'}</button>
             <p className="text-xs text-app-muted">{iphone && !standalone ? '먼저 홈 화면에 추가한 앱으로 열어 주세요.' : !loggedIn ? '먼저 로그인해 주세요.' : !supported ? '이 브라우저는 알림을 받을 수 없어요.' : '누르면 알림 허용을 한 번 물어봐요.'}</p>
           </>}

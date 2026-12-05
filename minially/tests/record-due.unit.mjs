@@ -38,5 +38,5 @@ test('거리 계산과 표시', () => {
   assert.equal(distanceText(3), '10m');
   assert.equal(distanceText(254), '250m');
   assert.equal(distanceText(1530), '1.5km');
-  assert.match(notifyText('주간 회의', '3층 회의실').title, /녹음 시작 · 주간 회의/);
+  assert.match(notifyText('주간 회의', '3층 회의실').title, /^주간 회의 · 녹음 시작$/);
 });

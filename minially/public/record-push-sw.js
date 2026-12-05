@@ -5,20 +5,25 @@ self.addEventListener('push', event => {
     const scope = self.registration.scope;
     const icon = scope + 'pwa-192x192.png';
     let items = [];
-    try {
-      const sub = await self.registration.pushManager.getSubscription();
-      if (sub) {
-        const res = await fetch(scope + 'api/record-due', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }), cache: 'no-store' });
+    const sub = await self.registration.pushManager.getSubscription().catch(() => null);
+    // 일정명을 꼭 보이려고 내용 읽기를 한 번 더 해 본다(막 깨어난 휴대폰은 첫 요청이 실패하곤 함). 한 번에 6초까지
+    for (let i = 0; sub && i < 2 && !items.length; i++) {
+      try {
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
+        const res = await fetch(scope + 'api/record-due', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }), cache: 'no-store', signal: ctl.signal });
+        clearTimeout(timer);
         if (res.ok) items = ((await res.json()).items || []).slice(0, 3);
-      }
-    } catch { /* 내용을 못 읽어도 알림은 띄운다 */ }
+      } catch { /* 내용을 못 읽어도 알림은 띄운다 */ }
+      if (!items.length && i === 0) await new Promise(r => setTimeout(r, 1500));
+    }
     if (!items.length) return self.registration.showNotification('미니어리 녹음 알림', { body: '녹음할 일정이 있어요. 눌러서 확인하세요.', tag: 'record', icon, badge: icon, data: { url: scope } });
     for (const it of items) {
       const title = String(it.title || '일정').slice(0, 40), place = String(it.place || '').slice(0, 60);
       const q = new URLSearchParams({ record: String(it.id), t: title });
       if (place) q.set('p', place);
       if (typeof it.lat === 'number' && typeof it.lng === 'number') { q.set('lat', String(it.lat)); q.set('lng', String(it.lng)); }
-      await self.registration.showNotification(`녹음 시작 · ${title}`, {
+      // 일정명을 맨 앞에(아이폰은 긴 제목의 뒤를 자름)
+      await self.registration.showNotification(`${title} · 녹음 시작`, {
         body: place ? `${place}에 있으면 눌러서 녹음하세요` : '그 자리에 있으면 눌러서 녹음하세요',
         tag: `record-${it.id}-${it.at}`, renotify: true, icon, badge: icon, data: { url: `${scope}?${q.toString()}` },
       });
