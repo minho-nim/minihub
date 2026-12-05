@@ -28,6 +28,10 @@ test.describe('아이폰', () => {
     await page.clock.setFixedTime(new Date(2026, 11, 8, 12, 55));
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const { dialog, field } = await newRecordSchedule(page, '고객 인터뷰');
+    // 장소 칸은 접혀 있고(장소는 보통 일정 이름에 있음), 이 기기 알림이 꺼져 있으면 켜는 법 위치를 알려 준다
+    await expect(field.getByLabel('녹음 장소 찾기')).toHaveCount(0);
+    await expect(field).toContainText('켜는 법: 설정 › 달력 › 녹음 알림');
+    await field.getByRole('button', { name: '장소 넣기(선택)' }).click();
     // 로그인 전에는 장소 찾기 대신 이름만 적어 둔다
     await field.getByLabel('녹음 장소 찾기').fill('카페 2층');
     await field.getByRole('button', { name: '찾기' }).click();
@@ -79,6 +83,9 @@ test.describe('아이폰', () => {
     const panel = sheet.locator('[data-quick-record]');
     await panel.getByLabel('시작 시간 시', { exact: true }).selectOption('13');
     await panel.getByLabel('종료 시간 시', { exact: true }).selectOption('14');
+    await noOverflow(page);
+    await page.screenshot({ path: 'test-results/record-quick-fold-390.png' });
+    await panel.getByRole('button', { name: '장소 넣기(선택)' }).click();
     await panel.getByRole('button', { name: '지금 여기' }).click();
     await expect(panel).toContainText('위치 참고 가능');
     // 위치를 잡으면 찾기 줄은 접힌다
@@ -174,6 +181,7 @@ test('PC: 일정 창에도 녹음 알림, 화면 위 줄은 없고 안내는 홈
   await page.clock.setFixedTime(new Date(2026, 11, 8, 12, 55));
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const { dialog, field } = await newRecordSchedule(page, 'PC 회의');
+  await field.getByRole('button', { name: '장소 넣기(선택)' }).click();
   await expect(field.getByRole('button', { name: '지금 여기' })).toBeVisible();
   await page.screenshot({ path: 'test-results/record-field-1400.png' });
   await dialog.getByRole('button', { name: '등록', exact: true }).click();

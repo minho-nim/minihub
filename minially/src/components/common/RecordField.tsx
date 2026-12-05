@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Crosshair, MapPin, Mic, Search, X } from 'lucide-react';
 import type { RecordPlace } from '../../utils/recordDue';
 import { syncEngine } from '../../sync/syncEngine';
+import { currentSubscription } from '../../utils/recordPush';
 
 interface Found { name: string; address: string; lat: number; lng: number }
 
@@ -9,6 +10,12 @@ interface Found { name: string; address: string; lat: number; lng: number }
  *  장소는 이름·주소로 찾거나(OpenStreetMap) '지금 여기'로 잡는다. 장소 없이 켜도 된다(시각만 알림) */
 export function RecordField({ value, onChange, allDay, bare = false }: { value: RecordPlace | null; onChange: (v: RecordPlace | null) => void; allDay: boolean; /** 켜고 끄기는 바깥 버튼이 맡을 때(할 일 창 마이크) */ bare?: boolean }) {
   const [q, setQ] = useState(''), [found, setFound] = useState<Found[] | null>(null), [busy, setBusy] = useState(''), [msg, setMsg] = useState('');
+  // 5(2026-12-05 소유자 '장소는 일정 이름에 있을 듯'): 장소 칸은 접어 두고 눌러야 연다
+  const [placeOpen, setPlaceOpen] = useState(false);
+  // 이 기기에서 알림을 아직 안 켰으면 켜는 법 위치를 알려 준다
+  const [pushOff, setPushOff] = useState(false);
+  const on0 = !!value;
+  useEffect(() => { if (!on0) return; let alive = true; currentSubscription().then(s => { if (alive) setPushOff(!s); }).catch(() => { if (alive) setPushOff(true); }); return () => { alive = false; }; }, [on0]);
   if (allDay) return null;
   const on = !!value;
   const code = syncEngine.code;
@@ -46,6 +53,10 @@ export function RecordField({ value, onChange, allDay, bare = false }: { value: 
         <span className="block text-xs text-app-muted">시작 시각에 ‘녹음 시작’ 알림이 와요.</span></span>
     </label>}
     {on && <>
+      {pushOff && <p className="text-xs text-app-muted">이 기기는 아직 알림이 꺼져 있어요. 켜는 법: 설정 › 달력 › 녹음 알림</p>}
+      {!(value?.place || value?.lat !== undefined) && !placeOpen
+        ? <button type="button" className="min-h-9 inline-flex items-center gap-1.5 text-xs font-semibold text-app-accent-ink" onClick={() => setPlaceOpen(true)}><MapPin aria-hidden="true" className="w-3.5 h-3.5" />장소 넣기(선택)</button>
+        : <>
       {value?.place || value?.lat !== undefined
         ? <div className="flex items-center gap-2 rounded-lg bg-white border border-app-line px-2 py-1.5">
             <MapPin aria-hidden="true" className="w-4 h-4 shrink-0 text-app-accent-ink" />
@@ -62,6 +73,7 @@ export function RecordField({ value, onChange, allDay, bare = false }: { value: 
         {found.map((f, i) => <li key={i}><button type="button" className="w-full text-left px-2 py-1.5 min-h-10 text-xs" onClick={() => { onChange({ place: f.name.slice(0, 60), lat: f.lat, lng: f.lng }); setFound(null); setQ(''); }}>
           <b className="block truncate text-app-ink">{f.name}</b><span className="block truncate text-app-muted">{f.address}</span></button></li>)}
       </ul>}
+      </>}
       {msg && <p role="status" className="text-xs text-app-muted">{msg}</p>}
     </>}
   </div>;
