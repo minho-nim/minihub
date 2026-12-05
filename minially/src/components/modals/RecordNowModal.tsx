@@ -22,12 +22,16 @@ export function RecordNowModal({ info, onClose }: { info: RecordOpen; onClose: (
       { enableHighAccuracy: true, timeout: 12000, maximumAge: fresh ? 0 : 30000 },
     );
   };
+  // 2026-12-05 소유자 '누를 게 너무 많아': 알림을 눌러 열렸으면(아이폰) 녹음 단축어를 바로 실행한다. 안 열리면 아래 버튼으로
+  const iphone = isAppleMobile();
+  const [autoTried, setAutoTried] = useState(false);
+  useEffect(() => { if (info.auto && iphone) { setAutoTried(true); runRecordShortcut(); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [info.id]);
   useEffect(() => { check(); /* 열리면 한 번 */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info.id]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   const near = geo.kind === 'done' && geo.m <= NEAR_M;
   const far = geo.kind === 'done' && geo.m > NEAR_M;
-  const iphone = isAppleMobile();
   return createPortal(<div className="fixed inset-0 z-[80] bg-black/40 flex items-end sm:items-center justify-center p-3" onClick={onClose}>
     <div role="dialog" aria-modal="true" aria-label="녹음할 시간" className="w-full max-w-sm rounded-2xl bg-white shadow-xl p-4 space-y-3" onClick={e => e.stopPropagation()}>
       <div className="flex items-start gap-3">
@@ -48,7 +52,7 @@ export function RecordNowModal({ info, onClose }: { info: RecordOpen; onClose: (
         ? <button type="button" onClick={runRecordShortcut} className={`w-full min-h-11 rounded-xl font-semibold inline-flex items-center justify-center gap-2 bg-app-accent-ink text-white`}><Mic aria-hidden="true" className="w-4 h-4" />녹음 시작</button>
         : <p className="text-xs text-app-muted">휴대폰의 녹음 앱을 열어 녹음하세요.</p>}
       <div className="flex items-center justify-between gap-2 text-xs text-app-muted">
-        {iphone ? <span>단축어 ‘{SHORTCUT_RECORD}’가 음성 메모로 녹음해요. 단축어 화면만 열리면 ▶를 눌러요.</span> : <span />}
+        {iphone ? <span>{autoTried ? '녹음 단축어를 바로 열었어요. 안 열렸으면 위 버튼을 눌러요.' : `단축어 ‘${SHORTCUT_RECORD}’가 음성 메모로 녹음해요.`} 단축어 화면만 열리면 ▶를 눌러요.</span> : <span />}
         {hasSpot && geo.kind !== 'checking' && <button type="button" className="shrink-0 underline underline-offset-2 min-h-8" onClick={() => check(true)}>위치 다시 확인</button>}
       </div>
     </div>

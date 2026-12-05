@@ -136,7 +136,7 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     for (const k of ['record', 't', 'p', 'lat', 'lng']) params.delete(k);
     window.history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
-    setRecordOpen(info);
+    setRecordOpen({ ...info, auto: true });
   }, []);
   // 사진·글로 일정 넣기: 열린 동안 { file: 공유로 받은 사진, text: 공유로 받은 글(둘 다 없으면 고르기부터) }
   const [photoSheet, setPhotoSheet] = useState<{ file: Blob | null; text?: string } | null>(null);
