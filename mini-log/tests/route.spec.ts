@@ -13,9 +13,7 @@ test('탭·원고가 주소에 남아 새로고침해도 그대로, 뒤로 가�
   await expect(page.getByRole('heading', { name: '캘린더' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: '글감', exact: true })).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(/#mine$/); // L5: 접힌 '쓰기' 묶음을 먼저 눌러 내 글을 거쳐 감
-  await page.goBack();
+  await page.goBack(); // 묶음 머리는 펴기만 하므로 내 글을 거치지 않는다(2026-12-05)
   await expect(page).toHaveURL(/#drafts$/);
 
   // 원고 편집도 주소로: 새로고침해도 같은 원고, 뒤로 가면 목록

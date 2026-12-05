@@ -7,10 +7,28 @@ test('넓은 화면 메뉴: 묶음 이름 아래 한 줄에 하나, 지금 화�
   const nav = page.getByRole('navigation', { name: '미니로그 메뉴' });
   // L5(2026-12-04 소유자 A+B): 지금 묶음만 펼치고, 분석은 한 칸 + 화면 위 탭
   await expect(nav.getByRole('group')).toHaveText([/^쓰기$/, /^협찬/, /^분석$/]);
-  await nav.getByRole('button', { name: '쓰기 묶음' }).click();
-  await expect(page).toHaveURL(/#mine$/);
+  // 2026-12-05 소유자 '목록들 접었다 열었다': 묶음 머리는 펴고 접기만(화면은 안 바뀜), 이 기기에 기억
+  const write = nav.getByRole('button', { name: '쓰기 묶음' });
+  await expect(write).toHaveAttribute('aria-expanded', 'false');
+  await write.click();
+  await expect(write).toHaveAttribute('aria-expanded', 'true');
   await expect(nav.getByRole('group', { name: '쓰기' })).toHaveText(/쓰기.*내 글.*글감.*문체.*캘린더/);
+  await nav.getByRole('button', { name: '내 글', exact: true }).click();
+  await expect(page).toHaveURL(/#mine$/);
   await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeHidden();
+  await nav.getByRole('button', { name: '협찬 묶음' }).click();
+  await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeVisible();
+  await page.screenshot({ path: 'test-results/nav-fold-open-1400.png' });
+  // 지금 보는 묶음(쓰기)을 접어도 머리에 표시가 남는다
+  await write.click();
+  await expect(write).toHaveAttribute('aria-expanded', 'false');
+  await expect(nav.getByRole('button', { name: '내 글', exact: true })).toBeHidden();
+  await expect(nav.locator('.view-group.has-current')).toHaveAttribute('aria-label', '쓰기');
+  await page.screenshot({ path: 'test-results/nav-fold-closed-1400.png' });
+  await page.reload();
+  await expect(write).toHaveAttribute('aria-expanded', 'false');
+  await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeVisible();
+  await nav.getByRole('button', { name: '협찬 묶음' }).click();
   await nav.getByRole('button', { name: '분석 묶음' }).click();
   await expect(page).toHaveURL(/#dashboard$/);
   await expect(nav.getByRole('button', { name: '분석 묶음' })).toHaveAttribute('aria-current', 'true');

@@ -14,6 +14,7 @@ const PATHS: Record<string, string> = {
   plus: 'M12 5v14M5 12h14',
   today: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.5-4.5',
+  chevron: 'M6 9l6 6 6-6',
 };
 
 export function NavIcon({ name, size = 18 }: { name: string; size?: number }) {

@@ -484,6 +484,8 @@ select.input { appearance: auto; }
 .thumb-view { display: grid; min-width: 0; }
 /* 크게 편집(전체 화면): 캔버스는 가운데 꽉, 도구는 엄지가 닿는 아래 */
 .thumb-maker.full { position: fixed; inset: 0; z-index: 60; margin: 0; gap: 0; grid-template-rows: minmax(0, 1fr); background: #16141A; padding-top: env(safe-area-inset-top, 0px); }
+/* 붙어 따라오는 옆 칸(sticky)은 따로 쌓이므로, 크게 편집 중엔 그 칸째 맨 위로(2026-12-05 본문 칸이 비쳐 보이던 것) */
+.editor-side:has(.thumb-maker.full) { z-index: 61; }
 .thumb-maker.full .thumb-tools { display: none; }
 .thumb-maker.full .thumb-stage { display: flex; flex-direction: column; gap: 0; min-height: 0; }
 .thumb-full-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: #fff; }
@@ -2025,6 +2027,13 @@ body { background: var(--page-bg); }
 /* L5(2026-12-04): 옆 메뉴는 지금 묶음만 펼침 · 분석은 한 칸 + 화면 위 탭 */
 .side .views button.group-head { min-height: 40px; font-size: 0.95rem; font-weight: 800; gap: 10px; }
 .side .views button.group-head[aria-expanded="true"] { background: transparent; box-shadow: none; }
+/* 2026-12-05: 묶음 접기·펼치기(오른쪽 화살표가 돌아감). 접혀 있어도 지금 화면이 그 안이면 머리에 옅은 표시 */
+.side .views button.group-head .group-chev { margin-left: auto; display: inline-flex; color: var(--muted); transition: transform 0.18s ease; }
+.side .views button.group-head[aria-expanded="false"] .group-chev { transform: rotate(-90deg); }
+.side .views .view-group.has-current > button.group-head { background: var(--surface-2); }
+.side .views .view-group.has-current > button.group-head .nav-icon:first-child { color: var(--app); }
+.shell.side-mini .side .views button.group-head .group-chev { display: none; }
+@media (prefers-reduced-motion: reduce) { .side .views button.group-head .group-chev { transition: none; } }
 .group-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--surface-2); margin: 0 0 12px; }
 .group-tabs button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
 .group-tabs button[aria-current="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
@@ -2091,3 +2100,4 @@ body { background: var(--page-bg); }
 .prepub-row { display: flex; justify-content: space-between; gap: 8px; }
 .prepub-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .prepub-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+

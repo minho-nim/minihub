@@ -16,13 +16,18 @@ test('캘린더 한눈에: 놓친 것·오늘·이번 주·그 뒤로 할 일을
   await page.reload();
   await page.goto('/#calendar');
   const agenda = page.getByRole('region', { name: /할 일 한눈에/ });
+  // 2026-12-05 소유자 '달력 보기가 먼저': 처음엔 달력, 탭도 달력이 앞
+  await expect(page.getByRole('tab', { name: '달력' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tablist', { name: '캘린더 보기' }).getByRole('tab')).toHaveText(['달력', '한눈에']);
+  await expect(page.getByRole('region', { name: /썸네일 미리보기/ })).toBeVisible();
+  await page.getByRole('tab', { name: '한눈에' }).click();
   await expect(page.getByRole('tab', { name: '한눈에' })).toHaveAttribute('aria-selected', 'true');
   await expect(agenda.getByRole('group', { name: '놓친 것' })).toContainText('놓친 한눈 원고');
   await expect(agenda.getByRole('group', { name: '오늘' })).toContainText('오늘 한눈 원고');
   const later = agenda.getByRole('group', { name: '그 뒤(30일까지)' });
   await expect(later).toContainText('나중 한눈 원고');
   await expect(later).toContainText('한눈빵집');
-  // 원고 바로 열기
+  // 원고 바로 열기(한눈에를 고른 것은 이 기기에 기억)
   await agenda.locator('.cal-list li', { hasText: '오늘 한눈 원고' }).getByRole('button', { name: '원고 열기' }).click();
   await expect(page.getByLabel('제목', { exact: true })).toHaveValue('오늘 한눈 원고');
   // 날짜를 누르면 그 날의 달력
@@ -34,9 +39,10 @@ test('캘린더 한눈에: 놓친 것·오늘·이번 주·그 뒤로 할 일을
   await page.getByRole('button', { name: '다음 달' }).click();
   await page.getByRole('button', { name: '다음 달' }).click();
   await expect(page.getByRole('gridcell', { selected: true })).toHaveAccessibleName(/월 1일,/);
-  // 인스타 격자는 접혀 있다가 펼친다
-  await page.getByRole('button', { name: '인스타 격자 보기' }).click();
-  await expect(page.getByRole('button', { name: '인스타 격자 접기' })).toBeVisible();
+  // 썸네일 미리보기(예전 인스타 격자)는 접기·열기 버튼 없이 늘 보인다
+  await expect(page.getByRole('region', { name: /썸네일 미리보기/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /인스타 격자|썸네일 미리보기 (보기|접기)/ })).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/cal-month-first-1280.png' });
   for (const id of ids) await call(page, `/api/drafts/${id}`, 'DELETE');
   await call(page, `/api/campaigns/${camp}`, 'DELETE');
 });

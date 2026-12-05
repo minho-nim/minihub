@@ -18,7 +18,8 @@ interface NaverCal { available: boolean; connected: boolean; account?: string; c
 const KIND_LABEL: Record<Kind, string> = { planned: '게시 예정', published: '게시 완료', deadline: '협찬 마감', google: '구글 일정', naver: '네이버 일정' };
 // 보이기 토글은 이 기기에만 기억한다(못 읽어도 다 보임)
 const HIDE_KEY = 'minilog.calendar.hidden';
-const VIEW_KEY = 'minilog.calendar.view', GRID_KEY = 'minilog.calendar.grid';
+// 2026-12-05 소유자 '달력 보기가 먼저': 기본을 달력으로 바꾸며 기억 이름도 새로(예전 '한눈에' 기억은 버림)
+const VIEW_KEY = 'minilog.calendar.view2';
 const readKey = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const writeKey = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* 기억만 못 함 */ } };
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -67,10 +68,9 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
   // 보는 계정: 네이버면 구글 일정을, 구글이면 네이버 일정을 뺀다(내 원고·협찬은 늘 보임)
   const source = useSource();
   const off = (k: Kind) => hidden.includes(k) || (source === 'naver' && k === 'google') || (source === 'google' && k === 'naver');
-  // 보기: '한눈에'(할 일 목록, 기본) / '달력'. 인스타 격자는 접어 두고 펼치면 이 기기에 기억
-  const [view, setViewState] = useState<'agenda' | 'month'>(() => (readKey(VIEW_KEY) === 'month' ? 'month' : 'agenda'));
+  // 보기: '달력'(기본) / '한눈에'(할 일 목록). 썸네일 미리보기는 달력 옆에 늘 보인다
+  const [view, setViewState] = useState<'agenda' | 'month'>(() => (readKey(VIEW_KEY) === 'agenda' ? 'agenda' : 'month'));
   const setView = (v: 'agenda' | 'month') => { setViewState(v); writeKey(VIEW_KEY, v); };
-  const [gridOpen, setGridOpen] = useState(() => readKey(GRID_KEY) === 'open');
   /** 달을 넘기면 고른 날도 그 달로(오늘이 있으면 오늘, 아니면 1일): 달과 아래 목록이 어긋나지 않게 */
   const goMonth = (next: string) => { setMonth(next); setSelected(today.startsWith(next) ? today : `${next}-01`); };
   const toggleKind = (k: Kind) => setHidden(h => {
@@ -135,8 +135,8 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
           <h1 id="cal-title" style={{ margin: 0, fontSize: '1.375rem', letterSpacing: '-0.02em' }}>캘린더</h1>
         </div>
         <div className="style-tabs" role="tablist" aria-label="캘린더 보기">
-          <button role="tab" aria-selected={view === 'agenda'} onClick={() => setView('agenda')}>한눈에</button>
           <button role="tab" aria-selected={view === 'month'} onClick={() => setView('month')}>달력</button>
+          <button role="tab" aria-selected={view === 'agenda'} onClick={() => setView('agenda')}>한눈에</button>
         </div>
         {view === 'month' && <div className="actions cal-nav">
           <button className="btn" onClick={() => goMonth(shiftMonth(month, -1))} aria-label="이전 달">‹</button>
@@ -155,7 +155,7 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
       <SourceSwitch note={source === 'naver' ? '네이버 일정만(내 원고·협찬은 늘 보여요)' : '구글 일정만(내 원고·협찬은 늘 보여요)'} />
       {notice && <p className="muted small" role="status" style={{ margin: 0 }}>{notice}</p>}
       {view === 'agenda' && <Agenda byDay={byDay} today={today} unscheduled={unscheduled.length} onOpenDraft={onOpenDraft} onCreate={onCreate} onMonth={day => { setSelected(day); setMonth(day.slice(0, 7)); setView('month'); }} />}
-      {view === 'month' && <div className={`cal-layout${gridOpen ? '' : ' no-grid'}`}>
+      {view === 'month' && <div className="cal-layout">
       <section className="card step cal-drawer" aria-labelledby="drawer-title">
         <h2 id="drawer-title" className="step-title">날짜 없는 원고<span className="step-sub">{unscheduled.length}개</span></h2>
         {unscheduled.length === 0 ? <p className="muted small" style={{ margin: 0 }}>모든 원고에 게시일이 있어요.</p> : (
@@ -256,8 +256,8 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
       </section>
       </div>
       <div className="cal-side">
-        <button type="button" className="btn ghost small" aria-expanded={gridOpen} onClick={() => { setGridOpen(o => { writeKey(GRID_KEY, o ? 'closed' : 'open'); return !o; }); }}>{gridOpen ? '인스타 격자 접기' : '인스타 격자 보기'}</button>
-        {gridOpen && <InstaGrid drafts={drafts} today={today} onSaved={onSaved} rhythm={rhythm} />}
+        {/* 2026-12-05 소유자: '인스타 격자'는 '썸네일 미리보기'로, 접기·열기 버튼 없이 늘 보인다 */}
+        <InstaGrid drafts={drafts} today={today} onSaved={onSaved} rhythm={rhythm} />
       </div>
       </div>}
       <GoogleCalendarCard gcal={gcal} onChanged={loadGcal} />

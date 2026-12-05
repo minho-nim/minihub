@@ -238,6 +238,9 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
   const [side, setSide] = useState<SideState>(readSide);
   const sideRef = useRef(side); sideRef.current = side;
   const sideDrag = useRef<number | null>(null);
+  // 2026-12-05 소유자 '목록들 접었다 열었다': 묶음마다 직접 접고 편다(이 기기에 기억). 고른 적 없으면 지금 보는 묶음만 펼침
+  const [folds, setFolds] = useState<Record<string, boolean>>(() => { try { const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } });
+  const toggleFold = (id: string, open: boolean) => setFolds(f => { const next = { ...f, [id]: !open }; try { localStorage.setItem(FOLD_KEY, JSON.stringify(next)); } catch { /* 기억 못 해도 된다 */ } return next; });
   const saveSide = (v: SideState) => { setSide(v); try { localStorage.setItem(SIDE_KEY, JSON.stringify(v)); } catch { /* 기억 못 해도 된다 */ } };
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [listError, setListError] = useState('');
@@ -445,13 +448,18 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
                 {section.keys.map(key => sideSub(key))}
               </div>
             );
+            // 고른 적 있으면 그대로, 없으면 지금 묶음만 펼침. 접힌 아이콘 메뉴(mini)에서는 누르면 그 묶음으로 간다
+            const open = !merged && (section.id in folds ? folds[section.id] : here);
             return (
-              <div key={section.label} className={`view-group${here ? ' open' : ''}`} role="group" aria-label={section.label}>
-                <button type="button" className="group-head" aria-label={`${section.label} 묶음`} title={side.mini ? section.label : undefined} aria-current={merged ? here : undefined} aria-expanded={merged ? undefined : here} onClick={() => go(section.keys[0])}>
+              <div key={section.label} className={`view-group${open ? ' open' : ''}${here && !open ? ' has-current' : ''}`} role="group" aria-label={section.label}>
+                <button type="button" className="group-head" aria-label={`${section.label} 묶음`} title={side.mini ? section.label : undefined}
+                  aria-current={merged ? here : undefined} aria-expanded={merged ? undefined : open}
+                  onClick={() => { if (merged || side.mini) go(section.keys[0]); else toggleFold(section.id, open); }}>
                   <NavIcon name={section.icon} size={19} />{section.label}
-                  {!here && badge > 0 && <span className="nav-badge" aria-hidden="true">{badge}</span>}
+                  {!open && badge > 0 && <span className="nav-badge" aria-hidden="true">{badge}</span>}
+                  {!merged && <span className="group-chev" aria-hidden="true"><NavIcon name="chevron" size={16} /></span>}
                 </button>
-                {here && !merged && section.keys.map(key => sideSub(key))}
+                {(side.mini ? here : open) && !merged && section.keys.map(key => sideSub(key))}
               </div>
             );
           })}
@@ -644,6 +652,7 @@ const SIDE_SECTIONS = GROUPS.slice(1);
 /** L5: 옆 메뉴는 지금 묶음만 펼침(끄면 예전처럼 모두 펼침). 분석은 한 칸으로 합침 */
 const SHOW_SIDE_ACCORDION = true;
 const SIDE_MERGED = new Set(['stats']);
+const FOLD_KEY = 'minilog-side-folds';
 /** 지금 화면이 어느 메뉴 칸에 불이 들어오는지(구조→블로그, 제안서→협찬) */
 const menuKeyOf = (v: View): MenuView | 'settings' => (v === 'structure' ? 'blog' : v === 'proposal' ? 'campaigns' : v);
 /** 원고를 연 동안은 '내 글'에 불이 들어온다 */
@@ -1860,6 +1869,16 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
 
       <section className="card step" aria-labelledby="s4" id="ed-publish" data-wstep="4">
         <h2 id="s4" className="step-title"><span className="n">4</span>올리기·게시</h2>
+        {/* 2026-12-05 소유자 '올렸다고 잘못 쓴 거 내릴 수 있어야': 주소가 없어도 게시 완료면 늘 취소할 수 있게 */}
+        {fields.status === 'published' && !published.url && (
+          <div className="published">
+            <div style={{ minWidth: 0 }}>
+              <p style={{ margin: 0, fontWeight: 700 }}>게시 완료로 표시됨{published.at ? ` · ${dayLabel(published.at)}` : ''}</p>
+              <span className="small muted">잘못 눌렀으면 취소하세요. 주소를 넣으려면 취소한 뒤 다시 게시 완료를 눌러요.</span>
+            </div>
+            <button className="btn ghost" onClick={() => { void setPublish('approved'); }}>게시 취소</button>
+          </div>
+        )}
         {fields.status === 'published' && published.url ? (
           <div className="published">
             <Tomong kind="minilog" size={44} pose="wave" />
@@ -1871,7 +1890,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
           </div>
         ) : null}
         {fields.status === 'published' && published.url && fresh && published.at && <AfterPost draftId={draft.id} title={fields.title} body={fields.body} url={published.url} publishedAt={published.at} postType={fields.post_type} />}
-        {fields.status === 'published' && published.url ? null : (
+        {fields.status === 'published' ? null : (
           <>
 <div className="ai-row" style={{ alignItems: 'flex-end' }}>
             <div className="field" style={{ maxWidth: 240 }}>
