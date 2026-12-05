@@ -48,7 +48,7 @@ export function RecordNowModal({ info, onClose }: { info: RecordOpen; onClose: (
         ? <button type="button" onClick={runRecordShortcut} className={`w-full min-h-11 rounded-xl font-semibold inline-flex items-center justify-center gap-2 bg-app-accent-ink text-white`}><Mic aria-hidden="true" className="w-4 h-4" />녹음 시작</button>
         : <p className="text-xs text-app-muted">휴대폰의 녹음 앱을 열어 녹음하세요.</p>}
       <div className="flex items-center justify-between gap-2 text-xs text-app-muted">
-        {iphone ? <span>단축어 ‘{SHORTCUT_RECORD}’가 음성 메모로 녹음해요.</span> : <span />}
+        {iphone ? <span>단축어 ‘{SHORTCUT_RECORD}’가 음성 메모로 녹음해요. 단축어 화면만 열리면 ▶를 눌러요.</span> : <span />}
         {hasSpot && geo.kind !== 'checking' && <button type="button" className="shrink-0 underline underline-offset-2 min-h-8" onClick={() => check(true)}>위치 다시 확인</button>}
       </div>
     </div>
