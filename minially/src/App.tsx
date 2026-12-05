@@ -881,6 +881,7 @@ export default function App() {
         date={selectedDate} onSelectDate={setSelectedDate} onClose={() => setDaySheetOpen(false)}
         schedules={viewSchedules} categorySchedules={schedules} categories={categories} extraCategories={shared.categories} presets={presets} settings={settings}
         undoLabel={undoNotice?.message} onUndo={async () => { if (undoNotice) await handleUndo(undoNotice); }}
+        onDelete={async schedule => { if (readOnly(schedule.id)) return false; if (isOccurrence(schedule)) { setDeleteTarget(schedule); return false; } await handleDeleteSchedule(schedule.id); return true; }}
         onSave={(schedule, rule) => handleSaveSchedule(schedule, true, rule)} onEdit={handleEditSchedule} onPhoto={() => setPhotoSheet({ file: null })}
         onToggle={handleToggleSchedule} onMove={schedule => { if (readOnly(schedule.id)) return; setMovingSchedule(schedule); setMoveModalOpen(true); }}
         onCopyDate={() => handleOpenDateCopyModal(selectedDate)}

@@ -15,7 +15,9 @@ import { useScheduleDialog } from '../../hooks/useScheduleDialog';
 import { useDragOrder } from '../../hooks/useDragOrder';
 import { useDiscardGuard } from '../../hooks/useDiscardGuard';
 import { DiscardPrompt } from '../common/DiscardPrompt';
-import { TimeField } from '../common/TimeField';
+import { TimeField, hourAfter } from '../common/TimeField';
+import { SwipeToDelete } from '../common/SwipeToDelete';
+import { isSharedId } from '../../sync/shared';
 import { RecordField } from '../common/RecordField';
 import { cleanRecord, type RecordPlace } from '../../utils/recordDue';
 import { CategoryActions, CategoryManager } from './CategoryManager';
@@ -58,11 +60,17 @@ interface Props extends CategoryActions {
   onUsePreset: (id: string) => Promise<void>;
   undoLabel?: string;
   onUndo?: () => Promise<void>;
+  /** 밀어서 지우기. 바로 지웠으면 true(반복 일정은 앱이 범위를 묻는 창을 띄우고 false) */
+  onDelete?: (schedule: Schedule) => Promise<boolean>;
 }
+const SWIPE_HINT = 'minially-swipe-hint-done';
+const readFlag = (key: string) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+const writeFlag = (key: string) => { try { localStorage.setItem(key, '1'); } catch { /* 저장 못 해도 괜찮음 */ } };
 
-function ScheduleRows({ items, grouped, categories, onEdit, onMove, onToggle, onReorder, onError }: {
+function ScheduleRows({ items, grouped, categories, onEdit, onMove, onToggle, onReorder, onError, onDelete }: {
   items: Schedule[]; grouped: boolean; categories: CategoryItem[];
   onEdit: Props['onEdit']; onMove: Props['onMove']; onToggle: Props['onToggle']; onReorder: Props['onReorder']; onError: (message: string) => void;
+  onDelete?: (schedule: Schedule) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -84,15 +92,15 @@ function ScheduleRows({ items, grouped, categories, onEdit, onMove, onToggle, on
   return <div ref={drag.rootRef} aria-busy={busy}>
     {items.map(s => {
       const cat = categories.find(c => c.id === s.category);
-      return <div key={s.id} data-day-schedule={s.id} {...drag.itemProps(s.id)} className="flex items-center gap-1 border-b border-app-line py-1.5">
-        <button type="button" {...drag.handleProps(s.id)} disabled={busy} aria-label={s.title + ' 일정 순서 이동'} className={button + ' cursor-grab px-0 min-w-8'}><GripVertical className="w-4 h-4 mx-auto" /></button>
+      return <SwipeToDelete key={s.id} id={s.id} label={s.title} enabled={!!onDelete && !busy && !isSharedId(s.id)} onDelete={() => onDelete?.(s)}><div data-day-schedule={s.id} {...drag.itemProps(s.id)} className="flex items-center gap-1 border-b border-app-line py-1.5">
+        <button type="button" data-no-swipe {...drag.handleProps(s.id)} disabled={busy} aria-label={s.title + ' 일정 순서 이동'} className={button + ' cursor-grab px-0 min-w-8'}><GripVertical className="w-4 h-4 mx-auto" /></button>
         <button type="button" disabled={busy} aria-label={s.completed ? '일정 완료 해제' : '일정 완료'} aria-pressed={s.completed} onClick={() => void run(() => onToggle(s.id))} className={button + ' px-0 min-w-8'}>{s.completed ? <CheckCircle2 className="w-4 h-4 mx-auto text-app-accent-ink" /> : <Circle className="w-4 h-4 mx-auto text-app-muted" />}</button>
         <button type="button" onClick={() => onEdit(s)} className="min-h-9 flex-1 min-w-0 text-left py-1" aria-label={s.title + ' 수정'}>
           <span className="flex items-start gap-1.5"><span aria-label={cat?.name || '미분류'} className="w-2 h-2 rounded-full shrink-0 mt-1.5" style={{ background: cat?.color || '#A69BA1' }} />{s.isImportant && <Star aria-label="중요 일정" className="w-3.5 h-3.5 shrink-0 mt-0.5 text-app-accent-ink fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="w-3.5 h-3.5 shrink-0 mt-0.5 text-app-muted" />}<span data-schedule-title className={`text-sm break-words min-w-0 ${s.isImportant ? 'font-bold' : 'font-normal'} ${s.completed ? 'line-through text-app-muted' : ''}`}>{s.title}</span></span>
           <span className="block ml-3.5 text-xs text-app-muted mt-1">{s.startTime ? s.startTime + (s.endTime ? ' ~ ' + s.endTime : '') : '시간 없음'}{!grouped && ' · ' + (cat?.name || '미분류')}</span>
         </button>
         <button type="button" disabled={busy} aria-label={s.title + ' 이동/복사'} onClick={() => onMove(s)} className={button}><ArrowRight className="w-4 h-4" /></button>
-      </div>;
+      </div></SwipeToDelete>;
     })}
   </div>;
 }
@@ -117,6 +125,16 @@ export function DayScheduleSheet(props: Props) {
   const categoryReturn = useRef<'options' | null>(null);
   const [panelDirty, setPanelDirty] = useState(false), [panelBusy, setPanelBusy] = useState(false);
   const [undoBusy, setUndoBusy] = useState(false);
+  // 밀어서 지운 뒤 아래에 잠깐 '되돌리기'를 보여 준다(5초)
+  const [removed, setRemoved] = useState<{ title: string; at: number } | null>(null);
+  const [swipeHint, setSwipeHint] = useState(() => !readFlag(SWIPE_HINT));
+  useEffect(() => { if (!removed) return; const t = window.setTimeout(() => setRemoved(null), 5000); return () => window.clearTimeout(t); }, [removed]);
+  useEffect(() => { setRemoved(null); }, [date]);
+  const removeSchedule = props.onDelete ? async (s: Schedule) => {
+    setError(''); setSwipeHint(false); writeFlag(SWIPE_HINT);
+    try { if (await props.onDelete!(s)) setRemoved({ title: s.title, at: Date.now() }); }
+    catch { setError('일정을 지우지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+  } : undefined;
   const [error, setError] = useState(''), [saving, setSaving] = useState(false), [notice, setNotice] = useState('');
   const [presetApplyMode,setPresetApplyMode] = useState<'replace'|'append'>('append');
   const [oldTitle, setOldTitle] = useState<{ text: string; blocks?: TitleBlock[] } | null>(null), [dropOver, setDropOver] = useState(false);
@@ -232,8 +250,13 @@ export function DayScheduleSheet(props: Props) {
       {!expanded && !panel && error && <p role="alert" className="px-4 py-1.5 text-xs text-[#C4476B] shrink-0">{error}</p>}
       {<div className="px-4 flex items-center gap-1 shrink-0 border-b border-app-line"><span className="text-xs text-app-muted flex-1">{items.length}개 일정</span>{(['category', 'list'] as const).map(view => <button key={view} type="button" aria-pressed={(settings.dayScheduleView || 'category') === view} onClick={() => void props.onSettings({ ...settings, dayScheduleView: view }).catch(() => setError('보기 방식을 저장하지 못했습니다.'))} className={button + ((settings.dayScheduleView || 'category') === view ? ' text-app-accent-ink bg-app-canvas font-semibold' : '')}>{view === 'category' ? '카테고리형' : '목록형'}</button>)}{props.undoLabel && <button type="button" disabled={undoBusy || saving} aria-label="실행 취소" title={props.undoLabel} className={button} onClick={async () => { if (undoBusy) return; setUndoBusy(true); try { await props.onUndo?.(); } finally { setUndoBusy(false); } }}><RotateCcw className="w-4 h-4" /></button>}</div>}
       <div data-day-scroll className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-3">
-        {!items.length ? <p className="text-center py-3 text-xs text-app-muted">등록된 일정이 없습니다.</p> : grouped ? groups.map(group => <section key={group.id} aria-label={group.name}><h3 className="flex gap-2 items-center text-xs font-semibold pt-4 pb-1 px-2"><span className="w-2.5 h-2.5 rounded-full" style={{ background: group.color }} />{group.name}</h3><ScheduleRows items={group.items} grouped categories={displayCategories} onEdit={props.onEdit} onMove={props.onMove} onToggle={props.onToggle} onReorder={props.onReorder} onError={setError} /></section>) : <ScheduleRows items={items} grouped={false} categories={displayCategories} onEdit={props.onEdit} onMove={props.onMove} onToggle={props.onToggle} onReorder={props.onReorder} onError={setError} />}
+        {!items.length ? <p className="text-center py-3 text-xs text-app-muted">등록된 일정이 없습니다.</p> : grouped ? groups.map(group => <section key={group.id} aria-label={group.name}><h3 className="flex gap-2 items-center text-xs font-semibold pt-4 pb-1 px-2"><span className="w-2.5 h-2.5 rounded-full" style={{ background: group.color }} />{group.name}</h3><ScheduleRows items={group.items} grouped categories={displayCategories} onEdit={props.onEdit} onMove={props.onMove} onToggle={props.onToggle} onReorder={props.onReorder} onError={setError} onDelete={removeSchedule} /></section>) : <ScheduleRows items={items} grouped={false} categories={displayCategories} onEdit={props.onEdit} onMove={props.onMove} onToggle={props.onToggle} onReorder={props.onReorder} onError={setError} onDelete={removeSchedule} />}
+        {swipeHint && removeSchedule && items.length > 0 && <p data-swipe-hint className="pt-2 text-center text-[11px] text-app-muted">일정을 왼쪽으로 밀면 지울 수 있어요</p>}
       </div>
+      {removed && <div role="status" data-swipe-undo className="shrink-0 mx-3 mt-2 flex items-center gap-2 rounded-xl bg-app-ink px-3 min-h-11 text-sm text-white shadow-lg">
+        <span className="min-w-0 flex-1 truncate">‘{removed.title}’ 지웠어요</span>
+        {props.onUndo && <button type="button" disabled={undoBusy} className="shrink-0 min-h-9 px-2 rounded-lg font-semibold text-[#FFD6E3] disabled:opacity-50" onClick={async () => { if (undoBusy) return; setUndoBusy(true); try { await props.onUndo?.(); setRemoved(null); } catch { setError('되돌리지 못했어요.'); } finally { setUndoBusy(false); } }}>되돌리기</button>}
+      </div>}
       <div className="shrink-0 px-4 pt-2 pb-4"><button type="button" className="w-full min-h-11 px-4 bg-app-soft rounded-xl text-sm text-app-muted flex items-center justify-start gap-1" onClick={() => { setExpanded(true); categoryReturn.current = null; changePanel(categories.length ? 'categories' : null); if (!categories.length) focusTitle(); }}><Plus className="w-4 h-4"/>일정 등록하기</button></div>
     </section>
     {(expanded || panel) && <>
@@ -249,7 +272,7 @@ export function DayScheduleSheet(props: Props) {
         {panel === 'presetManage' && <div className="pt-3"><PhraseManager hideSearch presets={presets} presetGroups={settings.presetGroups || []} initialMode="manage" onSavePreset={props.onSavePreset} onDeletePreset={props.onDeletePreset} onReorderPresets={props.onReorderPresets} onDirtyChange={setPanelDirty} onBusyChange={setPanelBusy} /></div>}
         {panel === 'categoryManage' && <div className="pt-3"><CategoryManager categories={categories} schedules={props.categorySchedules} onSaveCategory={props.onSaveCategory} onDeleteCategory={async id => { await props.onDeleteCategory(id); if (draft.category === id) update({ category: '' }); }} onReorderCategories={props.onReorderCategories} onCreated={id => { update({ category: id }); changePanel(categoryReturn.current);if(!categoryReturn.current)focusTitle(); }} onDirtyChange={setPanelDirty} onBusyChange={setPanelBusy} /></div>}
         {panel === 'categories' && <div className="pt-3 pb-3 space-y-2"><div className="flex justify-between items-center"><p className="text-xs text-app-muted">일정의 카테고리를 선택하세요</p><button type="button" className={button} onClick={() => changePanel('categoryManage')}>편집</button></div><CategoryGrid categories={categories} value={draft.category} onChange={selectCategory}/><button type="button" aria-pressed={!draft.category} className={button+' w-full border border-app-line bg-white'} onClick={()=>selectCategory('')}>카테고리 없이 등록 (미분류)</button></div>}
-        {panel === 'options' && <div className="pt-3 space-y-3"><p className="text-xs text-app-muted">{formatKoreanDate(date)} · 여러 날짜 등록은 상세 등록에서 설정하세요.</p><label className="flex items-center gap-2 text-sm min-h-9"><input type="checkbox" checked={draft.timed} onChange={e => update({ timed: e.target.checked })} />시간 지정</label>{draft.timed && <div className="flex items-center gap-2"><TimeField label="시작 시간" value={draft.startTime} onChange={startTime => update({ startTime })} /><span>~</span><TimeField label="종료 시간" value={draft.endTime} onChange={endTime => update({ endTime })} /></div>}<button type="button" className={button + ' border border-app-line w-full text-left'} aria-label="카테고리 선택" onClick={() => {categoryReturn.current='options';changePanel('categories');}}>{categories.find(c => c.id === draft.category)?.name || '카테고리 선택하세요'}</button><textarea aria-label="빠른 등록 메모" placeholder="메모" className="w-full min-h-16 p-2 text-base border border-app-line rounded-xl" value={draft.memo} onChange={e => update({ memo: e.target.value })} /><button type="button" className={button} onClick={() => { props.onDetails({ title: draft.title, date, category: draft.category, isImportant: draft.isImportant, startTime: draft.timed || draft.record ? draft.startTime : '', endTime: draft.timed || draft.record ? draft.endTime : '', memo: draft.memo, titleBlocks: draft.blocks, ...(draft.record ? { record: draft.record } : {}) }, () => update({ title: '', blocks: undefined, isImportant: false, memo: '', record: undefined })); }}>상세 등록 열기</button></div>}
+        {panel === 'options' && <div className="pt-3 space-y-3"><p className="text-xs text-app-muted">{formatKoreanDate(date)} · 여러 날짜 등록은 상세 등록에서 설정하세요.</p><label className="flex items-center gap-2 text-sm min-h-9"><input type="checkbox" checked={draft.timed} onChange={e => update({ timed: e.target.checked })} />시간 지정</label>{draft.timed && <div className="flex items-center gap-2"><TimeField label="시작 시간" value={draft.startTime} onChange={startTime => update({ startTime, endTime: hourAfter(startTime) })} /><span>~</span><TimeField label="종료 시간" value={draft.endTime} onChange={endTime => update({ endTime })} /></div>}<button type="button" className={button + ' border border-app-line w-full text-left'} aria-label="카테고리 선택" onClick={() => {categoryReturn.current='options';changePanel('categories');}}>{categories.find(c => c.id === draft.category)?.name || '카테고리 선택하세요'}</button><textarea aria-label="빠른 등록 메모" placeholder="메모" className="w-full min-h-16 p-2 text-base border border-app-line rounded-xl" value={draft.memo} onChange={e => update({ memo: e.target.value })} /><button type="button" className={button} onClick={() => { props.onDetails({ title: draft.title, date, category: draft.category, isImportant: draft.isImportant, startTime: draft.timed || draft.record ? draft.startTime : '', endTime: draft.timed || draft.record ? draft.endTime : '', memo: draft.memo, titleBlocks: draft.blocks, ...(draft.record ? { record: draft.record } : {}) }, () => update({ title: '', blocks: undefined, isImportant: false, memo: '', record: undefined })); }}>상세 등록 열기</button></div>}
         </div> : <>
         {panel === 'presets' && <div data-composer-presets data-schedule-panel="presets" className="min-h-0 max-h-48 overflow-y-auto overscroll-contain px-4 pb-2" onPointerDownCapture={event=>{if(document.activeElement===input.current && (event.target as Element).closest('button, summary'))event.preventDefault();}}><InlinePresetPicker suggest={{ schedules: props.categorySchedules, date, time: draft.timed ? draft.startTime : undefined }} selectedBlocks={draft.blocks || []} options={<label className="text-xs flex items-center gap-2">적용 방식<select aria-label="프리셋 적용 방식" className="min-h-9 border rounded-lg bg-white px-2" value={presetApplyMode} onChange={e=>setPresetApplyMode(e.target.value as 'replace'|'append')}><option value="replace">제목 교체</option><option value="append">이어 붙이기</option></select></label>} presets={presets} presetGroups={settings.presetGroups || []} dragProps={presetDrag} onAdd={(_,preset)=>apply(preset)} onManage={()=>changePanel('presetManage')} onClose={()=>{changePanel(null);focusTitle();}}/></div>}
         <div ref={dropArea} data-preset-drop className={'shrink-0 px-4 pb-3 min-w-0 ' + (dropOver ? 'bg-app-soft' : '')} onDragOver={event => { if (event.dataTransfer.types.includes('application/x-minially-preset')) { event.preventDefault(); setDropOver(true); } }} onDragLeave={() => setDropOver(false)} onDrop={event => { const preset = presets.find(item => item.id === event.dataTransfer.getData('application/x-minially-preset')); if (preset) { event.preventDefault(); apply(preset); } setDropOver(false); }}>
@@ -268,7 +291,7 @@ export function DayScheduleSheet(props: Props) {
             </div>
             {draft.record && <div data-quick-record className="rounded-xl border border-app-line bg-white px-3 py-2 space-y-2">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-app-accent-ink"><Mic aria-hidden="true" className="h-3.5 w-3.5"/>녹음 알림 · 시작 시각에 알려 줘요</p>
-              <div className="flex items-center gap-2"><TimeField label="시작 시간" value={draft.startTime} onChange={startTime => update({ startTime })} /><span className="text-xs text-app-muted">~</span><TimeField label="종료 시간" value={draft.endTime} onChange={endTime => update({ endTime })} /></div>
+              <div className="flex items-center gap-2"><TimeField label="시작 시간" value={draft.startTime} onChange={startTime => update({ startTime, endTime: hourAfter(startTime) })} /><span className="text-xs text-app-muted">~</span><TimeField label="종료 시간" value={draft.endTime} onChange={endTime => update({ endTime })} /></div>
               <RecordField bare value={draft.record} onChange={record => update({ record: record ?? undefined })} allDay={false} />
             </div>}
             {oldTitle !== null && <button type="button" className={button} aria-label="이전 제목 복구" onClick={()=>{update({title:oldTitle.text,blocks:oldTitle.blocks});setOldTitle(null);focusTitle();}}><RotateCcw className="h-4 w-4"/></button>}

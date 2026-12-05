@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Bell, Check, ChevronLeft, Copy, Mic, Share, Zap } from 'lucide-react';
 import { SHORTCUT_RECORD, isAppleMobile, runRecordShortcut } from '../../utils/recordAlarm';
-import { currentSubscription, disableRecordPush, enableRecordPush, isStandalone, pushSupported, testRecordPush } from '../../utils/recordPush';
+import { currentSubscription, disableRecordPush, enableRecordPush, isStandalone, pushSupported, recordCronAt, testRecordPush } from '../../utils/recordPush';
 import { syncEngine } from '../../sync/syncEngine';
 
 type StepId = 'intro' | 'home' | 'login' | 'allow' | 'shortcut' | 'done';
@@ -15,6 +15,8 @@ export function RecordPushGuide({ onGoLogin }: { onGoLogin?: () => void }) {
   const steps = useMemo<StepId[]>(() => ['intro', ...(iphone ? ['home' as const] : []), 'login', 'allow', ...(iphone ? ['shortcut' as const] : []), 'done'], [iphone]);
   const [on, setOn] = useState<boolean | null>(null), [busy, setBusy] = useState(''), [msg, setMsg] = useState(''), [copied, setCopied] = useState(false);
   const [i, setI] = useState(0);
+  // 서버 예약 상태: undefined 확인 중 · null 한 번도 안 돎 · 숫자 마지막 실행 시각(앱을 닫았을 때 알림은 이게 돌아야 온다)
+  const [cronAt, setCronAt] = useState<number | null | undefined>(undefined), [cronErr, setCronErr] = useState(false);
   useEffect(() => { void currentSubscription().then(s => { setOn(!!s); if (s) setI(steps.length - 1); }); }, [steps]);
   const step = steps[i];
   const go = (n: number) => { setMsg(''); setI(Math.max(0, Math.min(steps.length - 1, n))); };
@@ -122,6 +124,7 @@ export function RecordPushGuide({ onGoLogin }: { onGoLogin?: () => void }) {
         <button type="button" className={ghost} onClick={next}>나중에 할게요</button>
       </>}
 
+      {step === 'done' && on && <CronStatus at={cronAt} failed={cronErr} onCheck={() => { setCronAt(undefined); setCronErr(false); recordCronAt().then(setCronAt, () => setCronErr(true)); }} />}
       {step === 'done' && <>
         <div className={art + ' bg-emerald-50'}><span aria-hidden="true" className="w-20 h-20 rounded-full bg-emerald-700 text-white flex items-center justify-center"><Check className="w-10 h-10" /></span></div>
         <div className="space-y-1.5"><h3 className="text-xl font-extrabold text-app-ink">{on ? '준비 끝!' : '거의 다 됐어요'}</h3>
@@ -148,4 +151,21 @@ export function RecordPushGuide({ onGoLogin }: { onGoLogin?: () => void }) {
 
 function stepTitle(s: StepId) {
   return { intro: '녹음 알림 소개', home: '홈 화면에 추가', login: '로그인(동기화)', allow: '알림 허용', shortcut: '녹음 단축어(선택)', done: '준비 끝' }[s];
+}
+
+/** 앱을 닫아도 알림이 오려면 서버 예약(cron-job.org가 1분마다 깨움)이 돌아야 한다. 5분 넘게 안 돌았으면 멈춘 것 */
+function CronStatus({ at, failed, onCheck }: { at: number | null | undefined; failed: boolean; onCheck: () => void }) {
+  useEffect(() => { onCheck(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const ago = typeof at === 'number' ? Math.max(0, Math.round((Date.now() - at) / 60000)) : null;
+  const ok = ago !== null && ago <= 5;
+  return <div role="status" data-cron-status={failed ? 'error' : at === undefined ? 'checking' : ok ? 'ok' : 'stopped'}
+    className={`rounded-xl border px-3 py-2.5 text-xs leading-5 ${ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : at === undefined && !failed ? 'border-app-line bg-app-canvas text-app-muted' : 'border-amber-200 bg-amber-50 text-amber-950'}`}>
+    {failed ? <p>서버 예약 상태를 확인하지 못했어요. 인터넷을 확인해 주세요.</p>
+      : at === undefined ? <p>서버 예약 상태 확인 중…</p>
+      : ok ? <p className="font-semibold">서버 예약이 돌고 있어요 · {ago === 0 ? '방금' : `${ago}분 전`} 확인. 앱을 닫아도 알림이 와요.</p>
+      : <><p className="font-semibold">서버 예약이 멈춰 있어요{ago !== null ? ` · 마지막 ${ago < 120 ? `${ago}분` : `${Math.round(ago / 60)}시간`} 전` : ' · 한 번도 안 돌았어요'}</p>
+        <p>그래서 앱을 닫으면 녹음 알림이 안 와요(앱을 열어 둘 때만 화면 위 줄로 알려요). 관리자가 cron-job.org 실행 기록을 봐 주세요. 401이면 RECORD_CRON_TOKEN 값이 서로 달라요.</p></>}
+    {!(at === undefined && !failed) && <button type="button" className="mt-1 underline underline-offset-2 min-h-8" onClick={onCheck}>다시 확인</button>}
+  </div>;
 }

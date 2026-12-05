@@ -215,3 +215,35 @@ test.describe('안드로이드', () => {
     expect(errors).toEqual([]);
   });
 });
+
+// 2026-12-05 소유자 '앱이 열려 있을 때만 되네': 앱을 닫아도 알림이 오려면 서버 예약이 돌아야 한다. 멈췄으면 설정 안내에서 바로 보이게
+test('녹음 알림 안내 끝 단계: 서버 예약이 멈췄으면 알려 주고, 다시 확인하면 돌고 있다고 보여 준다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors = watch(page);
+  await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
+  await page.route(/\/api\/sync/, r => r.abort());
+  let cronAt = Date.now() - 3 * 3600000;
+  await page.route(/\/api\/record-push$/, r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ public_key: 'k', devices: 1, cron_at: cronAt }) }));
+  await page.addInitScript(() => {
+    localStorage.setItem('minially-sync-v1', JSON.stringify({ code: 'TESTCODE0000', lastSeq: 0 }));
+    // 이 기기는 알림을 켠 상태로 흉내
+    const fake = { pushManager: { getSubscription: async () => ({ endpoint: 'https://push.example/1' }) } };
+    Object.defineProperty(navigator.serviceWorker, 'getRegistration', { value: async () => fake });
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: '설정 및 프리셋' }).click();
+  const settings = page.getByRole('dialog', { name: '설정', exact: true });
+  await settings.getByRole('button', { name: '달력', exact: true }).click();
+  await settings.getByRole('button', { name: '녹음 알림', exact: true }).click();
+  const status = settings.locator('[data-cron-status]');
+  await expect(status).toHaveAttribute('data-cron-status', 'stopped');
+  await expect(status).toContainText('서버 예약이 멈춰 있어요 · 마지막 3시간 전');
+  await expect(status).toContainText('앱을 닫으면 녹음 알림이 안 와요');
+  await noOverflow(page);
+  await page.screenshot({ path: 'test-results/record-cron-stopped-390.png' });
+  cronAt = Date.now() - 60000;
+  await status.getByRole('button', { name: '다시 확인' }).click();
+  await expect(status).toHaveAttribute('data-cron-status', 'ok');
+  await expect(status).toContainText('1분 전 확인');
+  expect(errors).toEqual([]);
+});
