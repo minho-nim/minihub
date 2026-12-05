@@ -111,21 +111,18 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
     for (const f of flows) { if (rows.length >= 3) break; rows.push({ day: f.tag, label: `${f.name} · ${f.nowLabel}`, tag: f.tag, cls: f.tag === '협찬' ? 'deal' : 'mine', go: f.go }); }
     return rows.slice(0, 3);
   }, [week, waiting.length, flows, onGo]);
-  const [moreOpen, setMoreState] = useState(() => { try { return localStorage.getItem('minilog.today.more') === '1'; } catch { return false; } });
-  const setMore = (v: boolean) => { setMoreState(v); try { localStorage.setItem('minilog.today.more', v ? '1' : '0'); } catch { /* 기억만 못 함 */ } };
 
   const paidMonth = camps.filter(c => c.status === 'paid' && c.paid_on?.startsWith(today.slice(0, 7))).reduce((n, c) => n + c.amount, 0);
   const providers = new Set((mail?.accounts ?? []).map(a => a.provider));
   const links: [string, boolean][] = [['네이버 메일', providers.has('naver')], ['Gmail', providers.has('gmail')], ['구글 일정', !!gcal?.connected], ...(ncal?.available ? [['네이버 일정', !!ncal.connected] as [string, boolean]] : []), ...(keys ? [['네이버 API', keys.naver], ['쿠팡', keys.coupang]] as [string, boolean][] : [])];
 
-  const moreLabel = ['7일 일정', `메일${waiting.length ? ` ${waiting.length}` : ''}`, ...(flows.length ? ['진행 흐름'] : []), '이번 주', '시작하기', '연결'].join(' · ');
+  const autoCount = brief?.auto ? brief.auto.campaigns + brief.auto.thumbs + brief.auto.mails : 0;
   return (
     <div className="today" aria-label="오늘 보드">
-      {brief?.style_new ? <StyleNudge count={brief.style_new} onOpen={() => onGo('style')} /> : null}
-      {brief?.auto && <AutoDoneBox auto={brief.auto} onGo={onGo} />}
-      {brief === null ? <Skeleton rows={3} label="오늘 할 일을 불러오는 중…" /> : <BriefCard hero name={name} data={brief} onGo={t => onGo(t === 'drafts' ? 'calendar' : t)} drafts={drafts} onOpenDraft={onOpenDraft} onCreate={onCreate} onIdeas={() => onGo('ideas')}>
-        <div className="today-side">
-          {/* L2A(2026-12-04): 옆 칸은 '다음' 3줄만, 7일·메일 카드는 아래 '더 보기' 안으로 */}
+      {/* ①(2026-12-05): 지금 할 일 하나 + 진행 줄만 위에, 자동으로 해 둔 일·다음·7일·메일·이번 주는 한 겹 접기 안으로 */}
+      {brief === null ? <Skeleton rows={3} label="오늘 할 일을 불러오는 중…" /> : <BriefCard hero name={name} data={brief} autoCount={autoCount} onGo={t => onGo(t === 'drafts' ? 'calendar' : t)} drafts={drafts} onOpenDraft={onOpenDraft} onCreate={onCreate} onIdeas={() => onGo('ideas')}>
+          {brief.style_new ? <StyleNudge count={brief.style_new} onOpen={() => onGo('style')} /> : null}
+          {brief.auto && <AutoDoneBox auto={brief.auto} onGo={onGo} />}
           <section className="card step" aria-labelledby="t-next">
             <h2 id="t-next" className="step-title">다음</h2>
             {next.length === 0 ? <p className="muted small" style={{ margin: 0 }}>일주일 안에 잡힌 일과 답장할 메일이 없어요.</p> : (
@@ -134,12 +131,6 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
               </ul>
             )}
           </section>
-        </div>
-      </BriefCard>}
-
-      <details className="today-more" open={moreOpen} onToggle={e => setMore((e.currentTarget as HTMLDetailsElement).open)}>
-        <summary>{moreLabel} 더 보기</summary>
-        <div className="today-more-body">
           {/* M4: 보는 계정 칩은 그 칩이 거르는 일정·메일 카드 바로 위로 */}
           <SourceSwitch note={source === 'naver' ? '네이버 일정·메일만' : '구글 일정·Gmail만'} />
           <section className="card step" aria-labelledby="t-week">
@@ -194,8 +185,7 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
       {/* M4(2026-12-04): 시작하기는 인사·할 일 아래로(맨 위에서 내림) */}
       <FirstCheck name={name} drafts={drafts.length} onGo={t => onGo(t)} onCreate={onCreate} />
       <section className="small muted today-links" aria-label="연결 계정">연결{mail === null || gcal === null ? '' : ` ${links.filter(([, on]) => on).length}/${links.length}`}: {mail === null || gcal === null ? '확인하는 중…' : links.map(([n, on]) => `${n} ${on ? '✓' : '✕'}`).join(' · ')} <button type="button" className="link-btn small" onClick={() => { focusSettings('connect'); onGo('settings'); }}>설정 →</button></section>
-        </div>
-      </details>
+      </BriefCard>}
     </div>
   );
 }

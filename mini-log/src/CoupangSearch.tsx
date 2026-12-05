@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../shared/client/api';
 import { announceConnections, SYNCED_NOTE } from './connEvents';
 import { appendAffiliate } from './affiliate';
+import { ConnectGate } from './ConnectGate';
 
 // 쿠팡 파트너스 공식 API 검색(소유자 결정 2026-11-30): 내 파트너스 키로 상품을 찾아 제휴 링크+대가성 문구를 원고 끝에 넣는다.
 // AI 추천: 원고를 읽고 상품 검색어 3개 → 눌러서 검색. 쿠팡 사이트는 긁지 않는다. 사진은 보안 설정상 보여 주지 않는다.
@@ -50,6 +51,8 @@ export function CoupangSearch({ draftId, body, onBody, canAi }: { draftId: strin
     <div className="coupang" role="group" aria-label="쿠팡 파트너스 상품 찾기">
       <p className="small" style={{ margin: 0 }}><b>쿠팡에서 상품 찾기</b> <span className="muted">· 쿠팡 파트너스 공식 API(내 키)로 찾아 내 제휴 링크로 넣어요</span></p>
       {key && !key.connected && (
+        <ConnectGate id="coupang" title="쿠팡 파트너스" what="원고에 맞는 상품을 찾아 내 제휴 링크로 넣어요." connected={false}
+          steps={['쿠팡 파트너스 → 추가 기능 → Open API를 열어요', 'Access Key와 Secret Key를 받아요', '여기 넣고 키 연결을 눌러요(이 계정만, 암호화해 저장)']}>
         <form className="coupang-key" aria-label="쿠팡 파트너스 키 연결" onSubmit={e => { e.preventDefault(); void saveKey(); }}>
           <span className="muted small">쿠팡 파트너스 → 추가 기능 → Open API에서 받은 키를 넣어요(이 계정만, 암호화해 저장).</span>
           <label className="sr-only" htmlFor="cp-access">Access Key</label>
@@ -58,6 +61,7 @@ export function CoupangSearch({ draftId, body, onBody, canAi }: { draftId: strin
           <input id="cp-secret" className="input" type="password" autoComplete="off" spellCheck={false} placeholder="Secret Key" value={secret} onChange={e => setSecret(e.target.value)} />
           <button type="submit" className="btn small primary" disabled={!access.trim() || !secret.trim() || busy === 'key'}>{busy === 'key' ? '저장 중…' : '키 연결'}</button>
         </form>
+        </ConnectGate>
       )}
       {key?.connected && (
         <>

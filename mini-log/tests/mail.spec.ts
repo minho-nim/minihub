@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, openTools } from './helpers';
 
 const MAIL = 'http://127.0.0.1:8905';
 const GMAIL = 'http://127.0.0.1:8915';
@@ -99,8 +99,10 @@ test('메일 자동 처리: 받기 → 분류·협찬 담기 → 답장 초안 �
 
   // 화면: 메뉴 숫자, 메일 앱처럼 목록 → 읽기, 서식 있는 답장을 고쳐 보내기(확인 한 번 더)
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /^메일(\s|$)/ })).toContainText('2');
-  await page.getByRole('button', { name: /^메일(\s|$)/ }).click();
+  await openTools(page); // ③ 메일은 도구함 안
+  await expect(page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^메일(\s|$)/ })).toContainText('2');
+  await openTools(page);
+  await page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^메일(\s|$)/ }).click();
   const rows = page.getByRole('complementary', { name: '메일 목록' });
   await expect(rows.getByRole('button', { name: /이번 주 소식/ })).toHaveCount(0); // 기타는 '협찬 관련'에 안 보인다
   await rows.getByRole('button', { name: /\[협찬 제안\] 겨울 신메뉴 체험/ }).click();
@@ -194,7 +196,8 @@ test('받은 HTML 메일은 원래 모양으로 보되 스크립트·바깥 이�
   await page.evaluate(async () => { await fetch('/api/mail/sync', { method: 'POST', body: '{}' }); });
   const blocked: string[] = [];
   page.on('request', r => { if (r.url().includes('tracker.example')) blocked.push(r.url()); });
-  await page.getByRole('button', { name: /^메일(\s|$)/ }).click();
+  await openTools(page);
+  await page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^메일(\s|$)/ }).click();
   await page.getByRole('tab', { name: '전체' }).click();
   await page.getByRole('complementary', { name: '메일 목록' }).getByRole('button', { name: /HTML 안내 메일/ }).click();
   const reader = page.getByRole('region', { name: '메일 읽기' });
@@ -252,7 +255,8 @@ test('네이버·Gmail을 한 메일함에: 같은 번호도 겹치지 않고, �
   expect(synced.accounts).toEqual([{ provider: 'naver', address: 'c-***@naver.com' }, { provider: 'gmail', address: 'c-***@gmail.com' }]);
 
   // 화면: 계정 표시, Gmail로 받은 메일의 답장은 Gmail로 나간다
-  await page.getByRole('button', { name: /^메일(\s|$)/ }).click();
+  await openTools(page);
+  await page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^메일(\s|$)/ }).click();
   const rows = page.getByRole('complementary', { name: '메일 목록' });
   await expect(rows.getByRole('button', { name: /Gmail로 온 제안/ })).toContainText('Gmail');
   await expect(rows.getByRole('button', { name: /네이버로 온 제안/ })).toContainText('네이버');

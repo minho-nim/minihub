@@ -31,7 +31,7 @@ test('아침 브리핑: 마감·신청 마감·오늘 올릴 원고를 급한 �
   // 첫 화면 카드: 숫자 요약과 '열기'
   await page.reload();
   const card = page.getByRole('region', { name: /좋은 하루예요/ });
-  await expect(card).toContainText('오늘 할 일');
+  await expect(card).toContainText('지금 할 일'); // ①(2026-12-05): 가장 급한 일 하나를 '지금 할 일'로
   await expect(card.getByLabel('숫자 요약')).toContainText('받을 금액');
   await card.getByRole('button', { name: '열기: 브리핑빵집 게시 마감' }).click();
   await expect(page.getByRole('heading', { name: '협찬·수익' })).toBeVisible();

@@ -150,6 +150,7 @@ test('설정 상태 줄 바로 반영(2A): 키를 넣거나 지우면 설정 연
   await openSettingsGroup(page, '연결');
   const status = page.locator('#set-connect > summary .set-status');
   await expect(status).toHaveText(/^\d+\/\d+ 연결됨$/);
+  await expect(status).not.toHaveText(/^0\//); // 위에서 넣은 쿠팡 키가 숫자에 반영될 때까지(느린 CI에서 다 읽기 전 숫자를 기준으로 잡지 않게)
   const before = Number((await status.innerText()).split('/')[0]);
   const box = page.locator('#set-connect').getByRole('group', { name: '네이버 검색량 키' });
   await box.getByRole('button', { name: '키 넣기' }).click();

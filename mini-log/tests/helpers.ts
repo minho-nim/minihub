@@ -24,7 +24,7 @@ export function pngPixels(width: number, height: number, color: (x: number, y: n
 
 export async function login(page: Page, code: string) {
   // 막혔을 때 안내 팝업은 일부러 오류를 내는 시험을 가리지 않게 끈다(stuck-help 시험만 켠다)
-  await page.addInitScript(() => { try { if (!sessionStorage.getItem('stuck.on')) localStorage.setItem('minilog.stuck.off', '1'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); if (!localStorage.getItem('minilog.editor.mode')) localStorage.setItem('minilog.editor.mode', 'all'); if (!localStorage.getItem('minilog.today.more')) localStorage.setItem('minilog.today.more', '1'); if (!localStorage.getItem('minilog.editor.tools')) localStorage.setItem('minilog.editor.tools', '1'); } catch { /* 없음 */ } });
+  await page.addInitScript(() => { try { if (!sessionStorage.getItem('stuck.on')) localStorage.setItem('minilog.stuck.off', '1'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); if (!localStorage.getItem('minilog.editor.mode')) localStorage.setItem('minilog.editor.mode', 'all'); if (!localStorage.getItem('minilog.today.more')) localStorage.setItem('minilog.today.more', '1'); if (!localStorage.getItem('minilog.editor.tools')) localStorage.setItem('minilog.editor.tools', '1'); if (!sessionStorage.getItem('gate.on') && !localStorage.getItem('minilog.gate.skip')) localStorage.setItem('minilog.gate.skip', '1'); } catch { /* 없음 */ } });
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(code);
   await page.getByRole('button', { name: '로그인' }).click();
@@ -61,19 +61,19 @@ export async function acceptNextConfirm(page: Page) {
 /** 마지막으로 물은 확인 창 문장 */
 export const lastConfirm = (page: Page) => page.evaluate(() => localStorage.getItem('minilog.confirm.last') ?? '');
 
-/** L5(2026-12-04): 옆 메뉴는 지금 묶음만 펼친다. 접힌 메뉴는 묶음을 먼저 누르고, 분석(대시보드·월간보고·블로그)은 화면 위 탭으로 고른다 */
-const MENU_GROUP: Record<string, string> = { '내 글': '쓰기', '글감': '쓰기', '문체': '쓰기', '캘린더': '쓰기', '협찬': '협찬', '메일': '협찬', '대시보드': '분석', '월간보고': '분석', '블로그': '분석' };
+/** ③(2026-12-05): 옆 메뉴는 오늘·내 글·캘린더·협찬 + 도구함(글감·문체·메일·대시보드·월간보고·블로그). 도구함이 접혀 있으면 먼저 편다 */
+const TOOLS = new Set(['글감', '문체', '메일', '대시보드', '월간보고', '블로그']);
 export async function goMenu(page: Page, name: string) {
   const nav = page.getByRole('navigation', { name: '미니로그 메뉴' });
-  const group = MENU_GROUP[name];
-  if (group === '분석') {
-    const tabs = page.getByRole('navigation', { name: '분석 메뉴' });
-    if (!(await tabs.isVisible())) await nav.getByRole('button', { name: '분석 묶음' }).click();
-    await tabs.getByRole('button', { name, exact: true }).click();
-    return;
+  const item = nav.getByRole('button', { name, exact: true });
+  if (TOOLS.has(name) && !(await item.isVisible())) {
+    const head = nav.getByRole('button', { name: '도구함 묶음' });
+    if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
   }
-  // 2026-12-05: 묶음 머리는 펴고 접기만 한다. 접혀 있을 때만 눌러 편다
-  const head = nav.getByRole('button', { name: `${group} 묶음` });
+  await item.click();
+}
+/** ③ 옆 메뉴 도구함을 편다(이미 열려 있으면 그대로) */
+export async function openTools(page: Page) {
+  const head = page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: '도구함 묶음' });
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
-  await nav.getByRole('button', { name, exact: true }).click();
 }

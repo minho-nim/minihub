@@ -18,7 +18,8 @@ import { StuckHelp } from './StuckHelp';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ConfirmHost } from './confirm';
 import { ErrorLogBox, FeedbackBox, buildLabel } from './Reports';
-import { CampaignPrefsBox, CoupangKeyBox, NaverKeyBox, SettingsGroup, useSettingsOpen, useSettingsStatus, type GroupKey } from './Settings';
+import { CampaignPrefsBox, CoupangKeyBox, NaverKeyBox, SettingsGroup, focusSettings, useSettingsOpen, useSettingsStatus, type GroupKey } from './Settings';
+import { ConnectGate } from './ConnectGate';
 import { ShootChecklist, TopPosts } from './ShootPrep';
 import { DraftCheck, type MyPost } from './DraftCheck';
 import { NavIcon } from './NavIcon';
@@ -364,8 +365,10 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
 
   const selected = drafts?.find(d => d.id === selectedId) ?? null;
   const group = groupOf(view);
-  const sideSub = (key: MenuView) => (
-    <button key={key} type="button" className="sub" title={side.mini ? VIEW_LABEL[key] : undefined} aria-current={menuKeyNow(view, !!selected) === key} onClick={() => go(key)}>
+  const [pins, setPins] = useState<MenuView[]>(loadPins);
+  const togglePin = (key: MenuView) => setPins(list => { const next = list.includes(key) ? list.filter(k => k !== key) : TOOL_KEYS.filter(k => k === key || list.includes(k)); try { localStorage.setItem(PIN_KEY, JSON.stringify(next)); } catch { /* 이 기기 기억만 못 함 */ } return next; });
+  const sideSub = (key: MenuView, kind: 'sub' | 'top' = 'sub') => (
+    <button key={key} type="button" className={kind === 'top' ? 'sub top' : 'sub'} title={side.mini ? VIEW_LABEL[key] : undefined} aria-current={menuKeyNow(view, !!selected) === key} onClick={() => go(key)}>
       <NavIcon name={key} />{VIEW_LABEL[key]}
       {key === 'mine' && drafts && drafts.length > 0 && <span className="nav-count" aria-hidden="true">{drafts.length}</span>}
       {key === 'mail' && mailWaiting > 0 && <span className="nav-badge" aria-label={`답장 기다리는 메일 ${mailWaiting}통`}>{mailWaiting}</span>}
@@ -437,7 +440,36 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           <button type="button" className="nav-today" title={side.mini ? '오늘' : undefined} aria-current={view === 'drafts' && !selected} onClick={() => { setSelectedId(null); go('drafts'); }}>
             <NavIcon name="today" />오늘{todo.all > 0 && <span className="nav-badge" aria-label={`오늘 할 일 ${todo.all}개`}>{todo.all}</span>}
           </button>
-          {SIDE_SECTIONS.map(section => {
+          {SHOW_TOOLBOX && (<>
+            {(['mine', 'calendar', 'campaigns'] as MenuView[]).map(key => sideSub(key, 'top'))}
+            {pins.map(key => sideSub(key, 'top'))}
+            {(() => {
+              const here = group?.id === 'tools' && !pins.includes(menuKeyOf(view) as MenuView);
+              const open = 'tools' in folds ? folds.tools : here;
+              const loose = TOOL_KEYS.filter(k => !pins.includes(k));
+              const badge = loose.includes('mail') ? mailWaiting : 0;
+              return (
+                <div className={`view-group tool-group${open ? ' open' : ''}${here && !open ? ' has-current' : ''}`} role="group" aria-label="도구함">
+                  <button type="button" className="group-head" aria-label="도구함 묶음" title={side.mini ? '도구함' : undefined} aria-expanded={open}
+                    onClick={() => { if (side.mini) go(loose[0] ?? 'ideas'); else toggleFold('tools', open); }}>
+                    <NavIcon name="tools" size={19} />도구함
+                    {!open && badge > 0 && <span className="nav-badge" aria-hidden="true">{badge}</span>}
+                    <span className="group-chev" aria-hidden="true"><NavIcon name="chevron" size={16} /></span>
+                  </button>
+                  {(side.mini ? here : open) && loose.map(key => (
+                    <div key={key} className="tool-row">
+                      {sideSub(key)}
+                      {!side.mini && <button type="button" className="pin-btn" aria-label={`메뉴에 고정: ${VIEW_LABEL[key]}`} title="메뉴에 고정" onClick={() => togglePin(key)}><NavIcon name="pin" size={15} /></button>}
+                    </div>
+                  ))}
+                  {open && !side.mini && pins.length > 0 && (
+                    <p className="pin-note small muted">메뉴에 고정함: {pins.map(key => <button key={key} type="button" className="link-btn small" aria-label={`고정 풀기: ${VIEW_LABEL[key]}`} onClick={() => togglePin(key)}>{VIEW_LABEL[key]} ✕</button>)}</p>
+                  )}
+                </div>
+              );
+            })()}
+          </>)}
+          {!SHOW_TOOLBOX && SIDE_SECTIONS.map(section => {
             // L5(2026-12-04 소유자 A+B): 지금 묶음만 펼치고, 분석(대시보드·월간보고·블로그)은 한 칸으로 합쳐 화면 위 탭으로 고른다
             const here = (selected && view === 'drafts' ? 'make' : group?.id) === section.id;
             const merged = SIDE_MERGED.has(section.id);
@@ -533,7 +565,12 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           </div>
         )}
         {/* L5: 넓은 화면에서 합친 묶음(분석)은 화면 위 탭으로 고른다(휴대폰은 위 칩이 같은 일) */}
-        {!phone && !selected && SHOW_SIDE_ACCORDION && group && SIDE_MERGED.has(group.id) && (
+        {!phone && !selected && SHOW_TOOLBOX && (STATS_KEYS as string[]).includes(menuKeyOf(view)) && (
+          <nav className="group-tabs" aria-label="분석 메뉴">
+            {STATS_KEYS.map(key => <button key={key} type="button" aria-current={menuKeyNow(view, false) === key} onClick={() => go(key)}>{VIEW_LABEL[key]}</button>)}
+          </nav>
+        )}
+        {!phone && !selected && !SHOW_TOOLBOX && SHOW_SIDE_ACCORDION && group && SIDE_MERGED.has(group.id) && (
           <nav className="group-tabs" aria-label={`${group.label} 메뉴`}>
             {group.keys.map(key => <button key={key} type="button" aria-current={menuKeyNow(view, false) === key} onClick={() => go(key)}>{VIEW_LABEL[key]}</button>)}
           </nav>
@@ -585,7 +622,9 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
               {drafts?.length === 0 && <FirstSteps onNew={() => { void create(); }} />}
             </div>}
             {!SHOW_BIG_EMPTY && drafts?.length === 0 && <FirstSteps onNew={() => { void create(); }} />}
-            {!SHOW_BIG_EMPTY && !me.gemini.connected && <p className="error" style={{ margin: 0 }}>Gemini 키가 아직 연결되지 않아 AI 초안은 만들 수 없어요. 원고 저장은 할 수 있어요.</p>}
+            {/* ④(2026-12-05): 빨간 오류 줄 대신 '연결 먼저' 카드(나중에 → 한 줄 안내). 원고 저장은 키 없이도 된다 */}
+            {!SHOW_BIG_EMPTY && <ConnectGate id="gemini" title="Gemini(AI 초안)" what="사진·경험으로 AI 초안·점검·제목을 만들어요. 키가 없어도 원고 저장과 직접 쓰기는 돼요." connected={me.gemini.connected}
+              steps={['Google AI Studio에서 무료 API 키를 만들어요', '관리자가 Cloudflare 비밀값에 이 계정의 키를 넣어요(키는 화면·채팅에 붙이지 않아요)', '새로고침한 뒤 원고에서 AI 초안을 눌러 확인해요']} goLabel="연결 상태 보기" onGo={() => { focusSettings('connect'); go('settings'); }} />}
             </div>
           )}
         </Suspense>
@@ -604,8 +643,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           {(view === 'drafts' || view === 'mine') && <button type="button" className={`m-fab${fabAway ? ' away' : ''}`} aria-label="새 원고" disabled={creating} onClick={() => { void create(); }}><NavIcon name="plus" size={24} /></button>}
           <nav className="m-tabs" aria-label="미니로그 묶음">
             {GROUPS.map(g => (
-              <button key={g.id} type="button" aria-label={`${g.label} 묶음`} aria-current={(selected && view === 'drafts' ? 'make' : group?.id) === g.id} onClick={() => { if (g.id === 'today') setSelectedId(null); go(g.keys[0]); }}>
-                <span className="m-tab-icon"><NavIcon name={g.icon} size={20} />{(g.id === 'today' ? todo.all : g.id === 'deal' ? todo.deal + mailWaiting : 0) > 0 && <span className="m-tab-badge" aria-hidden="true" data-n={g.id === 'today' ? todo.all : todo.deal + mailWaiting} />}</span>{g.label}
+              <button key={g.id} type="button" aria-label={`${g.label} 묶음`} aria-current={(selected && view === 'drafts' ? (SHOW_TOOLBOX ? 'mine' : 'make') : group?.id) === g.id} onClick={() => { if (g.id === 'today') setSelectedId(null); go(g.keys[0]); }}>
+                <span className="m-tab-icon"><NavIcon name={g.icon} size={20} />{(() => { const n = g.id === 'today' ? todo.all : g.id === 'deal' ? todo.deal + (SHOW_TOOLBOX ? 0 : mailWaiting) : g.id === 'tools' ? mailWaiting : 0; return n > 0 && <span className="m-tab-badge" aria-hidden="true" data-n={n} />; })()}</span>{g.label}
               </button>
             ))}
           </nav>
@@ -641,12 +680,26 @@ const VIEW_LABEL: Record<Exclude<View, 'proposal'>, string> = { drafts: '오늘'
 type MenuView = Exclude<View, 'proposal' | 'structure' | 'settings'>;
 // 메뉴 묶음 4개(휴대폰 아래 탭과 같음). 구조는 '블로그' 안에서 바꿔 보고, 설정은 맨 아래 따로
 // 큰 묶음 4개(4-1) 아래 하는 일 순서의 하위 메뉴(4-2). 휴대폰은 큰 묶음이 아래 탭, 하위 메뉴는 위 칩
-const GROUPS: { id: string; label: string; icon: string; keys: MenuView[] }[] = [
+const OLD_GROUPS: { id: string; label: string; icon: string; keys: MenuView[] }[] = [
   { id: 'today', label: '오늘', icon: 'today', keys: ['drafts'] },
   { id: 'make', label: '쓰기', icon: 'style', keys: ['mine', 'ideas', 'style', 'calendar'] },
   { id: 'deal', label: '협찬', icon: 'campaigns', keys: ['campaigns', 'mail'] },
   { id: 'stats', label: '분석', icon: 'dashboard', keys: ['dashboard', 'report', 'blog'] },
 ];
+/** ③(2026-12-05 소유자 '12345 ㄱ'): 메뉴는 오늘·내 글·캘린더·협찬 4개, 나머지는 도구함(메뉴에 고정 가능). 끄면 예전 묶음 4개(OLD_GROUPS) */
+const SHOW_TOOLBOX = true;
+const TOOL_KEYS: MenuView[] = ['ideas', 'style', 'mail', 'dashboard', 'report', 'blog'];
+const GROUPS: { id: string; label: string; icon: string; keys: MenuView[] }[] = SHOW_TOOLBOX ? [
+  { id: 'today', label: '오늘', icon: 'today', keys: ['drafts'] },
+  { id: 'mine', label: '내 글', icon: 'mine', keys: ['mine'] },
+  { id: 'calendar', label: '캘린더', icon: 'calendar', keys: ['calendar'] },
+  { id: 'deal', label: '협찬', icon: 'campaigns', keys: ['campaigns'] },
+  { id: 'tools', label: '도구함', icon: 'tools', keys: TOOL_KEYS },
+] : OLD_GROUPS;
+/** 넓은 화면에서 화면 위 탭으로 서로 오가는 분석 화면 */
+const STATS_KEYS: MenuView[] = ['dashboard', 'report', 'blog'];
+const PIN_KEY = 'minilog.menu.pins';
+const loadPins = (): MenuView[] => { try { const v = JSON.parse(localStorage.getItem(PIN_KEY) ?? '[]'); return Array.isArray(v) ? TOOL_KEYS.filter(k => v.includes(k)) : []; } catch { return []; } };
 // 넓은 화면 옆 메뉴는 묶음 이름 3개(일정·협찬은 메뉴가 적어 한 묶음으로 보임)
 const SIDE_SECTIONS = GROUPS.slice(1);
 /** L5: 옆 메뉴는 지금 묶음만 펼침(끄면 예전처럼 모두 펼침). 분석은 한 칸으로 합침 */
@@ -1387,7 +1440,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     let saved: string | null = null;
     try { saved = localStorage.getItem('minilog.editor.mode'); } catch { /* 기억 없음 */ }
     if (saved === 'step' || saved === 'all') return saved;
-    return typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches ? 'step' : 'all';
+    return 'step'; // ⑤(2026-12-05 소유자): PC도 고른 적이 없으면 '한 단계씩'
   });
   const setMode = (m: 'step' | 'all') => { setWmode(m); try { localStorage.setItem('minilog.editor.mode', m); } catch { /* 기억 못 해도 됨 */ } };
   // 한 단계씩: 처음엔 아직 안 끝난 첫 단계부터(사진이 없으면 사진부터)
@@ -1513,6 +1566,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   }
   // rich: 서식째 복사(시안 1A) — 네이버 편집기에 붙여 넣으면 소제목·굵게·인용·구분선이 남는다
   const [richCopied, setRichCopied] = useState(false);
+  /** ② 올리기 순서(2026-12-05): 끝낸 번호는 ✓, 다음 번호에 주황 테두리. 이 원고를 보는 동안만 기억 */
+  const [kitDone, setKitDone] = useState<{ copy?: boolean; photos?: boolean }>({});
   const gateRich = useRef(false);
   async function copyAll(force = false, rich = gateRich.current) {
     gateRich.current = rich;
@@ -1523,14 +1578,14 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       try {
         if (typeof ClipboardItem === 'undefined' || !navigator.clipboard.write) throw new Error('no rich');
         await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]);
-        setRichCopied(true); setCopied(false);
+        setRichCopied(true); setCopied(false); setKitDone(d => ({ ...d, copy: true }));
         setMessage({ kind: 'info', text: '서식째 복사했어요. 네이버 글쓰기에 붙여 넣으면 소제목·굵게·인용·구분선이 그대로 들어가요. 사진은 📷 자리에 넣어 주세요.' });
       } catch { setMessage({ kind: 'error', text: '이 브라우저에서는 서식째 복사가 안 돼요. \'글자만 복사\'를 써 주세요.' }); }
       return;
     }
     const text = fullText(fields.title, fields.body, fields.hashtags);
     if (!text) { setMessage({ kind: 'error', text: '복사할 내용이 없어요.' }); return; }
-    try { await navigator.clipboard.writeText(text); setCopied(true); setMessage({ kind: 'info', text: `제목·본문·해시태그를 복사했어요. 글쓰기 화면에 붙여 넣으세요.${/\[사진\s*\d+\]/.test(fields.body) ? ' 📷 사진 n 자리에 사진을 넣으면 돼요.' : ''}` }); }
+    try { await navigator.clipboard.writeText(text); setCopied(true); setKitDone(d => ({ ...d, copy: true })); setMessage({ kind: 'info', text: `제목·본문·해시태그를 복사했어요. 글쓰기 화면에 붙여 넣으세요.${/\[사진\s*\d+\]/.test(fields.body) ? ' 📷 사진 n 자리에 사진을 넣으면 돼요.' : ''}` }); }
     catch { setMessage({ kind: 'error', text: '복사하지 못했어요. 글을 직접 선택해 복사해 주세요.' }); }
   }
 
@@ -1564,6 +1619,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         window.setTimeout(() => { link.remove(); URL.revokeObjectURL(url); }, 10000);
         await new Promise(resolve => window.setTimeout(resolve, 250)); // 브라우저가 여러 파일 받기를 막지 않게 조금씩
       }
+      setKitDone(d => ({ ...d, photos: true }));
       setMessage({ kind: 'info', text: `사진 ${photos.length}장을 받았어요. 브라우저가 "여러 파일 다운로드"를 물으면 허용해 주세요.` });
     } catch (error) { setMessage({ kind: 'error', text: error instanceof Error ? error.message : '사진을 받지 못했어요.' }); }
     finally { setDownloading(false); }
@@ -1600,6 +1656,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
 
   // 지금 단계의 메인 버튼 하나만 진하게: 본문이 비면 AI 초안, 쓰는 중이면 원고 승인, 승인·게시 뒤엔 한 번에 복사
   const stage: 'write' | 'approve' | 'post' = !fields.body.trim() ? 'write' : fields.status === 'draft' ? 'approve' : 'post';
+  const kitNow = kitDone.copy ? (kitDone.photos || !photos?.length ? 3 : 2) : 1;
   // 진행 막대: 화면만 봐도 다음에 할 일을 알 수 있게 단계마다 끝났는지 보이고, 다음 단계 하나만 진한 버튼(누르면 그 칸으로)
   const steps: { key: string; label: string; done: boolean; target: string; action: string; optional?: boolean }[] = [
     { key: 'photo', label: '사진', done: (photos?.length ?? 0) > 0, target: 's1', action: '사진 올리기', optional: true },
@@ -1609,6 +1666,11 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     { key: 'post', label: '올리기', done: fields.status === 'published', target: 'ed-publish', action: '복사해서 블로그에 올리고 게시 완료 표시' },
   ];
   const nextStep = steps.find(st => !st.done && !st.optional) ?? null;
+  const textLen = (t: string) => t.replace(/\s/g, '').length.toLocaleString('ko-KR');
+  const stepSummary = (i: number) => i === 0 ? (photos?.length ? `${photos.length}장` : '사진 없음')
+    : i === 1 ? (fields.experience.trim() ? `${textLen(fields.experience)}자` : '아직 안 적음')
+    : i === 2 ? (fields.body.trim() ? `${fields.title.trim() ? fields.title.trim().slice(0, 30) + ' · ' : ''}${textLen(fields.body)}자` : '아직 없음')
+    : fields.status === 'draft' ? '승인 전' : '승인함';
   // '한 단계씩'(2-1 마법사): 한 단계 칸만 보이고 아래 [← 이전 · 다음] 자리는 고정. 오른쪽 남은 할 일(2-2)은 그대로. 고른 보기는 이 기기에 기억
   const wizNext = (i: number) => (i === 0 ? '경험 적기' : i === 1 ? 'AI 초안' : i === 2 ? '점검·승인' : i === 3 ? (fields.status === 'draft' ? '승인하고 올리기로' : '올리기') : '');
   const goNextStep = () => {
@@ -1647,7 +1709,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       <nav className="ed-steps" aria-label="원고 진행 단계" data-side={focus ? undefined : 'on'}>
         <ol>
           {steps.map((st, i) => (
-            <li key={st.key} className={st.done ? 'done' : st === nextStep ? 'now' : ''}>
+            <li key={st.key} className={[st.done ? 'done' : '', (wmode === 'step' ? wstep === i : st === nextStep) ? 'now' : ''].filter(Boolean).join(' ')}>
               <button type="button" onClick={() => (wmode === 'step' ? setWstep(i) : jump(st.target))} aria-current={(wmode === 'step' ? wstep === i : st === nextStep) ? 'step' : undefined}>
                 <span className="ed-step-n" aria-hidden="true">{st.done ? '✓' : i + 1}</span>{st.label}{st.optional && !st.done ? '(선택)' : ''}
               </button>
@@ -1664,6 +1726,19 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         </div>}
       </nav>
 
+      {/* ⑤ 한 단계씩: 앞 단계는 한 줄 요약으로 접어 두고 눌러서 다시 연다 */}
+      {wmode === 'step' && wstep > 0 && (
+        <ol className="ed-done" aria-label="앞 단계 요약">
+          {[0, 1, 2, 3].filter(i => i < wstep).map(i => (
+            <li key={i}>
+              <span className={steps[i].done ? 'ok' : 'skip'} aria-hidden="true">{steps[i].done ? '✓' : '–'}</span>
+              <span className="ed-done-t">{steps[i].label}</span>
+              <span className="small muted ed-done-s">{stepSummary(i)}</span>
+              <button type="button" className="btn small ghost" onClick={() => setWstep(i)} aria-label={`${steps[i].label} 다시 열기`}>열기</button>
+            </li>
+          ))}
+        </ol>
+      )}
       {focus && <button type="button" className="side-handle" onClick={toggleFocus} aria-label="옆 칸 펴기">⟨ 점검·올리기</button>}
       <div ref={colsRef} className={`editor-cols${focus ? ' focus' : ''}${wmode === 'step' ? ` wiz-mode ws-${wstep}` : ''}`} style={{ ['--side-w' as string]: `${sideW}px` }}>
       <div className="editor-main" id="ed-write">
@@ -1850,7 +1925,13 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         <button type="button" className="btn small" onClick={() => jump('ed-publish')}>올리기</button>
       </nav>}
       {/* L1A(2026-12-04 소유자): 오른쪽 바로가기 탭 4개 대신 지금 단계 안내 한 칸 */}
-      {!SHOW_SIDE_JUMP && <section className="card side-now" aria-label="지금 할 일">
+      {wmode === 'step' && (
+        <section className="card side-tip" aria-label="이 단계 도움말" data-wstep="0 1">
+          {wstep === 0 ? <><b>사진</b><p className="small muted">사진이 많을수록 AI가 글을 잘 써요(5장 이상 좋아요). 사진마다 한 줄 메모를 적으면 그 사진 근처에 써요.</p></>
+            : <><b>경험</b><p className="small muted">직접 겪은 것만 적어요. 언제·어디서·무엇을·어땠는지. 비운 칸은 AI가 지어내지 않고 [작성자 확인 필요]로 남겨요.</p></>}
+        </section>
+      )}
+      {!SHOW_SIDE_JUMP && wmode === 'all' && <section className="card side-now" aria-label="지금 할 일">
         <div className="side-now-head">
           <span className="small muted">지금 할 일{nextStep ? ` · ${steps.indexOf(nextStep) + 1}/${steps.length}단계` : ''}</span>
           <button type="button" className="btn small ghost side-fold" onClick={toggleFocus} aria-label="옆 칸 접기" title="옆 칸 접기">⟩</button>
@@ -1860,12 +1941,14 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
           <button type="button" className="btn small primary" onClick={() => jump(nextStep.target)}>{nextStep.label} 칸으로 →</button>
         </> : <span className="small">다 끝났어요. 7일 뒤 대시보드에서 돌아보기를 적어 주세요.</span>}
       </section>}
+      <div className="side-check" data-wstep="2 3">
       <div id="ed-check" className="jump-target" />
       <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} aiPhotos={(photos ?? []).filter(p => p.ai).length} experience={fields.experience} onFill={fill} privacyPending={privacyPending} postType={fields.post_type}
         sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} recentPublished={recentPublished} canAi={gemini}
         myPosts={myPosts} onAppend={text => change({ body: fields.body.replace(/\s+$/, '') + text })} keyword={kwChoice?.main} />
       {gemini && <PrePublish draftId={draft.id} body={fields.body} disabled={aiBusy || editLocked} onBody={body => change({ body })} onError={text => setMessage({ kind: 'error', text })} />}
       <AffiliateBox body={fields.body} onBody={body => change({ body })} draftId={draft.id} canAi={gemini} />
+      </div>
 
       <section className="card step" aria-labelledby="s4" id="ed-publish" data-wstep="4">
         <h2 id="s4" className="step-title"><span className="n">4</span>올리기·게시</h2>
@@ -1899,8 +1982,9 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
             </div>
             <CategoryPick draftId={draft.id} onMessage={setMessage} />
             </div>
+            {/* ② 올리기 순서(2026-12-05 소유자): 꼭 할 것 1 글 복사 → 2 사진 받기 → 3 게시 완료, 나머지는 '더 올리기'로 접기 */}
             <ol className="post-kit">
-              <li className="kit-wide">
+              <li className={`kit-wide kit-step${kitDone.copy ? ' done' : ''}${kitNow === 1 ? ' now' : ''}`} data-kit-step="1">
                 <span className="kit-label">글 복사</span>
                 <div className="kit-buttons">
                   <button className={`btn${stage === 'post' ? ' primary' : ''}`} onClick={() => { void copyAll(false, false); }} disabled={!fields.title.trim() && !fields.body.trim()}>{copied ? '복사됨 ✓' : '글자만 복사'}</button>
@@ -1927,7 +2011,21 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 <span id="ed-preview" className="jump-target" />
                 <PostPreview title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos ?? []} onMessage={setMessage} />
               </li>
-              <li className="kit-wide" id="ed-thumb">
+              <li className="kit-sub">
+                <span className="kit-label">글쓰기 열기</span>
+                <div className="kit-buttons">
+                  <a className="btn small" href="https://blog.naver.com/GoBlogWrite.naver" target="_blank" rel="noopener noreferrer">네이버 블로그 글쓰기 ↗</a>
+                  <span className="muted small">티스토리는 내 블로그 관리 → 글쓰기</span>
+                </div>
+              </li>
+              <li className={`kit-step${kitDone.photos ? ' done' : ''}${kitNow === 2 ? ' now' : ''}`} data-kit-step="2">
+                <span className="kit-label">사진 받기</span>
+                <div className="kit-buttons">
+                  <button className="btn small" onClick={() => { void downloadPhotos(); }} disabled={!photos?.length || downloading}>{downloading ? '받는 중…' : `번호 붙여 받기${photos?.length ? `(${photos.length}장)` : ''}`}</button>
+                  <span className="muted small">{photos?.length ? `${photoFileName(0)}부터 순서대로. 글쓰기에서 사진을 한꺼번에 골라 넣으면 순서가 맞아요.` : '올린 사진이 없어요.'}</span>
+                </div>
+              </li>
+              <li className="kit-wide kit-sub" id="ed-thumb">
                 <span className="kit-label">썸네일</span>
                 <div className="kit-buttons">
                   <button className="btn small" aria-expanded={thumbOpen} onClick={() => { setThumbPreset(undefined); setThumbOpen(v => !v); }} disabled={!photos}>{thumbOpen ? '썸네일 닫기' : '썸네일 만들기'}</button>
@@ -1937,33 +2035,30 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 {/* 시안 1A: 제목·사진이 생기면 썸네일을 열지 않아도 시안을 미리 만들어 둔다 */}
                 {!thumbOpen && photos && photos.length > 0 && fields.title.trim() && <Suspense fallback={null}><ThumbReady draftId={draft.id} title={fields.title} photoId={chosenThumbPhoto(draft.id, thumbPhoto, photos)} canAi={gemini} onUse={p => { setThumbPreset(p); setThumbOpen(true); }} /></Suspense>}
               </li>
-              <li>
-                <span className="kit-label">사진 받기</span>
-                <div className="kit-buttons">
-                  <button className="btn small" onClick={() => { void downloadPhotos(); }} disabled={!photos?.length || downloading}>{downloading ? '받는 중…' : `번호 붙여 받기${photos?.length ? `(${photos.length}장)` : ''}`}</button>
-                  <span className="muted small">{photos?.length ? `${photoFileName(0)}부터 순서대로. 글쓰기에서 사진을 한꺼번에 골라 넣으면 순서가 맞아요.` : '올린 사진이 없어요.'}</span>
-                </div>
-              </li>
-              <li>
-                <span className="kit-label">글쓰기 열기</span>
-                <div className="kit-buttons">
-                  <a className="btn small" href="https://blog.naver.com/GoBlogWrite.naver" target="_blank" rel="noopener noreferrer">네이버 블로그 글쓰기 ↗</a>
-                  <span className="muted small">티스토리는 내 블로그 관리 → 글쓰기</span>
+              <li className={`kit-wide kit-step${kitNow === 3 ? ' now' : ''}`} data-kit-step="3">
+                <span className="kit-label">게시 완료</span>
+                <div className="kit-pub">
+                  <p className="muted small" style={{ margin: 0 }}>올린 뒤 글 주소를 넣으면 게시 완료로 기록해요. 사진은 그로부터 30일 뒤에 지워져요.</p>
+                  <div className="publish-row">
+                    <label htmlFor="published-url" className="sr-only">게시한 글 주소</label>
+                    <input id="published-url" className="input" type="url" inputMode="url" placeholder="올린 글 주소 https://blog.naver.com/… 또는 ○○.tistory.com/…" value={publishUrl} maxLength={500} onChange={e => setPublishUrl(e.target.value)} />
+                    <button className="btn primary" onClick={() => { void setPublish('published'); }} disabled={!publishUrl.trim()}>게시 완료</button>
+                  </div>
                 </div>
               </li>
               <li className="kit-wide kit-more">
                 <button type="button" className="btn ghost kit-more-toggle" aria-expanded={kitMore} onClick={() => setKitMore(v => !v)}>
-                  다른 곳에도 올리기 <span className="muted small">인스타·카드뉴스·스레드·X</span> <span aria-hidden="true">{kitMore ? '▴' : '▾'}</span>
+                  더 올리기 <span className="muted small">댓글 답글·인스타·카드뉴스·스레드·X</span> <span aria-hidden="true">{kitMore ? '▴' : '▾'}</span>
                 </button>
                 {/* 소유자 결정(2026-11-30): 올릴 곳을 내가 고르고 → 한 번에 만들고 → 검토하고 → 올리기 */}
                 <button type="button" className="btn small primary og-open" onClick={() => setOneGo(true)}>한 번에 만들기</button>
                 {oneGo && <OneGo draftId={draft.id} name={myName} title={fields.title} body={fields.body} hashtags={fields.hashtags} url={publishUrl} photoIds={(photos ?? []).map(p => p.id)} canAi={Boolean(gemini)} beforeAi={flush} onClose={() => { setOneGo(false); setSharesVer(v => v + 1); }} onMessage={setMessage} />}
               </li>
+              {kitMore && (<>
               <li className="kit-wide">
                 <span className="kit-label">댓글 답글</span>
                 <ReplyDrafts draftId={draft.id} canAi={gemini} hasBody={!!fields.body.trim()} beforeAsk={() => flush()} />
               </li>
-              {kitMore && (<>
               <li className="kit-wide">
                 <span className="kit-label">인스타</span>
                 <div className="kit-buttons">
@@ -2011,12 +2106,6 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               </li>
               </>)}
             </ol>
-            <p className="muted small" style={{ margin: 0 }}>올린 뒤 글 주소를 넣으면 게시 완료로 기록해요. 사진은 그로부터 30일 뒤에 지워져요.</p>
-            <div className="publish-row">
-              <label htmlFor="published-url" className="sr-only">게시한 글 주소</label>
-              <input id="published-url" className="input" type="url" inputMode="url" placeholder="올린 글 주소 https://blog.naver.com/… 또는 ○○.tistory.com/…" value={publishUrl} maxLength={500} onChange={e => setPublishUrl(e.target.value)} />
-              <button className="btn primary" onClick={() => { void setPublish('published'); }} disabled={!publishUrl.trim()}>게시 완료</button>
-            </div>
             <ChannelStats key={sharesVer} draftId={draft.id} onMessage={setMessage} />
           </>
         )}
