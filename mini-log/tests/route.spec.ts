@@ -1,18 +1,20 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login, newDraft, acceptNextConfirm } from './helpers';
+import { login, newDraft, acceptNextConfirm, goMenu } from './helpers';
 
 test('탭·원고가 주소에 남아 새로고침해도 그대로, 뒤로 가기는 이전 화면으로', async ({ page }) => {
   await login(page, CODE_C);
   await expect(page).toHaveURL(/#drafts$/);
-  await page.getByRole('button', { name: '글감', exact: true }).click();
+  await goMenu(page, '글감');
   await expect(page).toHaveURL(/#ideas$/);
-  await page.getByRole('button', { name: '캘린더', exact: true }).click();
+  await goMenu(page, '캘린더');
   await expect(page).toHaveURL(/#calendar$/);
   await page.reload();
   await expect(page.getByRole('heading', { name: '캘린더' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: '글감', exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#mine$/); // L5: 접힌 '쓰기' 묶음을 먼저 눌러 내 글을 거쳐 감
   await page.goBack();
   await expect(page).toHaveURL(/#drafts$/);
 

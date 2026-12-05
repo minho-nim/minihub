@@ -5,6 +5,7 @@ const note = (id: string, title: string, updatedAt: number, extra = {}) => ({ id
 
 async function openBackup(page: import('@playwright/test').Page) {
   await page.locator('header').getByRole('button', { name: '설정 및 프리셋' }).click();
+  await page.getByRole('button', { name: '공유·백업', exact: true }).click(); // N1A: 묶음 목록에서
   await page.getByRole('button', { name: '백업/복원', exact: true }).click();
 }
 const notes = (page: import('@playwright/test').Page) => page.evaluate(async () => { const path = '/src/db/indexedDB.ts'; return (await (await import(path)).getAllNotes()).map((n: { id: string; title: string }) => `${n.id}:${n.title}`).sort(); });

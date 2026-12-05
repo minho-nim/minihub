@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, useMonthView } from './helpers';
+import { login, useMonthView, goMenu } from './helpers';
 
 const kst = (days = 0) => new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10);
 
@@ -10,7 +10,7 @@ test('캘린더에 게시 예정·협찬 마감이 보이고, 날짜를 골라 �
   const target = kst(2);
   // 협찬 마감(같은 날)
   await page.evaluate(async d => { await fetch('/api/campaigns', { method: 'POST', body: JSON.stringify({ brand: '캘린더카페', deadline: d }) }); }, target);
-  await page.getByRole('button', { name: '캘린더', exact: true }).click();
+  await goMenu(page, '캘린더');
   await expect(page.getByRole('heading', { name: '캘린더' })).toBeVisible();
 
   const cell = page.getByRole('gridcell', { name: new RegExp(`^${Number(target.slice(5, 7))}월 ${Number(target.slice(8))}일,`) });
@@ -21,7 +21,7 @@ test('캘린더에 게시 예정·협찬 마감이 보이고, 날짜를 골라 �
   await page.getByLabel('제목').fill('캘린더 시험 원고');
   await expect(page.getByText('저장됨')).toBeVisible();
 
-  await page.getByRole('button', { name: '캘린더', exact: true }).click();
+  await goMenu(page, '캘린더');
   await cell.click();
   await expect(page.locator('.cal-list')).toContainText('캘린더 시험 원고');
   await expect(cell).toHaveAccessibleName(/일정 2개/);
@@ -31,7 +31,7 @@ test('캘린더에 게시 예정·협찬 마감이 보이고, 날짜를 골라 �
   // 예정일을 지우면 캘린더에서 빠짐
   await page.getByLabel('게시 예정일(캘린더에 표시)').fill('');
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('button', { name: '캘린더', exact: true }).click();
+  await goMenu(page, '캘린더');
   await cell.click();
   await expect(page.locator('.cal-list')).not.toContainText('캘린더 시험 원고');
 
@@ -52,7 +52,7 @@ test('캘린더는 본인 원고·협찬만 보인다', async ({ browser }) => {
   const d = await browser.newPage();
   await login(d, CODE_D);
   await useMonthView(d);
-  await d.getByRole('button', { name: '캘린더', exact: true }).click();
+  await goMenu(d, '캘린더');
   await expect(d.locator('.cal-chip')).toHaveCount(0);
   await c.evaluate(async () => { for (const x of (await (await fetch('/api/drafts')).json()).drafts) await fetch(`/api/drafts/${x.id}`, { method: 'DELETE' }); });
 });

@@ -17,8 +17,10 @@ import {
   ChevronDown,
   ChevronUp,
   Settings2, Check, RotateCcw, ListChecks, X, Plus,
+  CalendarPlus, CalendarClock, CalendarDays, CalendarRange, ChevronRight,
 } from 'lucide-react';
-import { getTodayDateString, formatKoreanDate } from '../../utils/dateHelpers';
+import { getTodayDateString, formatKoreanDate, formatFriendlyDate } from '../../utils/dateHelpers';
+import { MoreMenu } from '../common/MoreMenu';
 
 interface TasksViewProps {
   tasks: Task[];
@@ -48,6 +50,8 @@ interface TasksViewProps {
 
 type CompletionFilter = 'pending' | 'completed' | 'all';
 
+const SHOW_STATUS_TABS = false;
+
 export const TasksView: React.FC<TasksViewProps> = ({
   tasks, categories = [], onOpenNote, onOpenSchedule, onCreateSchedule, scheduleTaskIds = [], focusedTaskId, selectedDate, selectedEndDate, onSelectRange, onSelectDate,
   presets, presetGroups, onUsePreset, onOpenPresetManager, onOpenCalendar, onRescheduleTask,
@@ -62,7 +66,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [importing, setImporting] = useState(false);
   const todayStr = getTodayDateString();
   const chooseDate = (date: string) => { onSelectDate(date); setSelectedTaskIds([]); setError(''); };
-  const [completionFilter, setCompletionFilter] = useState<CompletionFilter>('all');
+  const [completionFilter, setCompletionFilterRaw] = useState<CompletionFilter>('all');
+  // N2B(2026-12-04 소유자): 상태 탭(모두·미완료·완료)은 화면에서 빼고, 완료한 것은 목록 끝에 '완료 n개'로 접는다(탭 코드는 SHOW_STATUS_TABS로 남김)
+  const setCompletionFilter = (value: CompletionFilter) => setCompletionFilterRaw(SHOW_STATUS_TABS ? value : 'all');
+  const [doneOpen, setDoneOpen] = useState(false);
   const [quickTitle, setQuickTitle] = useState('');
   const [blocks,setBlocks] = useState<TitleBlock[]>([]);
   const [titleHistory,setTitleHistory] = useState<{text:string;blocks:TitleBlock[]}[]>([]);
@@ -158,9 +165,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
     return () => cancelAnimationFrame(frame);
   }, [focusedTaskId, selectedDate]);
 
-  const renderTaskPage = (filteredTasks: Task[], preview = false) => (
+  const renderTaskPage = (pageTasks: Task[], preview = false) => {
+    const doneTasks = SHOW_STATUS_TABS ? [] : pageTasks.filter(t => t.status === 'done');
+    const filteredTasks = SHOW_STATUS_TABS || doneOpen ? pageTasks : pageTasks.filter(t => t.status !== 'done');
+    return (
     <div data-task-list style={{touchAction: 'pan-y pinch-zoom'}} className="divide-y divide-app-line bg-white">
-          {filteredTasks.length === 0 ? (
+          {filteredTasks.length === 0 && doneTasks.length > 0 ? null : filteredTasks.length === 0 ? (
             <div className="pt-3 text-center text-xs text-app-muted">
               등록된 할 일이 없습니다.
             </div>
@@ -200,7 +210,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void run(async () => { await onToggleTaskStatus(task.id); })}
-                        aria-label={isDone ? '할 일 완료 해제' : '할 일 완료'}
+                        aria-label={task.title + (isDone ? ' 완료 취소' : ' 완료')}
                         aria-pressed={isDone}
                         className="w-9 h-9 -ml-1 flex items-center justify-center text-stone-300 hover:text-app-accent-ink transition-colors cursor-pointer shrink-0"
                       >
@@ -214,21 +224,23 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                     {/* Task Title & Meta */}
                     <div className="min-w-0 flex-1">
-                      <p
-                        className={`text-sm font-medium whitespace-normal break-words ${
-                          isDone ? 'line-through text-app-muted' : 'text-app-ink'
-                        }`}
-                      >
-                        {task.title}
-                      </p>
+                      {/* 날짜는 제목 옆 작은 칩으로(시안 A) */}
+                      <div className="flex items-start gap-1.5">
+                        <p
+                          className={`flex-1 min-w-0 text-sm font-medium whitespace-normal break-words ${
+                            isDone ? 'line-through text-app-muted' : 'text-app-ink'
+                          }`}
+                        >
+                          {task.title}
+                        </p>
+                        <button type="button" aria-label={task.title+' 날짜 변경'} title={task.dueDate || undefined} onClick={()=>setDateTarget(task)} className="shrink-0 mt-px inline-flex items-center gap-1 rounded-full bg-app-soft px-2 py-0.5 text-[11px] font-semibold text-app-accent-ink hover:bg-app-line"><Calendar aria-hidden="true" className="w-3 h-3"/>{task.dueDate ? formatFriendlyDate(task.dueDate, todayStr) : '날짜 선택'}</button>
+                      </div>
 
                       <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-app-muted">
-                        <button type="button" aria-label={task.title+' 날짜 변경'} onClick={()=>setDateTarget(task)} className="flex items-center gap-1 font-mono text-app-accent-ink hover:underline"><Calendar className="w-3 h-3"/>{task.dueDate || '날짜 선택'}</button>
                         {task.categoryId && categories.some(category=>category.id===task.categoryId) && <span className="rounded px-1.5 py-0.5 bg-app-soft text-app-accent-ink">{categories.find(category=>category.id===task.categoryId)?.name}</span>}
                         {(task.linkedScheduleId || scheduleTaskIds.includes(task.id)) && onOpenSchedule && <button type="button" onClick={()=>onOpenSchedule(task)} className="text-app-accent-ink hover:underline">원본 일정</button>}
-                        {!task.linkedScheduleId && !scheduleTaskIds.includes(task.id) && onCreateSchedule && !task.id.startsWith('shared~') && <button type="button" onClick={()=>onCreateSchedule(task)} className="text-app-accent-ink hover:underline">일정으로 등록</button>}
                         {task.sourceNoteId && onOpenNote && <button type="button" onClick={()=>onOpenNote(task.sourceNoteId!)} className="text-app-accent-ink hover:underline">원본 메모</button>}
-                        {isDone && <span className="inline-flex items-center gap-0.5 text-[11px] rounded bg-[#8F526C] px-1.5 py-0.5 font-semibold text-white"><Check aria-hidden="true" className="h-3 w-3"/>완료</span>}
+                        {isDone && <span className="inline-flex items-center gap-0.5 font-semibold text-app-accent-ink"><Check aria-hidden="true" className="h-3 w-3"/>완료</span>}
 
                         {hasChecklist && (
                           <button
@@ -275,21 +287,25 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                   {/* Single Delete Action */}
                   {!isSelectMode && (
-                    <div className="flex shrink-0 items-center gap-1"><button type="button" onClick={()=>void run(async()=>{await onToggleTaskStatus(task.id);})} aria-label={task.title+(isDone?' 완료 취소':' 완료')} title={isDone?'완료 취소':'완료'} className="min-h-8 rounded-lg px-2 text-xs text-app-accent-ink">{isDone?<RotateCcw aria-hidden="true" className="h-4 w-4"/>:<Check aria-hidden="true" className="h-4 w-4"/>}</button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteTask(task.id)}
-                      className="p-1.5 text-app-muted hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
-                      title="삭제"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button></div>
+                    // 완료는 왼쪽 동그라미 하나로, 나머지는 ⋯ 안에(시안 3)
+                    <MoreMenu label={task.title+' 더보기'} sheet={task.title} items={[
+                      ...(!task.linkedScheduleId && !scheduleTaskIds.includes(task.id) && onCreateSchedule && !task.id.startsWith('shared~') ? [{ label: '일정으로 등록', hint: '캘린더에 바로 올리기', icon: CalendarPlus, accent: true, onClick: () => onCreateSchedule(task) }] : []),
+                      { label: '날짜 바꾸기', hint: '다른 날로 옮기기', icon: CalendarClock, onClick: () => setDateTarget(task) },
+                      { label: isDone ? '완료 취소' : '완료', hint: isDone ? '다시 할 일로' : '끝낸 일로 표시', icon: isDone ? RotateCcw : CheckCircle2, sheetOnly: true, onClick: () => void run(async () => { await onToggleTaskStatus(task.id); }) },
+                      { label: '삭제', hint: '확인하고 지워요', icon: Trash2, danger: true, onClick: () => onDeleteTask(task.id) },
+                    ]} />
                   )}
                 </div>
               );
             })
           )}
+          {doneTasks.length > 0 && (
+            <button type="button" aria-expanded={doneOpen} tabIndex={preview ? -1 : undefined} onClick={() => setDoneOpen(v => !v)} className="w-full min-h-10 px-3 flex items-center gap-1.5 text-xs font-semibold text-app-muted hover:bg-app-canvas cursor-pointer">
+              {doneOpen ? <ChevronDown aria-hidden="true" className="w-4 h-4" strokeWidth={1.75}/> : <ChevronRight aria-hidden="true" className="w-4 h-4" strokeWidth={1.75}/>}완료 {doneTasks.length}개{doneOpen ? ' 접기' : ''}
+            </button>
+          )}
         </div>);
+  };
 
   return (
     <fieldset aria-busy={pending} className="task-view max-w-4xl mx-auto space-y-3 min-w-0">
@@ -297,32 +313,31 @@ export const TasksView: React.FC<TasksViewProps> = ({
       <TaskPlanningModal task={dateTarget} importing={importing} tasks={tasks} onClose={()=>{setDateTarget(null);setImporting(false);}} onSaveDate={async(id,date)=>{await onRescheduleTask(id,date);chooseDate(date||todayStr);if(importing)setCompletionFilter('pending');}} />
       {/* Top Filter & Scope Controls */}
       <div className="space-y-2 px-1">
-        <DateRangeNavigation start={selectedDate} end={selectedEndDate} onChange={onSelectRange}/>
+        <DateRangeNavigation start={selectedDate} end={selectedEndDate} onChange={onSelectRange} scopes={!SHOW_STATUS_TABS} extra={SHOW_STATUS_TABS ? undefined : <>
+          {isSelectMode && <button type="button" aria-label="선택 취소" title="선택 취소" onClick={()=>{setIsSelectMode(false);setSelectedTaskIds([]);}} className="h-9 px-2.5 text-xs font-semibold rounded-lg border bg-app-accent-ink text-white border-app-accent flex items-center gap-1"><X aria-hidden="true" className="h-4 w-4"/>선택 취소</button>}
+          <MoreMenu label="할 일 더보기" className="border border-app-line rounded-lg bg-white" items={[
+            ...(SHOW_STATUS_TABS ? [] : [{ label: '기간 직접 고르기', hint: '시작일·종료일 정하기', icon: CalendarRange, onClick: () => { const d = new Date(selectedDate + 'T00:00:00'); d.setDate(d.getDate() + 6); onSelectRange(selectedDate, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); } }]),
+            { label: '미완료 가져오기', hint: '지난 할 일을 오늘로', icon: RotateCcw, onClick: () => setImporting(true) },
+            { label: '캘린더 일정 가져오기', hint: '일정을 할 일로', icon: CalendarDays, onClick: () => { setCompletionFilter('all'); onOpenCalendar(); } },
+            ...(isSelectMode ? [] : [{ label: '여러 개 선택', hint: '한 번에 완료·삭제', icon: ListChecks, onClick: () => { setIsSelectMode(true); setSelectedTaskIds([]); } }]),
+          ]} />
+        </>}/>
 
         {/* Completion & Select Mode Toggle */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={()=>setImporting(true)} className="relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden h-9 shrink-0 rounded-lg border border-app-outline bg-white px-2.5 text-xs text-app-accent-ink">미완료 가져오기</button>
-          <button type="button" onClick={()=>{setCompletionFilter('all');onOpenCalendar();}} aria-haspopup="dialog" aria-label="캘린더 일정 가져오기" title="캘린더 일정 가져오기" className="relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-app-outline bg-white px-2.5 text-xs text-app-accent-ink"><Calendar aria-hidden="true" className="h-4 w-4" /></button>
+        {SHOW_STATUS_TABS && <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="할 일 완료 필터" className="flex h-9 items-stretch p-0.5 bg-app-soft rounded-lg border border-app-line text-xs">
             {([['all','모두'],['pending','미완료'],['completed','완료']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={completionFilter===value} onClick={()=>setCompletionFilter(value)} className={'relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[\'\'] md:after:hidden px-2.5 rounded-md '+(completionFilter===value?'bg-white font-semibold text-app-ink':'text-app-muted')}>{label}</button>)}
           </div>
 
-          <button
-            type="button"
-            aria-label={isSelectMode?'선택 취소':'선택'} title={isSelectMode?'선택 취소':'선택'}
-            onClick={() => {
-              setIsSelectMode(!isSelectMode);
-              setSelectedTaskIds([]);
-            }}
-            className={`relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] md:after:hidden h-8 px-2.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
-              isSelectMode
-                ? 'bg-app-accent-ink text-white border-app-accent'
-                : 'bg-white text-app-muted border-app-line hover:text-app-ink'
-            }`}
-          >
-            {isSelectMode ? <X aria-hidden="true" className="h-4 w-4"/> : <ListChecks aria-hidden="true" className="h-4 w-4"/>}
-          </button>
-        </div>
+          {isSelectMode && <button type="button" aria-label="선택 취소" title="선택 취소" onClick={()=>{setIsSelectMode(false);setSelectedTaskIds([]);}} className="h-9 px-2.5 text-xs font-semibold rounded-lg border bg-app-accent-ink text-white border-app-accent flex items-center gap-1"><X aria-hidden="true" className="h-4 w-4"/>선택 취소</button>}
+          {/* 가끔 쓰는 버튼은 ⋯ 안으로(시안 3: 도구 줄을 한 줄로) */}
+          <MoreMenu label="할 일 더보기" className="ml-auto border border-app-line rounded-lg bg-white" items={[
+            ...(SHOW_STATUS_TABS ? [] : [{ label: '기간 직접 고르기', hint: '시작일·종료일 정하기', icon: CalendarRange, onClick: () => { const d = new Date(selectedDate + 'T00:00:00'); d.setDate(d.getDate() + 6); onSelectRange(selectedDate, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); } }]),
+            { label: '미완료 가져오기', hint: '지난 할 일을 오늘로', icon: RotateCcw, onClick: () => setImporting(true) },
+            { label: '캘린더 일정 가져오기', hint: '일정을 할 일로', icon: CalendarDays, onClick: () => { setCompletionFilter('all'); onOpenCalendar(); } },
+            ...(isSelectMode ? [] : [{ label: '여러 개 선택', hint: '한 번에 완료·삭제', icon: ListChecks, onClick: () => { setIsSelectMode(true); setSelectedTaskIds([]); } }]),
+          ]} />
+        </div>}
       </div>
 
       {/* Main List Container: Cardless List */}

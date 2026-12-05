@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, goMenu } from './helpers';
 import { anglesFor, defaultMail, matchPosts, openingOf, pickAngle, type PortfolioPost, type ProposalForm, type ProposalStats } from '../src/proposalKit';
 
 const form: ProposalForm = { blog_name: '토몽이의 동네 기록', topic: '동네 카페', intro: '솔직한 동네 기록', about: '', audience: '서울에 사는 20~30대', strengths: '', offers: '- 체험단', cases: '', price: '', show_price: false, contact_email: 'me@example.com', contact_extra: '' };
@@ -62,7 +62,7 @@ test('제안 화면: 업체와 비슷한 내 글이 자동으로 골라져 메�
     for (const c of campaigns as { id: string; pitch: unknown }[]) if (c.pitch) await fetch(`/api/campaigns/${c.id}`, { method: 'DELETE' });
     return [(await send('/api/campaigns', 'POST', { kind: 'sponsor', brand: '사례시험카페', title: '겨울 체험단', amount: 0, status: 'posted' })).campaign.id as string];
   });
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   { const t = page.getByRole('button', { name: '협찬 메뉴' }); if (await t.getAttribute('aria-expanded') !== 'true') await t.click(); }
   await page.getByRole('button', { name: '제안서·메일 만들기' }).click();
   await expect(page.getByRole('heading', { name: '협찬 제안하기' })).toBeVisible();

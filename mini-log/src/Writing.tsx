@@ -99,7 +99,7 @@ export function TitleIdeas({ draftId, body, title, disabled, onPick, onError }: 
   return (
     <div className="title-ideas">
       <div className="pop-anchor">
-        <button type="button" className="btn small ghost pop-trigger" onClick={() => { if (ideas && !busy) { setOpen(o => !o); return; } void load().then(() => setOpen(true)); }} disabled={disabled || busy || body.trim().length < 50}>
+        <button type="button" className="btn small soft pop-trigger" onClick={() => { if (ideas && !busy) { setOpen(o => !o); return; } void load().then(() => setOpen(true)); }} disabled={disabled || busy || body.trim().length < 50}>
           {busy ? '제목 고르는 중…' : ideas ? '제목 후보 보기' : '제목 후보 5개'}
         </button>
         <Popover open={open && !!ideas} onClose={() => setOpen(false)} label="제목 후보">
@@ -144,7 +144,7 @@ export function VersionHistory({ draftId, onRestore, onError }: { draftId: strin
   const [open, setOpen] = useState(false);
   return (
     <div className="versions pop-anchor">
-      <button type="button" className="link-btn pop-trigger versions-open" aria-expanded={open} onClick={() => { if (!open) void load(); setOpen(o => !o); }}>판 기록 <span className="muted small">AI 초안·고친 글·최종 비교, 되돌리기</span></button>
+      <button type="button" className="btn small soft pop-trigger versions-open" aria-expanded={open} onClick={() => { if (!open) void load(); setOpen(o => !o); }}>판 기록 <span className="muted small">AI 초안·고친 글 비교·되돌리기</span></button>
       <Popover open={open} onClose={() => setOpen(false)} label="판 기록">
         {list === null ? <Skeleton rows={2} compact label="판을 불러오는 중…" /> : list.length === 0 ? <p className="muted small">아직 남은 판이 없어요. AI 초안을 만들거나 글을 고치면 쌓여요(원고마다 30개).</p> : (
           <ol className="version-list">

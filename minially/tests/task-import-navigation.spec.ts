@@ -23,7 +23,7 @@ for(const width of [390,1280]){
    const list=page.locator('[data-task-swipe]');await expect(page.locator('[data-task-id]')).toHaveCount(10);
    await expect.poll(async()=>(await list.boundingBox())!.height).toBeGreaterThan(400);
    const content=list.locator('[data-task-list]');expect(await content.evaluate(el=>el.scrollHeight<=el.clientHeight+1)).toBe(true);
-   await page.getByRole('button',{name:'캘린더 일정 가져오기',exact:true}).click();
+   await page.getByRole('button', { name: '할 일 더보기', exact: true }).click(); await page.getByRole('button',{name:'캘린더 일정 가져오기',exact:true}).click();
    const dialog=page.getByRole('dialog',{name:'캘린더 일정 가져오기',exact:true}),nav=dialog.getByRole('region',{name:'일정 가져오기 날짜 및 기간 선택'}),pager=dialog.locator('[data-import-swipe]');
    await expect(nav.getByRole('group',{name:'조회 방식'}).getByRole('button')).toHaveText(['하루','기간']);
    await expectDate(nav,'가져올 일정 날짜',dates.today);
@@ -33,7 +33,7 @@ for(const width of [390,1280]){
    await expect(dialog.getByRole('button',{name:'다음 날 일정 일정 가져오기',exact:true})).toBeDisabled();
    await dialog.getByRole('button',{name:'일정 가져오기 닫기'}).click();
    await expectDate(page,'조회 날짜',dates.next);await expect(page.locator('[data-task-id]')).toHaveCount(1);await expect(page.getByText('다음 날 일정',{exact:true})).toBeVisible();
-   await page.getByRole('button',{name:'캘린더 일정 가져오기',exact:true}).click();
+   await page.getByRole('button', { name: '할 일 더보기', exact: true }).click(); await page.getByRole('button',{name:'캘린더 일정 가져오기',exact:true}).click();
    await swipe(page,pager,'right');await expectDate(nav,'가져올 일정 날짜',dates.today);
    await nav.getByRole('button',{name:'오늘',exact:true}).click();
    await nav.getByRole('button',{name:'기간',exact:true}).click();await chooseDate(nav,'조회 시작일',dates.next);await chooseDate(nav,'조회 종료일',dates.after);

@@ -55,7 +55,7 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
     const label = (k: string) => types.types.find(t => t.key === k)?.label ?? '';
     const byId = new Map((drafts ?? []).map(d => [d.id, d]));
     const out: Item[] = (drafts ?? []).map(d => ({
-      key: `d-${d.id}`, kind: 'd', title: d.title.trim() || '제목 없는 원고', sub: label(d.post_type) || '글 종류 없음',
+      key: `d-${d.id}`, kind: 'd', title: d.title.trim() || '제목 없는 원고', sub: label(d.post_type) /* M5: 비어 있으면 '글 종류 없음' 대신 빈칸 */,
       status: STATUS[d.status], tone: d.status === 'published' ? 'pub' : d.status === 'approved' ? 'ok' : '',
       at: d.published_at ?? (d.planned_on ? dayMs(d.planned_on) : d.updated_at),
       when: d.planned_on && d.status !== 'published' ? `${md(dayMs(d.planned_on))} 게시 예정` : d.published_at ? `${md(d.published_at)} 게시` : `${md(d.updated_at)} 고침`,
@@ -107,7 +107,7 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
           <button type="button" aria-pressed={view === 'perf'} onClick={() => setView('perf')}>채널 성과</button>
         </div>
         <input className="input mine-search" type="search" aria-label="내 글 찾기" placeholder="제목·내용 찾기" value={q} onChange={e => setQ(e.target.value)} />
-        <button type="button" className="btn" onClick={() => setNews(true)}>이달의 소식</button>
+        <button type="button" className="link-btn mine-news" onClick={() => setNews(true)}>이달의 소식 →</button>
         {/* R1: 새 원고는 옆 메뉴·휴대폰 '+' 하나로(여기 버튼은 숨김) */}
         {SHOW_MINE_NEW && <button type="button" className="btn primary" disabled={creating} onClick={onCreate}>+ 원고 쓰기</button>}
       </div>

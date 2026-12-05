@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, goMenu } from './helpers';
 
 test('담아 둘 글감 검사: 한 줄·100자, 메모 500자, 주소는 https만', async () => {
   const { readSavedIdea } = await import('../functions/_savedIdeas');
@@ -13,7 +13,7 @@ test('담아 둘 글감 검사: 한 줄·100자, 메모 500자, 주소는 https�
 test('글감 담아 두기: 담고, 한 달 계획 후보에 나오고, 원고로 만들면 비워진다', async ({ page, request }) => {
   for (const r of [await request.get('/api/ideas/saved'), await request.post('/api/ideas/saved', { data: { text: 'x' } })]) expect(r.status()).toBe(401);
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '글감', exact: true }).click();
+  await goMenu(page, '글감');
   const keep = page.locator('section').filter({ has: page.getByRole('heading', { name: /글감 담아 두기/ }) });
   await keep.getByLabel('담아 둘 글감').fill('동네 붕어빵 가게 지도');
   await keep.getByRole('button', { name: '메모·주소 적기' }).click();
@@ -31,6 +31,7 @@ test('글감 담아 두기: 담고, 한 달 계획 후보에 나오고, 원고�
   expect(await page.evaluate(async () => (await fetch('/api/ideas/saved', { method: 'POST', body: JSON.stringify({ text: '글감', url: 'http://x.com' }) })).status)).toBe(400);
 
   // 한 달 계획 후보에 '담아 둔 글감'으로 보인다
+  await page.getByRole('tab', { name: '시기·계획' }).click(); // L3A 탭
   const plan = page.locator('section').filter({ has: page.getByRole('heading', { name: /한 달 계획 한 번에 짜기/ }) });
   await expect(plan.getByRole('list', { name: '계획에 넣을 글감' })).toContainText('겨울 캠핑 준비물');
 
@@ -43,6 +44,7 @@ test('글감 담아 두기: 담고, 한 달 계획 후보에 나오고, 원고�
   await other.close();
 
   // 원고로 만들면 편집 화면으로 가고 담아 둔 목록에서 빠진다
+  await page.getByRole('tab', { name: /^담은 것/ }).click(); // L3A: 담은 글감 탭으로
   await list.getByRole('button', { name: "'동네 붕어빵 가게 지도' 원고로 만들기" }).click();
   await expect(page.getByLabel('제목')).toHaveValue('동네 붕어빵 가게 지도');
   await expect.poll(async () => page.evaluate(async () => (await (await fetch('/api/ideas/saved')).json()).saved.map((s: { text: string }) => s.text))).toEqual(['겨울 캠핑 준비물']);

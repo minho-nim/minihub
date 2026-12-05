@@ -101,7 +101,7 @@ test('다음 할 일: 원고 화면 진행 막대가 끝난 단계에 ✓, 다�
   await brief.getByRole('button', { name: /‘다음할일 시험 원고’ 이어 쓰기/ }).click();
   const steps = page.getByRole('navigation', { name: '원고 진행 단계' });
   await expect(steps.getByRole('button', { name: /경험/ })).toHaveAttribute('aria-current', 'step');
-  await expect(steps.getByRole('button', { name: /지금 할 일: 겪은 일 적기/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: '지금 할 일' })).toContainText('겪은 일 적기'); // L1A: 넓은 화면은 옆 칸 한 곳에
   // 경험·본문을 채우면 다음은 점검·승인
   await call(page, `/api/drafts/${id}`, 'PUT', { experience: '토요일 오전에 다녀옴', body: '소금빵이 맛있었어요.' });
   await page.reload();

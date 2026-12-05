@@ -129,6 +129,64 @@ export function factCheck(body: string, sources: string): string[] {
   return [...found].slice(0, 12);
 }
 
+const STORY_STOP = new Set(['그리고', '하지만', '그래서', '정말', '너무', '진짜', '조금', '다시', '오늘', '이번', '우리', '제가', '저는', '나는', '같은', '있는', '없는', '그냥', '역시', '바로', '이렇게', '그렇게']);
+const storyWords = (t: string) => (t.match(/[가-힣A-Za-z0-9]{2,}/g) ?? [])
+  .map(w => w.replace(/(에서|으로|께서|은|는|이|가|을|를|에|로|도|만|와|과|의|께)$/, ''))
+  .filter(w => w.length >= 2 && !STORY_STOP.has(w));
+
+/**
+ * 경험 문장 확인(점검 보강 1A): '~했다·~해 봤다·~였다'처럼 내 경험을 말하는 문장 중
+ * 경험 칸·사진 메모와 낱말이 거의 안 겹치는 것. AI가 지어 넣었을 수 있어 사람이 본다(기기 안 계산).
+ */
+export function storyCheck(body: string, sources: string): string[] {
+  if (sources.replace(/\s/g, '').length < 10) return [];
+  const stem = (w: string) => w.slice(0, 2);
+  const src = new Set(storyWords(sources).map(stem));
+  const sents = body.replace(/\[사진\s*\d+\]/g, '\n').split(/(?<=[.!?…])\s+|\n+/).map(x => x.trim()).filter(Boolean);
+  const out: string[] = [];
+  for (const s of sents) {
+    if (s.length < 8 || s.length > 140) continue;
+    if (!/(았|었|였|했|셨|봤|갔|왔|줬|됐)(다|어요|어|습니다|더라고요|네요|죠)[.!?~…]*$/.test(s)) continue;
+    const w = storyWords(s);
+    if (w.length < 3) continue;
+    const hit = w.filter(x => src.has(stem(x))).length;
+    if (hit / w.length < 0.34) out.push(s);
+  }
+  return out.slice(0, 5);
+}
+
+export type MyPost = { id: string; title: string; url: string; hashtags: string[] };
+/**
+ * 같이 보면 좋은 내 글(점검 보강 2A): 게시 주소가 있는 내 글 중 제목·해시태그 낱말이 많이 겹치는 순서로 2개.
+ * 거의 같은 글(재탕 70% 이상)과 본문에 이미 넣은 주소는 뺀다.
+ */
+export function relatedPosts(title: string, hashtags: string[], body: string, posts: MyPost[]): MyPost[] {
+  const words = (t: string) => new Set(storyWords(t.toLowerCase()));
+  const mine = words([title, ...hashtags].join(' '));
+  if (mine.size === 0) return [];
+  return posts
+    .filter(p => /^https:\/\//.test(p.url) && !body.includes(p.url))
+    .map(p => {
+      const theirs = words([p.title, ...p.hashtags].join(' '));
+      const shared = [...mine].filter(w => theirs.has(w)).length;
+      const ratio = theirs.size ? shared / Math.min(mine.size, theirs.size) : 0;
+      return { p, shared, ratio };
+    })
+    .filter(x => x.shared >= 1 && x.ratio < 0.7)
+    .sort((a, b) => b.shared - a.shared || b.ratio - a.ratio)
+    .slice(0, 2).map(x => x.p);
+}
+
+/** 본문에서 그 문장을 골라 보여 준다 */
+function showInBody(text: string) {
+  const el = document.getElementById('body');
+  if (!(el instanceof HTMLTextAreaElement)) return;
+  const at = el.value.indexOf(text);
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.focus({ preventScroll: true });
+  if (at >= 0) el.setSelectionRange(at, at + text.length);
+}
+
 /**
  * AI 요약(네이버 AI 브리핑·AI 검색 답변)에 인용되기 쉬운 글 모양을 본다. 미니로그 기준이며 네이버 공식 기준이 아니다.
  * 본문이 300자(공백 빼고) 넘을 때만 보고, 해당하는 글에만 항목을 더한다.
@@ -186,7 +244,7 @@ function goFix(label: string) {
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus({ preventScroll: true });
 }
 
-export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0, aiPhotos = 0, experience = '', onFill, privacyPending = 0, recentPublished = [] }: { /** 최근 게시한 내 글 id(최신 5개, 이 원고 빼고) */ recentPublished?: string[]; draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; aiPhotos?: number; experience?: string; onFill?: (key: GapKey) => void; /** 개인정보 확인을 안 한 사진 수 */ privacyPending?: number; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
+export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0, aiPhotos = 0, experience = '', onFill, privacyPending = 0, recentPublished = [], myPosts = [], onAppend }: { /** 게시 주소가 있는 내 글(같이 보면 좋은 글) */ myPosts?: MyPost[]; /** 본문 끝에 글 붙이기 */ onAppend?: (text: string) => void; /** 최근 게시한 내 글 id(최신 5개, 이 원고 빼고) */ recentPublished?: string[]; draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; aiPhotos?: number; experience?: string; onFill?: (key: GapKey) => void; /** 개인정보 확인을 안 한 사진 수 */ privacyPending?: number; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
   const [syn, setSyn] = useState<{ busy: boolean; words: string[]; error: string }>({ busy: false, words: [], error: '' });
   const [guide, setGuide] = useState<{ brand: string; guide: Guide } | null>(null);
   // 가이드가 없어도 협찬에 연결된 원고면 광고 표시 문구를 본다
@@ -196,6 +254,7 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
   // 내돈내산 비율(묶음 ①): 최근 게시한 글 중 협찬에 연결된 글 수
   const [recentSponsored, setRecentSponsored] = useState(0);
   const [showAll, setShowAll] = useState(false);
+  const [relOff, setRelOff] = useState(false);
   useEffect(() => {
     let alive = true;
     api<{ campaigns: { brand: string; draft_id: string | null; guide: Guide | null; deadline: string | null; status: string }[] }>('/api/campaigns')
@@ -224,6 +283,8 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
   if (photos > 0) items.push({ label: '사진 개인정보 확인(얼굴·번호판·전화번호)', ok: privacyPending === 0, hint: privacyPending ? `확인 안 한 사진 ${privacyPending}장 · 얼굴은 이 기기 안에서 찾아요` : '', fill: 'privacy' });
   if (isPlacePost(postType, experience)) items.push({ label: '장소 지도 자리', ok: !gapItems.some(g => g.key === 'map'), hint: gapItems.find(g => g.key === 'map')?.hint ?? '', fill: 'map' });
   const facts = sources !== undefined && body.trim() ? factCheck(body, sources) : [];
+  const stories = sources !== undefined && body.trim() ? storyCheck(body, sources) : [];
+  const related = !relOff && onAppend && title.trim() ? relatedPosts(title, hashtags, body, myPosts) : [];
   const done = items.filter(i => i.ok).length;
   const kwItem = quality.find(i => i.label.startsWith('핵심어 ') && !i.ok && /스팸/.test(i.hint ?? ''));
   const kw = kwItem?.label.match(/'(.+)'/)?.[1] ?? '';
@@ -241,10 +302,11 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
         <Ring done={done} total={items.length} />
         <div style={{ minWidth: 0 }}>
           <h2 id="d-check" className="step-title" style={{ margin: 0 }}>원고 점검</h2>
-          <p className="check-left" style={{ margin: 0 }}>{items.length - done ? <>남은 할 일 <b>{items.length - done}개</b> / {items.length}개</> : <>다 지켰어요 · {items.length}개</>}</p>
+          <p className="check-left" style={{ margin: 0 }}>{items.length - done ? <>{items.length - done}개 남았어요 <span className="muted">/ {items.length}개</span></> : <>다 지켰어요 · {items.length}개</>}</p>
+          <div className="check-bar" aria-hidden="true"><i style={{ width: `${items.length ? Math.round(done / items.length * 100) : 0}%` }} /></div>
           <p className="muted small" style={{ margin: 0 }}>{guide ? `${guide.brand} 가이드 기준` : '기본 점검(협찬에 원고를 연결하면 가이드도 봐요)'}</p>
         </div>
-        <button type="button" className="btn ghost small" style={{ marginLeft: 'auto' }} onClick={() => setShowAll(v => !v)}>{showAll ? '못 지킨 것만' : '전체 보기'}</button>
+        <button type="button" className="btn ghost small check-all" style={{ marginLeft: 'auto' }} onClick={() => setShowAll(v => !v)}>{showAll ? '못 지킨 것만' : '전체 보기'}</button>
       </div>
       {/* R3: 아직 제목·본문이 비었으면 주황 경고 대신 회색 '해 둘 일' 한 줄(누르면 펼침) */}
       {blank && !showAll
@@ -259,7 +321,7 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
                 <span className="check-main"><span id={`ck-${n}`}>{i.label}</span>{!i.ok && i.hint && <span className="muted small check-hint">{i.hint}</span>}</span>
                 {!i.ok && (i.fill && onFill
                   ? <button type="button" className="btn small check-go" onClick={() => onFill(i.fill!)} aria-describedby={`ck-${n}`}>{i.fill === 'privacy' ? '확인하기' : i.fill === 'adtop' ? '위로 옮기기' : '넣기'}</button>
-                  : <button type="button" className="btn ghost small check-go" onClick={() => goFix(i.label)} aria-describedby={`ck-${n}`}>고치기</button>)}
+                  : <button type="button" className="btn soft small check-go" onClick={() => goFix(i.label)} aria-describedby={`ck-${n}`}>고치기</button>)}
               </li>
             ))}
           </ul>
@@ -272,11 +334,32 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
           {syn.words.length > 0 && <span className="muted small">본문 몇 곳을 골라 직접 바꿔 주세요.</span>}
         </div>
       )}
-      {facts.length > 0 && (
+      {(facts.length > 0 || stories.length > 0) && (
         <div className="fact-check" aria-label="사실 확인">
-          <p className="small" style={{ margin: '8px 0 4px', fontWeight: 700 }}>사실 확인 {facts.length}곳</p>
-          <p className="muted small" style={{ margin: '0 0 6px' }}>경험 칸·사진 메모에 없는 숫자예요. AI가 지어냈을 수 있으니 맞는지 봐 주세요.</p>
-          <ul className="fact-list">{facts.map(f => <li key={f}>{f}</li>)}</ul>
+          <p className="small" style={{ margin: '8px 0 4px', fontWeight: 700 }}>사실 확인 {facts.length + stories.length}곳</p>
+          {facts.length > 0 && <>
+            <p className="muted small" style={{ margin: '0 0 6px' }}>경험 칸·사진 메모에 없는 숫자예요. AI가 지어냈을 수 있으니 맞는지 봐 주세요.</p>
+            <ul className="fact-list">{facts.map(f => <li key={f}>{f}</li>)}</ul>
+          </>}
+          {stories.length > 0 && <>
+            <p className="muted small" style={{ margin: '8px 0 6px' }}>경험 칸에 없는 경험 문장이에요. 맞으면 그대로 두고, 아니면 고치거나 지워 주세요.</p>
+            <ul className="story-list">{stories.map(t => (
+              <li key={t}><span className="story-text">“{t}”</span><button type="button" className="btn small ghost" onClick={() => showInBody(t)}>본문에서 보기</button></li>
+            ))}</ul>
+          </>}
+        </div>
+      )}
+      {related.length > 0 && (
+        <div className="related-posts" aria-label="같이 보면 좋은 내 글">
+          <p className="small" style={{ margin: '8px 0 4px', fontWeight: 700 }}>같이 보면 좋은 내 글 {related.length}</p>
+          <ul className="story-list">{related.map(p => (
+            <li key={p.id}><a className="story-text" href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a></li>
+          ))}</ul>
+          <div className="row" style={{ gap: 6, marginTop: 6 }}>
+            <button type="button" className="btn small primary" onClick={() => onAppend?.(`\n\n함께 읽으면 좋은 글\n${related.map(p => `${p.title}\n${p.url}`).join('\n')}`)}>본문 끝에 넣기</button>
+            <button type="button" className="btn small ghost" onClick={() => setRelOff(true)}>빼기</button>
+          </div>
+          <p className="muted small" style={{ margin: '4px 0 0' }}>넣으면 '함께 읽으면 좋은 글' 아래 제목과 주소가 붙어요.</p>
         </div>
       )}
       <p className="muted small" style={{ margin: '6px 0 0' }}>미니로그가 정한 작성 품질 기준이에요. 네이버 검색 점수나 상위 노출을 뜻하지 않아요.</p>

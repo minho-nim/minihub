@@ -39,6 +39,9 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
   const [saved, setSaved] = useState<SavedIdea[]>([]);
   const [note, setNote] = useState({ text: '', memo: '', url: '' });
   const [noteOpen, setNoteOpen] = useState(false);
+  // L3A(2026-12-04): 담기 칸은 늘 맨 위, 아래는 탭 3개(담은 것·추천·시기) 중 하나만. 고른 탭은 이 기기에 기억
+  const [tab, setTabState] = useState<'keep' | 'rec' | 'when'>(() => { try { const t = localStorage.getItem('minilog.ideas.tab'); return t === 'rec' || t === 'when' ? t : 'keep'; } catch { return 'keep'; } });
+  const setTab = (t: 'keep' | 'rec' | 'when') => { setTabState(t); try { localStorage.setItem('minilog.ideas.tab', t); } catch { /* 기억만 못 함 */ } };
   const fail = (e: unknown, text: string) => setMessage({ kind: 'error', text: e instanceof Error ? e.message : text });
 
   useEffect(() => { api<IdeasData>('/api/ideas').then(setData).catch(e => fail(e, '불러오지 못했어요.')); }, []);
@@ -151,7 +154,10 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
             </div>
           )}
         </form>
-        {saved.length === 0 ? <EmptyState title="담아 둔 글감이 없어요" desc="떠오른 글감을 적어 두면 여기 모이고, 원고나 아래 한 달 계획으로 바로 쓸 수 있어요." action={{ label: '글감 적기', onClick: () => document.getElementById('keep-text')?.focus() }}
+        <div className="style-tabs ideas-tabs" role="tablist" aria-label="글감 보기">
+          {([['keep', `담은 것 ${saved.length}`], ['rec', '추천'], ['when', '시기·계획']] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
+        </div>
+        {tab !== 'keep' ? null : saved.length === 0 ? <EmptyState title="담아 둔 글감이 없어요" desc="떠오른 글감을 적어 두면 여기 모이고, 원고나 아래 한 달 계획으로 바로 쓸 수 있어요." action={{ label: '글감 적기', onClick: () => document.getElementById('keep-text')?.focus() }}
           example={<ul className="keep-list"><li><span className="keep-main"><b>동네 붕어빵 가게 5곳 가격 지도</b><span className="muted small">팥·슈크림 둘 다, 현금만 받는 곳 표시</span></span></li></ul>} /> : (
           <ul className="keep-list" aria-label="담아 둔 글감">
             {saved.map(item => (
@@ -171,7 +177,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
         )}
       </section>
 
-      <section className="card step" aria-labelledby="rec-title">
+      <section className="card step" aria-labelledby="rec-title" hidden={tab !== 'rec'}>
         <h2 id="rec-title" className="step-title">글감 추천받기{data?.last && <span className="step-sub">마지막 {new Date(data.last.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}{data.last.used_search ? ' · 검색 포함' : ''}</span>}</h2>
         <Help short={'시기·참고 블로그·내 블로그·협찬 일정을 보고 글감을 골라요.'}>다가오는 시기(설·추석·크리스마스·휴가철 등), 아래 참고 블로그의 최근 글 제목, 내 블로그(조회수 높은 글·자주 쓰는 태그)와 협찬 마감·게시 예정을 보고 AI가 글감을 골라 줘요. 다른 블로그 글은 제목만 참고해요.</Help>
         <div className="publish-row" style={{ alignItems: 'center' }}>
@@ -207,7 +213,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
         )}
       </section>
 
-      <section className="card step" aria-labelledby="demand-title">
+      <section className="card step" aria-labelledby="demand-title" hidden={tab !== 'when'}>
         <h2 id="demand-title" className="step-title">다음 4주 수요 예측{data && <span className="step-sub">내 글 기준 · {shortDay(data.demand.from)}~{shortDay(data.demand.to)}</span>}</h2>
         <Help short={'작년 이맘때 잘 된 내 글, 다가오는 시기, 꾸준히 잘 되는 태그로 쓸 주제와 올릴 날을 골라요.'}>AI를 부르지 않고 내 블로그 기록으로만 계산해요. 작년 같은 때(52주 전) 올린 글 중 조회수가 내 보통 글 이상인 것, 앞으로 6주 안의 시기(2주 전에 올리기)와 내가 예전에 쓴 같은 시기 글, 글 2편 이상에서 평균 조회수가 높은데 30일 넘게 안 쓴 태그를 보여 줘요. 조회수는 블로그 화면에서 마지막으로 넣은 누적 숫자라 오래된 글이 조금 유리해요. 검색량(네이버 데이터랩)은 아직 연결하지 않았어요.</Help>
         {data && data.demand.items.length > 0 && <TrendKey res={trend.res} onChanged={trend.reload} />}
@@ -247,7 +253,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
         )}
       </section>
 
-      <section className="card step" aria-labelledby="plan-title">
+      <section className="card step" aria-labelledby="plan-title" hidden={tab !== 'when'}>
         <h2 id="plan-title" className="step-title">한 달 계획 한 번에 짜기{data && <span className="step-sub">주 {data.rhythm.length}편</span>}</h2>
         <Help short={'게시 요일을 정하고 글감을 고르면 빈 게시일에 원고를 한꺼번에 만들어요.'}>고른 글감은 올릴 날이 빠른 것부터 앞으로 8주 안의 게시 요일 중 원고가 아직 없는 날에 하나씩 들어가요. 제목·해시태그만 채우고 경험 칸은 비워 둬요. 게시는 지금처럼 직접 해요.</Help>
         {data && (
@@ -281,7 +287,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
         )}
       </section>
 
-      <section className="card step" aria-labelledby="season-title">
+      <section className="card step" aria-labelledby="season-title" hidden={tab !== 'when'}>
         <h2 id="season-title" className="step-title">다가오는 시기<span className="step-sub">앞으로 45일</span></h2>
         <p className="muted small" style={{ margin: 0 }}>시기 1~3주 전에 올리면 검색이 많이 들어와요. 글감을 고를 때 AI가 이 시기를 먼저 봐요.</p>
         {data && (data.seasons.length > 0 ? (
@@ -291,7 +297,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
         ) : <p className="muted small" style={{ margin: 0 }}>45일 안에 특별한 시기가 없어요.</p>)}
       </section>
 
-      <section className="card step" aria-labelledby="watch-title">
+      <section className="card step" aria-labelledby="watch-title" hidden={tab !== 'rec'}>
         <h2 id="watch-title" className="step-title">참고 블로그<span className="step-sub">{data?.watch.length ?? 0}/10개</span></h2>
         <p className="muted small" style={{ margin: 0 }}>잘 되는 이웃·같은 주제 블로그를 적어 두면 최근 글 제목을 글감 고를 때 참고해요(네이버 아이디, ○○.tistory.com).</p>
         {data && data.watch.length > 0 && (

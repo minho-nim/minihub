@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, goMenu } from './helpers';
 
 test('돌아보기 규칙: 평소 대비 배수(5편 이상), 평가·메모 검사', async () => {
   const { viewRatio, readReview } = await import('../functions/_review');
@@ -30,7 +30,7 @@ test('게시 7일 뒤 돌아보기: 7일 지난 글만 보이고, 평가를 남�
   const tooSoon = await page.evaluate(async id => (await fetch('/api/reviews', { method: 'POST', body: JSON.stringify({ draft_id: id, verdict: 'good' }) })).json(), ids.fresh);
   expect(tooSoon.error).toContain('7일');
 
-  await page.getByRole('button', { name: '대시보드', exact: true }).click();
+  await goMenu(page, '대시보드');
   const card = page.locator('section').filter({ has: page.getByRole('heading', { name: /게시 7일 뒤 돌아보기/ }) });
   await expect(card).toContainText('8일 전 올린 글');
   await expect(card).not.toContainText('어제 올린 글');

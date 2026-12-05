@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, goMenu } from './helpers';
 
 const kstToday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 const plusDays = (n: number) => new Date(Date.now() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10);
 
 test('협찬을 적고 정산 완료하면 이번 달 수익·대시보드에 모이고, 광고 수익도 적을 수 있다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   await expect(page.getByText('진행 중인 협찬이 없어요')).toBeVisible();
 
   await page.getByRole('button', { name: '새 협찬' }).click();
@@ -46,7 +46,7 @@ test('협찬을 적고 정산 완료하면 이번 달 수익·대시보드에 �
 
   // 새로고침해도 남고, 대시보드 수익 칸에 합계
   await page.reload();
-  await page.getByRole('button', { name: '대시보드', exact: true }).click();
+  await goMenu(page, '대시보드');
   await expect(page.locator('.revenue-now')).toHaveText('123,500원');
   await page.getByRole('button', { name: '협찬·수익 기록 보기' }).click();
   await expect(page.getByRole('heading', { name: '협찬·수익' })).toBeVisible();

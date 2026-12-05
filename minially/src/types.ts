@@ -64,6 +64,8 @@ export interface Schedule {
   memo?: string;
   recurrenceRuleId?: string;
   isRecurringInstance?: boolean;
+  /** 녹음 알림(켜면 시작 시각에 '녹음 시작' 웹 푸시, 장소·좌표는 선택) */
+  record?: { place?: string; lat?: number; lng?: number };
 }
 
 export type ProjectStatus = 'planned' | 'active' | 'done';

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_D } from '../playwright.config';
-import { login } from './helpers';
+import { login, goMenu } from './helpers';
 import type { Post } from '../functions/_blog';
 
 const post = (over: Partial<Post> & { title: string; published_on: string | null }): Post => ({
@@ -66,7 +66,8 @@ test('글감 화면에서 작년 이맘때 내 글로 수요 예측을 보고, �
   expect(item.topic).toBe('작년 겨울 붕어빵 지도');
   expect(setup.demand.items.some((i: { topic: string }) => i.topic === '작년 귤 따기 체험')).toBe(false); // 보통 글(300)보다 낮음
 
-  await page.getByRole('button', { name: '글감', exact: true }).click();
+  await goMenu(page, '글감');
+  await page.getByRole('tab', { name: '시기·계획' }).click(); // L3A 탭
   const row = page.locator('.demand', { hasText: '작년 겨울 붕어빵 지도' });
   await expect(row).toContainText('작년 이맘때');
   await expect(row).toContainText('조회 500회');

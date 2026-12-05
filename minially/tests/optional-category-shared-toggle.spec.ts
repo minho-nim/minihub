@@ -26,7 +26,7 @@ test('카테고리가 하나도 없어도 간편·상세 등록이 되고 미분
 
 test('카테고리가 1개뿐이고 일정이 쓰고 있어도 삭제되고 일정은 미분류', async ({ page }) => {
   await page.evaluate(async date => { const path = '/src/db/indexedDB.ts'; const db = await import(path); await db.saveCategory({ id: 'only', name: '하나뿐', color: '#CF8FA8' }); await db.saveSchedule({ id: 's', title: '분류된 일정', date, category: 'only', completed: false }); }, today());
-  await page.reload(); await page.getByRole('button', { name: '카테고리', exact: true }).click();
+  await page.reload(); await page.getByRole('button', { name: '달력 더보기', exact: true }).click(); await page.getByRole('button', { name: '카테고리', exact: true }).click();
   const row = page.locator('[data-category-id="only"]');
   await row.getByRole('button', { name: '삭제', exact: true }).click();
   const confirm = row.getByRole('group', { name: '카테고리 삭제 확인' });
@@ -58,9 +58,9 @@ test('설정 창 바깥을 누르면 닫히고, 저장 안 한 변경이 있으�
   await page.getByRole('button', { name: '설정 및 프리셋' }).click(); await expect(settings).toBeVisible();
   await page.mouse.click(5, 5); await expect(settings).toHaveCount(0);
   await page.getByRole('button', { name: '설정 및 프리셋' }).click();
-  await settings.getByRole('button', { name: '카테고리', exact: true }).click();
+  await settings.getByRole('button', { name: '내 단어', exact: true }).click(); await settings.getByRole('button', { name: '카테고리', exact: true }).click();
   await page.evaluate(async () => { const path = '/src/db/indexedDB.ts'; await (await import(path)).importAllData({ schedules: [], categories: [{ id: 'c1', name: '분류', color: '#CF8FA8' }] }); });
-  await page.reload(); await page.getByRole('button', { name: '설정 및 프리셋' }).click(); await settings.getByRole('button', { name: '카테고리', exact: true }).click();
+  await page.reload(); await page.getByRole('button', { name: '설정 및 프리셋' }).click(); await settings.getByRole('button', { name: '내 단어', exact: true }).click(); await settings.getByRole('button', { name: '카테고리', exact: true }).click();
   await expect(settings.getByText('새 카테고리 추가')).toHaveCount(0); // 설정에서는 추가 칸을 뺐다(소유자 요청), 고치기만
   await settings.getByRole('button', { name: '수정', exact: true }).first().click();
   await settings.getByPlaceholder('카테고리 이름').fill('저장 안 한 이름');

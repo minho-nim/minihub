@@ -89,7 +89,7 @@ test('협찬 단계판: 칸마다 건수·금액, ‹ › 버튼과 끌어 놓�
   // 휴대폰 폭: 화면 전체는 옆으로 넘치지 않는다(단계판 안에서만 옆으로 넘김)
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  await page.getByRole('tab', { name: '진행 중' }).click(); // 다른 시험을 위해 목록 보기로 되돌림
+  await page.getByRole('tab', { name: '목록' }).click(); // 다른 시험을 위해 목록 보기로 되돌림(L6A: 보는 방식 탭)
 
   const draftId = (await call(page, '/api/campaigns')).data.campaigns.find((x: { id: string }) => x.id === c.id).draft_id;
   await call(page, `/api/campaigns/${c.id}`, 'DELETE');

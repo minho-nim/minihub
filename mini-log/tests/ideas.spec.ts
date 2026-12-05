@@ -1,15 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, goMenu } from './helpers';
 
 test('다가오는 시기·참고 블로그로 글감을 추천받고, 검색 포함도 되고, 글감으로 원고를 만든다', async ({ page }) => {
   await login(page, CODE_C);
-  await page.getByRole('button', { name: '글감', exact: true }).click();
+  await goMenu(page, '글감');
   await expect(page.getByRole('heading', { name: '글감', exact: true })).toBeVisible();
   // 다가오는 시기(앱 안 달력, 45일 안)
+  await page.getByRole('tab', { name: '시기·계획' }).click(); // L3A 탭
   await expect(page.locator('.trend-chips li').first()).toBeVisible(); // 불러온 뒤에 확인
 
   // 참고 블로그: 티스토리 제목만 가져온다. 없는 블로그는 오류
+  await page.getByRole('tab', { name: '추천' }).click(); // L3A 탭
   await page.getByLabel('참고 블로그 주소').fill('mytravel.tistory.com');
   await page.getByRole('button', { name: '추가', exact: true }).click();
   await expect(page.locator('.blog-links li', { hasText: 'mytravel' })).toContainText('제주 여행 3박 4일 코스');
@@ -46,7 +48,8 @@ test('다가오는 시기·참고 블로그로 글감을 추천받고, 검색 �
 
   // 다시 열어도 마지막 추천이 남아 있다
   await page.reload();
-  await page.getByRole('button', { name: '글감', exact: true }).click();
+  await goMenu(page, '글감');
+  await page.getByRole('tab', { name: '추천' }).click(); // L3A 탭
   await expect(page.locator('.idea')).toHaveCount(3);
 
   // 글감으로 원고 만들기(날짜 지정): 제목·해시태그가 채워지고 경험 칸은 비어 있다

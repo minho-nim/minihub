@@ -58,8 +58,8 @@ export function NoteLinkCards({body}: {body: string}) {
           <Link2 aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0 text-app-accent-ink"/>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-app-ink truncate">{meta?.title || host}</span>
-            {meta?.description && <span className="block text-[11px] text-app-muted line-clamp-2 break-words">{meta.description}</span>}
-            <span className="block text-[11px] text-app-muted truncate">{meta?.site || host}{!meta && ' · 붙여 넣은 링크'}</span>
+            {meta?.description && <span className="block text-xs text-app-muted line-clamp-2 break-words">{meta.description}</span>}
+            <span className="block text-xs text-app-muted truncate">{meta?.site || host}{!meta && ' · 붙여 넣은 링크'}</span>
           </span>
           <ExternalLink aria-hidden="true" className="w-3.5 h-3.5 mt-0.5 shrink-0 text-app-muted"/>
         </a>

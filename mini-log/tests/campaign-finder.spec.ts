@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C } from '../playwright.config';
-import { login } from './helpers';
+import { login, goMenu } from './helpers';
 import { readShare, searchUrl } from '../src/campaignFinder';
 
 test('공유 주소 읽기: text 안의 https 주소도 꺼내고, https가 아니면 버린다', () => {
@@ -40,7 +40,7 @@ test('체험단 찾기: 지역·분야를 기억하고 검색 화면을 새 창�
   const manifest = await page.evaluate(async () => (await fetch('/manifest.webmanifest')).json());
   // 사진 공유를 받으려고 POST(서비스 워커가 받아 글·주소는 예전처럼 /?title=&text=&url= 로 넘김)로 바뀜
   expect(manifest.share_target).toMatchObject({ action: '/share', method: 'POST', params: { title: 'title', text: 'text', url: 'url' } });
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   await page.getByRole('tab', { name: '관심·신청' }).click();
   await page.getByLabel('지역').fill('성수');
   await page.getByLabel('분야').fill('맛집');

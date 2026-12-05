@@ -97,6 +97,21 @@ minially 프로젝트에도 아래 비밀값을 **minihub·mini-log와 같은 �
 - 둘 다 있으면 화면에서 넣은 연결이 먼저입니다(소유자 결정). 화면에서 '끊기'를 누르면 비밀값으로 돌아갑니다.
 - 키를 바꾸거나 지우면 저장된 연결이 풀리지 않으니, 사용자가 다시 연결해야 합니다.
 
+## 4-5. 미니어리 녹음 알림 (minially 프로젝트, 2026-12-05)
+녹음 알림을 켠 일정의 시작 시각에 휴대폰으로 '녹음 시작 · 일정 제목' 알림을 보냅니다. 무료 예약 서비스 **cron-job.org**가 1분마다 서버를 깨웁니다(GitHub Actions 예약은 몇 분씩 늦어 쓰지 않음).
+1. 아무도 모르는 긴 글자(16자 이상, 예: 비밀번호 관리자로 만든 32자)를 하나 정합니다. 채팅·코드·커밋에 붙이지 않습니다.
+2. Cloudflare → minially → Settings → Variables and Secrets → Add → **Secret** 이름 `RECORD_CRON_TOKEN`, 값은 1의 글자. 저장 뒤 **Retry deployment**.
+3. cron-job.org 가입(무료) → Create cronjob:
+   - URL: `https://<미니어리 주소>/api/record-cron`
+   - Schedule: Every 1 minute
+   - Advanced → Request method **POST**, Headers에 `x-cron-token` = 1의 글자
+   - 저장 뒤 'Test run'이 `{"due":0,...}`처럼 나오면 연결됨(401이면 글자가 다름).
+4. 각자 휴대폰: 사파리에서 미니어리를 **홈 화면에 추가** → 그 앱으로 열고 로그인 → 설정 › 달력 › 녹음 알림 → **녹음 알림 켜기** → 허용 → **시험 알림 받기**.
+5. (선택) 단축어 앱에 '미니어리 녹음 시작' 단축어(음성 메모 → 녹음 동작 하나)를 만들면 알림을 열고 '녹음 시작' 한 번으로 녹음됩니다.
+- 알림 키(VAPID)는 따로 넣지 않아도 됩니다. 처음 켤 때 서버가 만들어 비밀 키만 `RECORD_CRON_TOKEN`에서 뽑은 키로 암호화해 D1 `record_keys`에 둡니다. `VAPID_PUBLIC_KEY`·`VAPID_PRIVATE_KEY`를 넣으면 그것을 먼저 씁니다. **`RECORD_CRON_TOKEN`을 바꾸면** 알림 키가 새로 생겨 각 휴대폰에서 알림을 다시 켜야 합니다(cron-job.org 머리 값도 함께 바꾸기).
+- 장소 찾기는 OpenStreetMap(무료, 키 없음)을 씁니다. 위치는 알림을 연 휴대폰 안에서만 확인하고 서버로 보내지 않습니다.
+- 시험용 `PUSH_TEST_ORIGIN`·`GEO_TEST_BASE`는 운영에 넣지 않습니다.
+
 ## 5. USER_CODE_HASHES 만들기
 minihub가 배포되면 `https://minihub.pages.dev/code-hash.html`을 엽니다.
 사용자를 고르고 미니어리 로그인 코드를 넣으면 `C:abc…` 한 줄이 나옵니다(코드는 브라우저 안에서만 계산하고 어디에도 보내지 않음).

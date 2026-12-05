@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, pngBytes, newDraft } from './helpers';
+import { login, pngBytes, newDraft, goMenu } from './helpers';
 
 // 확인 창 대신 '되돌리기' 알림: 지운 원고·사진은 서버 휴지통에 10분 남고, 되돌리면 그대로 돌아온다.
 test('원고를 지우면 확인 창 없이 지워지고, 되돌리기로 사진까지 돌아온다', async ({ page }) => {
@@ -71,7 +71,7 @@ test('남의 휴지통은 되돌릴 수 없다', async ({ page, browser }) => {
 
 test('빈 화면은 할 일 하나와 저장되지 않는 예시를 보여 준다', async ({ page }) => {
   await login(page, CODE_D);
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   await expect(page.getByText('진행 중인 협찬이 없어요')).toBeVisible();
   await page.getByRole('button', { name: '예시 보기' }).first().click();
   await expect(page.getByText('예시 · 저장되지 않아요')).toBeVisible();
@@ -122,7 +122,7 @@ test('협찬 기록·해시태그 묶음도 확인 창 없이 지우고 되돌�
   await login(page, CODE_D);
   let asked = 0;
   page.on('dialog', d => { asked++; void d.dismiss(); });
-  await page.getByRole('button', { name: '협찬', exact: true }).first().click();
+  await goMenu(page, '협찬');
   await page.getByRole('button', { name: '새 협찬', exact: true }).click();
   await page.getByLabel(/업체/).first().fill('되돌리기빵집');
   await page.getByRole('button', { name: /^저장/ }).first().click();

@@ -15,6 +15,7 @@ test('일정 공유: 고른 카테고리만 보기 전용으로 보이고, 코�
   });
   await a.reload();
   await a.getByRole('button', { name: '설정 및 프리셋' }).click();
+  await a.getByRole('button', { name: '공유·백업', exact: true }).click(); // N1A: 설정 4묶음
   await a.getByRole('button', { name: '공유', exact: true }).click();
   await a.getByRole('button', { name: '공유 코드 만들기' }).click();
   const shareCode = (await a.getByLabel('내 공유 코드').innerText()).trim();
@@ -36,6 +37,7 @@ test('일정 공유: 고른 카테고리만 보기 전용으로 보이고, 코�
   const b = await device(browser);
   await login(b, CODE_B);
   await b.getByRole('button', { name: '설정 및 프리셋' }).click();
+  await b.getByRole('button', { name: '공유·백업', exact: true }).click(); // N1A: 설정 4묶음
   await b.getByRole('button', { name: '공유', exact: true }).click();
   await b.getByLabel('받은 공유 코드').fill(shareCode);
   await b.getByRole('button', { name: '추가', exact: true }).click();
@@ -54,6 +56,7 @@ test('일정 공유: 고른 카테고리만 보기 전용으로 보이고, 코�
   await expect(b.getByText('민호 · 꽃 사기')).toBeVisible();
 
   await a.getByRole('button', { name: '설정 및 프리셋' }).click();
+  await a.getByRole('button', { name: '공유·백업', exact: true }).click(); // N1A: 설정 4묶음
   await a.getByRole('button', { name: '공유', exact: true }).click();
   await a.getByRole('button', { name: '코드 새로 만들기' }).click();
   { const ask = a.getByRole('alertdialog'); await ask.getByRole('button', { name: /확인|네, 할게요/ }).click(); await expect(ask).toHaveCount(0); } // 앱 확인 창(Q4)

@@ -75,7 +75,7 @@ export function TodaySchedulesModal({ date, endDate, onDateChange, onRangeChange
           return <React.Fragment key={schedule.id}>{(index===0||items[index-1].date!==schedule.date||items[index-1].completed!==schedule.completed)&&<h3 className="pt-1 text-xs font-semibold text-app-muted">{start!==end ? formatKoreanDate(schedule.date)+' · ' : ''}{schedule.completed?'완료':'미완료'}</h3>}<article data-import-schedule={preview ? undefined : schedule.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-app-line p-2">
             <div className="min-w-0 flex-1 basis-36">
               <p className={'break-words text-sm ' + (schedule.completed ? 'text-app-muted line-through' : 'text-app-ink')}>{schedule.isImportant && '★ '}{schedule.title}</p>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-app-muted">
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-app-muted">
                 <span className="inline-flex items-center gap-1"><Clock aria-hidden="true" className="h-3 w-3" />{schedule.startTime ? schedule.startTime + (schedule.endTime ? ' ~ ' + schedule.endTime : '') : '종일'}</span>
                 <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="h-2 w-2 rounded-full" style={{background:category?.color || '#BAAFB4'}} />{category?.name || '미분류'}</span>
               </div>
@@ -89,7 +89,7 @@ export function TodaySchedulesModal({ date, endDate, onDateChange, onRangeChange
     <section className="w-full max-w-lg max-h-[min(80dvh,var(--modal-height,100dvh))] rounded-2xl border border-app-line bg-white text-app-ink shadow-xl flex flex-col overflow-hidden">
       <header className="shrink-0 flex items-center gap-2 border-b border-app-line px-3 py-2">
         <Calendar aria-hidden="true" className="w-4 h-4 text-app-accent-ink" />
-        <div className="min-w-0 flex-1"><h2 className="text-sm font-bold">일정 가져오기</h2><p className="text-[11px] text-app-muted">{selectedDay===selectedEnd?formatKoreanDate(selectedDay):formatShortDate(selectedDay)+' ~ '+formatShortDate(selectedEnd)} · {items.length}개</p></div>
+        <div className="min-w-0 flex-1"><h2 className="text-sm font-bold">일정 가져오기</h2><p className="text-xs text-app-muted">{selectedDay===selectedEnd?formatKoreanDate(selectedDay):formatShortDate(selectedDay)+' ~ '+formatShortDate(selectedEnd)} · {items.length}개</p></div>
         <button type="button" aria-label="일정 가져오기 닫기" disabled={pendingId !== null} onClick={close} className="min-h-9 min-w-9 rounded-lg flex items-center justify-center text-app-muted hover:bg-app-soft"><X className="w-5 h-5" /></button>
       </header>
       <div className="min-h-0 overflow-y-auto overscroll-contain p-3 space-y-2">

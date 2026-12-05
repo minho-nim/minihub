@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, useMonthView, openSettingsGroup } from './helpers';
+import { login, useMonthView, openSettingsGroup, goMenu } from './helpers';
 
 // 팝업으로 바꾼 화면(소유자 결정 2026-11-29: 1-A 2-B 3-B 4 팝오버 5-B 6-A)과 단계 칸 바로 이동
 const kst = (days = 0) => new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10);
@@ -9,7 +9,7 @@ test('캘린더 빠른 추가: 날짜를 두 번 누르면 옆에 작은 판 →
   await login(page, CODE_C);
   await useMonthView(page);
   const target = kst(3);
-  await page.getByRole('button', { name: '캘린더', exact: true }).click();
+  await goMenu(page, '캘린더');
   const cell = page.getByRole('gridcell', { name: new RegExp(`^${Number(target.slice(5, 7))}월 ${Number(target.slice(8))}일,`) });
   await cell.dblclick();
   const pop = page.getByRole('dialog', { name: /빠른 추가$/ });
@@ -31,7 +31,7 @@ test('캘린더 빠른 추가: 날짜를 두 번 누르면 옆에 작은 판 →
 test('새 협찬 팝업: 단계 칸을 누르면 그 묶음으로 이동, 연결 창 단계 칸도 눌러서 이동', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 700 });
   await login(page, CODE_D);
-  await page.getByRole('button', { name: '협찬', exact: true }).click();
+  await goMenu(page, '협찬');
   await page.getByRole('button', { name: '새 협찬' }).first().click();
   const sheet = page.getByRole('dialog', { name: '새 협찬' });
   await expect(sheet).toBeVisible();

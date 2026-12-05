@@ -1,12 +1,13 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { Preset, PresetGroup } from '../../types';
+import { Preset, PresetGroup, Schedule } from '../../types';
 import { useScheduleDialog } from '../../hooks/useScheduleDialog';
 import { useDiscardGuard } from '../../hooks/useDiscardGuard';
 import { DiscardPrompt } from '../common/DiscardPrompt';
 import { PhraseManager } from './PhraseManageModal';
-interface Props {open:boolean;onClose:()=>void;presets:Preset[];groups:PresetGroup[];onSavePreset:(p:Preset)=>Promise<void>;onDeletePreset:(id:string)=>Promise<void>;onReorderPresets:(ids:string[])=>Promise<void>;}
-export function PresetLibraryModal({open,onClose,presets,groups,onSavePreset,onDeletePreset,onReorderPresets}:Props){
+import { FrequentWords } from '../common/FrequentWords';
+interface Props {open:boolean;onClose:()=>void;presets:Preset[];groups:PresetGroup[];onSavePreset:(p:Preset)=>Promise<void>;onDeletePreset:(id:string)=>Promise<void>;onReorderPresets:(ids:string[])=>Promise<void>;schedules?:Schedule[];}
+export function PresetLibraryModal({open,onClose,presets,groups,onSavePreset,onDeletePreset,onReorderPresets,schedules=[]}:Props){
  const root=useRef<HTMLDivElement>(null);const [dirty,setDirty]=useState(false),[busy,setBusy]=useState(false);
  const guard=useDiscardGuard(dirty,busy);const close=()=>{if(guard.confirming){guard.cancel();return false;}return guard.request(onClose);};
  useLayoutEffect(()=>{if(open){setDirty(false);setBusy(false);guard.cancel();requestAnimationFrame(()=>root.current?.querySelector<HTMLButtonElement>('header button')?.focus());}},[open]);
@@ -19,6 +20,7 @@ export function PresetLibraryModal({open,onClose,presets,groups,onSavePreset,onD
    </header>
    {guard.confirming&&<DiscardPrompt actionLabel="프리셋 작성 취소" onContinue={guard.cancel} onDiscard={guard.discard}/>}
    <div data-preset-content className="flex-1 p-4 min-h-0 overflow-y-auto overscroll-contain bg-white">
+    <FrequentWords presets={presets} schedules={schedules} onSavePreset={onSavePreset}/>
     <PhraseManager presets={presets} presetGroups={groups} onSavePreset={onSavePreset} onDeletePreset={onDeletePreset} onReorderPresets={onReorderPresets} hideSearch expandableGroups initialType="all" initialMode="manage" onDirtyChange={setDirty} onBusyChange={setBusy}/>
    </div>
   </div>

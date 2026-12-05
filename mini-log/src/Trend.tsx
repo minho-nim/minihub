@@ -37,7 +37,7 @@ export function TrendBars({ trend }: { trend: Trend }) {
 export function DatalabLink({ topic }: { topic: string }) {
   const [done, setDone] = useState(false);
   return (
-    <a className="btn small ghost" href={DATALAB} target="_blank" rel="noopener noreferrer" aria-label={`${topic} 데이터랩에서 보기(검색어 복사)`}
+    <a className="datalab-link small" href={DATALAB} target="_blank" rel="noopener noreferrer" aria-label={`${topic} 데이터랩에서 보기(검색어 복사)`}
       onClick={() => { navigator.clipboard?.writeText(topic).then(() => setDone(true)).catch(() => {}); }}>
       {done ? '복사됨 · 데이터랩' : '데이터랩에서 보기'}
     </a>

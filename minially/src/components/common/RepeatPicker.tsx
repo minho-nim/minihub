@@ -11,7 +11,8 @@ type EndMode = 'never' | 'date' | 'count';
 const END_MODES: [EndMode, string][] = [['never', '계속'], ['date', '날짜'], ['count', '횟수']];
 
 /** 반복 선택 판: 간편 입력창과 상세 등록 창이 같이 쓴다. */
-export function RepeatPicker({ value, onChange, date, idPrefix }: { value: RepeatSettings; onChange: (value: RepeatSettings) => void; date: string; idPrefix: string }) {
+/** aside(N3A): 반복 고르기 칸 옆에 한 칸(예: 알림)을 나란히 */
+export function RepeatPicker({ value, onChange, date, idPrefix, aside }: { value: RepeatSettings; onChange: (value: RepeatSettings) => void; date: string; idPrefix: string; aside?: React.ReactNode }) {
   const choice = choiceOf(value);
   const set = (patch: Partial<RepeatSettings>) => onChange({ ...value, ...patch });
   const toggleDay = (day: number) => set({ weekdays: value.weekdays.includes(day) ? value.weekdays.filter(d => d !== day) : [...value.weekdays, day] });
@@ -20,11 +21,12 @@ export function RepeatPicker({ value, onChange, date, idPrefix }: { value: Repea
   const [endMode, setEndMode] = useState<EndMode>(() => value.count !== '' ? 'count' : value.endDate ? 'date' : 'never');
   const chooseEnd = (mode: EndMode) => { setEndMode(mode); set(mode === 'date' ? { count: '' } : mode === 'count' ? { endDate: '' } : { endDate: '', count: '' }); };
   return <div className="space-y-2" data-repeat-picker>
+    <div className={aside ? 'grid grid-cols-2 gap-2 items-start' : undefined}><div className="space-y-2 min-w-0">
     <label className="block text-xs font-semibold" htmlFor={idPrefix + '-repeat'}>반복</label>
     <select id={idPrefix + '-repeat'} value={choice} onChange={e => onChange(withChoice(value, e.target.value as RepeatChoice, date))} className="w-full min-h-10 px-3 text-sm border border-app-line rounded-xl bg-app-canvas">
       {choices(date).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       {choice === 'custom' && <option value="custom">기존 사용자 지정 반복 유지</option>}
-    </select>
+    </select></div>{aside}</div>
     {value.frequency === 'weekly' && <div role="group" aria-label="반복 요일" className="flex gap-1">
       {WEEKDAY_NAMES.map((name, i) => <button key={name} type="button" aria-pressed={value.weekdays.includes(i)} aria-label={name + '요일'} onClick={() => toggleDay(i)}
         className={'flex-1 min-h-9 rounded-lg text-xs border ' + (value.weekdays.includes(i) ? 'bg-app-accent-ink text-white border-app-accent font-semibold' : 'bg-white border-app-line text-app-muted')}>{name}</button>)}

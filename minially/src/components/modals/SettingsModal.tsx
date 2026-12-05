@@ -7,6 +7,7 @@ import { SyncPanel } from '../common/SyncPanel';
 import { isDemo, endDemo } from '../../sync/demoMode';
 import { SharePanel } from '../common/SharePanel';
 import { ReminderSetting } from '../common/ReminderSetting';
+import { RecordPushGuide } from '../common/RecordPushGuide';
 import { syncEngine, confirmAndLogout } from '../../sync/syncEngine';
 import {
   Preset,
@@ -14,7 +15,7 @@ import {
   AppSettings,
   AppData,
 } from '../../types';
-import { X, Sliders, Bookmark, Palette, Download, Upload, Smartphone, Trash2, Users, Keyboard } from 'lucide-react';
+import { X, Sliders, Bookmark, Palette, Download, Upload, Smartphone, Users, Keyboard, Info, ChevronLeft, ChevronRight } from 'lucide-react';
 import { CategoryActions, CategoryManager } from './CategoryManager';
 import { PhraseManager } from './PhraseManageModal';
 import { useDiscardGuard } from '../../hooks/useDiscardGuard';
@@ -37,7 +38,17 @@ interface SettingsModalProps extends CategoryActions {
   onImportBackup: (data: Partial<AppData>, mode: 'merge' | 'replace') => Promise<{ added: number; updated: number; kept: number } | null | void> | void;
 }
 
-type SettingsTab = 'notes' | 'presets' | 'categories' | 'calendar' | 'share' | 'backup' | 'pwa';
+type SettingsTab = 'notes' | 'presets' | 'categories' | 'calendar' | 'record' | 'share' | 'backup' | 'pwa' | 'keys';
+/** N1A(2026-12-04 소유자): 설정은 4묶음 목록으로 열고, 누르면 그 화면(위에 ‹ 뒤로). 묶음 안 화면이 둘 이상이면 작은 탭 */
+type SettingsGroup = 'words' | 'calendar' | 'shareBackup' | 'info';
+const SETTINGS_GROUPS: { id: SettingsGroup; title: string; sub: string; icon: typeof Bookmark; tabs: { id: SettingsTab; label: string }[] }[] = [
+  { id: 'words', title: '내 단어', sub: '프리셋·카테고리·메모 서식', icon: Bookmark, tabs: [{ id: 'presets', label: '프리셋' }, { id: 'categories', label: '카테고리' }, { id: 'notes', label: '메모 서식' }] },
+  { id: 'calendar', title: '달력', sub: '시작 요일·알림·녹음 알림(아이폰)', icon: Sliders, tabs: [{ id: 'calendar', label: '달력 설정' }, { id: 'record', label: '녹음 알림' }] },
+  { id: 'shareBackup', title: '공유·백업', sub: '일정 공유·동기화·백업 파일', icon: Users, tabs: [{ id: 'share', label: '공유' }, { id: 'backup', label: '백업/복원' }] },
+  { id: 'info', title: '정보', sub: '단축키·앱 설치·버전', icon: Info, tabs: [{ id: 'keys', label: '단축키' }, { id: 'pwa', label: '앱 설치' }] },
+];
+
+const SHOW_OLD_TABS = false;
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
@@ -57,6 +68,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onImportBackup,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('presets');
+  const [group, setGroup] = useState<SettingsGroup | null>(null);
+  const groupDef = SETTINGS_GROUPS.find(g => g.id === group) ?? null;
 
   const [backupStatus, setBackupStatus] = useState('');
   const [backupBusy, setBackupBusy] = useState(false);
@@ -69,7 +82,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const modalRef = useRef<HTMLDivElement>(null);
   const requestClose = () => { if (guard.confirming) { guard.cancel(); return false; } return guard.request(onClose); };
   useScheduleDialog(isOpen, false, modalRef, requestClose, requestClose);
-  useEffect(() => { if (isOpen) { setPanelDirty(false); setPanelBusy(false); setSettingsError(''); setBackupStatus(''); } }, [isOpen]);
+  useEffect(() => { if (isOpen) { setGroup(null); setPanelDirty(false); setPanelBusy(false); setSettingsError(''); setBackupStatus(''); } }, [isOpen]);
+  const openGroup = (g: SettingsGroup | null) => guard.request(() => { setGroup(g); setPanelDirty(false); setPanelBusy(false); const first = SETTINGS_GROUPS.find(x => x.id === g)?.tabs[0].id; if (first) setActiveTab(first); });
   const changeTab = (tab: SettingsTab) => { if (tab === activeTab) return; guard.request(() => { setActiveTab(tab); setPanelDirty(false); setPanelBusy(false); }); };
   const updateSettings = async (next: AppSettings) => { if (settingsSaving) return; setSettingsSaving(true); setSettingsError(''); try { await onUpdateSettings(next); } catch { setSettingsError('설정을 저장하지 못했습니다. 다시 시도해 주세요.'); } finally { setSettingsSaving(false); } };
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -112,20 +126,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
-        {/* 자주 쓰는 단축키(소유자 결정 2026-11-30, 시안 2B): PC에서만 설정 맨 위에 두 줄로 */}
-        <div className="hidden md:block px-4 py-2 border-b border-app-line bg-white shrink-0" aria-label="자주 쓰는 단축키" role="group">
-          <div className="flex items-center justify-between mb-1">
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-app-ink"><Keyboard className="w-3.5 h-3.5" aria-hidden="true" />자주 쓰는 단축키</span>
-            {onOpenShortcuts && <button type="button" onClick={() => { if (requestClose() !== false) onOpenShortcuts(); }} className="text-[11px] text-app-muted hover:text-app-ink cursor-pointer">전체 보기 <kbd className="px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold">?</kbd></button>}
-          </div>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-0.5">
-            {([['새 일정', 'N'], ['오늘로', 'T'], ['월간 / 주간', 'M  W'], ['검색', 'Ctrl K']] as const).map(([label, key]) => (
-              <div key={label} className="flex items-center justify-between text-[11px]"><dt className="text-app-muted">{label}</dt><dd><kbd className="px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-ink">{key}</kbd></dd></div>
-            ))}
-          </dl>
-        </div>
-
-        {/* Navigation Tabs */}
+        {/* N1A: 묶음 안에서는 ‹ 뒤로 + (화면이 둘 이상이면) 작은 탭. 예전 탭 7개 줄은 SHOW_OLD_TABS로 코드만 남김 */}
+        {SHOW_OLD_TABS && <>
         {/* 넘치는 탭은 옆으로 밀어 보되, 끝 탭 뒤에도 여백(스크롤 영역은 오른쪽 padding을 무시해 after로 둠)·누른 탭은 보이게 */}
         <div className="flex border-b border-app-line bg-app-canvas px-4 gap-1 overflow-x-auto text-xs font-semibold shrink-0 no-scrollbar [&>button]:shrink-0 after:block after:w-3 after:shrink-0 after:content-['']" onClickCapture={event => (event.target as HTMLElement).closest('button')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>
           <button
@@ -197,10 +199,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
+        </>}
+        {groupDef && (
+          <div className="px-3 py-2 border-b border-app-line bg-app-canvas flex items-center gap-2 shrink-0">
+            <button type="button" onClick={() => openGroup(null)} aria-label="설정 목록으로" className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-app-muted hover:text-app-ink hover:bg-app-soft cursor-pointer"><ChevronLeft className="w-5 h-5" aria-hidden="true" /></button>
+            <span className="text-sm font-bold text-app-ink shrink-0">{groupDef.title}</span>
+            {groupDef.tabs.length > 1 && (
+              <div className="ml-auto flex rounded-lg border border-app-line p-0.5 bg-white text-xs">
+                {groupDef.tabs.map(t => <button key={t.id} type="button" aria-pressed={activeTab === t.id} onClick={() => changeTab(t.id)} className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer whitespace-nowrap ${activeTab === t.id ? 'bg-app-accent-ink text-white' : 'text-app-muted hover:bg-stone-50'}`}>{t.label}</button>)}
+              </div>
+            )}
+          </div>
+        )}
+
         {guard.confirming && <DiscardPrompt onContinue={guard.cancel} onDiscard={guard.discard} />}
         {settingsError && <p role="alert" className="p-3 text-xs text-red-600">{settingsError}</p>}
         {/* Tab Content */}
         <div className="p-4 overflow-y-auto flex-1 space-y-3">
+          {!groupDef && (
+            <ul className="divide-y divide-app-line border border-app-line rounded-xl overflow-hidden bg-white" aria-label="설정 묶음">
+              {SETTINGS_GROUPS.map(g => { const Icon = g.icon; return (
+                <li key={g.id}>
+                  <button type="button" aria-label={g.title} onClick={() => openGroup(g.id)} className="w-full min-h-[56px] px-3 py-2.5 flex items-center gap-3 text-left hover:bg-app-soft cursor-pointer">
+                    <Icon className="w-5 h-5 text-app-muted shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="flex-1 min-w-0"><span className="block text-sm font-bold text-app-ink">{g.title}</span><span className="block text-xs text-app-muted truncate">{g.sub}</span></span>
+                    <ChevronRight className="w-4 h-4 text-app-muted shrink-0" aria-hidden="true" />
+                  </button>
+                </li>
+              ); })}
+            </ul>
+          )}
+          {groupDef && <>
           {/* TAB 1: PHRASE PRESETS (프리셋 관리) */}
           {activeTab === 'presets' && <PhraseManager presetGroups={settings.presetGroups || []} onDirtyChange={setPanelDirty} onBusyChange={setPanelBusy} presets={presets} onSavePreset={onSavePreset} onDeletePreset={onDeletePreset} onReorderPresets={onReorderPresets} />}
 
@@ -219,7 +248,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="p-3 bg-app-canvas border border-app-line rounded-xl flex items-center justify-between">
                   <div>
                     <p className="text-xs font-bold text-app-ink">시작 요일</p>
-                    <p className="text-[11px] text-app-muted">
+                    <p className="text-xs text-app-muted">
                       달력의 첫 번째 요일을 설정합니다.
                     </p>
                   </div>
@@ -252,7 +281,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="p-3 bg-app-canvas border border-app-line rounded-xl flex items-center justify-between">
                   <div>
                     <p className="text-xs font-bold text-app-ink">완료 일정 달력 표시</p>
-                    <p className="text-[11px] text-app-muted">
+                    <p className="text-xs text-app-muted">
                       완료된 일정도 달력에 취소선으로 표시합니다.
                     </p>
                   </div>
@@ -298,7 +327,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   <Download className="w-5 h-5 text-app-accent-ink mb-1.5" />
                   <p className="text-xs font-bold text-app-ink">JSON 백업 다운로드</p>
-                  <p className="text-[11px] text-app-muted mt-0.5">파일로 내보내기</p>
+                  <p className="text-xs text-app-muted mt-0.5">파일로 내보내기</p>
                 </button>
 
                 <div
@@ -315,21 +344,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                   <Upload className="w-5 h-5 text-app-accent-ink mb-1.5" />
                   <p className="text-xs font-bold text-app-ink">JSON 백업 복원</p>
-                  <p className="text-[11px] text-app-muted mt-0.5">파일에서 불러오기</p>
+                  <p className="text-xs text-app-muted mt-0.5">파일에서 불러오기</p>
                 </div>
               </div>
 
-              <label className="flex items-start gap-2 text-[11px] text-app-muted leading-5">
+              <label className="flex items-start gap-2 text-xs text-app-muted leading-5">
                 <input type="checkbox" className="mt-1 accent-app-accent" checked={replaceAll} disabled={backupBusy} onChange={event => setReplaceAll(event.target.checked)} />
                 <span>복원할 때 <b className="text-app-ink">전부 바꾸기</b>(지금 데이터를 지우고 백업 내용으로). 끄면 합치기: 없는 항목은 더하고 더 최신인 것만 바꿔요.</span>
               </label>
               {backupStatus && <p role="status" className="text-xs text-app-muted">{backupStatus}</p>}
-              {backupDetail && <p className="text-[11px] text-app-muted">{backupDetail}</p>}
+              {backupDetail && <p className="text-xs text-app-muted">{backupDetail}</p>}
             </div>
           )}
 
           {/* TAB 5: PWA INSTALL */}
           {activeTab === 'share' && <SharePanel settings={settings} categories={categories} onUpdateSettings={onUpdateSettings} />}
+
+          {activeTab === 'record' && <RecordPushGuide onGoLogin={() => openGroup('shareBackup')} />}
 
           {activeTab === 'pwa' && (
             <div className="space-y-3"><DesktopAppPanel/>{!window.miniallyDesktop&&<>
@@ -365,7 +396,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {isIOS && (
                   <div className="p-3 bg-white border border-app-line rounded-xl text-xs space-y-1">
                     <p className="font-bold text-app-ink">iOS Safari 설치 방법:</p>
-                    <ol className="list-decimal list-inside space-y-1 text-[11px] text-app-muted">
+                    <ol className="list-decimal list-inside space-y-1 text-xs text-app-muted">
                       <li>Safari 하단의 <span className="font-semibold text-app-ink">공유 버튼</span>을 누릅니다.</li>
                       <li>메뉴에서 <span className="font-semibold text-app-ink">'홈 화면에 추가'</span>를 선택합니다.</li>
                       <li>우측 상단 <span className="font-semibold text-app-ink">'추가'</span>를 누르면 홈 화면에 설치됩니다.</li>
@@ -375,8 +406,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div></>}
             </div>
           )}
+          {activeTab === 'keys' && (
+            <div className="space-y-3">
+              <div className="p-3 bg-app-canvas border border-app-line rounded-xl" aria-label="자주 쓰는 단축키" role="group">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-app-ink"><Keyboard className="w-3.5 h-3.5" aria-hidden="true" />자주 쓰는 단축키</span>
+                  {onOpenShortcuts && <button type="button" onClick={() => { if (requestClose() !== false) onOpenShortcuts(); }} className="text-xs text-app-muted hover:text-app-ink cursor-pointer">전체 보기 <kbd className="px-1 rounded border border-app-line bg-app-canvas text-xs font-bold">?</kbd></button>}
+                </div>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-0.5">
+                  {([['새 일정', 'N'], ['오늘로', 'T'], ['월간 / 주간', 'M  W'], ['검색', 'Ctrl K']] as const).map(([label, key]) => (
+                    <div key={label} className="flex items-center justify-between text-xs"><dt className="text-app-muted">{label}</dt><dd><kbd className="px-1 rounded border border-app-line bg-app-canvas text-xs font-bold text-app-ink">{key}</kbd></dd></div>
+                  ))}
+                </dl>
+              </div>
+
+            </div>
+          )}
+          </>}
           <div className="pt-4 flex items-center justify-between gap-2">
-            <p className="text-[10px] text-app-muted" aria-label="앱 버전" title={`빌드 ${__APP_VERSION__}`}>미니어리 {formatAppVersion(__APP_RELEASE__)} · 단축키 ?</p>
+            <p className="text-xs text-app-muted" aria-label="앱 버전" title={`빌드 ${__APP_VERSION__}`}>미니어리 {formatAppVersion(__APP_RELEASE__)} · 단축키 ?</p>
             {isDemo() && <button type="button" onClick={() => void endDemo()} className="px-3 py-1.5 text-xs font-bold rounded-lg border border-app-line text-app-muted hover:text-red-600 hover:border-red-200 cursor-pointer">체험 끝내기</button>}
             {syncEngine.connected && <button type="button" onClick={() => void confirmAndLogout()} className="px-3 py-1.5 text-xs font-bold rounded-lg border border-app-line text-app-muted hover:text-red-600 hover:border-red-200 cursor-pointer">로그아웃</button>}
           </div>

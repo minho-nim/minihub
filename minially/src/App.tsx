@@ -75,7 +75,11 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useKeyboardOutsideGuard } from './hooks/useKeyboardOutsideGuard';
 import { useScheduleReminders } from './hooks/useScheduleReminders';
 import { UndoToast } from './components/common/UndoToast';
+import { phraseOrder } from './utils/phrases';
 import { RegistrationNotice, type RegistrationNoticeData } from './components/common/RegistrationNotice';
+import { RecordAlarmBar } from './components/common/RecordAlarmBar';
+import { RecordNowModal } from './components/modals/RecordNowModal';
+import { readRecordParams, type RecordOpen } from './utils/recordPush';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { UpdateNotice } from './components/common/UpdateNotice';
 import { ConfirmDeleteDialog } from './components/modals/ConfirmDeleteDialog';
@@ -124,6 +128,16 @@ export default function App() {
   const [daySheetOpen, setDaySheetOpen] = useState(false);
   const dayDetailSaved = useRef<(() => void) | null>(null);
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  // 녹음 알림을 눌러 열렸을 때(?record=…): 장소 근처인지 확인하고 녹음 시작 창을 띄운다(주소에서는 바로 지움)
+  const [recordOpen, setRecordOpen] = useState<RecordOpen | null>(null);
+  useEffect(() => {
+    const info = readRecordParams(window.location.search);
+    if (!info) return;
+    const params = new URLSearchParams(window.location.search);
+    for (const k of ['record', 't', 'p', 'lat', 'lng']) params.delete(k);
+    window.history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
+    setRecordOpen(info);
+  }, []);
   // 사진·글로 일정 넣기: 열린 동안 { file: 공유로 받은 사진, text: 공유로 받은 글(둘 다 없으면 고르기부터) }
   const [photoSheet, setPhotoSheet] = useState<{ file: Blob | null; text?: string } | null>(null);
   useEffect(() => {
@@ -342,7 +356,7 @@ export default function App() {
       setScheduleModalOpen(false);
     }
     setRegistrationUndoId(notice.id);
-    setRegistrationNotice({undoId:notice.id,id:crypto.randomUUID(),message:prev?'일정이 수정되었습니다':'일정이 등록되었습니다',title:schedule.title,dates:[schedule.date],startTime:schedule.startTime,endTime:schedule.endTime});
+    setRegistrationNotice({undoId:notice.id,id:crypto.randomUUID(),message:prev?'일정이 수정되었습니다':'일정이 등록되었습니다',title:schedule.title,dates:[schedule.date],startTime:schedule.startTime,endTime:schedule.endTime,presetTitle:!prev&&schedule.title.trim()&&!presets.some(p=>p.type==='title'&&p.text.trim()===schedule.title.trim())?schedule.title.trim():undefined});
   };
 
   const handleDeleteSchedule = async (scheduleId: string, scope: SeriesScope = 'this') => {
@@ -757,8 +771,10 @@ export default function App() {
         onOpenShortcuts={() => setShortcutHelpOpen(true)}
       />
 
-      {registrationNotice && !(daySheetOpen&&activeTab==='calendar') && !scheduleModalOpen && !presetLibraryOpen && !dateCopyModalOpen && !moveModalOpen && !searchModalOpen && !settingsModalOpen && !deleteTarget && !taskDeleteTarget && <RegistrationNotice key={registrationNotice.id} notice={registrationNotice} onDismiss={()=>setRegistrationNotice(null)} onUndo={registrationNotice.undoId&&undoNotice?.id===registrationNotice.undoId?()=>handleUndo(undoNotice):undefined}/>}
+      {registrationNotice && !(daySheetOpen&&activeTab==='calendar') && !scheduleModalOpen && !presetLibraryOpen && !dateCopyModalOpen && !moveModalOpen && !searchModalOpen && !settingsModalOpen && !deleteTarget && !taskDeleteTarget && <RegistrationNotice key={registrationNotice.id} notice={registrationNotice} onDismiss={()=>setRegistrationNotice(null)} onUndo={registrationNotice.undoId&&undoNotice?.id===registrationNotice.undoId?()=>handleUndo(undoNotice):undefined} onSavePreset={registrationNotice.presetTitle?async()=>{const now=Date.now(),text=registrationNotice.presetTitle!;await handleSavePreset({id:crypto.randomUUID(),type:'title',text,isFavorite:false,usageCount:0,lastUsedAt:0,sortOrder:Math.max(0,...presets.map(phraseOrder))+1,createdAt:now,updatedAt:now});}:undefined}/>}
 
+      {recordOpen && <RecordNowModal info={recordOpen} onClose={() => setRecordOpen(null)} />}
+      <RecordAlarmBar schedules={schedules} onOpen={setRecordOpen} hidden={!!recordOpen || !!registrationNotice || scheduleModalOpen || presetLibraryOpen || dateCopyModalOpen || moveModalOpen || searchModalOpen || settingsModalOpen || !!deleteTarget || !!taskDeleteTarget} />
       {/* Main View Area (Mobile Optimized Max Width) */}
       <main className={`app-main-content flex-1 min-h-0 ${activeTab === 'notes' ? 'max-w-[1600px] md:pb-4' : 'max-w-4xl md:pb-12'} w-full mx-auto p-3 sm:p-4 pb-24`}>
         {/* 1. Calendar View (Default) */}
@@ -858,7 +874,7 @@ export default function App() {
       <ConfirmDeleteDialog target={deleteTarget} busy={deleteBusy} onClose={() => setDeleteTarget(null)} repeating={isOccurrence(deleteTarget)} onDelete={async (scope = 'this') => { if (!deleteTarget || deleteBusy) return; setDeleteBusy(true); try { await handleDeleteSchedule(deleteTarget.id, scope); setDeleteTarget(null); } finally { setDeleteBusy(false); } }} />
       <TodaySchedulesModal date={taskSelectedDate} endDate={taskSelectedEndDate} onDateChange={selectTaskDate} onRangeChange={selectTaskRange} open={todaySchedulesOpen} onClose={() => setTodaySchedulesOpen(false)} schedules={schedules} rules={recurrenceRules} exceptions={recurrenceExceptions} categories={categories} tasks={tasks} onToggleSchedule={async schedule=>{await handleToggleSchedule(schedule.id,schedule);}} onRegisterTask={handleRegisterScheduleAsTask} />
       <CategoryLibraryModal open={categoryLibraryOpen} onClose={() => setCategoryLibraryOpen(false)} categories={categories} schedules={schedules} onSaveCategory={handleSaveCategory} onDeleteCategory={handleDeleteCategory} onReorderCategories={handleReorderCategories} />
-      <PresetLibraryModal open={presetLibraryOpen} onClose={() => setPresetLibraryOpen(false)} presets={presets} groups={settings.presetGroups || []} onSavePreset={handleSavePreset} onDeletePreset={handleDeletePreset} onReorderPresets={handleReorderPresets} />
+      <PresetLibraryModal open={presetLibraryOpen} onClose={() => setPresetLibraryOpen(false)} presets={presets} groups={settings.presetGroups || []} onSavePreset={handleSavePreset} onDeletePreset={handleDeletePreset} onReorderPresets={handleReorderPresets} schedules={schedules} />
       <DayScheduleSheet
         registrationNotice={registrationNotice} onDismissRegistration={()=>setRegistrationNotice(null)} onUndoRegistration={registrationNotice?.undoId&&undoNotice?.id===registrationNotice.undoId?()=>handleUndo(undoNotice):undefined}
         open={daySheetOpen && activeTab === 'calendar' && !categoryLibraryOpen && !presetLibraryOpen && !scheduleModalOpen && !photoSheet && !dateCopyModalOpen && !moveModalOpen && !searchModalOpen && !settingsModalOpen && !deleteTarget && !taskDeleteTarget}
@@ -876,6 +892,7 @@ export default function App() {
       <PhotoScheduleSheet open={!!photoSheet} file={photoSheet?.file} text={photoSheet?.text} categories={categories} schedules={expandedSchedules} rejected={settings.titleRejects ?? []} onReject={key => { void handleUpdateSettings({ ...settings, titleRejects: [...new Set([...(settings.titleRejects ?? []), key])].slice(-200) }); }} onClose={() => setPhotoSheet(null)} onAdd={handleAddPhotoSchedules} />
       {/* Schedule Modal (Planit Fast Registration, Preset Chips, Overlap Alert, Enter to Save) */}
       <ScheduleModal
+        defaultReminderMinutes={settings.reminder?.enabled?settings.reminder.minutesBefore:null}
         onOpenNote={openConnectedNote}
         onOpenTask={openConnectedTask}
         registrationNotice={registrationNotice} onDismissRegistration={()=>setRegistrationNotice(null)}
