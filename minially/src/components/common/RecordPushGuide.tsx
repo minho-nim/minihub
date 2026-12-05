@@ -37,7 +37,7 @@ export function RecordPushGuide({ onGoLogin }: { onGoLogin?: () => void }) {
     <p className="text-center text-white text-3xl font-light">13:00</p>
     <div className="rounded-xl bg-white/95 p-2.5 flex gap-2 items-start">
       <span aria-hidden="true" className="w-7 h-7 shrink-0 rounded-lg border border-app-outline bg-app-canvas text-app-accent-ink flex items-center justify-center"><Mic className="w-4 h-4" /></span>
-      <span className="min-w-0 text-left"><b className="block text-xs text-app-ink truncate">녹음 시작 · 주간 회의</b><span className="block text-[11px] leading-4 text-app-muted">3층 회의실 · 눌러서 녹음하세요</span></span>
+      <span className="min-w-0 text-left"><b className="block text-xs text-app-ink truncate">주간 회의 · 녹음 시작</b><span className="block text-[11px] leading-4 text-app-muted">3층 회의실 · 눌러서 녹음하세요</span></span>
     </div>
   </div>;
 
@@ -95,7 +95,7 @@ export function RecordPushGuide({ onGoLogin }: { onGoLogin?: () => void }) {
           ? <><p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700"><Check aria-hidden="true" className="w-4 h-4" />이 기기에서 알림을 받아요</p><button type="button" className={primary} onClick={next}>다음</button></>
           : <>
             <button type="button" className={primary} disabled={!!busy || !loggedIn || (iphone && !standalone) || !supported}
-              onClick={() => run('on', async () => { await enableRecordPush(); await testRecordPush().catch(() => {}); }, '켰어요. 몇 초 안에 ‘녹음 시작 · 미니어리 시험’ 알림이 오면 성공이에요.')}>
+              onClick={() => run('on', async () => { await enableRecordPush(); await testRecordPush().catch(() => {}); }, '켰어요. 몇 초 안에 ‘녹음 알림 시험 · 녹음 시작’ 알림이 오면 성공이에요.')}>
               <Bell aria-hidden="true" className="w-4 h-4" />{busy === 'on' ? '켜는 중' : '녹음 알림 켜기'}</button>
             <p className="text-xs text-app-muted">{iphone && !standalone ? '먼저 홈 화면에 추가한 앱으로 열어 주세요.' : !loggedIn ? '먼저 로그인해 주세요.' : !supported ? '이 브라우저는 알림을 받을 수 없어요.' : '누르면 알림 허용을 한 번 물어봐요.'}</p>
           </>}
@@ -108,7 +108,8 @@ export function RecordPushGuide({ onGoLogin }: { onGoLogin?: () => void }) {
           <div className="rounded-xl bg-white border border-app-outline px-3 py-2.5 flex items-center gap-2.5"><span aria-hidden="true" className="w-7 h-7 rounded-lg bg-app-ink text-white flex items-center justify-center"><Mic className="w-4 h-4" /></span><span className="text-sm text-app-ink">음성 메모 · <b>녹음</b></span></div>
         </div>
         <div className="space-y-1.5"><p className="text-xs font-bold text-app-accent-ink">{label} · 선택</p><h3 className="text-xl font-extrabold text-app-ink">버튼 한 번에 녹음되게</h3>
-          <p className="text-sm leading-6 text-app-muted">단축어 앱 → + → ‘음성 메모’의 <b className="text-app-ink">녹음</b> 동작 하나만 넣고, 이름을 아래처럼 바꾸면 알림 속 ‘녹음 시작’이 바로 녹음해요.</p></div>
+          <p className="text-sm leading-6 text-app-muted">단축어 앱 → + → ‘음성 메모’의 <b className="text-app-ink">녹음</b> 동작 하나만 넣고, 이름을 아래처럼 바꾸면 알림 속 ‘녹음 시작’이 바로 녹음해요.</p>
+          <p className="text-xs leading-5 text-app-muted">‘음성 메모’ 동작이 안 보이면 음성 메모 앱이 지워진 거예요. App Store에서 ‘음성 메모’(Apple, 무료)를 받은 뒤 다시 만들어 주세요.</p></div>
         <div className="flex items-center gap-2 rounded-xl border border-dashed border-app-accent bg-white px-3 py-1.5">
           <b className="min-w-0 flex-1 truncate text-sm text-app-ink">{SHORTCUT_RECORD}</b>
           <button type="button" aria-label="단축어 이름 복사" onClick={copy} className="shrink-0 min-h-9 px-3 rounded-lg border border-app-line text-xs font-semibold text-app-ink inline-flex items-center gap-1">{copied ? <><Check aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600" />복사함</> : <><Copy aria-hidden="true" className="w-3.5 h-3.5" />복사</>}</button>

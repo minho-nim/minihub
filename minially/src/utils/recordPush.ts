@@ -56,7 +56,7 @@ export async function testRecordPush() {
 }
 
 /** 알림을 눌러 열린 주소(?record=…)에서 녹음할 일정 정보 읽기 */
-export interface RecordOpen { id: string; title: string; place: string; lat?: number; lng?: number }
+export interface RecordOpen { id: string; title: string; place: string; lat?: number; lng?: number; /** 알림을 눌러 열렸으면 단축어를 바로 실행 */ auto?: boolean }
 export function readRecordParams(search: string): RecordOpen | null {
   const q = new URLSearchParams(search);
   const id = q.get('record');

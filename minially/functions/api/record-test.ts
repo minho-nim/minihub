@@ -1,4 +1,4 @@
-// 녹음 알림 시험: 로그인한 기기가 누르면 지금 그 기기로 '미니어리 시험' 알림을 한 번 보낸다(1분에 한 번까지).
+// 녹음 알림 시험: 로그인한 기기가 누르면 지금 그 기기로 '녹음 알림 시험' 알림을 한 번 보낸다(1분에 한 번까지).
 import { json, ensureSchema, spaceFor, blocked, recordFailure, tooManyResponse, type Context } from '../_lib';
 import { ensurePushSchema, pushSpace, vapidKeys, type PushEnv } from '../_push';
 
@@ -18,7 +18,7 @@ export const onRequestPost = async ({ request, env }: Context): Promise<Response
   if (!mine) return json({ error: '이 기기의 녹음 알림이 꺼져 있어요. 먼저 켜 주세요.' }, 409);
   const now = Date.now(), minute = Math.floor(now / 60000) * 60000;
   const put = await db.prepare('INSERT OR IGNORE INTO record_sent (space, schedule_id, at, title, place, lat, lng, sent_at) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)')
-    .bind(space, 'test', minute, '미니어리 시험', '', now).run() as { meta?: { changes?: number } };
+    .bind(space, 'test', minute, '녹음 알림 시험', '', now).run() as { meta?: { changes?: number } };
   if (!put?.meta?.changes) return json({ error: '시험 알림은 1분에 한 번만 보낼 수 있어요.' }, 429);
   const r = await pushSpace(db, space, keys, new URL(request.url).origin, endpoint);
   if (!r.sent) return json({ error: r.gone ? '이 기기의 알림 구독이 끝났어요. 녹음 알림을 다시 켜 주세요.' : '알림을 보내지 못했어요. 잠시 뒤 다시 해 주세요.' }, 502);

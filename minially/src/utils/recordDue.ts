@@ -51,7 +51,7 @@ export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng
 }
 export const distanceText = (m: number) => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)}m` : `${(m / 1000).toFixed(1)}km`;
 
-/** 알림 제목·본문 */
+/** 알림 제목·본문: 일정명을 맨 앞에(2026-12-05 소유자 '알림에 일정명이 보이게', 긴 제목은 뒤가 잘림) */
 export function notifyText(title: string, place?: string) {
-  return { title: `녹음 시작 · ${text(title, 40) || '일정'}`, body: place ? `${place}에 있으면 눌러서 녹음하세요` : '그 자리에 있으면 눌러서 녹음하세요' };
+  return { title: `${text(title, 40) || '일정'} · 녹음 시작`, body: place ? `${place}에 있으면 눌러서 녹음하세요` : '그 자리에 있으면 눌러서 녹음하세요' };
 }

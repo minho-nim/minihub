@@ -28,6 +28,10 @@ test.describe('아이폰', () => {
     await page.clock.setFixedTime(new Date(2026, 11, 8, 12, 55));
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const { dialog, field } = await newRecordSchedule(page, '고객 인터뷰');
+    // 장소 칸은 접혀 있고(장소는 보통 일정 이름에 있음), 이 기기 알림이 꺼져 있으면 켜는 법 위치를 알려 준다
+    await expect(field.getByLabel('녹음 장소 찾기')).toHaveCount(0);
+    await expect(field).toContainText('켜는 법: 설정 › 달력 › 녹음 알림');
+    await field.getByRole('button', { name: '장소 넣기(선택)' }).click();
     // 로그인 전에는 장소 찾기 대신 이름만 적어 둔다
     await field.getByLabel('녹음 장소 찾기').fill('카페 2층');
     await field.getByRole('button', { name: '찾기' }).click();
@@ -79,6 +83,9 @@ test.describe('아이폰', () => {
     const panel = sheet.locator('[data-quick-record]');
     await panel.getByLabel('시작 시간 시', { exact: true }).selectOption('13');
     await panel.getByLabel('종료 시간 시', { exact: true }).selectOption('14');
+    await noOverflow(page);
+    await page.screenshot({ path: 'test-results/record-quick-fold-390.png' });
+    await panel.getByRole('button', { name: '장소 넣기(선택)' }).click();
     await panel.getByRole('button', { name: '지금 여기' }).click();
     await expect(panel).toContainText('위치 참고 가능');
     // 위치를 잡으면 찾기 줄은 접힌다
@@ -98,21 +105,14 @@ test.describe('아이폰', () => {
     expect(errors).toEqual([]);
   });
 
-  test('알림을 눌러 열면(주소에 녹음 정보) 떨어진 거리를 알려 주고 주소는 지운다', async ({ page, context }) => {
+  test('알림을 눌러 열면 녹음 단축어를 바로 실행한다(누를 게 많다는 소유자 요청)', async ({ page }) => {
     const errors = watch(page);
-    await context.setGeolocation({ latitude: 37.5755, longitude: 126.978 }); // 약 1km 떨어짐
     await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
-    await page.goto('/?record=s1&t=' + encodeURIComponent('주간 회의') + '&p=' + encodeURIComponent('3층 회의실') + `&lat=${SPOT.latitude}&lng=${SPOT.longitude}`, { waitUntil: 'domcontentloaded' });
+    await page.goto('/?record=s1&t=' + encodeURIComponent('주간 회의'), { waitUntil: 'domcontentloaded' });
     const now = page.getByRole('dialog', { name: '녹음할 시간' });
     await expect(now).toContainText('주간 회의');
-    await expect(now).toContainText('3층 회의실');
-    await expect(now.getByRole('status')).toContainText('그 장소에서 1.0km 떨어져 있어요');
-    expect(new URL(page.url()).search).toBe('');
-    await context.setGeolocation(SPOT);
-    await now.getByRole('button', { name: '위치 다시 확인' }).click();
-    await expect(now.getByRole('status')).toContainText('근처예요');
-    await noOverflow(page);
-    await page.screenshot({ path: 'test-results/record-now-far-390.png' });
+    await expect(now).toContainText('녹음 단축어를 바로 열었어요');
+    await expect(now.getByRole('button', { name: '녹음 시작' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -126,7 +126,7 @@ test.describe('아이폰', () => {
     await settings.getByRole('button', { name: '달력', exact: true }).click();
     await settings.getByRole('button', { name: '녹음 알림', exact: true }).click();
     const guide = settings.locator('[data-record-guide]');
-    await expect(guide.getByRole('region', { name: '녹음 알림 소개' })).toContainText('녹음 시작 · 주간 회의');
+    await expect(guide.getByRole('region', { name: '녹음 알림 소개' })).toContainText('주간 회의 · 녹음 시작');
     await expect(guide.getByRole('button', { name: '이전 단계' })).toBeDisabled();
     await noOverflow(page);
     await page.screenshot({ path: 'test-results/record-guide-390.png' });
@@ -174,6 +174,7 @@ test('PC: 일정 창에도 녹음 알림, 화면 위 줄은 없고 안내는 홈
   await page.clock.setFixedTime(new Date(2026, 11, 8, 12, 55));
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const { dialog, field } = await newRecordSchedule(page, 'PC 회의');
+  await field.getByRole('button', { name: '장소 넣기(선택)' }).click();
   await expect(field.getByRole('button', { name: '지금 여기' })).toBeVisible();
   await page.screenshot({ path: 'test-results/record-field-1400.png' });
   await dialog.getByRole('button', { name: '등록', exact: true }).click();
@@ -190,4 +191,27 @@ test('PC: 일정 창에도 녹음 알림, 화면 위 줄은 없고 안내는 홈
   await noOverflow(page);
   await page.screenshot({ path: 'test-results/record-guide-1400.png' });
   expect(errors).toEqual([]);
+});
+
+// 위치 확인은 기기와 상관없다. 아이폰은 열리자마자 단축어 주소로 넘어가 크로미움 위치 요청이 멈추므로 안드로이드로 본다
+test.describe('안드로이드', () => {
+  test.use({ userAgent: devices['Pixel 7'].userAgent, viewport: { width: 390, height: 844 }, permissions: ['geolocation'], geolocation: SPOT });
+
+  test('알림을 눌러 열면(주소에 녹음 정보) 떨어진 거리를 알려 주고 주소는 지운다', async ({ page, context }) => {
+    const errors = watch(page);
+    await context.setGeolocation({ latitude: 37.5755, longitude: 126.978 }); // 약 1km 떨어짐
+    await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
+    await page.goto('/?record=s1&t=' + encodeURIComponent('주간 회의') + '&p=' + encodeURIComponent('3층 회의실') + `&lat=${SPOT.latitude}&lng=${SPOT.longitude}`, { waitUntil: 'domcontentloaded' });
+    const now = page.getByRole('dialog', { name: '녹음할 시간' });
+    await expect(now).toContainText('주간 회의');
+    await expect(now).toContainText('3층 회의실');
+    await expect(now.getByRole('status')).toContainText('그 장소에서 1.0km 떨어져 있어요');
+    expect(new URL(page.url()).search).toBe('');
+    await context.setGeolocation(SPOT);
+    await now.getByRole('button', { name: '위치 다시 확인' }).click();
+    await expect(now.getByRole('status')).toContainText('근처예요');
+    await noOverflow(page);
+    await page.screenshot({ path: 'test-results/record-now-far-390.png' });
+    expect(errors).toEqual([]);
+  });
 });
