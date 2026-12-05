@@ -28,7 +28,7 @@ import { NO_REPEAT, repeatError, repeatToRule, ruleToRepeat, type RepeatSettings
 import { usePresetGroup } from '../../hooks/usePresetGroup';
 import { InlinePresetPicker } from '../common/InlinePresetPicker';
 import { TitleBlockEditor } from '../common/TitleBlockEditor';
-import { TimeField } from '../common/TimeField';
+import { TimeField, hourAfter } from '../common/TimeField';
 import { getPresetBlocks, phraseOrder } from '../../utils/phrases';
 import { findRhythm, titleCompletions, usualFill, type Completion, type Rhythm } from '../../utils/presetSuggest';
 import {
@@ -487,7 +487,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                       <div className="flex items-center gap-2">
                         <div className="flex-1 flex items-center gap-1.5 px-3 py-0.5 bg-app-canvas border border-app-line rounded-xl text-xs">
                           <Clock className="w-3.5 h-3.5 text-app-muted" />
-                          <TimeField label="시작 시간" value={startTime} onChange={setStartTime} />
+                          <TimeField label="시작 시간" value={startTime} onChange={t => { setStartTime(t); setEndTime(hourAfter(t)); }} />
                         </div>
                         <span className="text-xs text-app-muted">~</span>
                         <div className="flex-1 flex items-center gap-1.5 px-3 py-0.5 bg-app-canvas border border-app-line rounded-xl text-xs">
