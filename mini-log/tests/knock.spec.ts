@@ -56,7 +56,8 @@ for (const width of [1400, 390]) {
     // 글자를 고르면 '글자 속에 사진'을 끄고 켤 수 있다
     await outside.getByRole('button', { name: '검정' }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.locator('.thumb-editor, [aria-label="썸네일 만들기"]').first().screenshot({ path: `test-results/knock-${width}.png` }).catch(async () => { await page.screenshot({ path: `test-results/knock-${width}.png` }); });
+    await preview.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/knock-${width}.png` });
     expect(errors).toEqual([]);
     await page.evaluate(async draftId => { await fetch(`/api/drafts/${draftId}`, { method: 'DELETE' }); }, id);
   });

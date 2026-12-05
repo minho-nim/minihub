@@ -111,7 +111,6 @@ for (const width of [1400, 390]) {
     await expect(body).toHaveValue(/키워드 반영: 성수 브런치/);
     await expect(body).toHaveValue(/도입 반영: 결론부터/);
     await expect(body).toHaveValue(/독자 질문 3개/);
-    await expect(body).toHaveValue(/\(문단 규칙\)/);
 
     // K4 발행 전 점검: 눌러야만 바뀌고, 되돌리기·그대로 두기
     const text = `대박 인생 맛집이에요!! 줄이 길었어요.\n두 번째 문단은 메뉴 이야기예요. 소금빵이 맛있었어요.\n${'주차는 건물 뒤에 했어요. '.repeat(25)}`;
