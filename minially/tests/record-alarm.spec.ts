@@ -105,23 +105,14 @@ test.describe('아이폰', () => {
     expect(errors).toEqual([]);
   });
 
-  test('알림을 눌러 열면(주소에 녹음 정보) 떨어진 거리를 알려 주고 주소는 지운다', async ({ page, context }) => {
+  test('알림을 눌러 열면 녹음 단축어를 바로 실행한다(누를 게 많다는 소유자 요청)', async ({ page }) => {
     const errors = watch(page);
-    await context.setGeolocation({ latitude: 37.5755, longitude: 126.978 }); // 약 1km 떨어짐
     await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
-    await page.goto('/?record=s1&t=' + encodeURIComponent('주간 회의') + '&p=' + encodeURIComponent('3층 회의실') + `&lat=${SPOT.latitude}&lng=${SPOT.longitude}`, { waitUntil: 'domcontentloaded' });
+    await page.goto('/?record=s1&t=' + encodeURIComponent('주간 회의'), { waitUntil: 'domcontentloaded' });
     const now = page.getByRole('dialog', { name: '녹음할 시간' });
     await expect(now).toContainText('주간 회의');
-    await expect(now).toContainText('3층 회의실');
-    await expect(now.getByRole('status')).toContainText('그 장소에서 1.0km 떨어져 있어요');
-    expect(new URL(page.url()).search).toBe('');
-    // 알림을 눌러 열렸으면(아이폰) 녹음 단축어를 바로 실행해 본다(누를 게 많다는 소유자 요청)
     await expect(now).toContainText('녹음 단축어를 바로 열었어요');
-    await context.setGeolocation(SPOT);
-    await now.getByRole('button', { name: '위치 다시 확인' }).click();
-    await expect(now.getByRole('status')).toContainText('근처예요');
-    await noOverflow(page);
-    await page.screenshot({ path: 'test-results/record-now-far-390.png' });
+    await expect(now.getByRole('button', { name: '녹음 시작' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -200,4 +191,27 @@ test('PC: 일정 창에도 녹음 알림, 화면 위 줄은 없고 안내는 홈
   await noOverflow(page);
   await page.screenshot({ path: 'test-results/record-guide-1400.png' });
   expect(errors).toEqual([]);
+});
+
+// 위치 확인은 기기와 상관없다. 아이폰은 열리자마자 단축어 주소로 넘어가 크로미움 위치 요청이 멈추므로 안드로이드로 본다
+test.describe('안드로이드', () => {
+  test.use({ userAgent: devices['Pixel 7'].userAgent, viewport: { width: 390, height: 844 }, permissions: ['geolocation'], geolocation: SPOT });
+
+  test('알림을 눌러 열면(주소에 녹음 정보) 떨어진 거리를 알려 주고 주소는 지운다', async ({ page, context }) => {
+    const errors = watch(page);
+    await context.setGeolocation({ latitude: 37.5755, longitude: 126.978 }); // 약 1km 떨어짐
+    await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
+    await page.goto('/?record=s1&t=' + encodeURIComponent('주간 회의') + '&p=' + encodeURIComponent('3층 회의실') + `&lat=${SPOT.latitude}&lng=${SPOT.longitude}`, { waitUntil: 'domcontentloaded' });
+    const now = page.getByRole('dialog', { name: '녹음할 시간' });
+    await expect(now).toContainText('주간 회의');
+    await expect(now).toContainText('3층 회의실');
+    await expect(now.getByRole('status')).toContainText('그 장소에서 1.0km 떨어져 있어요');
+    expect(new URL(page.url()).search).toBe('');
+    await context.setGeolocation(SPOT);
+    await now.getByRole('button', { name: '위치 다시 확인' }).click();
+    await expect(now.getByRole('status')).toContainText('근처예요');
+    await noOverflow(page);
+    await page.screenshot({ path: 'test-results/record-now-far-390.png' });
+    expect(errors).toEqual([]);
+  });
 });
