@@ -3,7 +3,7 @@ import { api } from '../../shared/client/api';
 import type { CalendarDraft } from './Calendar';
 import { freeSlots } from '../functions/_plan';
 
-// 인스타 격자 미리보기: 게시 예정 원고가 다 올라갔을 때 프로필 격자(3열, 4:5)가 어떻게 보일지 미리 본다.
+// 썸네일 미리보기(예전 이름 인스타 격자): 게시 예정 원고가 다 올라갔을 때 프로필 격자(3열, 4:5)가 어떻게 보일지 미리 본다.
 // 칸 두 개를 차례로 누르면 두 원고의 게시일을 맞바꾼다(게시 예정 원고끼리만). 사진은 원고의 첫 사진.
 export interface GridTile { id: string; title: string; kind: 'planned' | 'published' | 'empty'; date: string }
 
@@ -71,7 +71,7 @@ export function InstaGrid<D extends CalendarDraft>({ drafts, today, onSaved, rhy
 
   return (
     <section className="card step" aria-labelledby="grid-title">
-      <h2 id="grid-title" className="step-title">인스타 격자 미리보기<span className="step-sub">예정 원고를 다 올렸을 때 프로필</span></h2>
+      <h2 id="grid-title" className="step-title">썸네일 미리보기<span className="step-sub">예정 원고를 다 올렸을 때 프로필</span></h2>
       {tiles.length === 0 ? (
         <p className="muted small">게시일을 정한 원고가 생기면 여기서 프로필 격자로 미리 볼 수 있어요.</p>
       ) : (

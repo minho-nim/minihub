@@ -44,6 +44,12 @@ test('한 번에 만들기: 올릴 곳을 고르고 → 한 번에 만들고 →
   await threads.getByRole('checkbox', { name: '올렸어요' }).check();
   await expect.poll(() => page.evaluate(async id => (await (await fetch(`/api/drafts/${id}/shares`)).json()).channels.threads ?? 0, id)).toBeGreaterThan(0);
   await expect(dialog.getByRole('list', { name: '단계' })).toContainText('올리기 1/2');
+  // 잘못 눌렀으면 내릴 수 있다: 글을 고쳐 검토가 풀려도 켜 둔 올렸어요는 끌 수 있다(2026-12-05 소유자)
+  await threads.getByLabel('스레드 글').fill('다시 고친 글');
+  await expect(threads.getByRole('checkbox', { name: '검토 완료' })).not.toBeChecked();
+  await threads.getByRole('checkbox', { name: '올렸어요' }).uncheck();
+  await expect.poll(() => page.evaluate(async id => (await (await fetch(`/api/drafts/${id}/shares`)).json()).channels.threads ?? 0, id)).toBe(0);
+  await expect(threads.getByRole('checkbox', { name: '올렸어요' })).toBeDisabled();
 
   // X는 너무 길면 검토 완료를 못 누른다
   const x = dialog.getByRole('region', { name: 'X 검토' });

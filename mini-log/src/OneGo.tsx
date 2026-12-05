@@ -124,7 +124,7 @@ export function OneGo({ draftId, name, title, body, hashtags, url, photoIds, can
                 {c !== 'instagram'
                   ? <a className={`btn small${ok ? '' : ' disabled'}`} aria-disabled={!ok} href={ok ? composeUrl(c, text) : undefined} target="_blank" rel="noopener noreferrer">{label}에서 열기 ↗</a>
                   : <span className="muted small">인스타 앱 → 새 게시물 → 사진 고르기 → 문구에 붙여 넣기</span>}
-                <label className="check"><input type="checkbox" disabled={!ok} checked={Boolean(shared[c])} onChange={e => { void mark(c, e.target.checked); }} /> 올렸어요</label>
+                <label className="check"><input type="checkbox" disabled={!ok && !shared[c]} checked={Boolean(shared[c])} onChange={e => { void mark(c, e.target.checked); }} /> 올렸어요</label>
               </div>
               {!ok && <p className="small muted" style={{ margin: 0 }}>'검토 완료'를 눌러야 복사·열기를 할 수 있어요.</p>}
             </div>

@@ -113,6 +113,15 @@ test('썸네일 편집기: 자동 오려내기·색 눌러 지우기·붓·되�
   await expect(dialog).toBeVisible();
   const cv = (await preview.boundingBox())!;
   expect(cv.width).toBeGreaterThan(600);
+  // 뒤 원고 본문 칸이 위로 비치지 않는다(옆 칸이 sticky라 따로 쌓이던 것, 2026-12-05)
+  await page.getByLabel('본문', { exact: true }).evaluate((el: HTMLTextAreaElement) => { el.value = '본문 '.repeat(400); });
+  const covered = await page.evaluate(() => {
+    const t = document.querySelector('textarea.body-input')!; t.scrollIntoView({ block: 'center' });
+    const r = t.getBoundingClientRect();
+    const x = Math.min(Math.max(r.left + 20, 0), innerWidth - 1), y = Math.min(Math.max(r.top + 20, 0), innerHeight - 1);
+    return [r.top < innerHeight && r.bottom > 0, !!document.elementFromPoint(x, y)?.closest('.thumb-maker.full')];
+  });
+  expect(covered).toEqual([true, true]);
   await expect(dialog.getByRole('group', { name: '시작 틀' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: '썸네일 받기(JPG)' })).toBeVisible();
   await page.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2);

@@ -40,9 +40,9 @@ export async function newDraft(page: Page) {
   return page.evaluate(() => location.hash.split('/')[1]);
 }
 
-/** 캘린더를 예전처럼 '달력' 보기·인스타 격자 펼침으로(캘린더 기본은 '한눈에'). 이 기기 기억 값을 미리 넣는다 */
+/** 캘린더 '달력' 보기로(2026-12-05부터 기본도 달력, 썸네일 미리보기는 늘 보임). 이 기기 기억 값을 미리 넣는다 */
 export async function useMonthView(page: Page) {
-  await page.evaluate(() => { localStorage.setItem('minilog.calendar.view', 'month'); localStorage.setItem('minilog.calendar.grid', 'open'); });
+  await page.evaluate(() => { localStorage.setItem('minilog.calendar.view2', 'month'); });
 }
 
 /** 설정(U1 묶음 접기)에서 그 묶음을 연다. 이미 열려 있으면 그대로 */
@@ -72,7 +72,8 @@ export async function goMenu(page: Page, name: string) {
     await tabs.getByRole('button', { name, exact: true }).click();
     return;
   }
-  const btn = nav.getByRole('button', { name, exact: true });
-  if (!(await btn.isVisible())) await nav.getByRole('button', { name: `${group} 묶음` }).click();
-  await btn.click();
+  // 2026-12-05: 묶음 머리는 펴고 접기만 한다. 접혀 있을 때만 눌러 편다
+  const head = nav.getByRole('button', { name: `${group} 묶음` });
+  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+  await nav.getByRole('button', { name, exact: true }).click();
 }
