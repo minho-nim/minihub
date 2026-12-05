@@ -558,7 +558,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </button>
         </div>
         {/* 프리셋·카테고리 관리는 자주 쓰지 않아 ⋯ 메뉴 안으로(시안 2, 2026-12-04 소유자 "2345ㄱ") */}
-        <MoreMenu compact label="달력 더보기" title="프리셋·카테고리 관리" className="border border-app-line rounded-lg bg-white" items={[{ label: '프리셋', hint: '자주 쓰는 단어 관리', icon: Tags, onClick: () => onOpenPresetModal() }, { label: '카테고리', hint: '일정 색·분류 관리', icon: Palette, onClick: onOpenCategoryModal }]} />
+        <MoreMenu compact label="달력 더보기" title="프리셋·카테고리 관리" sheet="달력 관리" className="border border-app-line rounded-lg bg-white" items={[{ label: '프리셋', hint: '자주 쓰는 단어 관리', icon: Tags, onClick: () => onOpenPresetModal() }, { label: '카테고리', hint: '일정 색·분류 관리', icon: Palette, onClick: onOpenCategoryModal }]} />
         <button type="button" onClick={() => onOpenNewScheduleModal(selectedDate)} className="hidden md:inline-flex items-center gap-1 h-8 px-3 rounded-lg bg-app-accent-ink text-white text-xs font-semibold"><Plus className="w-3.5 h-3.5" aria-hidden="true" />일정 등록</button>
         {/* 휴대폰: 엄지가 닿는 오른쪽 아래에 떠 있는 + 버튼(아래 탭 바로 위) */}
         <button type="button" aria-label="일정 등록" onClick={() => onOpenNewScheduleModal(selectedDate)} className="calendar-fab md:hidden fixed right-4 z-30 w-14 h-14 rounded-full bg-app-accent-ink text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform"><Plus className="w-7 h-7" aria-hidden="true" /></button>

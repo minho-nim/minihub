@@ -224,16 +224,19 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                     {/* Task Title & Meta */}
                     <div className="min-w-0 flex-1">
-                      <p
-                        className={`text-sm font-medium whitespace-normal break-words ${
-                          isDone ? 'line-through text-app-muted' : 'text-app-ink'
-                        }`}
-                      >
-                        {task.title}
-                      </p>
+                      {/* 날짜는 제목 옆 작은 칩으로(시안 A) */}
+                      <div className="flex items-start gap-1.5">
+                        <p
+                          className={`flex-1 min-w-0 text-sm font-medium whitespace-normal break-words ${
+                            isDone ? 'line-through text-app-muted' : 'text-app-ink'
+                          }`}
+                        >
+                          {task.title}
+                        </p>
+                        <button type="button" aria-label={task.title+' 날짜 변경'} title={task.dueDate || undefined} onClick={()=>setDateTarget(task)} className="shrink-0 mt-px inline-flex items-center gap-1 rounded-full bg-app-soft px-2 py-0.5 text-[11px] font-semibold text-app-accent-ink hover:bg-app-line"><Calendar aria-hidden="true" className="w-3 h-3"/>{task.dueDate ? formatFriendlyDate(task.dueDate, todayStr) : '날짜 선택'}</button>
+                      </div>
 
                       <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-app-muted">
-                        <button type="button" aria-label={task.title+' 날짜 변경'} title={task.dueDate || undefined} onClick={()=>setDateTarget(task)} className="flex items-center gap-1 text-app-accent-ink hover:underline"><Calendar className="w-3 h-3"/>{task.dueDate ? formatFriendlyDate(task.dueDate, todayStr) : '날짜 선택'}</button>
                         {task.categoryId && categories.some(category=>category.id===task.categoryId) && <span className="rounded px-1.5 py-0.5 bg-app-soft text-app-accent-ink">{categories.find(category=>category.id===task.categoryId)?.name}</span>}
                         {(task.linkedScheduleId || scheduleTaskIds.includes(task.id)) && onOpenSchedule && <button type="button" onClick={()=>onOpenSchedule(task)} className="text-app-accent-ink hover:underline">원본 일정</button>}
                         {task.sourceNoteId && onOpenNote && <button type="button" onClick={()=>onOpenNote(task.sourceNoteId!)} className="text-app-accent-ink hover:underline">원본 메모</button>}
@@ -285,9 +288,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   {/* Single Delete Action */}
                   {!isSelectMode && (
                     // 완료는 왼쪽 동그라미 하나로, 나머지는 ⋯ 안에(시안 3)
-                    <MoreMenu label={task.title+' 더보기'} items={[
+                    <MoreMenu label={task.title+' 더보기'} sheet={task.title} items={[
                       ...(!task.linkedScheduleId && !scheduleTaskIds.includes(task.id) && onCreateSchedule && !task.id.startsWith('shared~') ? [{ label: '일정으로 등록', hint: '캘린더에 바로 올리기', icon: CalendarPlus, accent: true, onClick: () => onCreateSchedule(task) }] : []),
                       { label: '날짜 바꾸기', hint: '다른 날로 옮기기', icon: CalendarClock, onClick: () => setDateTarget(task) },
+                      { label: isDone ? '완료 취소' : '완료', hint: isDone ? '다시 할 일로' : '끝낸 일로 표시', icon: isDone ? RotateCcw : CheckCircle2, sheetOnly: true, onClick: () => void run(async () => { await onToggleTaskStatus(task.id); }) },
                       { label: '삭제', hint: '확인하고 지워요', icon: Trash2, danger: true, onClick: () => onDeleteTask(task.id) },
                     ]} />
                   )}
