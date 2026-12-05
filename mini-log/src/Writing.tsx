@@ -7,14 +7,20 @@ import { api } from '../../shared/client/api';
 // 블로그 글쓰기 고도화 화면 조각: 개요 먼저 · 제목 후보 · 판 기록. (고른 부분 다시 쓰기는 BodyEditor, 사진 설명 후보는 PhotoNotes)
 // AI 글은 모두 React 글자로만 그린다(HTML로 넣지 않음). AI가 낸 것은 사람이 눌러야 원고에 들어간다.
 
-export interface OutlineSection { heading: string; points: string; photos: number[] }
+export interface OutlineSection { heading: string; points: string; photos: number[]; /** K2: 작성자 경험 자리 */ exp?: string; /** K2: 넣을 키워드 */ keyword?: string; /** K2: 공백 뺀 분량 */ chars?: number }
+export interface OutlineIntro { label: string; text: string }
+/** K2: 개요에서 고른 도입·독자 질문(초안에 같이 보낸다) */
+export interface OutlineExtras { intro: string; questions: string[] }
 
 /** 개요 먼저: 소제목·문단 내용·사진 번호를 받아 고치고, '이 개요로 본문 쓰기'로 초안을 만든다 */
 export function OutlinePlanner({ draftId, experience, postType, structure, disabled, onWrite, onError }: {
   draftId: string; experience: string; postType: string; structure: string; disabled: boolean;
-  onWrite: (sections: OutlineSection[]) => void; onError: (text: string) => void;
+  onWrite: (sections: OutlineSection[], extras: OutlineExtras) => void; onError: (text: string) => void;
 }) {
   const [sections, setSections] = useState<OutlineSection[] | null>(null);
+  const [questions, setQuestions] = useState<string[]>([]);
+  const [intros, setIntros] = useState<OutlineIntro[]>([]);
+  const [introPick, setIntroPick] = useState(-1);
   const [photos, setPhotos] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -22,8 +28,9 @@ export function OutlinePlanner({ draftId, experience, postType, structure, disab
     if (experience.trim().length < 10) { onError('실제 방문·사용 경험을 10자 이상 적어 주세요.'); return; }
     setBusy(true);
     try {
-      const r = await api<{ sections: OutlineSection[]; photos: number }>(`/api/drafts/${draftId}/outline`, { body: { experience, post_type: postType, structure } });
+      const r = await api<{ sections: OutlineSection[]; photos: number; questions?: string[]; intros?: OutlineIntro[] }>(`/api/drafts/${draftId}/outline`, { body: { experience, post_type: postType, structure } });
       setSections(r.sections); setPhotos(r.photos);
+      setQuestions(r.questions ?? []); setIntros(r.intros ?? []); setIntroPick(r.intros?.length ? 0 : -1);
     } catch (e) { onError(e instanceof Error ? e.message : '개요를 만들지 못했어요.'); }
     finally { setBusy(false); }
   }
@@ -31,6 +38,7 @@ export function OutlinePlanner({ draftId, experience, postType, structure, disab
   const move = (i: number, d: -1 | 1) => setSections(s => { if (!s || i + d < 0 || i + d >= s.length) return s; const n = [...s]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n; });
   const used = new Set(sections?.flatMap(s => s.photos) ?? []);
   const unused = Array.from({ length: photos }, (_, i) => i + 1).filter(n => !used.has(n));
+  const total = sections?.reduce((sum, s) => sum + (s.chars ?? 0), 0) ?? 0;
 
   if (!sections) {
     return (
@@ -46,6 +54,28 @@ export function OutlinePlanner({ draftId, experience, postType, structure, disab
         <span className="muted small">소제목·순서·사진을 고친 뒤 본문을 써요</span>
         <button type="button" className="btn small ghost" onClick={() => setSections(null)}>닫기</button>
       </div>
+      {questions.length > 0 && (
+        <div className="outline-qs">
+          <b className="small">독자가 궁금한 것 {questions.length}개</b>
+          <ol className="small">{questions.map((q, i) => <li key={i}>{q}</li>)}</ol>
+          <span className="muted small">본문에서 하나씩 답하게 해요.</span>
+        </div>
+      )}
+      {intros.length > 0 && (
+        <fieldset className="outline-intros">
+          <legend className="small"><b>도입 {intros.length}안</b> · 하나 고르기</legend>
+          {intros.map((it, i) => (
+            <label key={i} className={`outline-intro${introPick === i ? ' on' : ''}`}>
+              <input type="radio" name={`intro-${draftId}`} checked={introPick === i} onChange={() => setIntroPick(i)} />
+              <span><b>{it.label}</b><br /><span className="small">{it.text}</span></span>
+            </label>
+          ))}
+          <label className={`outline-intro${introPick === -1 ? ' on' : ''}`}>
+            <input type="radio" name={`intro-${draftId}`} checked={introPick === -1} onChange={() => setIntroPick(-1)} />
+            <span className="small">고르지 않기(AI가 정해요)</span>
+          </label>
+        </fieldset>
+      )}
       <ol className="outline-list">
         {sections.map((s, i) => (
           <li key={i} className="outline-item">
@@ -59,6 +89,13 @@ export function OutlinePlanner({ draftId, experience, postType, structure, disab
                 <button type="button" className="btn small ghost" onClick={() => setSections(sections.filter((_, k) => k !== i))} disabled={sections.length === 1} aria-label={`${i + 1}번 소제목 빼기`}>×</button>
               </span>
             </div>
+            {(s.exp || s.keyword || s.chars) && (
+              <p className="outline-meta small">
+                {s.exp && <span><span className="outline-tag">내 경험</span> {s.exp}</span>}
+                {s.keyword && <span><span className="outline-tag">키워드 자리</span> {s.keyword}</span>}
+                {s.chars ? <span className="muted">약 {s.chars.toLocaleString('ko-KR')}자</span> : null}
+              </p>
+            )}
             <label className="sr-only" htmlFor={`ol-p-${i}`}>{i + 1}번 들어갈 내용</label>
             <textarea id={`ol-p-${i}`} className="textarea outline-points" value={s.points} maxLength={300} rows={2} placeholder="이 소제목에 들어갈 내용(비워도 돼요)" onChange={e => edit(i, { points: e.target.value })} />
             {photos > 0 && (
@@ -76,7 +113,8 @@ export function OutlinePlanner({ draftId, experience, postType, structure, disab
       <div className="outline-foot">
         <button type="button" className="btn small ghost" onClick={() => setSections([...sections, { heading: '새 소제목', points: '', photos: [] }])} disabled={sections.length >= 7}>+ 소제목 추가</button>
         {unused.length > 0 && <span className="muted small">아직 안 넣은 사진: {unused.join(', ')}</span>}
-        <button type="button" className="btn primary" onClick={() => onWrite(sections.filter(s => s.heading.trim()))} disabled={disabled || !sections.some(s => s.heading.trim())}>이 개요로 본문 쓰기</button>
+        {total > 0 && <span className="muted small">합계 약 {total.toLocaleString('ko-KR')}자(공백 빼고)</span>}
+        <button type="button" className="btn primary" onClick={() => onWrite(sections.filter(s => s.heading.trim()), { intro: introPick >= 0 ? intros[introPick]?.text ?? '' : '', questions })} disabled={disabled || !sections.some(s => s.heading.trim())}>이 개요로 본문 쓰기</button>
       </div>
     </section>
   );

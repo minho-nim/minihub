@@ -5,8 +5,8 @@ import { loadFontKey } from './fontKit';
 import { DecoPicker } from './DecoPicker';
 import { decoPatch } from './textDeco';
 import {
-  COLORS, PAPER_BOX, PAPER_COLORS, PHOTO, RATIOS, TEMPLATES, W, boxPx, cleanState, corners, drawThumb, fitCutBox, fitLayer, framed, height, imageRect, photoRect, reorder, toBox, uid,
-  type Align, type FontKey, type Hit, type Layer, type PhotoSrc, type Rect, type ThumbState, type ThumbText,
+  COLORS, KNOCK_BGS, PAPER_BOX, PAPER_COLORS, PHOTO, RATIOS, TEMPLATES, W, boxPx, cleanState, corners, drawThumb, fitCutBox, fitLayer, framed, height, imageRect, photoRect, reorder, toBox, uid,
+  type Align, type FontKey, type Hit, type KnockBg, type Layer, type PhotoSrc, type Rect, type ThumbState, type ThumbText,
 } from './thumbDraw';
 import { autoMask, blankMask, brushLine, copyMask, cutFor, fitsImage, floodErase, loadMask, refreshCut, remeasure, saveMask, type Mask } from './thumbCutout';
 import { makeDrafts, makeReelsDrafts, type Draft, pickMyFont, withMyFont, type MyDraftFont } from './thumbDrafts';
@@ -581,6 +581,18 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     </label>
     {canReadClipboard() && <button type="button" className="btn small" disabled={!!busy} onClick={() => { void pastePhoto(); }}>복사한 사진 붙여넣기</button>}
   </>);
+  // 투명자막(글자 속 사진): 바깥을 바꾸면 작은 글자색도 맞추고, 위치는 큰 글자 기준으로 모두 옮긴다
+  function setKnockBg(bg: KnockBg) {
+    const ink = bg === 'white' ? '#2B2233' : '#FFFFFF', old = bg === 'white' ? '#FFFFFF' : '#2B2233';
+    edit(n => ({ ...n, s: { ...n.s, knockBg: bg, layers: n.s.layers.map(l => (!l.knock && l.color === old ? { ...l, color: ink } : l)) } }));
+  }
+  const knockMain = state.layers.filter(l => l.knock).sort((a, b) => b.size - a.size)[0];
+  const knockLow = state.ratio === '9:16' ? 0.66 : 0.78; // 9:16은 아래 설명에 가리지 않게 조금 위
+  function setKnockPos(pos: 'center' | 'bottom') {
+    if (!knockMain) return;
+    const d = (pos === 'center' ? 0.52 : knockLow) - knockMain.y;
+    edit(n => ({ ...n, s: { ...n.s, layers: n.s.layers.map(l => ({ ...l, y: Math.round((l.y + d) * 1000) / 1000 })) } }));
+  }
   function setPaper(paper: 'photo' | 'poster' | 'grid') {
     edit(n => {
       if (paper === 'poster') return { ...n, s: framed(n.s) ? { ...n.s, paper } : toSolid(n.s) };
@@ -747,6 +759,9 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
             <div className="thumb-colors" role="group" aria-label="글자 색">
               {COLORS.map(c => <button key={c} type="button" aria-label={`색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c, auto: undefined })} />)}
             </div>
+            {paper === 'knock' && (
+              <label className="small check"><input type="checkbox" checked={!!layer.knock} onChange={e => setLayer({ knock: e.target.checked || undefined })} /> 글자 속에 사진 <span className="muted">(굵은 한두 단어가 잘 보여요)</span></label>
+            )}
             {paper === 'photo' && layer.bg === 'none' && !layer.deco && (
               <label className="small check"><input type="checkbox" checked={!!layer.auto} onChange={e => edit(n => ({ ...n, s: { ...n.s, layers: autoColors(n.s.layers.map(l => (l.id === layer.id ? { ...l, auto: e.target.checked || undefined } : l)), gridRef.current, height(n.s.ratio)) } }))} /> 글자색 자동 <span className="muted">(밑 사진이 밝으면 진하게, 어두우면 희게)</span></label>
             )}
@@ -804,6 +819,14 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
           <div className="style-tabs" role="group" aria-label="바탕">
             {([['photo', '사진 꽉'], ['poster', '단색'], ['grid', '모눈']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={paper === k} onClick={() => setPaper(k)}>{v}</button>)}
           </div>
+          {paper === 'knock' && (<>
+            <div className="style-tabs" role="group" aria-label="글자 속 사진 바깥">
+              {KNOCK_BGS.map(([k, v]) => <button key={k} type="button" aria-pressed={(state.knockBg ?? 'black') === k} onClick={() => setKnockBg(k)}>{v}</button>)}
+            </div>
+            {knockMain && <div className="style-tabs" role="group" aria-label="글자 위치">
+              {([['center', '가운데'], ['bottom', '아래']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={k === 'center' ? Math.abs(knockMain.y - 0.52) < 0.01 : Math.abs(knockMain.y - knockLow) < 0.01} onClick={() => setKnockPos(k)}>{v}</button>)}
+            </div>}
+          </>)}
           {paper === 'poster' && (
             <div className="thumb-colors" role="group" aria-label="바탕색">
               {PAPER_COLORS.map(c => <button key={c} type="button" aria-label={`바탕색 ${c}`} aria-pressed={(state.bgColor ?? '#FFFFFF') === c} style={{ background: c }} onClick={() => set({ bgColor: c })} />)}

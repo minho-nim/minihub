@@ -7,7 +7,7 @@ const HUB = 'https://naverapihub.apigw.ntruss.com';
 export const TOP_LIMITS = { query: 40, display: 10, words: 8 };
 
 export interface TopPost { title: string; link: string; blogger: string; date: string }
-export interface TopStats { count: number; avgTitle: number; words: { word: string; n: number }[]; posts: TopPost[] }
+export interface TopStats { count: number; /** 네이버가 알려 준 전체 블로그 글 수 */ total: number; avgTitle: number; words: { word: string; n: number }[]; posts: TopPost[] }
 
 const ENT: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&apos;': "'" };
 /** 검색 결과 제목의 <b> 같은 태그·글자 표기를 걷어낸 평문 */
@@ -38,11 +38,12 @@ export async function topPosts(env: HubEnv, key: NaverKey, q: string): Promise<T
   if (res.status === 401 || res.status === 403) throw Object.assign(new Error('key'), { code: 'key' });
   if (res.status === 429) throw Object.assign(new Error('limit'), { code: 'limit' });
   if (!res.ok) throw new Error(`naver blog ${res.status}`);
-  const data = await res.json().catch(() => null) as { items?: { title?: unknown; link?: unknown; bloggername?: unknown; postdate?: unknown }[] } | null;
+  const data = await res.json().catch(() => null) as { total?: unknown; items?: { title?: unknown; link?: unknown; bloggername?: unknown; postdate?: unknown }[] } | null;
   const posts = (data?.items ?? []).slice(0, TOP_LIMITS.display).map(r => {
     const link = typeof r.link === 'string' && /^https:\/\//.test(r.link) ? r.link.slice(0, 500) : '';
     const d = typeof r.postdate === 'string' && /^\d{8}$/.test(r.postdate) ? `${r.postdate.slice(0, 4)}-${r.postdate.slice(4, 6)}-${r.postdate.slice(6)}` : '';
     return { title: plain(r.title), link, blogger: plain(r.bloggername).slice(0, 40), date: d };
   }).filter(p => p.title);
-  return { count: posts.length, ...titleStats(posts.map(p => p.title), q), posts };
+  const total = typeof data?.total === 'number' && Number.isFinite(data.total) ? Math.max(0, Math.round(data.total)) : posts.length;
+  return { count: posts.length, total, ...titleStats(posts.map(p => p.title), q), posts };
 }

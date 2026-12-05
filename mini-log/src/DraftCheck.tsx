@@ -51,11 +51,42 @@ const RISKY = /대출|보험\s*(가입|상품|추천)|완치|치료\s*효과|특
 
 /**
  * 작성 품질 점검(앱 기준). 네이버 공식 점수나 노출 보장이 아니라, 읽기 쉽고 빠뜨린 게 없는지 보는 체크리스트다.
- * keyword는 가이드 첫 키워드 → 첫 해시태그 순으로 쓴다.
+ * keyword는 가이드 첫 키워드 → 고른 메인 키워드(K1) → 첫 해시태그 순으로 쓴다.
  */
-export function qualityCheck(d: { title: string; body: string; hashtags: string[]; photos: number; postType?: string; sponsored?: boolean }, guide: Guide | null): CheckItem[] {
+/** 과장·감탄 표현(K3): 느낌표 여럿·'인생 맛집'·'대박' 같은 말 */
+export const HYPE = /!{2,}|인생\s*(맛집|템|카페)|대박|역대급|미쳤|미친\s*맛|최고예요|최고였어요|완전\s*추천|강추|존맛|JMT/g;
+
+/**
+ * 본문 규칙(K3, 2026-12-05 소유자): 공백 빼고 1,350~1,700자, 한 문장마다 줄 바꾸지 않기(2~4문장 한 문단), 과장·감탄 줄이기.
+ * 아직 짧은 글(300자 미만)에는 띄우지 않는다.
+ */
+export function bodyRules(body: string): CheckItem[] {
+  const chars = bodyChars(body);
+  if (chars < 300) return [];
   const items: CheckItem[] = [];
-  const keyword = guide?.keywords[0] ?? d.hashtags[0] ?? '';
+  items.push({ label: '본문 1,500자 안팎(1,350~1,700자)', ok: chars >= 1350 && chars <= 1700,
+    hint: chars < 1350 ? `지금 ${chars.toLocaleString('ko-KR')}자 · 경험을 조금 더 채워 주세요` : chars > 1700 ? `지금 ${chars.toLocaleString('ko-KR')}자 · 겹치는 문단을 줄여 주세요` : `${chars.toLocaleString('ko-KR')}자` });
+  // 한 줄에 한 문장만 있는 문단이 4줄 넘게 이어지면 '줄마다 끊긴 글'로 본다(사진·소제목·빈 줄은 끊는 자리)
+  const lines = body.split('\n').map(l => l.trim());
+  let run = 0, worst = 0;
+  for (const l of lines) {
+    if (!l) continue; // 빈 줄은 건너뛴다(문장마다 빈 줄을 넣어도 끊긴 글)
+    const sentence = l.length > 25 || /[.!?~요다]$/.test(l);
+    const single = sentence && !/^\[사진/.test(l) && (l.match(/[.!?~](\s|$)|[요다](\.|!|\?)?(\s|$)/g) ?? []).length <= 1;
+    run = single ? run + 1 : 0;
+    worst = Math.max(worst, run);
+  }
+  items.push({ label: '한 문장마다 줄 바꾸지 않기', ok: worst < 4, hint: worst >= 4 ? `한 문장짜리 줄이 ${worst}줄 이어져요 · 2~4문장을 한 문단으로 묶어 주세요` : '' });
+  const hype = [...new Set(body.match(HYPE) ?? [])];
+  const marks = (body.match(/!/g) ?? []).length;
+  items.push({ label: '과장·감탄 줄이기', ok: hype.length <= 1 && marks <= 2,
+    hint: hype.length > 1 || marks > 2 ? `${[...hype.slice(0, 4), ...(marks > 2 ? [`느낌표 ${marks}개`] : [])].join(', ')} · 본 것·값·시간 같은 사실로 바꿔 주세요` : '' });
+  return items;
+}
+
+export function qualityCheck(d: { title: string; body: string; hashtags: string[]; photos: number; postType?: string; sponsored?: boolean; /** K1 고른 메인 키워드 */ keyword?: string }, guide: Guide | null): CheckItem[] {
+  const items: CheckItem[] = [];
+  const keyword = guide?.keywords[0] || d.keyword || d.hashtags[0] || '';
   const flat = norm(d.body);
   if (keyword && d.body.trim()) {
     const n = count(flat, norm(keyword));
@@ -93,6 +124,7 @@ export function qualityCheck(d: { title: string; body: string; hashtags: string[
     if (run > worst) { worst = run; ending = b; }
   }
   if (sentences.length >= 5) items.push({ label: '같은 끝맺음 4번 연속 없음', ok: worst < 4, hint: `'~${ending}'로 ${worst}번 연속: 말끝을 섞어 주세요` });
+  items.push(...bodyRules(d.body));
   const cliches = CLICHES.filter(w => d.body.includes(w));
   if (d.body.trim()) items.push({ label: 'AI 티 나는 상투 표현 2개 이하', ok: cliches.length <= 2, hint: cliches.join(', ') });
   // 후기 글은 칭찬만 있으면 광고처럼 읽힌다: 아쉬운 점 한 줄
@@ -244,7 +276,7 @@ function goFix(label: string) {
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus({ preventScroll: true });
 }
 
-export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0, aiPhotos = 0, experience = '', onFill, privacyPending = 0, recentPublished = [], myPosts = [], onAppend }: { /** 게시 주소가 있는 내 글(같이 보면 좋은 글) */ myPosts?: MyPost[]; /** 본문 끝에 글 붙이기 */ onAppend?: (text: string) => void; /** 최근 게시한 내 글 id(최신 5개, 이 원고 빼고) */ recentPublished?: string[]; draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; aiPhotos?: number; experience?: string; onFill?: (key: GapKey) => void; /** 개인정보 확인을 안 한 사진 수 */ privacyPending?: number; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
+export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0, aiPhotos = 0, experience = '', onFill, privacyPending = 0, recentPublished = [], myPosts = [], onAppend, keyword = '' }: { /** K1 고른 메인 키워드 */ keyword?: string; /** 게시 주소가 있는 내 글(같이 보면 좋은 글) */ myPosts?: MyPost[]; /** 본문 끝에 글 붙이기 */ onAppend?: (text: string) => void; /** 최근 게시한 내 글 id(최신 5개, 이 원고 빼고) */ recentPublished?: string[]; draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; aiPhotos?: number; experience?: string; onFill?: (key: GapKey) => void; /** 개인정보 확인을 안 한 사진 수 */ privacyPending?: number; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
   const [syn, setSyn] = useState<{ busy: boolean; words: string[]; error: string }>({ busy: false, words: [], error: '' });
   const [guide, setGuide] = useState<{ brand: string; guide: Guide } | null>(null);
   // 가이드가 없어도 협찬에 연결된 원고면 광고 표시 문구를 본다
@@ -263,9 +295,9 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
     return () => { alive = false; };
   }, [draftId, recentPublished.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const basic = checkDraft({ title, body, hashtags, photos }, guide?.guide ?? null);
-  const quality = qualityCheck({ title, body, hashtags, photos, postType, sponsored }, guide?.guide ?? null);
+  const quality = qualityCheck({ title, body, hashtags, photos, postType, sponsored, keyword }, guide?.guide ?? null);
   const twin = title.trim() ? similarTitle(title, otherTitles) : null;
-  const briefing = briefingCheck({ body, postType }, guide?.guide.keywords[0] ?? hashtags[0] ?? '');
+  const briefing = briefingCheck({ body, postType }, guide?.guide.keywords[0] || keyword || hashtags[0] || '');
   const items = [...basic, ...quality, ...briefing, ...(title.trim() && otherTitles.length ? [{ label: '비슷한 제목의 다른 원고 없음(재탕 방지)', ok: !twin, hint: twin ? `‘${twin}’과 많이 겹쳐요. 다른 관점이나 새 정보로 바꿔 주세요` : '' }] : [])];
   // 협찬 글이 몰리면 블로그 신뢰도가 떨어진다: 최근 5편 중 4편 이상 협찬이면 다음 글은 내돈내산 권하기
   if (sponsored && recentPublished.length >= 5 && recentSponsored >= 4) items.push({ label: '협찬 글 비율', ok: false, hint: `최근 글 ${recentPublished.length}편 중 협찬 ${recentSponsored}편 · 다음 글은 내돈내산 후기로 섞어 주세요` });
