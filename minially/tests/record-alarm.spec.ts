@@ -1,6 +1,7 @@
 // 녹음 알림(2026-12-05 소유자 "알림만, 장소는 매번 바뀌어 · 미노피아처럼 알림"): 일정에 녹음 알림·장소를 켜면 서버가 시작 시각에 웹 푸시,
 // 알림을 눌러 열면 그 장소 근처인지 GPS로 확인하고 녹음 시작 버튼. 앱은 마이크를 켜지 않는다(단축어가 음성 메모로 녹음).
 import { test, expect, devices, type Page } from '@playwright/test';
+import { startQuick } from './helpers/category';
 
 const watch = (page: Page) => { const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/net::ERR_|shortcuts:|api\//.test(m.text())) errors.push(m.text()); }); return errors; };
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -12,7 +13,7 @@ async function newRecordSchedule(page: Page, title: string) {
   await dialog.getByLabel('일정 제목', { exact: true }).fill(title);
   await dialog.getByLabel('시작 시간 시', { exact: true }).selectOption('13');
   await dialog.getByLabel('종료 시간 시', { exact: true }).selectOption('14');
-  await dialog.getByRole('button', { name: /상세 옵션/ }).click();
+  // A(2026-12-05): 녹음 알림은 상세 옵션을 펼치지 않아도 시간 바로 아래에 있다
   const field = dialog.locator('[data-record-alarm]');
   await field.getByRole('checkbox').check();
   return { dialog, field };
@@ -56,6 +57,44 @@ test.describe('아이폰', () => {
     await expect(bar).toBeVisible();
     await bar.getByRole('button', { name: '녹음 알림 나중에' }).click();
     await expect(bar).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('할 일 창 마이크(B): 눌러 시간·장소를 잡고 등록하면 녹음 알림 일정, 사진 버튼은 글 읽기 아이콘(C1)', async ({ page }) => {
+    const errors = watch(page);
+    await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
+    await page.clock.setFixedTime(new Date(2026, 11, 8, 12, 55));
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-calendar-date="2026-12-08"]').click();
+    const sheet = page.getByRole('dialog', { name: '날짜별 일정', exact: true });
+    const title = await startQuick(sheet);
+    await title.fill('고객 통화');
+    // 프리셋 글자는 그대로, 날짜는 짧게
+    await expect(sheet.getByRole('button', { name: '프리셋', exact: true })).toBeVisible();
+    await expect(sheet.locator('[data-composer-input]')).toContainText('12/8');
+    const mic = sheet.getByRole('button', { name: '녹음 알림', exact: true });
+    await expect(mic).toHaveAttribute('aria-pressed', 'false');
+    await mic.click();
+    await expect(mic).toHaveAttribute('aria-pressed', 'true');
+    const panel = sheet.locator('[data-quick-record]');
+    await panel.getByLabel('시작 시간 시', { exact: true }).selectOption('13');
+    await panel.getByLabel('종료 시간 시', { exact: true }).selectOption('14');
+    await panel.getByRole('button', { name: '지금 여기' }).click();
+    await expect(panel).toContainText('위치 참고 가능');
+    // 위치를 잡으면 찾기 줄은 접힌다
+    await expect(panel.getByLabel('녹음 장소 찾기')).toHaveCount(0);
+    await noOverflow(page);
+    await page.screenshot({ path: 'test-results/record-quick-390.png' });
+    // 한 번 더 누르면 꺼진다 → 다시 켜기
+    await mic.click();
+    await expect(panel).toHaveCount(0);
+    await mic.click();
+    await panel.getByLabel('시작 시간 시', { exact: true }).selectOption('13');
+    await panel.getByLabel('종료 시간 시', { exact: true }).selectOption('14');
+    await sheet.getByRole('button', { name: '등록', exact: true }).click();
+    await expect(title).toHaveValue('');
+    const saved = await page.evaluate(async () => { const path = '/src/db/indexedDB.ts'; return (await (await import(path)).exportAllData()) as { schedules: Array<{ title: string }> }; }).then(d => d.schedules.find(s => s.title === '고객 통화'));
+    expect(saved).toMatchObject({ startTime: '13:00', endTime: '14:00', record: {} });
     expect(errors).toEqual([]);
   });
 

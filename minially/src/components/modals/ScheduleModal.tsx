@@ -39,7 +39,7 @@ import {
   ChevronDown,
   ChevronUp,
   Bookmark,
-  Star, ImagePlus } from 'lucide-react';
+  Star, ScanText } from 'lucide-react';
 import { PhraseManager } from './PhraseManageModal';
 import { CategoryActions, CategoryManager } from './CategoryManager';
 import { useScheduleDialog } from '../../hooks/useScheduleDialog';
@@ -187,7 +187,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
     setShowAdditionalOptions(Boolean(note || originalRule || initialSchedule?.reminderMinutes!==undefined)); setExtraDates([]); setDatePanel(initialBatch);
     setIsPhraseModalOpen(false); setInlinePresetsOpen(false); setPhraseMode('select'); setPhraseModalInitialType('title'); setCategoryPanel(null); setPanelDirty(false); setPanelBusy(false); setHasSaved(false); scheduleDraftId.current = crypto.randomUUID(); setContinuousAdd(false); setDeleting(false); setAskScope(false);
     closeGuard.cancel(); panelGuard.cancel();
-    setAcOpen(false); setRhythmOff(false); const rec = cleanRecord(initialSchedule?.record); setRecord(rec); recordBaseline.current = JSON.stringify(rec); if (rec) setShowAdditionalOptions(true); setSaveError(''); setApplyMode('append'); setTitleHistory([]); setPhraseMessage(''); titlePhraseDraftId.current = null;
+    setAcOpen(false); setRhythmOff(false); const rec = cleanRecord(initialSchedule?.record); setRecord(rec); recordBaseline.current = JSON.stringify(rec); setSaveError(''); setApplyMode('append'); setTitleHistory([]); setPhraseMessage(''); titlePhraseDraftId.current = null;
     baseline.current = snapshot(t, d, all, start, end, cat, note, done, [], parts);
     const timer = window.setTimeout(() => titleInputRef.current?.focus(), 80);
     return () => window.clearTimeout(timer);
@@ -394,7 +394,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
           <h3 className="text-base font-bold text-app-ink flex-1">
             {isEditing ? '일정 수정' : '새 일정'}
           </h3>
-          {!isEditing && onPhoto && <button type="button" data-photo-entry onClick={onPhoto} aria-label="사진으로 일정 넣기" className="mr-1 inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-app-accent bg-app-soft px-3.5 text-sm font-bold text-[#7E4560] cursor-pointer"><ImagePlus className="h-4 w-4" aria-hidden="true" />사진으로</button>}
+          {!isEditing && onPhoto && <button type="button" data-photo-entry onClick={onPhoto} aria-label="사진으로 일정 넣기" className="mr-1 inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-app-accent bg-app-soft px-3.5 text-sm font-bold text-[#7E4560] cursor-pointer"><ScanText className="h-4 w-4" aria-hidden="true" />사진으로</button>}
           <button
             type="button"
             onClick={requestClose}
@@ -495,8 +495,8 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                           <TimeField label="종료 시간" value={endTime} onChange={setEndTime} />
                         </div>
                       </div>
-
-
+                      {/* A(2026-12-05 소유자): 녹음 알림은 상세 옵션 밖, 시간 바로 아래 */}
+                      <RecordField value={record} onChange={setRecord} allDay={isAllDay} />
                     </div>
                   )}
                 </div>
@@ -526,7 +526,6 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                       aside={<ScheduleReminderField compact value={reminderMinutes} onChange={setReminderMinutes} allDay={isAllDay} defaultMinutes={defaultReminderMinutes}/>} />
                   </>}
                 </div>
-                <RecordField value={record} onChange={setRecord} allDay={isAllDay} />
                 {/* Memo with Memo Phrase Selector */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
