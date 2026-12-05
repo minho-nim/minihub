@@ -7,8 +7,12 @@ export const CODE_A = 'TESTC0DE-1234-ABCD';
 export const CODE_B = 'TESTC0DE-5678-WXYZ';
 export const CODE_NOTES = 'TESTN0TE-1234-ABCD';
 export const CODE_CONFLICT = 'TESTC0NF-1234-ABCD';
+/** 녹음 알림 시험 전용(다른 시험의 일정과 섞이지 않게) */
+export const CODE_RECORD = 'TESTREC0-1234-ABCD';
 /** 미니허브에만 있는 코드(SYNC_CODE_HASHES에는 없음): 허브 기준으로 로그인되는지 */
 export const CODE_HUB_ONLY = 'TESTHUB0-1234-ABCD';
+/** 녹음 알림 예약 실행 시험용 토큰(진짜 토큰 아님) */
+export const CRON_TOKEN = 'test-cron-token-123456';
 const hash = (code: string) => createHash('sha256').update(code.replace(/-/g, '')).digest('hex');
 const PORT = 8799;
 const MOCK = 8897;
@@ -28,7 +32,7 @@ export default defineConfig({
   webServer: [
     { command: `node ../shared/testing/mock-gemini.mjs ${MOCK}`, url: `http://127.0.0.1:${MOCK}/health`, reuseExistingServer: false },
     {
-      command: `rm -rf .wrangler/test-state && npm run build && npx wrangler pages dev dist --ip 127.0.0.1 --port ${PORT} --d1 DB=minially-test --persist-to .wrangler/test-state --binding SYNC_CODE_HASHES=${hash(CODE_A)},${hash(CODE_B)},${hash(CODE_NOTES)},${hash(CODE_CONFLICT)} USER_CODE_HASHES=C:${hash(CODE_A)},D:${hash(CODE_HUB_ONLY)} GEMINI_KEY_C=test-key GEMINI_API_BASE=http://127.0.0.1:${MOCK} GOOGLE_ICS_TEST_ORIGIN=http://127.0.0.1:${MOCK}`,
+      command: `rm -rf .wrangler/test-state && npm run build && npx wrangler pages dev dist --ip 127.0.0.1 --port ${PORT} --d1 DB=minially-test --persist-to .wrangler/test-state --binding SYNC_CODE_HASHES=${hash(CODE_A)},${hash(CODE_B)},${hash(CODE_NOTES)},${hash(CODE_CONFLICT)},${hash(CODE_RECORD)} USER_CODE_HASHES=C:${hash(CODE_A)},D:${hash(CODE_HUB_ONLY)} GEMINI_KEY_C=test-key GEMINI_API_BASE=http://127.0.0.1:${MOCK} GOOGLE_ICS_TEST_ORIGIN=http://127.0.0.1:${MOCK} RECORD_CRON_TOKEN=${CRON_TOKEN} PUSH_TEST_ORIGIN=http://127.0.0.1:${MOCK} GEO_TEST_BASE=http://127.0.0.1:${MOCK}`,
       url: `http://127.0.0.1:${PORT}/version.json`,
       reuseExistingServer: false,
       timeout: 120000,

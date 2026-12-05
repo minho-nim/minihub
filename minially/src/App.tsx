@@ -78,6 +78,8 @@ import { UndoToast } from './components/common/UndoToast';
 import { phraseOrder } from './utils/phrases';
 import { RegistrationNotice, type RegistrationNoticeData } from './components/common/RegistrationNotice';
 import { RecordAlarmBar } from './components/common/RecordAlarmBar';
+import { RecordNowModal } from './components/modals/RecordNowModal';
+import { readRecordParams, type RecordOpen } from './utils/recordPush';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { UpdateNotice } from './components/common/UpdateNotice';
 import { ConfirmDeleteDialog } from './components/modals/ConfirmDeleteDialog';
@@ -126,6 +128,16 @@ export default function App() {
   const [daySheetOpen, setDaySheetOpen] = useState(false);
   const dayDetailSaved = useRef<(() => void) | null>(null);
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  // 녹음 알림을 눌러 열렸을 때(?record=…): 장소 근처인지 확인하고 녹음 시작 창을 띄운다(주소에서는 바로 지움)
+  const [recordOpen, setRecordOpen] = useState<RecordOpen | null>(null);
+  useEffect(() => {
+    const info = readRecordParams(window.location.search);
+    if (!info) return;
+    const params = new URLSearchParams(window.location.search);
+    for (const k of ['record', 't', 'p', 'lat', 'lng']) params.delete(k);
+    window.history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
+    setRecordOpen(info);
+  }, []);
   // 사진·글로 일정 넣기: 열린 동안 { file: 공유로 받은 사진, text: 공유로 받은 글(둘 다 없으면 고르기부터) }
   const [photoSheet, setPhotoSheet] = useState<{ file: Blob | null; text?: string } | null>(null);
   useEffect(() => {
@@ -761,7 +773,8 @@ export default function App() {
 
       {registrationNotice && !(daySheetOpen&&activeTab==='calendar') && !scheduleModalOpen && !presetLibraryOpen && !dateCopyModalOpen && !moveModalOpen && !searchModalOpen && !settingsModalOpen && !deleteTarget && !taskDeleteTarget && <RegistrationNotice key={registrationNotice.id} notice={registrationNotice} onDismiss={()=>setRegistrationNotice(null)} onUndo={registrationNotice.undoId&&undoNotice?.id===registrationNotice.undoId?()=>handleUndo(undoNotice):undefined} onSavePreset={registrationNotice.presetTitle?async()=>{const now=Date.now(),text=registrationNotice.presetTitle!;await handleSavePreset({id:crypto.randomUUID(),type:'title',text,isFavorite:false,usageCount:0,lastUsedAt:0,sortOrder:Math.max(0,...presets.map(phraseOrder))+1,createdAt:now,updatedAt:now});}:undefined}/>}
 
-      <RecordAlarmBar schedules={schedules} hidden={!!registrationNotice || scheduleModalOpen || presetLibraryOpen || dateCopyModalOpen || moveModalOpen || searchModalOpen || settingsModalOpen || !!deleteTarget || !!taskDeleteTarget} />
+      {recordOpen && <RecordNowModal info={recordOpen} onClose={() => setRecordOpen(null)} />}
+      <RecordAlarmBar schedules={schedules} onOpen={setRecordOpen} hidden={!!recordOpen || !!registrationNotice || scheduleModalOpen || presetLibraryOpen || dateCopyModalOpen || moveModalOpen || searchModalOpen || settingsModalOpen || !!deleteTarget || !!taskDeleteTarget} />
       {/* Main View Area (Mobile Optimized Max Width) */}
       <main className={`app-main-content flex-1 min-h-0 ${activeTab === 'notes' ? 'max-w-[1600px] md:pb-4' : 'max-w-4xl md:pb-12'} w-full mx-auto p-3 sm:p-4 pb-24`}>
         {/* 1. Calendar View (Default) */}

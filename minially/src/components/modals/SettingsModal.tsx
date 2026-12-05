@@ -7,7 +7,7 @@ import { SyncPanel } from '../common/SyncPanel';
 import { isDemo, endDemo } from '../../sync/demoMode';
 import { SharePanel } from '../common/SharePanel';
 import { ReminderSetting } from '../common/ReminderSetting';
-import { RecordAlarmGuide } from '../common/RecordAlarmGuide';
+import { RecordPushGuide } from '../common/RecordPushGuide';
 import { syncEngine, confirmAndLogout } from '../../sync/syncEngine';
 import {
   Preset,
@@ -360,7 +360,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* TAB 5: PWA INSTALL */}
           {activeTab === 'share' && <SharePanel settings={settings} categories={categories} onUpdateSettings={onUpdateSettings} />}
 
-          {activeTab === 'record' && <RecordAlarmGuide />}
+          {activeTab === 'record' && <RecordPushGuide />}
 
           {activeTab === 'pwa' && (
             <div className="space-y-3"><DesktopAppPanel/>{!window.miniallyDesktop&&<>

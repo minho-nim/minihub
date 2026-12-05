@@ -18,6 +18,12 @@ createServer((req, res) => {
     const push = (req.url ?? '').match(/^\/push\/([\w-]+)$/);
     if (push && req.method === 'POST') { pushLog.push({ id: push[1], authorization: req.headers.authorization ?? '', ttl: req.headers.ttl ?? '', length: raw.length }); return send(push[1].startsWith('gone') ? 410 : 201, {}); }
     if (req.url === '/push-log') return send(200, pushLog);
+    // 오픈스트리트맵(Nominatim) 장소 찾기 흉내: q에 '없는곳'이 있으면 빈 목록
+    if ((req.url ?? '').startsWith('/search?')) {
+      const q = new URL(req.url, 'http://x').searchParams.get('q') ?? '';
+      if (q.includes('없는곳')) return send(200, []);
+      return send(200, [{ name: '시험 회의실', display_name: '시험 회의실, 서울 중구, 대한민국', lat: '37.5665', lon: '126.9780' }]);
+    }
     // 구글 캘린더 iCal 흉내(미니어리 '구글 캘린더에서 가져오기' 시험): 다가오는 일정 2개(하나는 반복)와 지난 일정 하나
     if (req.url === '/dq/taste') { // 디너의여왕 공개 목록 흉내(3개, 꺾쇠 글자는 서버가 지움)
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
