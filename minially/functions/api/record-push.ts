@@ -1,5 +1,5 @@
 // 녹음 알림 받기(이 기기). 내 코드(로그인)로만.
-// GET: 공개 키·준비 여부·이 공간의 기기 수 · POST: 이 기기 구독 저장 · DELETE: 이 기기 구독 지우기
+// GET: 공개 키·준비 여부·이 공간의 기기 수·예약 실행 마지막 시각 · POST: 이 기기 구독 저장 · DELETE: 이 기기 구독 지우기
 import { json, ensureSchema, spaceFor, blocked, recordFailure, tooManyResponse, type Context } from '../_lib';
 import { cleanSubscription, ensurePushSchema, vapidKeys, type PushEnv } from '../_push';
 
@@ -19,7 +19,8 @@ export const onRequestGet = async (ctx: Context): Promise<Response> => {
   if (space instanceof Response) return space;
   const keys = await vapidKeys(ctx.env as PushEnv, ctx.env.DB!);
   const n = await ctx.env.DB!.prepare('SELECT COUNT(*) AS n FROM record_push WHERE space = ?').bind(space).first<{ n: number }>();
-  return json({ public_key: keys?.pub ?? null, devices: n?.n ?? 0 });
+  const cron = await ctx.env.DB!.prepare("SELECT at FROM record_meta WHERE name = 'cron'").first<{ at: number }>();
+  return json({ public_key: keys?.pub ?? null, devices: n?.n ?? 0, cron_at: cron?.at ?? null });
 };
 
 export const onRequestPost = async (ctx: Context): Promise<Response> => {

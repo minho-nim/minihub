@@ -43,6 +43,8 @@ export async function ensurePushSchema(db: D1Database) {
     // 보낸 녹음 알림(같은 일정·시각은 한 번만). 서비스 워커가 이 줄을 읽어 알림 글을 만든다
     db.prepare('CREATE TABLE IF NOT EXISTS record_sent (space TEXT NOT NULL, schedule_id TEXT NOT NULL, at INTEGER NOT NULL, title TEXT NOT NULL, place TEXT NOT NULL, lat REAL, lng REAL, sent_at INTEGER NOT NULL, PRIMARY KEY (space, schedule_id, at))'),
     db.prepare('CREATE TABLE IF NOT EXISTS record_keys (name TEXT PRIMARY KEY, pub TEXT NOT NULL, secret TEXT NOT NULL, created_at INTEGER NOT NULL)'),
+    // 예약 실행이 마지막으로 들어온 시각(앱을 닫았을 때 알림이 안 오면 이게 멈춘 것). 시각만, 내용 없음
+    db.prepare('CREATE TABLE IF NOT EXISTS record_meta (name TEXT PRIMARY KEY, at INTEGER NOT NULL)'),
   ]);
   pushSchemaReady = true;
 }

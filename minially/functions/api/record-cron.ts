@@ -10,6 +10,7 @@ export const onRequestPost = async ({ request, env }: Context): Promise<Response
   if (!env.DB) return json({ error: '서버 동기화가 아직 설정되지 않았습니다.' }, 503);
   const db = env.DB;
   await ensurePushSchema(db);
+  await db.prepare("INSERT OR REPLACE INTO record_meta (name, at) VALUES ('cron', ?)").bind(Date.now()).run();
   const keys = await vapidKeys(env as PushEnv, db);
   if (!keys) return json({ skipped: 'no_keys' });
   const now = Date.now();

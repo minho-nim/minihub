@@ -49,6 +49,11 @@ export async function disableRecordPush() {
   await call('DELETE', 'record-push', { endpoint: sub.endpoint }).catch(() => {});
   await sub.unsubscribe().catch(() => {});
 }
+/** 서버 예약(1분마다 깨우기)이 마지막으로 돈 시각. 멈춰 있으면 앱을 닫았을 때 알림이 안 온다 */
+export async function recordCronAt(): Promise<number | null> {
+  const info = await call('GET', 'record-push');
+  return typeof info.cron_at === 'number' ? info.cron_at : null;
+}
 export async function testRecordPush() {
   const sub = await currentSubscription();
   if (!sub) throw new Error('이 기기의 녹음 알림이 꺼져 있어요. 먼저 켜 주세요.');
