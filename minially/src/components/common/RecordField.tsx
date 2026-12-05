@@ -7,7 +7,7 @@ interface Found { name: string; address: string; lat: number; lng: number }
 
 /** 일정 창의 '녹음 알림'(시간 있는 일정만). 켜면 시작 시각에 녹음하라는 알림이 오고, 알림을 열면 그 장소 근처인지 확인한다.
  *  장소는 이름·주소로 찾거나(OpenStreetMap) '지금 여기'로 잡는다. 장소 없이 켜도 된다(시각만 알림) */
-export function RecordField({ value, onChange, allDay }: { value: RecordPlace | null; onChange: (v: RecordPlace | null) => void; allDay: boolean }) {
+export function RecordField({ value, onChange, allDay, bare = false }: { value: RecordPlace | null; onChange: (v: RecordPlace | null) => void; allDay: boolean; /** 켜고 끄기는 바깥 버튼이 맡을 때(할 일 창 마이크) */ bare?: boolean }) {
   const [q, setQ] = useState(''), [found, setFound] = useState<Found[] | null>(null), [busy, setBusy] = useState(''), [msg, setMsg] = useState('');
   if (allDay) return null;
   const on = !!value;
@@ -37,12 +37,14 @@ export function RecordField({ value, onChange, allDay }: { value: RecordPlace | 
     }, () => { setBusy(''); setMsg('위치를 받지 못했어요. 아이폰 설정 → 개인정보 보호 → 위치 서비스에서 미니어리(사파리)를 허용해 주세요.'); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   };
   const btn = 'min-h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 shrink-0';
-  return <div data-record-alarm className="rounded-xl border border-app-line bg-app-canvas px-3 py-2 space-y-2">
-    <label className="flex items-start gap-2 min-h-9 cursor-pointer">
+  // A(2026-12-05 소유자): 위치를 잡으면 찾기 줄은 접는다(× 눌러 지우면 다시 보임)
+  const located = value?.lat !== undefined;
+  return <div data-record-alarm className={bare ? 'space-y-2' : 'rounded-xl border border-app-line bg-app-canvas px-3 py-2 space-y-2'}>
+    {!bare && <label className="flex items-start gap-2 min-h-9 cursor-pointer">
       <input type="checkbox" className="mt-1" checked={on} onChange={e => { onChange(e.target.checked ? {} : null); setFound(null); setMsg(''); }} />
       <span className="min-w-0 flex-1"><span className="flex items-center gap-1 text-xs font-semibold text-app-ink"><Mic aria-hidden="true" className="w-3.5 h-3.5" />녹음 알림</span>
         <span className="block text-xs text-app-muted">시작 시각에 ‘녹음 시작’ 알림이 와요.</span></span>
-    </label>
+    </label>}
     {on && <>
       {value?.place || value?.lat !== undefined
         ? <div className="flex items-center gap-2 rounded-lg bg-white border border-app-line px-2 py-1.5">
@@ -51,11 +53,11 @@ export function RecordField({ value, onChange, allDay }: { value: RecordPlace | 
             <button type="button" aria-label="녹음 장소 지우기" className="w-8 h-8 rounded-full flex items-center justify-center text-app-muted" onClick={() => onChange({})}><X className="w-4 h-4" /></button>
           </div>
         : <p className="text-xs text-app-muted">장소는 선택이에요. 적어 두면 알림에 함께 보이고, 위치를 잡으면 근처인지 참고로 알려 드려요.</p>}
-      <div className="flex gap-2">
+      {!located && <div className="flex gap-2">
         <input value={q} onChange={e => setQ(e.target.value.slice(0, 100))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void search(); } }} aria-label="녹음 장소 찾기" placeholder="장소 이름·주소" className="min-w-0 flex-1 min-h-9 px-2 rounded-lg border border-app-line bg-white text-app-ink text-sm" />
         <button type="button" className={btn + ' bg-app-accent-ink text-white'} onClick={() => void search()} disabled={!!busy}><Search aria-hidden="true" className="w-3.5 h-3.5" />{busy === 'search' ? '찾는 중' : '찾기'}</button>
         <button type="button" className={btn + ' bg-white border border-app-line text-app-ink'} onClick={here} disabled={!!busy}><Crosshair aria-hidden="true" className="w-3.5 h-3.5" />{busy === 'here' ? '확인 중' : '지금 여기'}</button>
-      </div>
+      </div>}
       {found && found.length > 0 && <ul aria-label="찾은 장소" className="rounded-lg border border-app-line bg-white divide-y divide-app-line overflow-hidden">
         {found.map((f, i) => <li key={i}><button type="button" className="w-full text-left px-2 py-1.5 min-h-10 text-xs" onClick={() => { onChange({ place: f.name.slice(0, 60), lat: f.lat, lng: f.lng }); setFound(null); setQ(''); }}>
           <b className="block truncate text-app-ink">{f.name}</b><span className="block truncate text-app-muted">{f.address}</span></button></li>)}
