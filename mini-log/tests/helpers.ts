@@ -70,7 +70,8 @@ export async function goMenu(page: Page, name: string) {
     await page.getByRole('navigation', { name: '협찬 메뉴' }).getByRole('button', { name: /^메일/ }).click();
     return;
   }
-  const item = nav.getByRole('button', { name, exact: true });
+  // 메뉴 이름 뒤에 숫자 배지 설명이 붙을 수 있어 앞부분으로 찾는다
+  const item = nav.getByRole('button', { name: new RegExp(`^${name}(\\s|$)`) });
   if (TOOLS.has(name) && !(await item.isVisible())) {
     const head = nav.getByRole('button', { name: '도구함 묶음' });
     if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
