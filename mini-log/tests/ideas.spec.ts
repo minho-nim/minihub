@@ -8,7 +8,8 @@ test('다가오는 시기·참고 블로그로 글감을 추천받고, 검색 �
   await expect(page.getByRole('heading', { name: '글감', exact: true })).toBeVisible();
   // 다가오는 시기(앱 안 달력, 45일 안)
   await page.getByRole('tab', { name: '시기·계획' }).click(); // L3A 탭
-  await expect(page.locator('.trend-chips li').first()).toBeVisible(); // 불러온 뒤에 확인
+  // 11개 고치기 ⑦: 시기는 수요 예측 안에(예측의 '시기' 항목, 예측에 없는 시기만 '다가오는 시기' 한 줄)
+  await expect(page.locator('.demand .src.s-season, .season-line .trend-chips li').first()).toBeVisible(); // 불러온 뒤에 확인
 
   // 참고 블로그: 티스토리 제목만 가져온다. 없는 블로그는 오류
   await page.getByRole('tab', { name: '추천' }).click(); // L3A 탭

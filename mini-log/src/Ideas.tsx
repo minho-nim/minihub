@@ -21,6 +21,8 @@ export interface PlannedDraft { id: string; title: string; planned_on: string | 
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 const dayName = (day: string) => DAY_NAMES[new Date(`${day}T00:00:00Z`).getUTCDay()];
 
+/** 11개 고치기 ⑦: 따로 있던 '다가오는 시기' 카드(숨김, 다시 켤 때 true) */
+const SHOW_SEASON_CARD = false;
 const SOURCE: Record<string, string> = { blogs: '참고 블로그', mine: '내 블로그', season: '시기', search: '구글 검색' };
 const BASIS: Record<DemandItem['basis'], { label: string; src: string }> = { last_year: { label: '작년 이맘때', src: 'mine' }, season: { label: '시기', src: 'season' }, steady: { label: '꾸준히', src: 'mine' } };
 const shortDay = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
@@ -103,6 +105,8 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
   }
 
   // 한 달 계획: 수요 예측 + AI 글감 중 고른 것을 빈 게시일에 나눠 원고로(마감이 빠른 것부터)
+  // 수요 예측에 이미 나온 시기는 빼고(같은 시기가 두 번 보이지 않게)
+  const seasonsLeft = (data?.seasons ?? []).filter(x => !(data?.demand.items ?? []).some(i => i.topic.includes(x.label) || x.label.includes(i.topic)));
   const candidates = [...new Map([
     ...(data?.demand.items ?? []).map(i => ({ title: i.topic, hashtags: i.tags, by: i.post_by, from: BASIS[i.basis].label })),
     ...(data?.last?.ideas ?? []).map(i => ({ title: i.title || i.topic, hashtags: i.hashtags, by: null as string | null, from: 'AI 글감' })),
@@ -224,6 +228,13 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
           </ConnectGate>
         )}
         {trend.error && <p className="error small" role="alert" style={{ margin: 0 }}>{trend.error}</p>}
+        {data && seasonsLeft.length > 0 && (
+          <div className="season-line small"><span className="muted">다가오는 시기</span>
+            <ul className="trend-chips">
+              {seasonsLeft.map(x => <li key={`${x.from}-${x.label}`}>{x.label}<span className="muted"> {Number(x.from.slice(5, 7))}/{Number(x.from.slice(8))}~</span></li>)}
+            </ul>
+          </div>
+        )}
         {data && (data.demand.items.length > 0 ? (
           <ul className="idea-list" aria-label="수요 예측">
             {data.demand.items.map((item, i) => {
@@ -293,7 +304,8 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
         )}
       </section>
 
-      <section className="card step" aria-labelledby="season-title" hidden={tab !== 'when'}>
+      {/* 11개 고치기 ⑦(2026-12-06): '다가오는 시기' 카드는 위 수요 예측과 같은 시기를 되풀이해서 숨기고, 예측에 없는 시기만 수요 예측 안 한 줄로(코드는 SHOW_SEASON_CARD로 남김) */}
+      {SHOW_SEASON_CARD && <section className="card step" aria-labelledby="season-title" hidden={tab !== 'when'}>
         <h2 id="season-title" className="step-title">다가오는 시기<span className="step-sub">앞으로 45일</span></h2>
         <p className="muted small" style={{ margin: 0 }}>시기 1~3주 전에 올리면 검색이 많이 들어와요. 글감을 고를 때 AI가 이 시기를 먼저 봐요.</p>
         {data && (data.seasons.length > 0 ? (
@@ -301,7 +313,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
             {data.seasons.map(x => <li key={`${x.from}-${x.label}`}>{x.label}<span className="muted"> {Number(x.from.slice(5, 7))}/{Number(x.from.slice(8))}~{Number(x.to.slice(5, 7))}/{Number(x.to.slice(8))}</span></li>)}
           </ul>
         ) : <p className="muted small" style={{ margin: 0 }}>45일 안에 특별한 시기가 없어요.</p>)}
-      </section>
+      </section>}
 
       <section className="card step" aria-labelledby="watch-title" hidden={tab !== 'rec'}>
         <h2 id="watch-title" className="step-title">참고 블로그<span className="step-sub">{data?.watch.length ?? 0}/10개</span></h2>

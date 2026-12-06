@@ -19,10 +19,11 @@ test('① 오늘 화면: 진행 줄 · 지금 할 일 하나(이어서 하기/�
   try {
   await page.reload();
   const card = page.getByRole('region', { name: /좋은 하루예요/ });
-  // 진행 줄: 가장 최근 원고 기준(글감 ✓ → 지금 쓰기)
-  const flow = card.getByRole('list', { name: '‘진행줄 시험 원고’ 진행' });
-  await expect(flow.getByRole('listitem')).toHaveText(['글감 ✓', '쓰기', '올리기', '돌아보기']);
-  await expect(flow.locator('[aria-current="step"]')).toHaveText('쓰기');
+  // 2A: 진행 줄은 '지금 할 일'(지금할일빵집 협찬, 진행 중)의 단계 — 신청 ✓ → 지금 진행
+  const flow = card.getByRole('list', { name: '‘지금할일빵집’ 진행' });
+  await expect(flow.getByRole('listitem')).toHaveText(['신청 ✓', '진행', '게시', '정산']);
+  await expect(flow.locator('[aria-current="step"]')).toHaveText('진행');
+  await expect(card.getByRole('list', { name: '‘진행줄 시험 원고’ 진행' })).toHaveCount(0); // 상관없는 원고 진행은 안 보인다
   // 지금 할 일 하나 + 그다음 한 줄, 나머지는 접혀 있다
   await expect(card.locator('.brief-hero')).toContainText('지금할일빵집 게시 마감');
   await expect(card.locator('.brief-then')).toContainText('그다음카페 게시 마감');
@@ -74,7 +75,7 @@ test('② 올리기: 꼭 할 것 1 글 복사 → 2 사진 받기 → 3 게시 �
   await expect(kit.getByRole('button', { name: '댓글 답글 초안' })).toBeVisible();
 });
 
-test('⑤ PC 원고 한 단계씩: 끝낸 단계는 한 줄 요약(다시 열기), 옆 칸은 그 단계에 맞는 것만', async ({ page }) => {
+test('⑤ PC 원고 한 단계씩(1B): 위 줄은 지금 단계·다음과 점만, 점을 누르면 단계 목록, 옆 칸은 그 단계에 맞는 것만', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.addInitScript(() => localStorage.setItem('minilog.editor.mode', 'step'));
   await login(page, CODE_C);
@@ -84,15 +85,23 @@ test('⑤ PC 원고 한 단계씩: 끝낸 단계는 한 줄 요약(다시 열기
   await expect(page.getByRole('list', { name: '앞 단계 요약' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: '이 단계 도움말' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: '원고 진행 단계' });
-  await nav.getByRole('button').nth(2).click(); // 원고 단계로
-  const done = page.getByRole('list', { name: '앞 단계 요약' });
-  await expect(done.getByRole('listitem')).toHaveCount(2);
-  await expect(done.getByRole('listitem').first()).toContainText('1장');
+  await expect(nav).toContainText('1 사진');
+  await expect(nav).toContainText('다음: 경험');
+  await expect(nav.locator('#ed-step-list')).toBeHidden(); // 단계 목록은 접혀 있다
+  await nav.getByRole('button', { name: /단계 모두 보기/ }).click();
+  await nav.locator('#ed-step-list').getByRole('button').nth(2).click(); // 초안 단계로
+  await expect(nav.locator('#ed-step-list')).toBeHidden();
+  await expect(nav).toContainText('3 초안');
+  await expect(page.getByRole('list', { name: '앞 단계 요약' })).toHaveCount(0); // 1B: 앞 단계 요약 줄 없음
   await expect(page.getByRole('region', { name: '이 단계 도움말' })).toBeHidden();
   await expect(page.getByRole('region', { name: '지금 할 일' })).toHaveCount(0); // ⑤ 한 단계씩에서는 '지금 할 일' 카드 없음
-  await done.getByRole('button', { name: /사진 다시 열기/ }).click();
-  await expect(page.getByRole('list', { name: '앞 단계 요약' })).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await nav.getByRole('button', { name: /단계 모두 보기/ }).click();
+  await nav.locator('#ed-step-list').getByRole('button', { name: /사진/ }).click();
+  await expect(nav).toContainText('1 사진');
+  for (const w of [1400, 390]) {
+    await page.setViewportSize({ width: w, height: 860 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
 });
 
 test('④ 연결 먼저: 연결이 없으면 할 일·순서·연결하러 가기/나중에 카드, 나중에는 한 줄로 줄고 연결하러 가기는 연결 칸을 편다', async ({ page }) => {

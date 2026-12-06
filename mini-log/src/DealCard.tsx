@@ -5,18 +5,21 @@ import { STATUS_LABEL, todayKst, won, type Campaign, type Status } from './Campa
 // 메일 화면의 협찬 연결: 위에는 단계별 요약 띠, 메일을 열면 오른쪽에 그 메일과 이어진 협찬 카드(단계·금액·마감·지난 협찬·대화·가이드).
 // 단계 옮기기는 사람이 누를 때만. 수락하면 '진행 중'이 되고 서버가 빈 원고를 준비한다.
 const OPEN_ASK: Status[] = ['interested', 'applied', 'proposed'];
-const STEPS: [string, Status[]][] = [['제안', OPEN_ASK], ['진행', ['in_progress']], ['게시', ['posted']], ['정산', ['paid']]];
+// 단계 이름 통일(2026-12-06): 신청 → 진행 → 게시 → 정산
+const STEPS: [string, Status[]][] = [['신청', OPEN_ASK], ['진행', ['in_progress']], ['게시', ['posted']], ['정산', ['paid']]];
 
 export function DealStrip({ campaigns, onCampaigns }: { campaigns: Campaign[]; onCampaigns: () => void }) {
   const sp = campaigns.filter(c => c.kind === 'sponsor');
   const month = todayKst().slice(0, 7);
   const cells: [string, string][] = [
-    ['연락·제안', `${sp.filter(c => OPEN_ASK.includes(c.status)).length}건`],
+    ['신청', `${sp.filter(c => OPEN_ASK.includes(c.status)).length}건`],
     ['진행', `${sp.filter(c => c.status === 'in_progress').length}건`],
     ['게시', `${sp.filter(c => c.status === 'posted').length}건`],
-    ['정산 대기', won(sp.filter(c => c.status === 'in_progress' || c.status === 'posted').reduce((n, c) => n + c.amount, 0))],
+    ['받을 돈', won(sp.filter(c => c.status === 'in_progress' || c.status === 'posted').reduce((n, c) => n + c.amount, 0))],
     [`${Number(month.slice(5))}월 받음`, won(sp.filter(c => c.status === 'paid' && c.paid_on?.startsWith(month)).reduce((n, c) => n + c.amount, 0))],
   ];
+  // 11개 고치기 ⑪(2026-12-06): 모두 0이면 띠를 숨긴다(협찬 화면 숫자와 겹치는 빈 칸)
+  if (cells.every(([, v]) => v === '0건' || v === won(0))) return null;
   return (
     <div className="deal-strip" role="group" aria-label="협찬 단계 요약">
       {cells.map(([k, v]) => <button key={k} type="button" onClick={onCampaigns}><span className="muted small">{k}</span><b>{v}</b></button>)}

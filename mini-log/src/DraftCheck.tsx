@@ -327,7 +327,10 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
   }
   const shown = showAll ? items : items.filter(i => !i.ok);
   // 사진·협찬 가이드가 있으면 빈 원고로 보지 않는다(개인정보 확인·가이드 줄은 늘 보이게)
-  const blank = !title.trim() && !body.trim() && photos === 0 && !guide;
+  // 2026-12-06 점검: 사진만 올린 빈 원고에도 주황 할 일 7개가 뜨지 않게, 본문이 비면 한 줄로(개인정보 확인은 따로 늘 보임)
+  const blank = !body.trim() && !guide;
+  // 빈 원고여도 지금 바로 알아야 할 것(사진 개인정보·제목 재탕)은 한 줄로 접지 않고 보인다
+  const privacyRows = items.filter(i => !i.ok && (i.fill === 'privacy' || i.label.startsWith('비슷한 제목')));
   return (
     <section className="card step" aria-labelledby="d-check">
       <div className="check-head">
@@ -341,6 +344,12 @@ export function DraftCheck({ draftId, title, body, hashtags, photos, postType, s
         <button type="button" className="btn ghost small check-all" style={{ marginLeft: 'auto' }} onClick={() => setShowAll(v => !v)}>{showAll ? '못 지킨 것만' : '전체 보기'}</button>
       </div>
       {/* R3: 아직 제목·본문이 비었으면 주황 경고 대신 회색 '해 둘 일' 한 줄(누르면 펼침) */}
+      {blank && !showAll && privacyRows.length > 0 && (
+        <ul className="check-list">{privacyRows.map(i => (
+          <li key={i.label} className="no"><span className="check-box" aria-hidden="true" /><span className="check-main"><span>{i.label}</span>{i.hint && <span className="muted small check-hint">{i.hint}</span>}</span>
+            {i.fill === 'privacy' && onFill && <button type="button" className="btn small check-go" onClick={() => onFill('privacy')}>확인하기</button>}</li>
+        ))}</ul>
+      )}
       {blank && !showAll
         ? <button type="button" className="check-blank" onClick={() => setShowAll(true)}><span>해 둘 일 {items.length - done}개 · {items.filter(i => !i.ok).map(i => i.label.split(/[ (]/)[0]).slice(0, 4).join('·')}</span><span className="muted small">펼치기</span></button>
         : shown.length === 0

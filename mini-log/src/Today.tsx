@@ -89,28 +89,30 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
     const rows: { key: string; name: string; tag: string; stages: string[]; now: number; nowLabel: string; go: () => void }[] = [];
     for (const c of camps.filter(x => x.kind === 'sponsor' && ['interested', 'applied', 'proposed', 'in_progress', 'posted'].includes(x.status)).slice(0, 5)) {
       const linked = c.draft_id ? byId.get(c.draft_id) : undefined;
-      const now = c.status === 'posted' ? 4 : c.status === 'in_progress' ? (linked && linked.status === 'approved' ? 3 : 2) : 0;
-      const nowLabel = now === 0 ? (c.status === 'interested' ? '신청' : c.status === 'applied' ? '선정 기다림' : '답장') : now === 2 ? (linked?.body.trim() ? '원고 점검' : '원고 쓰기') : now === 3 ? '게시' : '입금 확인';
-      rows.push({ key: `c${c.id}`, name: c.brand, tag: '협찬', stages: ['연락', '선정', '원고', '게시', '정산'], now, nowLabel,
-        go: () => ((now === 2 || now === 3) && c.draft_id ? onOpenDraft(c.draft_id) : onGo('campaigns')) });
+      // 단계 이름 통일(2026-12-06): 협찬은 신청 → 진행 → 게시 → 정산
+      const now = c.status === 'posted' ? 3 : c.status === 'in_progress' ? (linked && linked.status === 'approved' ? 2 : 1) : 0;
+      const nowLabel = now === 0 ? (c.status === 'interested' ? '신청' : c.status === 'applied' ? '선정 기다림' : '답장') : now === 1 ? (linked?.body.trim() ? '원고 점검' : '원고 쓰기') : now === 2 ? '게시' : '입금 확인';
+      rows.push({ key: `c${c.id}`, name: c.brand, tag: '협찬', stages: ['신청', '진행', '게시', '정산'], now, nowLabel,
+        go: () => ((now === 1 || now === 2) && c.draft_id ? onOpenDraft(c.draft_id) : onGo('campaigns')) });
     }
     const sponsorDrafts = new Set(camps.map(c => c.draft_id).filter(Boolean));
     for (const d of drafts.filter(x => x.status !== 'published' && !sponsorDrafts.has(x.id)).sort((a, b) => b.updated_at - a.updated_at).slice(0, 3)) {
       const done = [(d.photo_count ?? 0) > 0, !!d.experience.trim(), !!d.body.trim(), d.status !== 'draft', false];
       let now = done.findIndex((v, i) => !v && i > 0); // 사진은 선택이라 건너뛴다
       if (now < 0) now = 4;
-      rows.push({ key: `d${d.id}`, name: d.title.trim() || '이름 없는 원고', tag: '내 글', stages: ['사진', '경험', '초안', '승인', '올리기'], now, nowLabel: ['사진', '경험 적기', '초안', '점검·승인', '올리기'][now], go: () => onOpenDraft(d.id) });
+      rows.push({ key: `d${d.id}`, name: d.title.trim() || '이름 없는 원고', tag: '내 글', stages: ['사진', '경험', '초안', '점검', '올리기'], now, nowLabel: ['사진', '경험 적기', '초안', '점검', '올리기'][now], go: () => onOpenDraft(d.id) });
     }
     return rows;
   }, [camps, drafts, onOpenDraft, onGo]);
 
   // L2A: 옆 칸 '다음' 3줄(가까운 일정 → 답장할 메일 → 진행 중인 일 순)
   const next = useMemo(() => {
-    const rows: { day: string; label: string; tag: string; cls: string; go: () => void }[] = week.slice(0, 3).map(w => ({ ...w, day: md(w.day) }));
+    // 11개 고치기 ⑤(2026-12-06): 일정은 바로 아래 '다가오는 7일'에 있으니 여기선 빼고, 메일·진행 중인 일만(같은 협찬이 여러 번 안 보이게)
+    const rows: { day: string; label: string; tag: string; cls: string; go: () => void }[] = [];
     if (waiting.length && rows.length < 3) rows.push({ day: '메일', label: `답장할 메일 ${waiting.length}통`, tag: '메일', cls: 'mine', go: () => onGo('mail') });
     for (const f of flows) { if (rows.length >= 3) break; rows.push({ day: f.tag, label: `${f.name} · ${f.nowLabel}`, tag: f.tag, cls: f.tag === '협찬' ? 'deal' : 'mine', go: f.go }); }
     return rows.slice(0, 3);
-  }, [week, waiting.length, flows, onGo]);
+  }, [waiting.length, flows, onGo]);
 
   const paidMonth = camps.filter(c => c.status === 'paid' && c.paid_on?.startsWith(today.slice(0, 7))).reduce((n, c) => n + c.amount, 0);
   const providers = new Set((mail?.accounts ?? []).map(a => a.provider));
@@ -120,7 +122,7 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
   return (
     <div className="today" aria-label="오늘 보드">
       {/* ①(2026-12-05): 지금 할 일 하나 + 진행 줄만 위에, 자동으로 해 둔 일·다음·7일·메일·이번 주는 한 겹 접기 안으로 */}
-      {brief === null ? <Skeleton rows={3} label="오늘 할 일을 불러오는 중…" /> : <BriefCard hero name={name} data={brief} autoCount={autoCount} onGo={t => onGo(t === 'drafts' ? 'calendar' : t)} drafts={drafts} onOpenDraft={onOpenDraft} onCreate={onCreate} onIdeas={() => onGo('ideas')}>
+      {brief === null ? <Skeleton rows={3} label="오늘 할 일을 불러오는 중…" /> : <BriefCard hero name={name} data={brief} campaigns={camps} autoCount={autoCount} onGo={t => onGo(t === 'drafts' ? 'calendar' : t)} drafts={drafts} onOpenDraft={onOpenDraft} onCreate={onCreate} onIdeas={() => onGo('ideas')}>
           {brief.style_new ? <StyleNudge count={brief.style_new} onOpen={() => onGo('style')} /> : null}
           {brief.auto && <AutoDoneBox auto={brief.auto} onGo={onGo} />}
           <section className="card step" aria-labelledby="t-next">

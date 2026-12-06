@@ -25,17 +25,31 @@ export function usePhone() {
 }
 
 /** 급한 일이 없을 때도 '지금 할 일' 하나를 버튼으로: 쓰던 원고 이어 쓰기 → 없으면 새 원고·글감 */
-interface DraftLite { id: string; title: string; status: string; updated_at: number; body?: string }
+interface DraftLite { id: string; title: string; status: string; updated_at: number; body?: string; experience?: string }
+interface CampLite { brand: string; status: string }
 
-/** ① 진행 줄: 가장 최근 원고가 어디까지 왔는지(글감 → 쓰기 → 올리기 → 돌아보기) */
-const FLOW = ['글감', '쓰기', '올리기', '돌아보기'];
-const WEEK_MS = 7 * 86400000;
-function draftFlow(drafts: DraftLite[]): { name: string; now: number } | null {
-  const latest = [...drafts].sort((a, b) => b.updated_at - a.updated_at)[0];
-  if (!latest) return null;
-  const name = `‘${(latest.title.trim() || '제목 없는 원고').slice(0, 20)}’`;
-  if (latest.status === 'published') return Date.now() - latest.updated_at * (latest.updated_at < 1e12 ? 1000 : 1) < WEEK_MS ? { name, now: 3 } : null;
-  return { name, now: latest.status === 'draft' ? 1 : 2 };
+/** 2A(2026-12-06 소유자 '1b2a'): 진행 줄은 '지금 할 일'의 단계로 — 원고면 5칸(사진·경험·초안·점검·올리기), 협찬이면 4칸(신청·진행·게시·정산) */
+const DRAFT_FLOW = ['사진', '경험', '초안', '점검', '올리기'];
+const DEAL_FLOW = ['신청', '진행', '게시', '정산'];
+function draftStage(d: DraftLite): number {
+  if (d.status === 'approved') return 4;
+  if (d.status !== 'draft') return -1;
+  return !(d.experience ?? '').trim() ? 1 : !(d.body ?? '').trim() ? 2 : 3; // 사진은 선택이라 건너뛴다
+}
+function dealStage(status: string): number {
+  return ['interested', 'applied', 'proposed'].includes(status) ? 0 : status === 'in_progress' ? 1 : status === 'posted' ? 2 : status === 'paid' ? 3 : -1;
+}
+function heroFlow(first: BriefItem | undefined, writing: DraftLite | undefined, drafts: DraftLite[], camps: CampLite[]): { name: string; stages: string[]; now: number } | null {
+  const short = (t: string) => `‘${(t.trim() || '제목 없는 원고').slice(0, 20)}’`;
+  if (first) {
+    // 할 일 제목에 들어 있는 협찬 이름(가장 긴 것) → 협찬 4칸
+    const camp = [...camps].filter(c => c.brand && first.title.includes(c.brand)).sort((a, b) => b.brand.length - a.brand.length)[0];
+    if (camp && dealStage(camp.status) >= 0) return { name: short(camp.brand), stages: DEAL_FLOW, now: dealStage(camp.status) };
+    const d = drafts.find(x => x.title.trim() && first.title.includes(x.title.trim()));
+    if (d && draftStage(d) >= 0) return { name: short(d.title), stages: DRAFT_FLOW, now: draftStage(d) };
+    return null; // 지금 할 일과 맞는 진행이 없으면 줄을 안 보인다(엉뚱한 원고 진행이 뜨지 않게)
+  }
+  return writing && draftStage(writing) >= 0 ? { name: short(writing.title), stages: DRAFT_FLOW, now: draftStage(writing) } : null;
 }
 
 /** ① '나중에': 오늘만 뒤로 미룬 할 일(이 기기 기억, 날이 바뀌면 비움) */
@@ -58,7 +72,7 @@ function CountUp({ to, format = n => String(n) }: { to: number; format?: (n: num
   return <>{format(n)}</>;
 }
 
-export function BriefCard({ name, onGo, drafts = [], onOpenDraft, onCreate, onIdeas, data, hero = false, autoCount = 0, children }: { name: string; onGo: (target: BriefItem['target']) => void; drafts?: DraftLite[]; onOpenDraft?: (id: string) => void; onCreate?: () => void; onIdeas?: () => void; /** 이미 읽어 온 브리핑(오늘 보드가 함께 쓴다). 없으면 직접 읽는다 */ data?: Brief | null; /** 오늘 보드: 가장 급한 일 하나를 크게, 나머지는 '그다음 할 일'로 */ hero?: boolean; /** 오늘 보드: 앱이 미리 해 둔 일 수(접기 줄에 보임) */ autoCount?: number; /** 오늘 보드: 접힌 칸 안에 둘 것 */ children?: ReactNode }) {
+export function BriefCard({ name, onGo, drafts = [], campaigns = [], onOpenDraft, onCreate, onIdeas, data, hero = false, autoCount = 0, children }: { name: string; onGo: (target: BriefItem['target']) => void; drafts?: DraftLite[]; /** 오늘 보드: 진행 줄을 지금 할 일의 협찬 단계로 */ campaigns?: CampLite[]; onOpenDraft?: (id: string) => void; onCreate?: () => void; onIdeas?: () => void; /** 이미 읽어 온 브리핑(오늘 보드가 함께 쓴다). 없으면 직접 읽는다 */ data?: Brief | null; /** 오늘 보드: 가장 급한 일 하나를 크게, 나머지는 '그다음 할 일'로 */ hero?: boolean; /** 오늘 보드: 앱이 미리 해 둔 일 수(접기 줄에 보임) */ autoCount?: number; /** 오늘 보드: 접힌 칸 안에 둘 것 */ children?: ReactNode }) {
   const [own, setBrief] = useState<Brief | null>(null);
   const [, bump] = useState(0);
   const [moreOpen, setMoreState] = useState(() => { try { return localStorage.getItem('minilog.today.more') === '1'; } catch { return false; } });
@@ -86,7 +100,7 @@ export function BriefCard({ name, onGo, drafts = [], onOpenDraft, onCreate, onId
     const then = first ? rest[0] : undefined;
     /** 접힌 칸 목록: 위 '그다음'에 이미 보인 하나는 빼고 */
     const others = then ? rest.slice(1) : rest;
-    const flow = draftFlow(drafts);
+    const flow = heroFlow(first, writing, drafts, campaigns);
     const foldParts = [others.length ? `다른 할 일 ${others.length}개` : '', autoCount ? `자동으로 해 둔 일 ${autoCount}개` : '', '일정·메일·이번 주'].filter(Boolean).join(' · ');
     return (
       <section className="brief brief-hero-mode" aria-labelledby="brief-title">
@@ -95,7 +109,7 @@ export function BriefCard({ name, onGo, drafts = [], onOpenDraft, onCreate, onId
           <div className="today-flow-wrap">
             <span className="small muted">{flow.name} 진행</span>
             <ol className="today-flow" aria-label={`${flow.name} 진행`}>
-              {FLOW.map((st, i) => <li key={st} className={i < flow.now ? 'done' : i === flow.now ? 'now' : ''} aria-current={i === flow.now ? 'step' : undefined}>{st}{i < flow.now ? ' ✓' : ''}</li>)}
+              {flow.stages.map((st, i) => <li key={st} className={i < flow.now ? 'done' : i === flow.now ? 'now' : ''} aria-current={i === flow.now ? 'step' : undefined}>{st}{i < flow.now ? ' ✓' : ''}</li>)}
             </ol>
           </div>
         )}

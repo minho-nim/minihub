@@ -141,6 +141,8 @@ test('누적 합계·월별 내역: 12개월, 이번 달 줄은 월간 보고 �
   await goMenu(page, '월간보고');
   const section = page.getByRole('region', { name: '누적 합계·월별 내역' });
   await expect(section.getByLabel('누적 합계')).toContainText(`${history.total.posts.toLocaleString('ko-KR')}개`);
+  const more = section.getByRole('button', { name: /숫자 없는 달 \d+개 보기/ });
+  if (await more.count()) await more.click(); // 11개 고치기 ⑪: 0인 달은 접혀 있다
   await expect(section.locator('tbody tr')).toHaveCount(12);
   const prev = history.months.at(-2).month as string;
   const label = `${prev.slice(0, 4)}년 ${Number(prev.slice(5))}월`;
