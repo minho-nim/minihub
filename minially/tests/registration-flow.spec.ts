@@ -22,7 +22,7 @@ test('일반·프리셋·연속 등록 상단 완료 알림과 저장 실패 구
 test('할 일 조회 날짜로 등록 날짜 지정, 날짜를 바꿔도 제목 보존, 오늘로 복귀',async({page})=>{
  await page.getByRole('navigation',{name:'하단 메뉴'}).getByRole('button',{name:'할 일',exact:true}).click();const nav=page.getByRole('region',{name:'할 일 날짜 및 기간 선택'}),form=page.getByRole('form',{name:'할 일 등록'}),title=form.getByLabel('새 할 일 제목');
  await expect(form.getByRole('button',{name:'오늘',exact:true})).toHaveCount(0);await expect(form.getByRole('button',{name:'할 일 날짜',exact:true})).toHaveCount(0);
- await title.fill('유지할 제목');await chooseDate(nav,'조회 날짜','2026-12-31');await expect(title).toHaveValue('유지할 제목');await chooseDate(nav,'조회 날짜','2026-10-01');await expect(form).toContainText('2026년 10월 1일');
+ await title.fill('유지할 제목');await chooseDate(nav,'조회 날짜','2026-12-31');await expect(title).toHaveValue('유지할 제목');await chooseDate(nav,'조회 날짜','2026-10-01');await expectDate(nav,'조회 날짜','2026-10-01');
  await title.press('Enter');await expect(title).toHaveValue('');expect((await read(page)).tasks[0]).toMatchObject({title:'유지할 제목',dueDate:'2026-10-01'});
  const notice=page.getByRole('status',{name:'등록 완료 알림'});await expect(notice).toContainText('할 일이 등록되었습니다');await expect(notice.getByLabel('등록 날짜',{exact:true})).toContainText('2026년 10월 1일');await expect(notice.getByLabel('등록 시간',{exact:true})).toHaveText('시간 미지정');
  await nav.getByRole('button',{name:'오늘',exact:true}).click();await expect(nav.getByRole('button',{name:'오늘',exact:true})).toHaveAttribute('aria-pressed','true');await title.fill('오늘 등록');await title.press('Enter');await expect(title).toHaveValue('');

@@ -33,7 +33,7 @@ export function DateRangeNavigation({ start, end, onChange, label = '할 일 날
   };
   const segBtn = (on: boolean) => 'relative after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[\'\'] md:after:hidden rounded-md px-2 sm:px-3 ' + (on ? 'bg-white font-semibold text-app-ink shadow-2xs' : 'text-app-muted');
   const nav = (inline: boolean) => (
-      <div role="group" aria-label={label + ' 탐색'} className={"flex min-w-0 items-center gap-1" + (inline ? (range ? " order-last basis-full md:order-none md:basis-64 md:flex-1" : " flex-1 basis-28 gap-0.5 sm:gap-1") : "")}>
+      <div role="group" aria-label={label + ' 탐색'} className={"flex min-w-0 items-center gap-1" + (inline ? (range ? " order-last basis-full md:order-none md:basis-64 md:flex-1" : " flex-1 basis-28 gap-0.5 sm:gap-1") + " has-[[data-date-picker-open]]:order-last has-[[data-date-picker-open]]:basis-full has-[[data-date-picker-open]]:items-start" : "")}>
         <button type="button" aria-label={previousLabel} onClick={() => shift(-1)} className="relative after:absolute after:-inset-1.5 after:content-[''] md:after:hidden flex h-8 w-7 sm:w-8 shrink-0 items-center justify-center rounded-lg hover:bg-app-soft"><ChevronLeft aria-hidden="true" className="h-4 w-4"/></button>
         <div className={"grid min-w-0 flex-1 gap-1.5 " + (range ? "grid-cols-2" : "grid-cols-1")}>
           <DatePicker compact={range || inline} label={range ? '조회 시작일' : dateLabel} value={start} onChange={date => onChange(date, range && date <= end ? end : date)}/>
