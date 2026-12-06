@@ -11,6 +11,7 @@ import { StepSheet, goStep } from './Modal';
 import { campaignsCsv, downloadCsv } from './csvExport';
 import { AD_SOURCE_LABEL, parseAdCsv, type AdSource } from './adsImport';
 import { CampaignSites } from './CampaignSites';
+import { RevisionHistory, type Revision, type RevisionSet } from './Revisions';
 import { loadPrefs, PLATFORMS, savePrefs, searchUrl, peekOpenFinder, takeOpenFinder, type Shared } from './campaignFinder';
 import { CampaignFeed } from './CampaignFeed';
 import { AUTO_PER_DAY, emptyExcludes, preApplyCheck, readAutoPick, readExcludes, weekLoad, type AutoPick, type Excludes } from './campaignRules';
@@ -274,6 +275,11 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
     } catch (e) { setMessage({ kind: 'error', text: e instanceof Error ? e.message : '지우지 못했어요.' }); }
   }
 
+  // U6-A(2026-12-06): 기록이 하나도 없으면 빈 화면의 버튼 하나만(위 '새 협찬'·돈 안내 줄은 같은 말이라 뺀다)
+  // F3 업체 수정 요청(협찬별). 진행 중·게시한 협찬 카드에서 보고 담는다
+  const [revs, setRevs] = useState<Record<string, Revision[]>>({});
+  useEffect(() => { api<{ items: RevisionSet[] }>('/api/campaigns/revisions').then(d => setRevs(Object.fromEntries(d.items.map(x => [x.campaign_id, x.revisions])))).catch(() => { /* 없어도 쓴다 */ }); }, []);
+  const blank = items?.length === 0 && (filter === 'open' || filter === 'wish');
   const draftTitle = (id: string | null) => (id ? drafts.find(d => d.id === id)?.title.trim() || '제목 없는 원고' : '');
 
   return (
@@ -285,7 +291,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
         </div>
         {/* 힉의 법칙: 자주 쓰는 '새 협찬' 하나만 보이고, 가끔 쓰는 것은 ⋯ 안으로 */}
         <div className="actions">
-          <button className="btn primary" onClick={() => startNew('sponsor')}>새 협찬</button>
+          {!blank && <button className="btn primary" onClick={() => startNew('sponsor')}>새 협찬</button>}
           <MoreMenu label="협찬 메뉴" text="더 보기">
             <button className="btn ghost" onClick={onProposal}>제안서·메일 만들기</button>
             <button className="btn ghost" onClick={() => setImporting(v => !v)} aria-expanded={importing}>광고 수익 가져오기</button>
@@ -304,7 +310,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
       {importing && <AdImport onClose={() => setImporting(false)} onDone={() => { api<{ campaigns: Campaign[] }>('/api/campaigns').then(d => setItems(d.campaigns)).catch(() => {}); }} />}
 
       {items && <AffiliateIncome items={items} open={affOpen} onOpen={setAffOpen} onAdded={c => setItems(list => [c as Campaign, ...(list ?? [])])} />}
-      {items && <MoneyBoard items={items} onOpen={startEdit} />}
+      {items && items.length > 0 && <MoneyBoard items={items} onOpen={startEdit} />}
 
       {editing && (
         // 소유자 결정(2026-11-29, 2-B): 단계형 팝업. 단계 칸을 누르면 그 묶음으로 바로 이동(칸은 모두 한 판에 있어 숨기지 않음)
@@ -463,9 +469,9 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
           ))}
         {items && filter === 'board' && <Board items={items} onMove={(c, st) => { void move(c, st); }} onOpen={startEdit} />}
         {items && filter !== 'brand' && filter !== 'board' && shown.length === 0 && (
-          filter === 'open' ? <EmptyState title="진행 중인 협찬이 없어요" desc="받은 제안·마감·금액을 한곳에서 챙겨요. 마감일은 캘린더에도 떠요." action={{ label: '첫 협찬 적기', onClick: () => startNew('sponsor') }}
+          filter === 'open' ? <EmptyState title="진행 중인 협찬이 없어요" desc="받은 제안·마감·금액을 한곳에서 챙겨요. 마감일은 캘린더에도 떠요." action={{ label: blank ? '새 협찬' : '첫 협찬 적기', onClick: () => startNew('sponsor') }}
             example={<div className="campaign-example"><b>성수과일당 · 겨울 타르트 체험단</b><span className="muted small">제안 받음 · 마감 12/20 · 50,000원</span></div>} />
-          : filter === 'wish' ? <EmptyState title="관심 있는 체험단이 없어요" desc="공고를 새 협찬으로 담고 상태를 '관심'으로 두면, 신청 마감일이 달력에도 떠요." action={{ label: '첫 협찬 적기', onClick: () => startNew('sponsor') }} />
+          : filter === 'wish' ? <EmptyState title="관심 있는 체험단이 없어요" desc="공고를 새 협찬으로 담고 상태를 '관심'으로 두면, 신청 마감일이 달력에도 떠요." action={{ label: blank ? '새 협찬' : '첫 협찬 적기', onClick: () => startNew('sponsor') }} />
           : <EmptyState title="기록이 없어요" />
         )}
         {moreHidden && <p className="muted small" style={{ margin: 0 }}>협찬이 많아 끝난 것 중 오래된 일부는 목록과 CSV에서 빠졌어요(대시보드 합계·월간 보고는 전체 기준).</p>}
@@ -511,6 +517,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
                 })()}
                 {onCompose && c.kind === 'sponsor' && (c.status === 'posted' || c.status === 'paid') && <button className="btn ghost small" onClick={() => { void mailDraft(c, 'report'); }}>게시 보고 메일</button>}
                 {c.status === 'in_progress' && plan?.progress[c.id] && <ProgressBars p={plan.progress[c.id]} />}
+                {c.kind === 'sponsor' && (c.status === 'in_progress' || c.status === 'posted' || !!revs[c.id]?.length) && <RevisionHistory campaignId={c.id} brand={c.brand} initial={revs[c.id] ?? []} onChange={list => setRevs(m => ({ ...m, [c.id]: list }))} />}
                 {checking === c.id && <PreApply items={preApplyCheck(c, items ?? [], plan?.excludes ?? emptyExcludes(), plan?.busy_days ?? [])} applyUrl={c.source_url} onApplied={() => { setChecking(null); void advance(c); }} />}
               </li>
             ))}

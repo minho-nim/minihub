@@ -20,7 +20,7 @@ for (const width of [1400, 390]) test(`네이버 검색량(5B+5A, ${width}px): �
   });
   expect(topic).toBeTruthy();
   await page.goto('/#ideas');
-  await page.getByRole('tab', { name: '시기·계획' }).click(); // L3A 탭
+  await page.getByRole('tab', { name: '시기', exact: true }).click(); // L3A 탭
   const row = page.locator('.demand').filter({ has: page.locator('b', { hasText: topic }) }).first();
   // 키 없음: 데이터랩 바로가기(누르면 검색어 복사)
   const link = row.getByRole('link', { name: /데이터랩에서 보기/ });
@@ -36,7 +36,7 @@ for (const width of [1400, 390]) test(`네이버 검색량(5B+5A, ${width}px): �
   await page.evaluate(async () => { await fetch('/api/ideas/trend', { method: 'PUT', body: JSON.stringify({ client_id: 'test-id', client_secret: 'test-secret' }) }); });
   await page.reload();
   await page.goto('/#ideas');
-  await page.getByRole('tab', { name: '시기·계획' }).click(); // L3A 탭
+  await page.getByRole('tab', { name: '시기', exact: true }).click(); // L3A 탭
   const bars = row.getByRole('img', { name: new RegExp(`최근 12주 검색량`) });
   await expect(bars).toBeVisible();
   await expect(row.getByRole('link', { name: /데이터랩에서 보기/ })).toHaveCount(0);
@@ -47,7 +47,7 @@ for (const width of [1400, 390]) test(`네이버 검색량(5B+5A, ${width}px): �
   const before = await calls();
   await page.reload();
   await page.goto('/#ideas');
-  await page.getByRole('tab', { name: '시기·계획' }).click(); // L3A 탭
+  await page.getByRole('tab', { name: '시기', exact: true }).click(); // L3A 탭
   await expect(bars).toBeVisible();
   expect(await calls()).toBe(before);
   // 오르는 주제는 '오르는 중'

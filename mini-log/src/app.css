@@ -2135,7 +2135,7 @@ body { background: var(--page-bg); }
 .prepub-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* ①(2026-12-05 소유자 '12345 ㄱ'): 오늘 화면 — 진행 줄 · 지금 할 일 하나 · 그다음 한 줄 · 나머지 접기 */
-.today-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.today-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .today-flow li { display: flex; align-items: center; justify-content: center; min-height: 32px; border-radius: 8px; background: var(--surface-2); color: var(--muted); font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
 .today-flow li.done { background: color-mix(in srgb, #24704A 14%, transparent); color: var(--text); }
 .today-flow li.now { border: 2px solid var(--app); background: var(--app-soft); color: var(--text); font-weight: 800; }
@@ -2199,3 +2199,41 @@ body { background: var(--page-bg); }
 /* J(2026-12-06 소유자 A+B): 카드 안에 또 테두리 상자를 두지 않는다. 카드 안 빈 상태·미리보기는 테두리 없이 한 겹 */
 .card .empty-state { border: 0; padding: 12px 4px; }
 .card .post-preview { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 4px 4px; }
+
+/* U3-A(2026-12-06): 단계 막대는 칸 수와 상관없이 한 줄, 휴대폰은 글자를 줄인다. 휴대폰은 '진행 흐름' 카드를 빼고 '다음'의 단계판 링크로 */
+.phone-only { display: none; }
+@media (max-width: 839px) {
+  .today-flow li { font-size: 0.74rem; min-height: 30px; padding: 0 2px; }
+  .today-flows { display: none; }
+  .phone-only { display: inline-flex; }
+}
+
+/* U1-B(2026-12-06): 처음 3단계 안내를 첫 실행 창으로 */
+.first-steps-modal .first-steps { max-width: none; margin: 0; padding: 0; background: none; }
+.first-steps-modal .fs-hero { display: flex; justify-content: center; }
+/* U4-A: 경험 단계 '더 정확하게(선택)' 접기 */
+.exp-more { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.exp-more > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.exp-more[open] { display: grid; gap: 10px; }
+/* F3 업체 수정 요청 */
+.rev-check { display: grid; gap: 8px; }
+.rev-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.rev-list li { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.rev-list li.done .rev-text, .rev-list li.done > span { color: var(--muted); text-decoration: line-through; }
+.rev-list input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+.rev-text { all: unset; cursor: pointer; font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; flex: 1; min-width: 0; }
+.rev-text:hover, .rev-text:focus-visible { text-decoration: underline; outline: none; }
+.rev-history { width: 100%; flex-basis: 100%; }
+.rev-history > summary { cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; }
+.rev-history[open] { display: grid; gap: 6px; }
+.rev-history .rev-list li { justify-content: space-between; }
+.rev-history .rev-list li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rev-round { display: grid; gap: 2px; }
+.rev-add { display: grid; gap: 6px; }
+.rev-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* U7-A 로그인 소개·약관·기록 지우기 */
+.login-intro { margin: 0; text-align: center; color: var(--muted); line-height: 1.6; }
+.danger-box { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.danger-confirm { display: grid; gap: 6px; }
+.btn.danger { color: var(--danger, #b42318); border-color: currentColor; }
+.btn.danger:not(.ghost) { background: var(--danger, #b42318); color: #fff; }

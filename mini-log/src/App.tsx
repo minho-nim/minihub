@@ -40,6 +40,8 @@ import { TodayBoard } from './Today';
 import { setUiPrefs, type UiPrefs } from './uiPrefs';
 import { CommandPalette, openPalette, type Command } from './CommandPalette';
 import { BodyEditor } from './BodyEditor';
+import { RevisionChecklist } from './Revisions';
+import { DeleteAccountCard, PolicyLinks } from './AccountCard';
 import { Help } from './Help';
 import { BarList, Columns, Donut } from './Charts';
 import { GoalBar } from './GoalBar';
@@ -192,6 +194,8 @@ function Login({ onDone }: { onDone: () => void }) {
           <Signature kind="minilog" word="log" size={22} tomong={0} />
           <p className="hand login-line">{method === 'id' ? '아이디로 들어가요' : '코드를 입력해 주세요'}</p>
         </div>
+        {/* U7-A(2026-12-06): 처음 온 사람에게 무엇을 하는 앱인지 한 줄 */}
+        <p className="login-intro small">블로그 원고·사진·협찬 일정을 한곳에서 챙겨요. AI가 초안과 점검을 돕고, 올리기·답장은 직접 해요.</p>
         {passkeySupported() && <button type="button" className="btn" onClick={() => { void withPasskey(); }} disabled={busy}>얼굴·지문으로 들어가기</button>}
         <div className="style-tabs" role="group" aria-label="들어가는 방법">
           <button type="button" aria-pressed={method === 'id'} onClick={() => { setMethod('id'); setError(''); }}>아이디</button>
@@ -467,6 +471,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
             })()}
           </>
         </nav>
+        {/* U1-B(2026-12-06): 원고가 0개일 때 처음 한 번 '처음 3단계' 창(휴대폰·PC) */}
+        {view === 'drafts' && !selected && drafts?.length === 0 && <FirstSteps onNew={() => { void create(); }} />}
         {phone && view === 'drafts' && !selected && <TodayBoard user={me.user} name={me.name} drafts={drafts ?? []} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={() => { void create(); }} onGo={t => go(t)} />}
         {listError && <p className="error" role="alert">{listError}</p>}
         {drafts === null && !listError && <Skeleton rows={4} compact label="원고 목록을 불러오는 중…" />}
@@ -535,8 +541,6 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           : (
             <div className="stack">
             {!phone && <TodayBoard user={me.user} name={me.name} drafts={drafts ?? []} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={() => { void create(); }} onGo={t => go(t)} />}
-            {/* R9: 위 '새 글 시작하기'와 같은 말을 하는 큰 카드는 빼고, 원고가 0개일 때만 '처음 3단계'를 작게(키 안내는 그대로) */}
-            {drafts?.length === 0 && <FirstSteps onNew={() => { void create(); }} />}
             {/* 11개 고치기 ⑨(2026-12-06): 키는 관리자가 넣으니 오늘 화면에선 처음부터 한 줄 안내로 */}
             {/* ④(2026-12-05): 빨간 오류 줄 대신 '연결 먼저' 카드(나중에 → 한 줄 안내). 원고 저장은 키 없이도 된다 */}
             {<ConnectGate compact id="gemini" title="Gemini(AI 초안)" what="사진·경험으로 AI 초안·점검·제목을 만들어요. 키가 없어도 원고 저장과 직접 쓰기는 돼요." connected={me.gemini.connected}
@@ -824,6 +828,11 @@ function SettingsView({ name, onRenamed, onBack, onGo }: { name: string; onRenam
         <SettingsGroup {...g('help')} title="문의·의견" status="불편한 점·바라는 기능 보내기">
           <FeedbackBox />
           <ErrorLogBox />
+        </SettingsGroup>
+        {/* U7-A(2026-12-06): 약관 링크 자리·기록 지우기 */}
+        <SettingsGroup {...g('account')} title="약관·계정" status="이용약관 · 기록 지우기">
+          <PolicyLinks />
+          <DeleteAccountCard />
         </SettingsGroup>
       </div>
       {/* Q6: 어느 판인지(문의할 때 같이 알려 주세요) */}
@@ -1336,6 +1345,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     api('/api/prefs', { method: 'PUT', body: { structure: next } }).catch(e => setMessage({ kind: 'error', text: e instanceof Error ? e.message : '글 구조를 저장하지 못했어요.' }));
   };
   // 2번 칸: 문체·먼저 질문 받기는 '자세히 설정' 안에(가끔 바꾸는 것), 글 종류는 자주 쓴 3개만 먼저
+  const [expMore, setExpMore] = useState(() => { try { return localStorage.getItem('minilog.editor.expmore') === '1'; } catch { return false; } });
   const [aiMore, setAiMore] = useState(false);
   const [allTypes, setAllTypes] = useState(false);
   // 글 종류 버튼: 설정(계정마다)의 순서 — 기본 자주 쓴 순, 내가 정한 순이 있으면 그 순서. 숨긴 종류는 빼되 이 원고가 고른 것은 보인다
@@ -1724,10 +1734,6 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
 
       <section className="card step" aria-labelledby="s2" data-wstep="1">
         <h2 id="s2" className="step-title"><span className="n">2</span>경험<span className="step-sub">실제 방문·사용</span></h2>
-        <CardTools label="상위 글 참고·가게 정보·사진 메모"><TopPosts topic={fields.title.replace(/^\[[^\]]*\]\s*/, '').split(' ').slice(0, 3).join(' ')} titleLen={fields.title.trim().length} />
-        <PlaceInfo draftId={draft.id} canAi={gemini} onInsert={lines => change({ experience: fields.experience.trim() ? `${lines}\n${fields.experience}` : lines })} />
-        {photos && <PhotoNotes photos={photos} draftId={draft.id} canAi={gemini} onSaved={(id, note) => setPhotos(list => list?.map(p => (p.id === id ? { ...p, note } : p)) ?? null)} onError={text => setMessage({ kind: 'error', text })} />}
-        </CardTools>
         {/* 글 종류: 자주 쓴 3개(+ 고른 것)만 먼저, 나머지는 '+N개'로 */}
         <div className="type-pick" role="group" aria-label="글 종류">
           {typesShown.map(t => (
@@ -1745,21 +1751,15 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         </div>
         {photos && photos.length > 0 && <p className="muted small" style={{ margin: 0 }}>AI가 사진 {Math.min(photos.length, 8)}장도 함께 보고 써요{photos.length > 8 ? '(앞의 8장까지, 나머지는 사진 메모로)' : ''}.</p>}
         <ExperienceFields outline={pickedDef?.outline ?? []} value={fields.experience} onChange={experience => change({ experience })} sponsor={sponsorSeed} />
+        {/* U4-A(2026-12-06): 경험 칸을 맨 위에, 나머지(참고·키워드·구조·문체)는 '더 정확하게'로 접는다(열림 기억) */}
+        <details className="exp-more" open={expMore} onToggle={e => { const o = (e.currentTarget as HTMLDetailsElement).open; setExpMore(o); try { localStorage.setItem('minilog.editor.expmore', o ? '1' : '0'); } catch { /* 없음 */ } }}>
+          <summary><b>더 정확하게</b> <span className="muted small">(선택) 참고 글·가게 정보·키워드·글 구조·문체</span></summary>
+        <CardTools label="상위 글 참고·가게 정보·사진 메모"><TopPosts topic={fields.title.replace(/^\[[^\]]*\]\s*/, '').split(' ').slice(0, 3).join(' ')} titleLen={fields.title.trim().length} />
+        <PlaceInfo draftId={draft.id} canAi={gemini} onInsert={lines => change({ experience: fields.experience.trim() ? `${lines}\n${fields.experience}` : lines })} />
+        {photos && <PhotoNotes photos={photos} draftId={draft.id} canAi={gemini} onSaved={(id, note) => setPhotos(list => list?.map(p => (p.id === id ? { ...p, note } : p)) ?? null)} onError={text => setMessage({ kind: 'error', text })} />}
+        </CardTools>
         {gemini && <KeywordPick draftId={draft.id} title={fields.title} experience={fields.experience} disabled={aiBusy} onChoice={setKwChoice} onError={text => setMessage({ kind: 'error', text })} />}
-        <div className="ai-row">
-          {/* 한 단계씩 보기에서 본문이 비면 아래 'AI 초안 만들기' 하나만(주황 버튼 두 개 겹치지 않게) */}
-          {!(wmode === 'step' && aiNext) && <button className={`btn${stage === 'write' && wmode !== 'step' ? ' primary' : ''}`} onClick={() => { void generate(); }} disabled={aiBusy || !gemini}>
-            {aiBusy ? 'AI가 쓰는 중…' : 'AI로 초안 만들기'}
-          </button>}
-          {beforeAi && !aiBusy && <button type="button" className="btn ghost" onClick={undoAi}>AI 초안 되돌리기</button>}
-          {gemini && !aiBusy && <OutlinePlanner draftId={draft.id} experience={fields.experience} postType={fields.post_type} structure={structure} disabled={aiBusy}
-            onWrite={(sections, extras) => { void generate(undefined, sections, extras); }} onError={text => setMessage({ kind: 'error', text })} />}
-          {aiBusy && <span className="ai-busy" role="status"><Tomong kind="minilog" size={36} bounce /><span className="hand">토몽이가 열심히 쓰고 있어요</span></span>}
-          <button type="button" className="btn ghost ai-more" aria-expanded={aiMore} onClick={() => setAiMore(v => !v)}>자세히 설정 {aiMore ? '▴' : '▾'}</button>
-        </div>
-        {/* R11: 두 버튼이 무엇이 다른지 한 줄 */}
-        {gemini && !aiBusy && <p className="muted small" style={{ margin: 0 }}>초안: 바로 글 전체를 써요 · 개요: 소제목만 먼저 보고 고친 뒤 써요</p>}
-        {/* 소유자 요청(2026-11-29): 글 구조·문체는 '자세히 설정'에 숨기지 않고 늘 보이게 */}
+        {/* 소유자 요청(2026-11-29): 글 구조·문체는 '자세히 설정'에 숨기지 않고 늘 보이게 → U4-A로 '더 정확하게' 안(열림 기억) */}
         <div className="write-picks">
             <div className="field">
               <span className="label-row"><label htmlFor="structure-pick">글 구조</label> <Help short="글 짜임새예요">기본: 경험 순서대로 담백하게. 홈피드형: 궁금해지는 도입 → 문장형 소단락 3개 → 마무리 질문으로 끝까지 읽게 해요(사실은 적은 것만).</Help></span>
@@ -1793,6 +1793,20 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
             </div>
           </fieldset>
         </div>
+        </details>
+        <div className="ai-row">
+          {/* 한 단계씩 보기에서 본문이 비면 아래 'AI 초안 만들기' 하나만(주황 버튼 두 개 겹치지 않게) */}
+          {!(wmode === 'step' && aiNext) && <button className={`btn${stage === 'write' && wmode !== 'step' ? ' primary' : ''}`} onClick={() => { void generate(); }} disabled={aiBusy || !gemini}>
+            {aiBusy ? 'AI가 쓰는 중…' : 'AI로 초안 만들기'}
+          </button>}
+          {beforeAi && !aiBusy && <button type="button" className="btn ghost" onClick={undoAi}>AI 초안 되돌리기</button>}
+          {gemini && !aiBusy && <OutlinePlanner draftId={draft.id} experience={fields.experience} postType={fields.post_type} structure={structure} disabled={aiBusy}
+            onWrite={(sections, extras) => { void generate(undefined, sections, extras); }} onError={text => setMessage({ kind: 'error', text })} />}
+          {aiBusy && <span className="ai-busy" role="status"><Tomong kind="minilog" size={36} bounce /><span className="hand">토몽이가 열심히 쓰고 있어요</span></span>}
+          <button type="button" className="btn ghost ai-more" aria-expanded={aiMore} onClick={() => setAiMore(v => !v)}>자세히 설정 {aiMore ? '▴' : '▾'}</button>
+        </div>
+        {/* R11: 두 버튼이 무엇이 다른지 한 줄 */}
+        {gemini && !aiBusy && <p className="muted small" style={{ margin: 0 }}>초안: 바로 글 전체를 써요 · 개요: 소제목만 먼저 보고 고친 뒤 써요</p>}
         {aiNote && (aiNote.variety || aiNote.similar) && (
           <div className="ai-note" role="status">
             {aiNote.variety && <span className="small">이번 초안: <b>{aiNote.variety}</b></span>}
@@ -1845,6 +1859,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         onPointerDown={sideDrag} onDoubleClick={() => keepSideW(SIDE_W.def)}
         onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); keepSideW(sideW + (e.key === 'ArrowLeft' ? 20 : -20)); } }} />
       <aside className="editor-side" aria-label="점검·미리보기·올리기">
+      {/* F3(2026-12-06): 업체 수정 요청 체크(연결된 협찬에 요청이 있을 때만) */}
+      <RevisionChecklist draftId={draft.id} body={fields.body} />
       {/* L1A(2026-12-04 소유자): 오른쪽 바로가기 탭 4개 대신 지금 단계 안내 한 칸 */}
       {wmode === 'step' && (
         <section className="card side-tip" aria-label="이 단계 도움말" data-wstep="0 1">

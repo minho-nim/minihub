@@ -28,7 +28,7 @@ const memo: { user: string; brief: Brief | null; camps: Campaign[]; mail: { mail
 export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: {
   user: string; name: string; drafts: TodayDraft[]; onOpenDraft: (id: string) => void; onCreate: () => void; onGo: (t: Target | 'ideas') => void;
 }) {
-  const source = useSource();
+  const chosen = useSource();
   if (memo.user !== user) Object.assign(memo, { user, brief: null, camps: [], mail: null, gcal: null, ncal: null });
   // 마지막으로 읽은 값을 먼저 보여 주고(다시 열 때 깜빡임 없이) 뒤에서 새로 읽는다
   const [brief, setBriefS] = useState<Brief | null>(memo.brief);
@@ -41,6 +41,10 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
   const setMail = (v: { mails: MailRow[]; accounts?: { provider: string }[] }) => { memo.mail = v; setMailS(v); };
   const setGcal = (v: { connected: boolean; events: ExtEvent[] }) => { memo.gcal = v; setGcalS(v); };
   const setNcal = (v: { available: boolean; connected: boolean; events: ExtEvent[] }) => { memo.ncal = v; setNcalS(v); };
+  // U2-A(2026-12-06): 네이버·구글이 둘 다 연결됐을 때만 보는 계정 칩을 보이고, 하나뿐이면 늘 전체로 본다(숨은 설정으로 일정이 빠지지 않게)
+  const mailProviders = new Set((mail?.accounts ?? []).map(a => a.provider));
+  const twoSources = (mailProviders.has('naver') || !!ncal?.connected) && (mailProviders.has('gmail') || !!gcal?.connected);
+  const source = twoSources ? chosen : 'all';
   useEffect(() => {
     let alive = true;
     const keep = <T,>(set: (v: T) => void) => (v: T) => { if (alive) set(v); };
@@ -97,10 +101,12 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
     }
     const sponsorDrafts = new Set(camps.map(c => c.draft_id).filter(Boolean));
     for (const d of drafts.filter(x => x.status !== 'published' && !sponsorDrafts.has(x.id)).sort((a, b) => b.updated_at - a.updated_at).slice(0, 3)) {
-      const done = [(d.photo_count ?? 0) > 0, !!d.experience.trim(), !!d.body.trim(), d.status !== 'draft', false];
+      // 점검까지 끝낸 원고(approved)는 경험·초안 칸이 비어 있어도 '올리기' 단계로 본다
+      const checked = d.status !== 'draft';
+      const done = [(d.photo_count ?? 0) > 0, checked || !!d.experience.trim(), checked || !!d.body.trim(), checked, false];
       let now = done.findIndex((v, i) => !v && i > 0); // 사진은 선택이라 건너뛴다
       if (now < 0) now = 4;
-      rows.push({ key: `d${d.id}`, name: d.title.trim() || '이름 없는 원고', tag: '내 글', stages: ['사진', '경험', '초안', '점검', '올리기'], now, nowLabel: ['사진', '경험 적기', '초안', '점검', '올리기'][now], go: () => onOpenDraft(d.id) });
+      rows.push({ key: `d${d.id}`, name: d.title.trim() || '제목 없는 원고', tag: '내 글', stages: ['사진', '경험', '초안', '점검', '올리기'], now, nowLabel: ['사진', '경험 적기', '초안', '점검', '올리기'][now], go: () => onOpenDraft(d.id) });
     }
     return rows;
   }, [camps, drafts, onOpenDraft, onGo]);
@@ -109,8 +115,8 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
   const next = useMemo(() => {
     // 11개 고치기 ⑤(2026-12-06): 일정은 바로 아래 '다가오는 7일'에 있으니 여기선 빼고, 메일·진행 중인 일만(같은 협찬이 여러 번 안 보이게)
     const rows: { day: string; label: string; tag: string; cls: string; go: () => void }[] = [];
-    if (waiting.length && rows.length < 3) rows.push({ day: '메일', label: `답장할 메일 ${waiting.length}통`, tag: '메일', cls: 'mine', go: () => onGo('mail') });
-    for (const f of flows) { if (rows.length >= 3) break; rows.push({ day: f.tag, label: `${f.name} · ${f.nowLabel}`, tag: f.tag, cls: f.tag === '협찬' ? 'deal' : 'mine', go: f.go }); }
+    if (waiting.length && rows.length < 3) rows.push({ day: '', label: `답장할 메일 ${waiting.length}통`, tag: '메일', cls: 'mine', go: () => onGo('mail') });
+    for (const f of flows) { if (rows.length >= 3) break; rows.push({ day: '', label: `${f.name} · ${f.nowLabel}`, tag: f.tag, cls: f.tag === '협찬' ? 'deal' : 'mine', go: f.go }); }
     return rows.slice(0, 3);
   }, [waiting.length, flows, onGo]);
 
@@ -118,25 +124,25 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
   const providers = new Set((mail?.accounts ?? []).map(a => a.provider));
   const links: [string, boolean][] = [['네이버 메일', providers.has('naver')], ['Gmail', providers.has('gmail')], ['구글 일정', !!gcal?.connected], ...(ncal?.available ? [['네이버 일정', !!ncal.connected] as [string, boolean]] : []), ...(keys ? [['네이버 API', keys.naver], ['쿠팡', keys.coupang]] as [string, boolean][] : [])];
 
+  // U1-A(2026-12-06): 시작하기는 접힌 칸 밖으로. 원고가 없으면 할 일 바로 아래, 있으면 맨 아래
+  const firstCheck = <FirstCheck name={name} drafts={drafts.length} onGo={t => onGo(t)} onCreate={onCreate} />;
   const autoCount = brief?.auto ? brief.auto.campaigns + brief.auto.thumbs + brief.auto.mails : 0;
   return (
     <div className="today" aria-label="오늘 보드">
       {/* ①(2026-12-05): 지금 할 일 하나 + 진행 줄만 위에, 자동으로 해 둔 일·다음·7일·메일·이번 주는 한 겹 접기 안으로 */}
-      {brief === null ? <Skeleton rows={3} label="오늘 할 일을 불러오는 중…" /> : <BriefCard hero name={name} data={brief} campaigns={camps} autoCount={autoCount} onGo={t => onGo(t === 'drafts' ? 'calendar' : t)} drafts={drafts} onOpenDraft={onOpenDraft} onCreate={onCreate} onIdeas={() => onGo('ideas')}>
+      {brief === null ? <Skeleton rows={3} label="오늘 할 일을 불러오는 중…" /> : <BriefCard hero name={name} data={brief} campaigns={camps} autoCount={autoCount} onGo={t => onGo(t === 'drafts' ? 'calendar' : t)} drafts={drafts} onOpenDraft={onOpenDraft} onCreate={onCreate} onIdeas={() => onGo('ideas')} lead={drafts.length === 0 ? firstCheck : null}>
           {brief.style_new ? <StyleNudge count={brief.style_new} onOpen={() => onGo('style')} /> : null}
           {brief.auto && <AutoDoneBox auto={brief.auto} onGo={onGo} />}
           <section className="card step" aria-labelledby="t-next">
-            <h2 id="t-next" className="step-title">다음</h2>
+            <div className="row-between"><h2 id="t-next" className="step-title">다음</h2>{flows.length > 0 && <button type="button" className="link-btn small phone-only" onClick={() => onGo('campaigns')}>단계판 →</button>}</div>
             {next.length === 0 ? <p className="muted small" style={{ margin: 0 }}>일주일 안에 잡힌 일과 답장할 메일이 없어요.</p> : (
               <ul className="today-list">
-                {next.map((w, i) => <li key={i}><button type="button" onClick={w.go}><span className="today-day">{w.day}</span><span className="today-t">{w.label}</span><span className={`today-tag t-${w.cls}`}>{w.tag}</span></button></li>)}
+                {next.map((w, i) => <li key={i}><button type="button" onClick={w.go}>{w.day && <span className="today-day">{w.day}</span>}<span className="today-t">{w.label}</span><span className={`today-tag t-${w.cls}`}>{w.tag}</span></button></li>)}
               </ul>
             )}
           </section>
-          {/* M4: 보는 계정 칩은 그 칩이 거르는 일정·메일 카드 바로 위로 */}
-          <SourceSwitch note={source === 'naver' ? '네이버 일정·메일만' : '구글 일정·Gmail만'} />
           <section className="card step" aria-labelledby="t-week">
-            <div className="row-between"><h2 id="t-week" className="step-title">다가오는 7일</h2><button type="button" className="link-btn small" onClick={() => onGo('calendar')}>캘린더 →</button></div>
+            <div className="row-between"><h2 id="t-week" className="step-title">다가오는 7일</h2>{twoSources && <SourceSwitch note={source === 'naver' ? '네이버 일정·메일만' : '구글 일정·Gmail만'} />}<button type="button" className="link-btn small" onClick={() => onGo('calendar')}>캘린더 →</button></div>
             <div className="week-strip" aria-hidden="true">
               {Array.from({ length: 7 }, (_, i) => addDays(today, i)).map(d => {
                 const kinds = [...new Set(week.filter(w => w.day === d).map(w => w.cls))];
@@ -158,7 +164,7 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
             )}
           </section>
       {flows.length > 0 && (
-        <section className="card step" aria-labelledby="t-flow">
+        <section className="card step today-flows" aria-labelledby="t-flow">
           <div className="row-between"><h2 id="t-flow" className="step-title">진행 흐름<span className="step-sub">주황 칸이 지금 할 단계</span></h2><button type="button" className="link-btn small" onClick={() => onGo('campaigns')}>단계판 →</button></div>
           <ul className="flow-list">
             {flows.map(f => (
@@ -184,10 +190,10 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
           <NewFeedCell onGo={() => { openFinderNext(); onGo('campaigns'); }} />
         </ul>
       </section>
-      {/* M4(2026-12-04): 시작하기는 인사·할 일 아래로(맨 위에서 내림) */}
-      <FirstCheck name={name} drafts={drafts.length} onGo={t => onGo(t)} onCreate={onCreate} />
-      <section className="small muted today-links" aria-label="연결 계정">연결{mail === null || gcal === null ? '' : ` ${links.filter(([, on]) => on).length}/${links.length}`}: {mail === null || gcal === null ? '확인하는 중…' : links.map(([n, on]) => `${n} ${on ? '✓' : '✕'}`).join(' · ')} <button type="button" className="link-btn small" onClick={() => { focusSettings('connect'); onGo('settings'); }}>설정 →</button></section>
+      {/* U1-A(2026-12-06): ✕ 목록은 오류처럼 보여서, 연결된 것만 적고 나머지는 숫자로 */}
+      <section className="small muted today-links" aria-label="연결 계정">{mail === null || gcal === null ? '연결 확인하는 중…' : links.some(([, on]) => on) ? `연결 ${links.filter(([, on]) => on).length}/${links.length}: ${links.filter(([, on]) => on).map(([n]) => n).join(' · ')}` : '아직 연결한 곳이 없어요'} <button type="button" className="link-btn small" onClick={() => { focusSettings('connect'); onGo('settings'); }}>{links.every(([, on]) => on) ? '설정 →' : '설정에서 연결 →'}</button></section>
       </BriefCard>}
+      {brief !== null && drafts.length > 0 && firstCheck}
     </div>
   );
 }

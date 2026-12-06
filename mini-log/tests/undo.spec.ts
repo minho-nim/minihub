@@ -75,7 +75,7 @@ test('빈 화면은 할 일 하나와 저장되지 않는 예시를 보여 준�
   await expect(page.getByText('진행 중인 협찬이 없어요')).toBeVisible();
   await page.getByRole('button', { name: '예시 보기' }).first().click();
   await expect(page.getByText('예시 · 저장되지 않아요')).toBeVisible();
-  await page.getByRole('button', { name: '첫 협찬 적기' }).click();
+  await page.getByRole('button', { name: /^(첫 협찬 적기|새 협찬)$/ }).click();
   await expect(page.getByLabel(/업체/).first()).toBeVisible();
 });
 

@@ -72,7 +72,7 @@ function CountUp({ to, format = n => String(n) }: { to: number; format?: (n: num
   return <>{format(n)}</>;
 }
 
-export function BriefCard({ name, onGo, drafts = [], campaigns = [], onOpenDraft, onCreate, onIdeas, data, hero = false, autoCount = 0, children }: { name: string; onGo: (target: BriefItem['target']) => void; drafts?: DraftLite[]; /** 오늘 보드: 진행 줄을 지금 할 일의 협찬 단계로 */ campaigns?: CampLite[]; onOpenDraft?: (id: string) => void; onCreate?: () => void; onIdeas?: () => void; /** 이미 읽어 온 브리핑(오늘 보드가 함께 쓴다). 없으면 직접 읽는다 */ data?: Brief | null; /** 오늘 보드: 가장 급한 일 하나를 크게, 나머지는 '그다음 할 일'로 */ hero?: boolean; /** 오늘 보드: 앱이 미리 해 둔 일 수(접기 줄에 보임) */ autoCount?: number; /** 오늘 보드: 접힌 칸 안에 둘 것 */ children?: ReactNode }) {
+export function BriefCard({ name, onGo, drafts = [], campaigns = [], onOpenDraft, onCreate, onIdeas, data, hero = false, autoCount = 0, lead, children }: { name: string; onGo: (target: BriefItem['target']) => void; drafts?: DraftLite[]; /** 오늘 보드: 진행 줄을 지금 할 일의 협찬 단계로 */ campaigns?: CampLite[]; onOpenDraft?: (id: string) => void; onCreate?: () => void; onIdeas?: () => void; /** 이미 읽어 온 브리핑(오늘 보드가 함께 쓴다). 없으면 직접 읽는다 */ data?: Brief | null; /** 오늘 보드: 가장 급한 일 하나를 크게, 나머지는 '그다음 할 일'로 */ hero?: boolean; /** 오늘 보드: 앱이 미리 해 둔 일 수(접기 줄에 보임) */ autoCount?: number; /** 오늘 보드: 할 일 바로 아래, 접기 위에 둘 것(처음 쓰는 사람의 시작하기) */ lead?: ReactNode; /** 오늘 보드: 접힌 칸 안에 둘 것 */ children?: ReactNode }) {
   const [own, setBrief] = useState<Brief | null>(null);
   const [, bump] = useState(0);
   const [moreOpen, setMoreState] = useState(() => { try { return localStorage.getItem('minilog.today.more') === '1'; } catch { return false; } });
@@ -141,6 +141,7 @@ export function BriefCard({ name, onGo, drafts = [], campaigns = [], onOpenDraft
             <button type="button" className="btn small" onClick={() => onGo(then.target)} aria-label={`열기: ${then.title}`}>열기</button>
           </div>
         )}
+        {lead}
         <details className="today-more" open={moreOpen} onToggle={e => setMore((e.currentTarget as HTMLDetailsElement).open)}>
           <summary>{foldParts} {moreOpen ? '접기' : '펼치기'}</summary>
           <div className="today-more-body">

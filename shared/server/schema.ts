@@ -167,6 +167,7 @@ const COLUMNS: [table: string, column: string, type: string][] = [
   ['minilog_drafts', 'thumb_auto', 'TEXT'], // 썸네일 자동 준비(시안 1A): JSON {key: 제목, text: AI가 짠 글자 또는 null, at}. 같은 제목이면 AI를 다시 부르지 않는다
   ['minilog_campaigns', 'auto', 'INTEGER'], // 1이면 아침 예약 작업이 내 조건으로 '관심'에 자동으로 담은 공고(사람이 빼거나 단계를 바꿀 수 있음)
   ['minilog_prefs', 'campaign_auto', 'TEXT'], // 체험단 자동 담기 설정 JSON {on, per_day}(없으면 켬·하루 5개)
+  ['minilog_campaigns', 'revisions', 'TEXT'], // F3 업체 수정 요청(JSON [{id, round, text, done, from, at}]). 원고 옆 체크와 협찬 카드 기록이 같이 쓴다
   ['minilog_prefs', 'post_types', 'TEXT'], // 글 종류 설정(JSON: 순서·숨김·기본 뼈대 고침·새 글 종류) // 첫 안내 3단계를 다 봄(1, 계정 기반)
 ];
 
