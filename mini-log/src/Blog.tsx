@@ -19,6 +19,8 @@ const num = (n: number | null) => (n === null ? '—' : formatNumber(n));
 /** 블로그 키 → 보여 줄 이름·플랫폼·주소(네이버: 아이디, 티스토리: 'tistory:이름') */
 import { SourceSwitch, useSource } from './source';
 import { ConnectGate } from './ConnectGate';
+/** 11개 고치기 ⑥(2026-12-06): 블로그 화면의 보는 계정 칩(숨김, 다시 켤 때 true) */
+const SHOW_SOURCE = false;
 
 export function blogInfo(key: string) {
   if (key.startsWith('tistory:')) { const name = key.slice(8); return { name, platform: '티스토리', home: `https://${name}.tistory.com` }; }
@@ -40,7 +42,8 @@ export function BlogView({ onBack, onOpenDraft, canAi = false }: { onBack: () =>
   const [blogId, setBlogId] = useState('');
   const [sort, setSort] = useState<Sort>('recent');
   const [only, setOnly] = useState<string>('all');
-  const source = useSource();
+  const picked = useSource();
+  const source = SHOW_SOURCE ? picked : 'all'; // 칩이 안 보이면 거르지 않는다(안 보이는 설정으로 글이 숨지 않게)
   const [busy, setBusy] = useState<'save' | 'sync' | 'stats' | null>(null);
   const [editing, setEditing] = useState<{ key: string; views: string; likes: string; comments: string } | null>(null);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
@@ -127,7 +130,8 @@ export function BlogView({ onBack, onOpenDraft, canAi = false }: { onBack: () =>
       {tab === 'setup' ? <BlogSetup canAi={canAi} /> : <>
       {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
 
-      <SourceSwitch note={source === 'naver' ? '네이버 블로그 글만 보여요' : '구글 계정에 연결된 블로그는 없어요. 블로그 글은 전체·네이버에서 봐요'} />
+      {/* 11개 고치기 ⑥(2026-12-06): 탭 줄이 5겹이라 블로그 화면에선 보는 계정 칩을 뺀다(블로그는 네이버·티스토리뿐, 코드는 남김) */}
+      {SHOW_SOURCE && <SourceSwitch note={source === 'naver' ? '네이버 블로그 글만 보여요' : '구글 계정에 연결된 블로그는 없어요. 블로그 글은 전체·네이버에서 봐요'} />}
       {/* ④(2026-12-05): 블로그가 하나도 없으면 '연결 먼저' 카드부터(구조·통계는 블로그 주소가 있어야 채워진다) */}
       <ConnectGate id="blog" title="블로그 주소" what="내 글 목록·조회수·구조 점검을 채워요(공개 RSS만, 로그인 없음)." connected={blog ? blog.blogs.length > 0 : null}
         steps={['네이버는 blog.naver.com/아이디, 티스토리는 이름.tistory.com을 확인해요', '아래 칸에 붙여 넣고 연결하고 가져오기를 눌러요', '글·통계가 채워지면 블로그 구조에서 점검해요']}>
@@ -179,11 +183,12 @@ export function BlogView({ onBack, onOpenDraft, canAi = false }: { onBack: () =>
         <section className="card step" aria-labelledby="posts-title">
           <div className="row-between">
             <h2 id="posts-title" className="step-title">가져온 글<span className="step-sub">{posts.length}개{blog.blogs.reduce((n, b) => n + b.post_count, 0) > blog.posts.length ? ` · 최근 ${blog.posts.length}개만 보여요(보고서·합계는 전체 기준)` : ''}</span></h2>
+            {/* 11개 고치기 ⑥: 블로그 고르기는 탭 줄 대신 고르기 칸 하나로(정렬 탭과 한 줄에) */}
             {blog.blogs.length > 1 && (
-              <div className="style-tabs" role="tablist" aria-label="블로그">
-                <button role="tab" aria-selected={only === 'all'} onClick={() => setOnly('all')}>전체</button>
-                {blog.blogs.map(b => <button key={b.blog_id} role="tab" aria-selected={only === b.blog_id} onClick={() => setOnly(b.blog_id)}>{blogInfo(b.blog_id).name}</button>)}
-              </div>
+              <select className="input blog-only" aria-label="블로그" value={only} onChange={e => setOnly(e.target.value)}>
+                <option value="all">전체 블로그</option>
+                {blog.blogs.map(b => <option key={b.blog_id} value={b.blog_id}>{blogInfo(b.blog_id).name}</option>)}
+              </select>
             )}
             <div className="style-tabs" role="tablist" aria-label="정렬">
               {([['recent', '최신순'], ['views', '조회수순'], ['likes', '공감순']] as [Sort, string][]).map(([k, l]) => <button key={k} role="tab" aria-selected={sort === k} onClick={() => setSort(k)}>{l}</button>)}

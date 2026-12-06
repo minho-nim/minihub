@@ -111,7 +111,7 @@ test('다음 할 일: 원고 화면 진행 막대가 끝난 단계에 ✓, 다�
   // 경험·본문을 채우면 다음은 점검·승인
   await call(page, `/api/drafts/${id}`, 'PUT', { experience: '토요일 오전에 다녀옴', body: '소금빵이 맛있었어요.' });
   await page.reload();
-  await expect(steps.getByRole('button', { name: /점검·승인/ })).toHaveAttribute('aria-current', 'step');
+  await expect(steps.getByRole('button', { name: /^점검/ })).toHaveAttribute('aria-current', 'step');
   await expect(steps.locator('li.done')).toHaveCount(2); // 경험·초안(사진은 선택)
   await call(page, `/api/drafts/${id}`, 'PUT', { status: 'published', published_url: 'https://blog.naver.com/x/1' });
   await page.reload();
@@ -161,11 +161,11 @@ test('오늘 보드: 다가오는 7일·답장할 메일·진행 흐름·요약�
   const campRow = flow.locator('.flow-row', { hasText: '오늘보드카페' });
   await expect(campRow.getByRole('button', { name: '입금 확인 ▶' })).toBeVisible();
   const draftRow = flow.locator('.flow-row', { hasText: '오늘보드 원고' });
-  await expect(draftRow.getByRole('button', { name: '점검·승인 ▶' })).toBeVisible();
+  await expect(draftRow.getByRole('button', { name: '점검 ▶' })).toBeVisible();
   await expect(board.getByRole('region', { name: '이번 주' })).toContainText('40,000원'); // 시안 3: 받을 돈은 '이번 주' 카드 안
   await expect(board.getByRole('region', { name: '연결 계정' })).toContainText('네이버 메일 ✓');
   // 진행 흐름에서 지금 단계를 누르면 그 화면으로
-  await draftRow.getByRole('button', { name: '점검·승인 ▶' }).click();
+  await draftRow.getByRole('button', { name: '점검 ▶' }).click();
   await expect(page.getByLabel('제목', { exact: true })).toHaveValue('오늘보드 원고');
   await page.goto('/');
   await page.getByLabel('오늘 보드').locator('.flow-row', { hasText: '오늘보드카페' }).getByRole('button', { name: '입금 확인 ▶' }).click();
@@ -189,11 +189,11 @@ test('메일 옆 협찬 카드: 위에 단계 요약, 협찬 메일을 열면 �
   await request.post('http://127.0.0.1:8905/inbox', { data: { raw: ['From: 메일빵집 <deal@bread.kr>', `Subject: =?UTF-8?B?${Buffer.from('[협찬 제안] 딜카드 시험').toString('base64')}?=`, 'Message-ID: <deal1@bread.kr>', 'Content-Type: text/plain; charset=UTF-8', '', '체험 제안드려요. 원고료 5만 원.', ''].join('\r\n') } });
   await page.evaluate(async () => { await fetch('/api/mail/sync', { method: 'POST', body: '{}' }); });
   await page.goto('/#mail');
-  await expect(page.getByRole('group', { name: '협찬 단계 요약' })).toContainText('연락·제안');
+  await expect(page.getByRole('group', { name: '협찬 단계 요약' })).toContainText('신청');
   await page.getByRole('tab', { name: '전체' }).click();
   await page.getByRole('button', { name: /딜카드 시험/ }).first().click();
   const card = page.getByRole('complementary', { name: '메일빵집 협찬' });
-  await expect(card.getByRole('list', { name: '협찬 단계' }).locator('[aria-current="step"]')).toHaveText('제안');
+  await expect(card.getByRole('list', { name: '협찬 단계' }).locator('[aria-current="step"]')).toHaveText('신청');
   await expect(card.getByRole('tab', { name: /대화/ })).toBeVisible();
   await card.getByRole('button', { name: '수락 → 진행 중(원고 준비)' }).click();
   await expect(page.getByText(/메일빵집: 진행 중\(으\)로 옮겼어요/)).toBeVisible();

@@ -160,7 +160,13 @@ function HistorySection({ current, onPick }: { current: string; onPick: (month: 
     return () => { alive = false; };
   }, []);
   const t = history?.total;
-  const rows = history ? [...history.months].reverse() : [];
+  const [showEmpty, setShowEmpty] = useState(false);
+  const all = history ? [...history.months].reverse() : [];
+  // 11개 고치기 ⑪(2026-12-06): 숫자가 모두 0인 달은 접고(이번 달·보고 있는 달은 늘 보임) '빈 달 N개 보기'로 편다
+  const isEmpty = (m: History['months'][number]) => !m.posts && !m.views && !m.likes && !m.comments && !m.revenue && !m.sponsor_count && !m.ai_calls;
+  const latest = history?.months.at(-1)?.month;
+  const rows = showEmpty ? all : all.filter(m => !isEmpty(m) || m.month === current || m.month === latest);
+  const hiddenCount = all.length - rows.length;
   return (
     <section className="card step no-print history" aria-labelledby="h-title">
       <h2 id="h-title" className="step-title">누적 합계·월별 내역<span className="step-sub">{t?.first_month ? `${monthLabel(t.first_month)} 글부터` : '내 숫자'}</span></h2>
@@ -189,6 +195,7 @@ function HistorySection({ current, onPick }: { current: string; onPick: (month: 
               </tbody>
             </table>
           </div>
+          {(hiddenCount > 0 || showEmpty) && all.some(isEmpty) && <button type="button" className="link-btn small" style={{ justifySelf: 'start' }} onClick={() => setShowEmpty(v => !v)}>{showEmpty ? '빈 달 접기' : `숫자 없는 달 ${hiddenCount}개 보기`}</button>}
           <p className="muted small" style={{ margin: 0 }}>달을 누르면 그달 보고를 봐요. 받은 금액은 원, 조회·공감은 적어 둔 숫자 기준이에요.</p>
         </>
       )}

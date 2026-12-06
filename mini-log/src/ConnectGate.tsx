@@ -8,7 +8,7 @@ const writeLater = (ids: string[]) => { try { localStorage.setItem(LATER_KEY, JS
 /** 시험 도우미가 켜 두면 예전처럼 연결 칸을 바로 보인다(기능 시험이 카드를 거치지 않게) */
 const skipGates = () => { try { return localStorage.getItem('minilog.gate.skip') === '1'; } catch { return false; } };
 
-export function ConnectGate({ id, title, what, steps, connected, onGo, goLabel = '연결하러 가기', children }: {
+export function ConnectGate({ id, title, what, steps, connected, onGo, goLabel = '연결하러 가기', compact = false, children }: {
   /** '나중에' 기억 이름 */ id: string;
   /** 무엇을 연결하나(예: 구글 캘린더) */ title: string;
   /** 연결하면 무엇을 해 주는지 한 줄 */ what: string;
@@ -16,9 +16,10 @@ export function ConnectGate({ id, title, what, steps, connected, onGo, goLabel =
   /** null이면 아직 모름(아무것도 안 보임), true면 그대로 children */ connected: boolean | null;
   /** 있으면 설정 등 다른 곳으로 보낸다. 없으면 이 자리에서 children(연결 칸)을 편다 */ onGo?: () => void;
   goLabel?: string;
+  /** 처음부터 한 줄 안내로(오늘 화면처럼 이 사람이 직접 연결할 수 없는 곳) */ compact?: boolean;
   children?: ReactNode;
 }) {
-  const [mode, setMode] = useState<'gate' | 'open' | 'later'>(() => (readLater().includes(id) ? 'later' : 'gate'));
+  const [mode, setMode] = useState<'gate' | 'open' | 'later'>(() => (compact || readLater().includes(id) ? 'later' : 'gate'));
   if (connected === null) return null;
   if (connected || mode === 'open' || skipGates()) return <>{children}</>;
   const go = () => { if (onGo) onGo(); else setMode('open'); };

@@ -12,7 +12,7 @@ test('원고 편집 2단: 넓은 화면은 옆 칸(점검·미리보기·올리�
   // 쓰는 칸과 옆 칸이 나란히(옆 칸이 오른쪽)
   const [w, s] = [await page.getByLabel('제목').boundingBox(), await side.boundingBox()];
   expect(s!.x).toBeGreaterThan(w!.x + w!.width);
-  await expect(side.getByRole('heading', { name: /올리기·게시/ })).toBeAttached();
+  await expect(side.getByRole('heading', { name: /올리기/ })).toBeAttached();
   // L1A: 옆 칸 위는 바로가기 탭 대신 '지금 할 일' 한 칸(단계 줄에는 남은 수만)
   const now = side.getByRole('region', { name: '지금 할 일' });
   await expect(now).toContainText('겪은 일 적기');
@@ -20,7 +20,7 @@ test('원고 편집 2단: 넓은 화면은 옆 칸(점검·미리보기·올리�
   await expect(page.getByRole('navigation', { name: '원고 진행 단계' })).toContainText(/\d단계 남음/);
   await expect(page.getByRole('navigation', { name: '원고 진행 단계' }).getByRole('button', { name: /지금 할 일/ })).toBeHidden();
   await now.getByRole('button', { name: /경험 칸으로/ }).click();
-  await expect(page.getByRole('heading', { name: /실제 방문·사용 경험/ })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: /실제 방문·사용/ })).toBeInViewport();
   // 집중: 옆 칸 위 '접기 ⟩'로 접고, 새로고침해도 기억, 오른쪽 끝 손잡이로 다시 편다. ⋯ 메뉴에서도 된다
   await side.getByRole('button', { name: '옆 칸 접기', exact: true }).click();
   await expect(side).toBeHidden();

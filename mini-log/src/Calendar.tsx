@@ -51,6 +51,8 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
   const lastClick = useRef<{ day: string; t: number; switched: boolean } | null>(null);
   const today = todayKst();
   const [month, setMonth] = useState(today.slice(0, 7));
+  const [connectOpen, setConnectState] = useState(() => { try { return localStorage.getItem('minilog.cal.connect') === '1'; } catch { return false; } });
+  const setConnectOpen = (v: boolean) => { setConnectState(v); try { localStorage.setItem('minilog.cal.connect', v ? '1' : '0'); } catch { /* 기억만 못 함 */ } };
   const [selected, setSelected] = useState(today);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [error, setError] = useState('');
@@ -191,6 +193,8 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
             })}</span>}
             {wk.map((day, i) => {
               const list = byDay.get(day) ?? [];
+              // 11개 고치기 ⑧(2026-12-06): 띠로 보이는 협찬 마감은 그 칸 글자 칩에서 빼서 두 번 안 보이게(날짜 목록·점에는 그대로)
+              const chips = list.filter(it => !(it.kind === 'deadline' && rowBands.some(b => `c${b.id}` === it.id)));
               const out = day.slice(0, 7) !== month;
               return (
                 <button key={day} role="gridcell" aria-selected={day === selected} aria-label={`${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일, 일정 ${list.length}개`}
@@ -213,8 +217,8 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
                   <span className="cal-items">
                     {(() => {
                       // D1 원고 사진 카드: 사진 있는 원고 하나는 대표 사진이 큰 카드로, 나머지는 칩
-                      const card = list.find(it => it.cover && (it.kind === 'planned' || it.kind === 'published'));
-                      const rest = list.filter(it => it !== card);
+                      const card = chips.find(it => it.cover && (it.kind === 'planned' || it.kind === 'published'));
+                      const rest = chips.filter(it => it !== card);
                       const room = card ? 2 : 3;
                       return <>
                         {card && <span className={`cal-card k-${card.kind}`}><img src={`/api/photos/${card.cover}`} alt="" loading="lazy" /><span className="cal-card-t">{card.kind === 'published' ? '✓ ' : card.approved ? '승인 · ' : ''}{card.label}</span></span>}
@@ -261,13 +265,19 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
         <InstaGrid drafts={drafts} today={today} onSaved={onSaved} rhythm={rhythm} />
       </div>
       </div>}
-      {/* ④(2026-12-05): 연결이 없으면 입력 칸 대신 '연결 먼저' 카드부터 */}
-      <ConnectGate id="gcal" title="구글 캘린더" what="구글 일정이 이 달력에 회색으로 겹쳐 보여요(읽기만, 구글 일정은 바꾸지 않아요)." connected={gcal ? gcal.connected : null}
-        steps={['PC에서 구글 캘린더 → 설정 → 내 캘린더를 열어요', "‘캘린더 통합’의 ‘iCal 형식의 비공개 주소’를 복사해요", '여기 붙여 넣고 연결을 눌러요']}>
-        <GoogleCalendarCard gcal={gcal} onChanged={loadGcal} />
-      </ConnectGate>
-      {ncal?.available && <NaverCalendarCard ncal={ncal} onChanged={loadNcal} />}
-      <CalendarFeed gate />
+      {/* 11개 고치기 ⑧(2026-12-06): 달력 아래 연결 카드 3장은 접기 한 줄로(펴면 예전 그대로) */}
+      <details className="card cal-connect" open={connectOpen} onToggle={e => setConnectOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary>캘린더 연결<span className="muted small"> · 구글 {gcal?.connected ? '✓' : '–'}{ncal?.available ? ` · 네이버 ${ncal.connected ? '✓' : '–'}` : ''} · 휴대폰 달력 알림</span></summary>
+        <div className="stack">
+        {/* ④(2026-12-05): 연결이 없으면 입력 칸 대신 '연결 먼저' 카드부터 */}
+        <ConnectGate id="gcal" title="구글 캘린더" what="구글 일정이 이 달력에 회색으로 겹쳐 보여요(읽기만, 구글 일정은 바꾸지 않아요)." connected={gcal ? gcal.connected : null}
+          steps={['PC에서 구글 캘린더 → 설정 → 내 캘린더를 열어요', "‘캘린더 통합’의 ‘iCal 형식의 비공개 주소’를 복사해요", '여기 붙여 넣고 연결을 눌러요']}>
+          <GoogleCalendarCard gcal={gcal} onChanged={loadGcal} />
+        </ConnectGate>
+        {ncal?.available && <NaverCalendarCard ncal={ncal} onChanged={loadNcal} />}
+        <CalendarFeed gate />
+        </div>
+      </details>
     </article>
   );
 }

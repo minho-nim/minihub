@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { saveUiPrefs, uiPrefs } from './uiPrefs';
 
+// 11개 고치기 ⑨(2026-12-06): 위 '첫 글 쓰기'가 주황 버튼 하나라 여기 버튼은 모두 보통 버튼
 // 첫 안내 3단계(Page Flows의 첫 사용 흐름처럼): 원고가 하나도 없을 때 가운데 칸에만 보이고, 화면을 막지 않는다.
 // '다 봤어요'·'건너뛰기'는 계정에 기억해 어느 기기에서든 다시 보이지 않는다(원고를 하나 만들어도 사라진다).
 const KEY = 'minilog.firstSteps';
@@ -23,14 +24,14 @@ export function FirstSteps({ onNew }: { onNew: () => void }) {
       </ol>
       <h2 id="fs-title" className="fs-title">{s.title}</h2>
       <p className="fs-body small">{s.body}</p>
-      {step === 0 && <button type="button" className="btn primary fs-start" onClick={onNew}>첫 원고 시작하기</button>}
+      {step === 0 && <button type="button" className="btn fs-start" onClick={onNew}>첫 원고 시작하기</button>}
       {/* 단계를 넘겨도 버튼 자리는 그대로: 왼쪽 이전 · 가운데 건너뛰기 · 오른쪽 다음(마지막은 다 봤어요) */}
       <div className="fs-actions">
         <button type="button" className="btn ghost" onClick={() => setStep(step - 1)} disabled={step === 0} style={{ visibility: step === 0 ? 'hidden' : 'visible' }}>← 이전</button>
         <button type="button" className="btn ghost" onClick={done} style={{ visibility: step < STEPS.length - 1 ? 'visible' : 'hidden' }}>건너뛰기</button>
         {step < STEPS.length - 1
-          ? <button type="button" className="btn primary" onClick={() => setStep(step + 1)}>다음 안내</button>
-          : <button type="button" className="btn primary" onClick={done}>다 봤어요</button>}
+          ? <button type="button" className="btn" onClick={() => setStep(step + 1)}>다음 안내</button>
+          : <button type="button" className="btn" onClick={done}>다 봤어요</button>}
       </div>
     </section>
   );

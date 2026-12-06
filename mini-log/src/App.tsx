@@ -622,8 +622,9 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
               {drafts?.length === 0 && <FirstSteps onNew={() => { void create(); }} />}
             </div>}
             {!SHOW_BIG_EMPTY && drafts?.length === 0 && <FirstSteps onNew={() => { void create(); }} />}
+            {/* 11개 고치기 ⑨(2026-12-06): 키는 관리자가 넣으니 오늘 화면에선 처음부터 한 줄 안내로 */}
             {/* ④(2026-12-05): 빨간 오류 줄 대신 '연결 먼저' 카드(나중에 → 한 줄 안내). 원고 저장은 키 없이도 된다 */}
-            {!SHOW_BIG_EMPTY && <ConnectGate id="gemini" title="Gemini(AI 초안)" what="사진·경험으로 AI 초안·점검·제목을 만들어요. 키가 없어도 원고 저장과 직접 쓰기는 돼요." connected={me.gemini.connected}
+            {!SHOW_BIG_EMPTY && <ConnectGate compact id="gemini" title="Gemini(AI 초안)" what="사진·경험으로 AI 초안·점검·제목을 만들어요. 키가 없어도 원고 저장과 직접 쓰기는 돼요." connected={me.gemini.connected}
               steps={['Google AI Studio에서 무료 API 키를 만들어요', '관리자가 Cloudflare 비밀값에 이 계정의 키를 넣어요(키는 화면·채팅에 붙이지 않아요)', '새로고침한 뒤 원고에서 AI 초안을 눌러 확인해요']} goLabel="연결 상태 보기" onGo={() => { focusSettings('connect'); go('settings'); }} />}
             </div>
           )}
@@ -671,6 +672,8 @@ const SHOW_SIDE_LIST = false;
 const SHOW_DUP_NEW = false;
 const SHOW_SIDE_SEARCH = false;
 /** R4: 원고 보기 전환은 ⋯ 메뉴 안으로(위쪽 줄에서는 숨김) */
+/** 1B(2026-12-06): 한 단계씩의 '앞 단계 요약·열기' 줄(숨김, 다시 켤 때 true) */
+const SHOW_DONE_ROWS = false;
 const SHOW_MODE_SEG = false;
 /** L1A(2026-12-04): 원고 옆 칸 위 바로가기 탭 4개는 숨기고 '지금 할 일' 한 칸으로(코드는 남김) */
 const SHOW_SIDE_JUMP = false;
@@ -818,7 +821,15 @@ function DashboardView({ onBack, onOpen, onCampaigns }: { onBack: () => void; on
             {/* U5: 비어 있는 카드는 숨기고 이름만 한 줄로(기록이 생기면 그 카드가 나타난다) */}
             {emptyCards.length > 0 && <p className="card dash-empty muted small" style={{ margin: 0 }}>아직 기록 없음: {emptyCards.join(' · ')}</p>}
 
-            <section className="card step" aria-labelledby="d-revenue">
+            {/* 11개 고치기 ⑪(2026-12-06): 받을 돈·받은 돈·마감이 모두 없으면 0원 숫자·빈 막대 대신 한 줄(목표 정하기는 그대로) */}
+            {(() => { const noRev = !data.revenue.pending.total && !data.revenue.this_month && !data.revenue.months.some(m => m.total > 0) && !data.revenue.upcoming.length; return noRev ? (
+              <section className="card step" aria-labelledby="d-revenue">
+                <h2 id="d-revenue" className="step-title">협찬·광고 수익</h2>
+                <p className="muted small" style={{ margin: 0 }}>아직 기록이 없어요. 협찬을 담고 받은 날을 적으면 여기에 모여요.</p>
+                <GoalBar goal={data.goal} paid={0} pending={0} month={month} onChange={goal => setData(d => d && { ...d, goal })} />
+                <button type="button" className="link-btn small" style={{ justifySelf: 'start' }} onClick={onCampaigns}>협찬·수익 →</button>
+              </section>
+            ) : <section className="card step" aria-labelledby="d-revenue">
               <h2 id="d-revenue" className="step-title">협찬·광고 수익<span className="step-sub">받을 금액 {won(data.revenue.pending.total)} · {data.revenue.pending.count}건</span></h2>
               <p style={{ margin: 0 }}><span className="muted small">{month}월 받은 금액</span><br /><strong className="revenue-now">{won(data.revenue.this_month)}</strong></p>
               <GoalBar goal={data.goal} paid={data.revenue.this_month} pending={data.revenue.pending.total} month={month} onChange={goal => setData(d => d && { ...d, goal })} />
@@ -833,7 +844,7 @@ function DashboardView({ onBack, onOpen, onCampaigns }: { onBack: () => void; on
                 </ul>
               )}
               <button className="btn" style={{ justifySelf: 'start' }} onClick={onCampaigns}>협찬·수익 기록 보기</button>
-            </section>
+            </section>; })()}
           </div>
           <p className="muted small" style={{ margin: 0 }}>내 계정·데이터 백업은 메뉴의 <b>설정</b>으로 옮겼어요.</p>
         </>
@@ -1445,6 +1456,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const setMode = (m: 'step' | 'all') => { setWmode(m); try { localStorage.setItem('minilog.editor.mode', m); } catch { /* 기억 못 해도 됨 */ } };
   // 한 단계씩: 처음엔 아직 안 끝난 첫 단계부터(사진이 없으면 사진부터)
   const [wstep, setWstep] = useState(() => (!draft.experience.trim() ? 0 : !draft.body.trim() ? 2 : draft.status === 'draft' ? 3 : 4));
+  const [stepsOpen, setStepsOpen] = useState(false);
   const toggleFocus = () => setFocus(f => { try { localStorage.setItem('minilog.focus', f ? '0' : '1'); } catch { /* 기억 못 해도 됨 */ } return !f; });
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
@@ -1520,10 +1532,11 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   /** experienceOverride: '먼저 질문 받기'에서 답을 붙인 경험 글(경험 칸도 그 글로 바뀜) */
   async function generate(experienceOverride?: string, outline?: OutlineSection[], extras?: OutlineExtras) {
     const experience = typeof experienceOverride === 'string' ? experienceOverride : fields.experience;
-    if (experience.trim().length < 10) { setMessage({ kind: 'error', text: '실제 방문·사용 경험을 10자 이상 적어 주세요.' }); return; }
-    if (fields.body.trim() && !await askConfirm('지금 본문을 AI 초안으로 바꿀까요? 바꾼 뒤 이 화면에서 \'AI 초안 되돌리기\'로 지금 내용을 다시 불러올 수 있어요.')) return;
+    if (experience.trim().length < 10) { setMessage({ kind: 'error', text: '실제 방문·사용 경험을 10자 이상 적어 주세요.' }); return false; }
+    if (fields.body.trim() && !await askConfirm('지금 본문을 AI 초안으로 바꿀까요? 바꾼 뒤 이 화면에서 \'AI 초안 되돌리기\'로 지금 내용을 다시 불러올 수 있어요.')) return false;
     await flush();
     const before = { title: fields.title, body: fields.body, hashtags: fields.hashtags };
+    let ok = false;
     setAiBusy(true); setMessage(null);
     try {
       const { draft: made, guide, variety, similar } = await api<{ draft: Draft; guide?: string | null; variety?: string | null; similar?: { id: string; title: string; percent: number } | null }>(`/api/drafts/${draft.id}/generate`, { body: { experience, post_type: fields.post_type, structure, ...(flow !== 'auto' ? { flow } : {}), ...(outline ? { outline } : {}), ...(extras?.intro ? { intro: extras.intro } : {}), ...(extras?.questions.length ? { questions: extras.questions } : {}) } });
@@ -1532,10 +1545,12 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       setFields({ title: made.title, body: made.body, experience: made.experience, hashtags: made.hashtags, status: made.status, style_id: made.style_id, post_type: made.post_type ?? 'none', planned_on: made.planned_on });
       setTagText(made.hashtags.map(t => `#${t}`).join(' '));
       onSaved(made);
+      ok = true;
       setMessage({ kind: 'info', text: `AI 초안을 넣었어요${photos?.length ? `(사진 ${Math.min(photos.length, 8)}장 분석)` : ''}${outline ? ' · 고친 개요대로' : ''}${kwChoice ? ` · 키워드 '${kwChoice.main}'` : ''}${guide ? ` · ${guide} 협찬 가이드(필수 키워드·해시태그·광고 표시) 반영` : ''}. [작성자 확인 필요] 표시가 있으면 꼭 고쳐 주세요.` });
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : 'AI 초안을 만들지 못했어요.' });
     } finally { setAiBusy(false); }
+    return ok;
   }
 
   async function undoAi() {
@@ -1662,7 +1677,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     { key: 'photo', label: '사진', done: (photos?.length ?? 0) > 0, target: 's1', action: '사진 올리기', optional: true },
     { key: 'exp', label: '경험', done: !!fields.experience.trim(), target: 's2', action: '겪은 일 적기' },
     { key: 'body', label: '초안', done: !!fields.body.trim(), target: 's3', action: 'AI 초안 만들기(또는 직접 쓰기)' },
-    { key: 'check', label: '점검·승인', done: fields.status !== 'draft', target: 'ed-check', action: '점검 보고 승인하기' },
+    { key: 'check', label: '점검', done: fields.status !== 'draft', target: 'ed-check', action: '점검 보고 승인하기' },
     { key: 'post', label: '올리기', done: fields.status === 'published', target: 'ed-publish', action: '복사해서 블로그에 올리고 게시 완료 표시' },
   ];
   const nextStep = steps.find(st => !st.done && !st.optional) ?? null;
@@ -1673,7 +1688,12 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     : fields.status === 'draft' ? '승인 전' : '승인함';
   // '한 단계씩'(2-1 마법사): 한 단계 칸만 보이고 아래 [← 이전 · 다음] 자리는 고정. 오른쪽 남은 할 일(2-2)은 그대로. 고른 보기는 이 기기에 기억
   const wizNext = (i: number) => (i === 0 ? '경험 적기' : i === 1 ? 'AI 초안' : i === 2 ? '점검·승인' : i === 3 ? (fields.status === 'draft' ? '승인하고 올리기로' : '올리기') : '');
+  // 2026-12-06 점검: 경험 단계의 주 버튼은 아래 하나(본문이 비면 AI 초안을 만들고 초안 단계로), 제목·본문 없는 원고는 승인하지 않는다
+  const aiNext = wstep === 1 && Boolean(gemini) && !fields.body.trim();
+  const approveBlock = wstep === 3 && fields.status === 'draft' ? (!fields.body.trim() ? '본문을 먼저 써 주세요' : !fields.title.trim() ? '제목을 먼저 써 주세요' : '') : '';
   const goNextStep = () => {
+    if (approveBlock) return;
+    if (aiNext) { void generate().then(ok => { if (ok) { setWstep(2); window.scrollTo({ top: 0, behavior: 'smooth' }); } }); return; }
     if (wstep === 3 && fields.status === 'draft') change({ status: 'approved' });
     setWstep(w => Math.min(4, w + 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1706,11 +1726,21 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
 
       {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
 
-      <nav className="ed-steps" aria-label="원고 진행 단계" data-side={focus ? undefined : 'on'}>
-        <ol>
+      <nav className={`ed-steps${wmode === 'step' ? ' ed-steps-1b' : ''}`} aria-label="원고 진행 단계" data-side={focus ? undefined : 'on'}>
+        {/* 1B(2026-12-06 소유자 '1b2a'): 한 단계씩에서는 위 줄을 '2 경험 · 다음: 초안'과 점 5개만, 점을 누르면 단계 목록이 펼쳐진다 */}
+        {wmode === 'step' && (
+          <div className="ed-now-line">
+            <b className="ed-now-t">{wstep + 1} {steps[wstep].label}</b>
+            {wstep < steps.length - 1 && <span className="small muted">다음: {steps[wstep + 1].label}</span>}
+            <button type="button" className="ed-dots" aria-expanded={stepsOpen} aria-controls="ed-step-list" onClick={() => setStepsOpen(v => !v)} aria-label={`단계 ${stepsOpen ? '접기' : '모두 보기'} (${steps.filter(st => st.done).length}/${steps.length} 끝남)`}>
+              {steps.map((st, i) => <i key={st.key} className={i === wstep ? 'now' : st.done ? 'done' : ''} aria-hidden="true" />)}
+            </button>
+          </div>
+        )}
+        <ol id="ed-step-list" hidden={wmode === 'step' && !stepsOpen}>
           {steps.map((st, i) => (
             <li key={st.key} className={[st.done ? 'done' : '', (wmode === 'step' ? wstep === i : st === nextStep) ? 'now' : ''].filter(Boolean).join(' ')}>
-              <button type="button" onClick={() => (wmode === 'step' ? setWstep(i) : jump(st.target))} aria-current={(wmode === 'step' ? wstep === i : st === nextStep) ? 'step' : undefined}>
+              <button type="button" onClick={() => { if (wmode === 'step') { setWstep(i); setStepsOpen(false); } else jump(st.target); }} aria-current={(wmode === 'step' ? wstep === i : st === nextStep) ? 'step' : undefined}>
                 <span className="ed-step-n" aria-hidden="true">{st.done ? '✓' : i + 1}</span>{st.label}{st.optional && !st.done ? '(선택)' : ''}
               </button>
             </li>
@@ -1727,7 +1757,8 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       </nav>
 
       {/* ⑤ 한 단계씩: 앞 단계는 한 줄 요약으로 접어 두고 눌러서 다시 연다 */}
-      {wmode === 'step' && wstep > 0 && (
+      {/* 1B: 앞 단계 요약 줄은 뺀다(점을 눌러 단계 목록에서 다시 연다, 코드는 SHOW_DONE_ROWS로 남김) */}
+      {SHOW_DONE_ROWS && wmode === 'step' && wstep > 0 && (
         <ol className="ed-done" aria-label="앞 단계 요약">
           {[0, 1, 2, 3].filter(i => i < wstep).map(i => (
             <li key={i}>
@@ -1805,7 +1836,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       </section>
 
       <section className="card step" aria-labelledby="s2" data-wstep="1">
-        <h2 id="s2" className="step-title"><span className="n">2</span>실제 방문·사용 경험</h2>
+        <h2 id="s2" className="step-title"><span className="n">2</span>경험<span className="step-sub">실제 방문·사용</span></h2>
         <CardTools label="상위 글 참고·가게 정보·사진 메모"><TopPosts topic={fields.title.replace(/^\[[^\]]*\]\s*/, '').split(' ').slice(0, 3).join(' ')} titleLen={fields.title.trim().length} />
         <PlaceInfo draftId={draft.id} canAi={gemini} onInsert={lines => change({ experience: fields.experience.trim() ? `${lines}\n${fields.experience}` : lines })} />
         {photos && <PhotoNotes photos={photos} draftId={draft.id} canAi={gemini} onSaved={(id, note) => setPhotos(list => list?.map(p => (p.id === id ? { ...p, note } : p)) ?? null)} onError={text => setMessage({ kind: 'error', text })} />}
@@ -1829,9 +1860,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         <ExperienceFields outline={pickedDef?.outline ?? []} value={fields.experience} onChange={experience => change({ experience })} sponsor={sponsorSeed} />
         {gemini && <KeywordPick draftId={draft.id} title={fields.title} experience={fields.experience} disabled={aiBusy} onChoice={setKwChoice} onError={text => setMessage({ kind: 'error', text })} />}
         <div className="ai-row">
-          <button className={`btn${stage === 'write' ? ' primary' : ''}`} onClick={() => { void generate(); }} disabled={aiBusy || !gemini}>
+          {/* 한 단계씩 보기에서 본문이 비면 아래 'AI 초안 만들기' 하나만(주황 버튼 두 개 겹치지 않게) */}
+          {!(wmode === 'step' && aiNext) && <button className={`btn${stage === 'write' && wmode !== 'step' ? ' primary' : ''}`} onClick={() => { void generate(); }} disabled={aiBusy || !gemini}>
             {aiBusy ? 'AI가 쓰는 중…' : 'AI로 초안 만들기'}
-          </button>
+          </button>}
           {beforeAi && !aiBusy && <button type="button" className="btn ghost" onClick={undoAi}>AI 초안 되돌리기</button>}
           {gemini && !aiBusy && <OutlinePlanner draftId={draft.id} experience={fields.experience} postType={fields.post_type} structure={structure} disabled={aiBusy}
             onWrite={(sections, extras) => { void generate(undefined, sections, extras); }} onError={text => setMessage({ kind: 'error', text })} />}
@@ -1882,7 +1914,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       </section>
 
       <section className="card step" aria-labelledby="s3" data-wstep="2 3">
-        <h2 id="s3" className="step-title"><span className="n">3</span>원고</h2>
+        <h2 id="s3" className="step-title">{wmode === 'step' && wstep === 3 ? <><span className="n">4</span>점검<span className="step-sub">오른쪽 점검을 보고 고쳐요</span></> : <><span className="n">3</span>초안</>}</h2>
         {published.at && <FixNote draftId={draft.id} publishedAt={published.at} locked={editLocked} onUnlock={() => setUnlocked(true)} />}
         <fieldset className="lock-set" disabled={editLocked}>
         <div className="field">
@@ -1951,7 +1983,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       </div>
 
       <section className="card step" aria-labelledby="s4" id="ed-publish" data-wstep="4">
-        <h2 id="s4" className="step-title"><span className="n">4</span>올리기·게시</h2>
+        <h2 id="s4" className="step-title"><span className="n">5</span>올리기</h2>
         {/* 2026-12-05 소유자 '올렸다고 잘못 쓴 거 내릴 수 있어야': 주소가 없어도 게시 완료면 늘 취소할 수 있게 */}
         {fields.status === 'published' && !published.url && (
           <div className="published">
@@ -2051,7 +2083,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                   더 올리기 <span className="muted small">댓글 답글·인스타·카드뉴스·스레드·X</span> <span aria-hidden="true">{kitMore ? '▴' : '▾'}</span>
                 </button>
                 {/* 소유자 결정(2026-11-30): 올릴 곳을 내가 고르고 → 한 번에 만들고 → 검토하고 → 올리기 */}
-                <button type="button" className="btn small primary og-open" onClick={() => setOneGo(true)}>한 번에 만들기</button>
+                <button type="button" className="btn small og-open" onClick={() => setOneGo(true)}>한 번에 만들기</button>
                 {oneGo && <OneGo draftId={draft.id} name={myName} title={fields.title} body={fields.body} hashtags={fields.hashtags} url={publishUrl} photoIds={(photos ?? []).map(p => p.id)} canAi={Boolean(gemini)} beforeAi={flush} onClose={() => { setOneGo(false); setSharesVer(v => v + 1); }} onMessage={setMessage} />}
               </li>
               {kitMore && (<>
@@ -2112,18 +2144,18 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       </section>
       </aside>
       </div>
-      {/* 휴대폰: 아래 막대로 쓰기·점검·미리보기·올리기 사이를 오간다 */}
-      <nav className="editor-tabbar" aria-label="원고 화면 바로가기">
+      {/* 휴대폰: 아래 막대로 쓰기·점검·미리보기·올리기 사이를 오간다. 한 단계씩 보기에서는 아래 단계 막대와 겹쳐서 뺀다(2026-12-06 점검) */}
+      {wmode !== 'step' && <nav className="editor-tabbar" aria-label="원고 화면 바로가기">
         <button type="button" onClick={() => jump('ed-write')}>쓰기</button>
         <button type="button" onClick={() => jump('ed-check')}>점검</button>
         <button type="button" onClick={() => jump('ed-preview')}>미리보기</button>
         <button type="button" onClick={() => jump('ed-publish')}>올리기</button>
-      </nav>
+      </nav>}
       {/* 한 단계씩: 아래 버튼은 단계가 바뀌어도 같은 자리(이전 칸은 비어도 자리 유지) */}
       {wmode === 'step' && (
         <div className="wiz-foot ed-wiz-foot" role="group" aria-label="단계 이동">
           <button type="button" className="btn ghost" style={{ visibility: wstep > 0 ? 'visible' : 'hidden' }} disabled={wstep === 0} onClick={() => { setWstep(w => Math.max(0, w - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>← {steps[Math.max(0, wstep - 1)].label}</button>
-          {wstep < 4 ? <button type="button" className="btn primary" onClick={goNextStep}>다음: {wizNext(wstep)} →</button> : <span className="small muted">마지막 단계예요. 복사해서 블로그에 올린 뒤 게시 완료를 눌러 주세요.</span>}
+          {wstep < 4 ? <button type="button" className="btn primary" onClick={goNextStep} disabled={Boolean(approveBlock) || (aiNext && aiBusy)}>{approveBlock || (aiNext ? (aiBusy ? 'AI가 쓰는 중…' : 'AI 초안 만들기 →') : `다음: ${wizNext(wstep)} →`)}</button> : <span className="small muted">마지막 단계예요. 복사해서 블로그에 올린 뒤 게시 완료를 눌러 주세요.</span>}
         </div>
       )}
     </article>

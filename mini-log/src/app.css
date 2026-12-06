@@ -1253,7 +1253,8 @@ body { background: var(--page-bg); }
 .ed-wiz-foot { position: sticky; bottom: 12px; z-index: 5; display: flex; justify-content: space-between; gap: 10px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--card-line); box-shadow: 0 6px 20px rgb(40 30 20 / 0.08); }
 .ed-wiz-foot .btn { min-height: 44px; }
 .ed-wiz-foot .btn.primary { min-width: 220px; }
-@media (max-width: 839px) { .ed-wiz-foot { bottom: calc(76px + env(safe-area-inset-bottom)); } .ed-wiz-foot .btn.primary { min-width: 0; flex: 1; } }
+/* 2026-12-06 점검: 한 단계씩 보기에서는 아래 바로가기 막대를 빼서 이 막대 하나만. 휴대폰은 끝낸 단계 줄도 위 단계 칸(✓)으로 대신 */
+@media (max-width: 839px) { .ed-wiz-foot { bottom: calc(8px + env(safe-area-inset-bottom)); } .ed-wiz-foot .btn.primary { min-width: 0; flex: 1; } .ed-wiz-foot .btn.ghost { white-space: nowrap; } .ed-done { display: none; } }
 .m-tab-badge::after { content: attr(data-n); }
 /* 긴 제목이 칸을 밀어내지 않게(그리드 칸은 기본 최소 폭이 내용 폭이라 0으로) */
 .today-side, .today-side > *, .today-list, .today-list li, .brief-hero-wrap > * { min-width: 0; }
@@ -1374,7 +1375,8 @@ body { background: var(--page-bg); }
   @keyframes save-in { from { opacity: 0.3; } to { opacity: 1; } }
 }
 /* ② 캡처 사진 표시 */
-.photo-cap { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; background: var(--st-late, #C8322A); color: #fff; font-size: 0.72rem; font-weight: 700; }
+/* 2026-12-06 점검: 가운데 위에 두면 고치기(✎) 버튼과 겹쳐서 AI 표시와 같은 줄 오른쪽으로 */
+.photo-cap { position: absolute; top: 40px; right: 4px; padding: 1px 8px; border-radius: 999px; background: var(--st-late, #C8322A); color: #fff; font-size: 0.72rem; font-weight: 700; }
 .syn-row { margin-top: 8px; }
 /* ③ 게시 직후 고칠 것 메모 */
 .lock-set { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--gap, 12px); }
@@ -2157,3 +2159,21 @@ body { background: var(--page-bg); }
 .gate-steps { margin: 0; padding-left: 1.3em; display: grid; gap: 2px; color: var(--muted); }
 .gate-line { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 8px 12px; border-radius: 12px; border: 1px dashed var(--card-line, var(--line)); background: var(--surface); color: var(--muted); min-width: 0; }
 .gate-line > span { min-width: 0; overflow-wrap: anywhere; }
+/* 11개 고치기 ⑦: 수요 예측 안 '다가오는 시기' 한 줄 */
+.season-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.season-line .trend-chips { margin: 0; }
+/* 11개 고치기 ⑧: 달력 아래 연결 카드 접기 */
+.cal-connect > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.cal-connect[open] > summary { margin-bottom: 10px; }
+.cal-connect .card { box-shadow: none; }
+/* 1B(2026-12-06): 한 단계씩 위 줄은 '지금 단계 · 다음'과 점 5개만, 점을 누르면 단계 목록 */
+.ed-steps-1b { padding: 4px 6px 4px 12px; }
+.ed-now-line { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
+.ed-now-t { font-size: 0.95rem; white-space: nowrap; }
+.ed-dots { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+.ed-dots:hover, .ed-dots[aria-expanded="true"] { background: var(--app-soft); }
+.ed-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.ed-dots i.done { background: var(--ok, #24704A); }
+.ed-dots i.now { background: var(--app); width: 18px; border-radius: 4px; }
+.ed-steps-1b ol { flex-basis: 100%; }
+.ed-steps-1b ol[hidden] { display: none; }

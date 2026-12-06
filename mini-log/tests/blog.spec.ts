@@ -28,9 +28,9 @@ test('블로그 여러 개를 연결해 RSS 글을 가져오고, 원고와 짝�
   await expect(page.getByRole('status')).toContainText('글 1개(새로 1개)');
   await expect(page.locator('.blog-links li')).toHaveCount(2);
   await expect(page.locator('.post')).toHaveCount(4);
-  await page.getByRole('tab', { name: 'second_blog' }).click();
+  await page.getByRole('combobox', { name: '블로그' }).selectOption({ label: 'second_blog' }); // 11개 고치기 ⑥: 탭 줄 대신 고르기 칸
   await expect(page.locator('.post')).toHaveCount(1);
-  await page.getByRole('tab', { name: '전체' }).click();
+  await page.getByRole('combobox', { name: '블로그' }).selectOption('all');
 
   // 티스토리 블로그도 주소로 연결(태그는 category에서)
   await page.getByLabel('블로그 아이디').fill('https://mytravel.tistory.com/');
