@@ -111,6 +111,17 @@ async function userForLogin(db: D1Database, id: string, password: string): Promi
 }
 
 
+/** {id, password} 확인(아이디별 10번 잠금·IP별 막기 포함). 맞으면 사용자, 아니면 오류 응답. 미니어리도 같이 쓴다 */
+export async function checkLoginId(db: D1Database, request: Request, body: Record<string, unknown> | null): Promise<UserName | Response> {
+  const id = normalizeLoginId(body?.id), password = typeof body?.password === 'string' ? body.password.slice(0, 100) : '';
+  if (await blockedKey(db, `id:${id}`, ID_MAX_FAILURES)) return json({ error: '이 아이디는 비밀번호를 여러 번 틀려 10분 동안 잠겼어요. 긴 코드로는 들어올 수 있어요.' }, 429);
+  const user = ID_RE.test(id) && password ? await userForLogin(db, id, password) : null;
+  if (user) return user;
+  await recordFailure(db, request);
+  if (ID_RE.test(id)) await recordFailureKey(db, `id:${id}`);
+  return json({ error: '아이디나 비밀번호가 맞지 않습니다.' }, 401);
+}
+
 export interface Session { user: UserName; app: AppName }
 
 /** 요청의 세션 쿠키를 확인한다. 만료됐거나 다른 앱의 세션이면 null. */
@@ -168,15 +179,8 @@ export function loginHandler(app: AppName) {
     const body = await readJson(request);
     // 개인 아이디 + 비밀번호
     if (typeof body?.id === 'string') {
-      const id = normalizeLoginId(body.id), password = typeof body.password === 'string' ? body.password.slice(0, 100) : '';
-      if (await blockedKey(db, `id:${id}`, ID_MAX_FAILURES)) return json({ error: '이 아이디는 비밀번호를 여러 번 틀려 10분 동안 잠겼어요. 긴 코드로는 들어올 수 있어요.' }, 429);
-      const user = ID_RE.test(id) && password ? await userForLogin(db, id, password) : null;
-      if (!user) {
-        await recordFailure(db, request);
-        if (ID_RE.test(id)) await recordFailureKey(db, `id:${id}`);
-        return json({ error: '아이디나 비밀번호가 맞지 않습니다.' }, 401);
-      }
-      return startSession(db, request, user, app);
+      const user = await checkLoginId(db, request, body);
+      return user instanceof Response ? user : startSession(db, request, user, app);
     }
     const code = typeof body?.code === 'string' ? body.code.slice(0, 100) : '';
     const user = await userForCode(code, env);

@@ -1,5 +1,5 @@
 const fs=require('node:fs/promises'),path=require('node:path');
-const {assetPath,apiTarget}=require('./policy.cjs');
+const {assetPath,apiTarget,OPEN_API_PATHS}=require('./policy.cjs');
 const CSP="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'";
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.webp':'image/webp','.woff':'font/woff','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.map':'application/json'};
 const reply=(text,status=400)=>Response.json({error:text},{status,headers:{'cache-control':'no-store'}});
@@ -10,8 +10,8 @@ function createProtocolHandler({rendererRoot,fetchRemote}){return async request=
  if(url.pathname.startsWith('/api/')){
   const target=apiTarget(request.url);if(!target)return reply('지원하지 않는 요청입니다.',404);
   if(!['GET','POST'].includes(request.method))return reply('지원하지 않는 요청입니다.',405);
-  const authorization=request.headers.get('authorization')||'';if(!/^Bearer [A-Z0-9-]{12,128}$/i.test(authorization))return reply('연결 코드를 확인해 주세요.',401);
-  try{const body=request.method==='POST'?await boundedBody(request):undefined;const result=await fetchRemote(target,{method:request.method,headers:{authorization,'content-type':'application/json'},body,redirect:'error',signal:AbortSignal.timeout(20000)});if(!(result.headers.get('content-type')||'').includes('application/json'))return reply('서버 응답을 확인하지 못했습니다.',502);return new Response(result.body,{status:result.status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});}catch(error){return reply(error instanceof RangeError?'한 번에 보낼 내용이 너무 큽니다.':'서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.',error instanceof RangeError?413:503);}
+  const authorization=request.headers.get('authorization')||'',open=OPEN_API_PATHS.has(url.pathname)&&request.method==='POST';if(!(open&&!authorization)&&!/^Bearer [A-Z0-9-]{12,128}$/i.test(authorization))return reply('연결 코드를 확인해 주세요.',401);
+  try{const body=request.method==='POST'?await boundedBody(request):undefined;const result=await fetchRemote(target,{method:request.method,headers:{...(authorization?{authorization}:{}),'content-type':'application/json'},body,redirect:'error',signal:AbortSignal.timeout(20000)});if(!(result.headers.get('content-type')||'').includes('application/json'))return reply('서버 응답을 확인하지 못했습니다.',502);return new Response(result.body,{status:result.status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});}catch(error){return reply(error instanceof RangeError?'한 번에 보낼 내용이 너무 큽니다.':'서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.',error instanceof RangeError?413:503);}
  }
  if(!['GET','HEAD'].includes(request.method))return reply('지원하지 않는 요청입니다.',405);
  const file=assetPath(rendererRoot,url.pathname);if(!file)return reply('파일을 찾지 못했습니다.',404);
