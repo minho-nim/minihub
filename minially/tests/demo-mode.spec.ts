@@ -54,7 +54,7 @@ test('체험 주소로 들어오면 예시 데이터가 보이고, 서버에 요
   await expect(page.getByText('체험 모드', { exact: true })).toBeVisible({ timeout: 15000 });
   expect(await countSchedules(page)).toBe(before);
 
-  await page.getByRole('button', { name: '설정', exact: true }).first().click();
+  await page.getByRole('button', { name: /^설정( 및 프리셋)?$/ }).filter({ visible: true }).first().click();
   const settings = page.getByRole('dialog', { name: '설정' });
   await expect(settings.getByRole('button', { name: '체험 끝내기', exact: true })).toBeVisible();
   await settings.getByRole('button', { name: '공유' }).click();

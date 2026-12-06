@@ -16,7 +16,7 @@ test('잘못된 날짜와 체크리스트는 할 일을 일부 저장하지 않�
 });
 
 test('등록 저장 실패 시 입력창과 내용을 유지하고 다시 등록한다',async({page})=>{
- await page.goto('/');await page.getByRole('button',{name:'메모',exact:true}).filter({visible:true}).click();await page.getByRole('button',{name:'새 메모',exact:true}).click();await page.getByLabel('메모 본문',{exact:true}).fill('원본 유지');await page.getByRole('button',{name:'할 일로 등록',exact:true}).click();const modal=page.getByRole('dialog',{name:'메모에서 할 일 등록',exact:true});await modal.getByLabel('할 일 제목',{exact:true}).fill('다시 등록할 제목');
+ await page.goto('/');await page.getByRole('button',{name:'메모',exact:true}).filter({visible:true}).click();await page.getByRole('button',{name:/^(새 메모|첫 메모 쓰기)$/}).click();await page.getByLabel('메모 본문',{exact:true}).fill('원본 유지');await page.getByRole('button',{name:'할 일로 등록',exact:true}).click();const modal=page.getByRole('dialog',{name:'메모에서 할 일 등록',exact:true});await modal.getByLabel('할 일 제목',{exact:true}).fill('다시 등록할 제목');
  await page.evaluate(()=>{const original=IDBObjectStore.prototype.put;(window as any).__restoreTaskPut=()=>{IDBObjectStore.prototype.put=original;};IDBObjectStore.prototype.put=function(...args:Parameters<IDBObjectStore['put']>){if(this.name==='tasks')throw new DOMException('시험 저장 실패','QuotaExceededError');return original.apply(this,args);};});
  await modal.getByRole('button',{name:'등록',exact:true}).click();await expect(modal.getByRole('alert')).toContainText('저장 공간');await expect(modal.getByLabel('할 일 제목',{exact:true})).toHaveValue('다시 등록할 제목');expect((await data(page)).tasks).toHaveLength(0);await page.evaluate(()=>(window as any).__restoreTaskPut());await modal.getByRole('button',{name:'등록',exact:true}).click();await expect(modal).toHaveCount(0);expect((await data(page)).tasks).toHaveLength(1);
 });

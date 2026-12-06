@@ -14,7 +14,7 @@ test('설치형 앱: 캘린더·할 일·메모 머리줄 위치가 같고 메�
   const positions: Record<string, { top: number; bottom: number; mainTop: number }> = {};
   for (const tab of ['캘린더', '할 일', '메모']) {
     await page.getByRole('button', { name: tab, exact: true }).filter({ visible: true }).first().click();
-    if (tab === '메모') await page.getByRole('button', { name: '새 메모' }).first().click();
+    if (tab === '메모') await page.getByRole('button', { name: /^(새 메모|첫 메모 쓰기)$/ }).first().click();
     await page.waitForTimeout(300);
     const box = (await header.boundingBox())!;
     const mainTop = (await page.locator('main').boundingBox())!.y;

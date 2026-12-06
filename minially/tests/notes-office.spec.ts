@@ -4,7 +4,7 @@ async function data(page:Page):Promise<AppData>{return page.evaluate(async()=>{c
 async function selectBody(page:Page){await page.getByRole('textbox',{name:'메모 본문',exact:true}).evaluate(el=>{el.focus();const selection=window.getSelection(),range=document.createRange();range.selectNodeContents(el);selection!.removeAllRanges();selection!.addRange(range);});}
 for(const width of [400,1400])test.describe(`문서형 메모 ${width}`,()=>{
  test.use({viewport:{width,height:900}});
- test.beforeEach(async({page})=>{await page.goto('/');await page.getByRole('button',{name:'메모',exact:true}).filter({visible:true}).click();await page.getByRole('button',{name:'새 메모',exact:true}).click();if(width<768)await page.getByRole('button',{name:'서식 더 보기',exact:true}).click();});
+ test.beforeEach(async({page})=>{await page.goto('/');await page.getByRole('button',{name:'메모',exact:true}).filter({visible:true}).click();await page.getByRole('button',{name:/^(새 메모|첫 메모 쓰기)$/}).click();if(width<768)await page.getByRole('button',{name:'서식 더 보기',exact:true}).click();});
  test('글꼴·크기·위아래 첨자·정렬·실행 취소와 다시 실행',async({page})=>{
   const body=page.getByRole('textbox',{name:'메모 본문',exact:true}),toolbar=page.getByRole('toolbar',{name:'메모 글자 서식'});await body.fill('서식 테스트');await selectBody(page);
   await toolbar.getByLabel('글꼴',{exact:true}).selectOption('Georgia');await toolbar.getByLabel('글자 크기',{exact:true}).selectOption('24');await expect.poll(async()=>(await data(page)).notes![0].richBody?.[0].fontSize).toBe(24);
