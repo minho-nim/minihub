@@ -154,8 +154,8 @@ test('설정 상태 줄 바로 반영(2A): 키를 넣거나 지우면 설정 연
   const before = Number((await status.innerText()).split('/')[0]);
   const box = page.locator('#set-connect').getByRole('group', { name: '네이버 검색량 키' });
   await box.getByRole('button', { name: '키 넣기' }).click();
-  await box.getByLabel('Client ID').fill('test-id');
-  await box.getByLabel('Client Secret').fill('test-secret');
+  await box.getByLabel('아이디', { exact: true }).fill('test-id');
+  await box.getByLabel('비밀 열쇠').fill('test-secret');
   await box.getByRole('button', { name: '저장' }).click();
   await expect(page.locator('#set-connect').getByText('이 계정의 네이버 API 키를 저장했어요.', { exact: true })).toBeVisible(); // 설정 안에서는 '설정에도 반영' 말이 없다
   await expect(status).toHaveText(`${before + 1}/${(await status.innerText()).split('/')[1].split(' ')[0]} 연결됨`);
@@ -168,8 +168,8 @@ test('기능 화면에서 키를 넣으면 "설정에도 반영됐어요"(2A)', 
   await page.goto('/#ideas');
   const box = page.getByRole('group', { name: '네이버 검색량 키' });
   await box.getByRole('button', { name: '키 넣기' }).click();
-  await box.getByLabel('Client ID').fill('test-id');
-  await box.getByLabel('Client Secret').fill('test-secret');
+  await box.getByLabel('아이디', { exact: true }).fill('test-id');
+  await box.getByLabel('비밀 열쇠').fill('test-secret');
   await box.getByRole('button', { name: '저장' }).click();
   await expect(page.getByText('이 계정의 네이버 API 키를 저장했어요. 설정에도 반영됐어요.')).toBeVisible();
   await call(page, '/api/ideas/trend', 'DELETE');

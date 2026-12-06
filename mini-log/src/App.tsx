@@ -97,7 +97,7 @@ interface Draft {
   cover_id?: string | null;
 }
 interface Photo { id: string; name: string; size: number; position: number; expires_at: number | null; note?: string; capture?: number; edit?: string; has_orig?: number; ai?: number }
-const STATUS_LABEL: Record<Status, string> = { draft: '작성 중', approved: '승인됨', published: '게시됨' };
+const STATUS_LABEL: Record<Status, string> = { draft: '쓰는 중', approved: '올릴 준비', published: '게시됨' };
 /** 주간 리듬: 이번 주(월~일, 한국 시간)에 게시한 원고 수. 몰아서 올리기보다 주 3~5편이 꾸준해요 */
 function WeekRhythm({ drafts }: { drafts: Draft[] }) {
   const kst = new Date(Date.now() + 9 * 3600000);
@@ -368,11 +368,11 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
   const [pins, setPins] = useState<MenuView[]>(loadPins);
   const togglePin = (key: MenuView) => setPins(list => { const next = list.includes(key) ? list.filter(k => k !== key) : TOOL_KEYS.filter(k => k === key || list.includes(k)); try { localStorage.setItem(PIN_KEY, JSON.stringify(next)); } catch { /* 이 기기 기억만 못 함 */ } return next; });
   const sideSub = (key: MenuView, kind: 'sub' | 'top' = 'sub') => (
-    <button key={key} type="button" className={kind === 'top' ? 'sub top' : 'sub'} title={side.mini ? VIEW_LABEL[key] : undefined} aria-current={menuKeyNow(view, !!selected) === key} onClick={() => go(key)}>
+    <button key={key} type="button" className={kind === 'top' ? 'sub top' : 'sub'} title={side.mini ? VIEW_LABEL[key] : undefined} aria-current={kind === 'top' && key === 'campaigns' ? (DEAL_KEYS as string[]).includes(menuKeyNow(view, !!selected)) : menuKeyNow(view, !!selected) === key} onClick={() => go(key)}>
       <NavIcon name={key} />{VIEW_LABEL[key]}
       {key === 'mine' && drafts && drafts.length > 0 && <span className="nav-count" aria-hidden="true">{drafts.length}</span>}
       {key === 'mail' && mailWaiting > 0 && <span className="nav-badge" aria-label={`답장 기다리는 메일 ${mailWaiting}통`}>{mailWaiting}</span>}
-      {key === 'campaigns' && todo.deal > 0 && <span className="nav-badge" aria-label={`협찬 할 일 ${todo.deal}개`}>{todo.deal}</span>}
+      {key === 'campaigns' && todo.deal + (kind === 'top' ? mailWaiting : 0) > 0 && <span className="nav-badge" aria-label={kind === 'top' && mailWaiting > 0 ? `협찬 할 일 ${todo.deal}개, 답장 기다리는 메일 ${mailWaiting}통` : `협찬 할 일 ${todo.deal}개`}>{todo.deal + (kind === 'top' ? mailWaiting : 0)}</span>}
     </button>
   );
   // 빠른 찾기 목록: 할 일 → 화면 → 원고 제목(최근 순)
@@ -447,13 +447,11 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
               const here = group?.id === 'tools' && !pins.includes(menuKeyOf(view) as MenuView);
               const open = 'tools' in folds ? folds.tools : here;
               const loose = TOOL_KEYS.filter(k => !pins.includes(k));
-              const badge = loose.includes('mail') ? mailWaiting : 0;
               return (
                 <div className={`view-group tool-group${open ? ' open' : ''}${here && !open ? ' has-current' : ''}`} role="group" aria-label="도구함">
                   <button type="button" className="group-head" aria-label="도구함 묶음" title={side.mini ? '도구함' : undefined} aria-expanded={open}
                     onClick={() => { if (side.mini) go(loose[0] ?? 'ideas'); else toggleFold('tools', open); }}>
                     <NavIcon name="tools" size={19} />도구함
-                    {!open && badge > 0 && <span className="nav-badge" aria-hidden="true">{badge}</span>}
                     <span className="group-chev" aria-hidden="true"><NavIcon name="chevron" size={16} /></span>
                   </button>
                   {(side.mini ? here : open) && loose.map(key => (
@@ -570,6 +568,11 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
             {STATS_KEYS.map(key => <button key={key} type="button" aria-current={menuKeyNow(view, false) === key} onClick={() => go(key)}>{VIEW_LABEL[key]}</button>)}
           </nav>
         )}
+        {!phone && !selected && SHOW_TOOLBOX && (DEAL_KEYS as string[]).includes(view) && (
+          <nav className="group-tabs" aria-label="협찬 메뉴">
+            {DEAL_KEYS.map(key => <button key={key} type="button" aria-current={view === key} onClick={() => go(key)}>{VIEW_LABEL[key]}{key === 'mail' && mailWaiting > 0 && <span className="nav-badge" aria-label={`답장 기다리는 메일 ${mailWaiting}통`}>{mailWaiting}</span>}</button>)}
+          </nav>
+        )}
         {!phone && !selected && !SHOW_TOOLBOX && SHOW_SIDE_ACCORDION && group && SIDE_MERGED.has(group.id) && (
           <nav className="group-tabs" aria-label={`${group.label} 메뉴`}>
             {group.keys.map(key => <button key={key} type="button" aria-current={menuKeyNow(view, false) === key} onClick={() => go(key)}>{VIEW_LABEL[key]}</button>)}
@@ -625,7 +628,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
             {/* 11개 고치기 ⑨(2026-12-06): 키는 관리자가 넣으니 오늘 화면에선 처음부터 한 줄 안내로 */}
             {/* ④(2026-12-05): 빨간 오류 줄 대신 '연결 먼저' 카드(나중에 → 한 줄 안내). 원고 저장은 키 없이도 된다 */}
             {!SHOW_BIG_EMPTY && <ConnectGate compact id="gemini" title="Gemini(AI 초안)" what="사진·경험으로 AI 초안·점검·제목을 만들어요. 키가 없어도 원고 저장과 직접 쓰기는 돼요." connected={me.gemini.connected}
-              steps={['Google AI Studio에서 무료 API 키를 만들어요', '관리자가 Cloudflare 비밀값에 이 계정의 키를 넣어요(키는 화면·채팅에 붙이지 않아요)', '새로고침한 뒤 원고에서 AI 초안을 눌러 확인해요']} goLabel="연결 상태 보기" onGo={() => { focusSettings('connect'); go('settings'); }} />}
+              steps={['Google AI Studio에서 무료 API 키를 만들어요', '관리자에게 AI 연결을 부탁해요(키는 화면·채팅에 붙이지 않아요)', '새로고침한 뒤 원고에서 AI 초안을 눌러 확인해요']} goLabel="연결 상태 보기" onGo={() => { focusSettings('connect'); go('settings'); }} />}
             </div>
           )}
         </Suspense>
@@ -645,7 +648,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           <nav className="m-tabs" aria-label="미니로그 묶음">
             {GROUPS.map(g => (
               <button key={g.id} type="button" aria-label={`${g.label} 묶음`} aria-current={(selected && view === 'drafts' ? (SHOW_TOOLBOX ? 'mine' : 'make') : group?.id) === g.id} onClick={() => { if (g.id === 'today') setSelectedId(null); go(g.keys[0]); }}>
-                <span className="m-tab-icon"><NavIcon name={g.icon} size={20} />{(() => { const n = g.id === 'today' ? todo.all : g.id === 'deal' ? todo.deal + (SHOW_TOOLBOX ? 0 : mailWaiting) : g.id === 'tools' ? mailWaiting : 0; return n > 0 && <span className="m-tab-badge" aria-hidden="true" data-n={n} />; })()}</span>{g.label}
+                <span className="m-tab-icon"><NavIcon name={g.icon} size={20} />{(() => { const n = g.id === 'today' ? todo.all : g.id === 'deal' ? todo.deal + mailWaiting : 0; return n > 0 && <span className="m-tab-badge" aria-hidden="true" data-n={n} />; })()}</span>{g.label}
               </button>
             ))}
           </nav>
@@ -691,12 +694,14 @@ const OLD_GROUPS: { id: string; label: string; icon: string; keys: MenuView[] }[
 ];
 /** ③(2026-12-05 소유자 '12345 ㄱ'): 메뉴는 오늘·내 글·캘린더·협찬 4개, 나머지는 도구함(메뉴에 고정 가능). 끄면 예전 묶음 4개(OLD_GROUPS) */
 const SHOW_TOOLBOX = true;
-const TOOL_KEYS: MenuView[] = ['ideas', 'style', 'mail', 'dashboard', 'report', 'blog'];
+/** K(2026-12-06 소유자 B): 메일은 도구함에서 빼고 협찬 안 탭으로(메일 화면 코드는 그대로) */
+const TOOL_KEYS: MenuView[] = ['ideas', 'style', 'dashboard', 'report', 'blog'];
+const DEAL_KEYS: MenuView[] = ['campaigns', 'mail'];
 const GROUPS: { id: string; label: string; icon: string; keys: MenuView[] }[] = SHOW_TOOLBOX ? [
   { id: 'today', label: '오늘', icon: 'today', keys: ['drafts'] },
   { id: 'mine', label: '내 글', icon: 'mine', keys: ['mine'] },
   { id: 'calendar', label: '캘린더', icon: 'calendar', keys: ['calendar'] },
-  { id: 'deal', label: '협찬', icon: 'campaigns', keys: ['campaigns'] },
+  { id: 'deal', label: '협찬', icon: 'campaigns', keys: DEAL_KEYS },
   { id: 'tools', label: '도구함', icon: 'tools', keys: TOOL_KEYS },
 ] : OLD_GROUPS;
 /** 넓은 화면에서 화면 위 탭으로 서로 오가는 분석 화면 */
@@ -767,8 +772,8 @@ function DashboardView({ onBack, onOpen, onCampaigns }: { onBack: () => void; on
               <h2 id="d-drafts" className="step-title">원고 현황<span className="step-sub">전체 {formatNumber(totalDrafts)}개</span></h2>
               {totalDrafts === 0 ? <p className="muted small" style={{ margin: 0 }}>아직 원고가 없어요.</p> : (
                 <Donut label="원고 현황" sub="개" slices={[
-                  { label: '작성 중', value: data.drafts.draft, color: '#C9B8AE' },
-                  { label: '승인됨', value: data.drafts.approved, color: '#F2B66D' },
+                  { label: '쓰는 중', value: data.drafts.draft, color: '#C9B8AE' },
+                  { label: '올릴 준비', value: data.drafts.approved, color: '#F2B66D' },
                   { label: '게시됨', value: data.drafts.published, color: 'var(--app)' },
                 ]} />
               )}
@@ -1696,7 +1701,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     { key: 'photo', label: '사진', done: (photos?.length ?? 0) > 0, target: 's1', action: '사진 올리기', optional: true },
     { key: 'exp', label: '경험', done: !!fields.experience.trim(), target: 's2', action: '겪은 일 적기' },
     { key: 'body', label: '초안', done: !!fields.body.trim(), target: 's3', action: 'AI 초안 만들기(또는 직접 쓰기)' },
-    { key: 'check', label: '점검', done: fields.status !== 'draft', target: 'ed-check', action: '점검 보고 승인하기' },
+    { key: 'check', label: '점검', done: fields.status !== 'draft', target: 'ed-check', action: '점검 끝내고 올릴 준비로' },
     { key: 'post', label: '올리기', done: fields.status === 'published', target: 'ed-publish', action: '복사해서 블로그에 올리고 게시 완료 표시' },
   ];
   const nextStep = steps.find(st => !st.done && !st.optional) ?? null;
@@ -1704,9 +1709,9 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const stepSummary = (i: number) => i === 0 ? (photos?.length ? `${photos.length}장` : '사진 없음')
     : i === 1 ? (fields.experience.trim() ? `${textLen(fields.experience)}자` : '아직 안 적음')
     : i === 2 ? (fields.body.trim() ? `${fields.title.trim() ? fields.title.trim().slice(0, 30) + ' · ' : ''}${textLen(fields.body)}자` : '아직 없음')
-    : fields.status === 'draft' ? '승인 전' : '승인함';
+    : fields.status === 'draft' ? '점검 전' : '올릴 준비';
   // '한 단계씩'(2-1 마법사): 한 단계 칸만 보이고 아래 [← 이전 · 다음] 자리는 고정. 오른쪽 남은 할 일(2-2)은 그대로. 고른 보기는 이 기기에 기억
-  const wizNext = (i: number) => (i === 0 ? '경험 적기' : i === 1 ? 'AI 초안' : i === 2 ? '점검·승인' : i === 3 ? (fields.status === 'draft' ? '승인하고 올리기로' : '올리기') : '');
+  const wizNext = (i: number) => (i === 0 ? '경험 적기' : i === 1 ? 'AI 초안' : i === 2 ? '점검' : i === 3 ? (fields.status === 'draft' ? '올릴 준비로' : '올리기') : '');
   // 2026-12-06 점검: 경험 단계의 주 버튼은 아래 하나(본문이 비면 AI 초안을 만들고 초안 단계로), 제목·본문 없는 원고는 승인하지 않는다
   const aiNext = wstep === 1 && Boolean(gemini) && !fields.body.trim();
   const approveBlock = wstep === 3 && fields.status === 'draft' ? (!fields.body.trim() ? '본문을 먼저 써 주세요' : !fields.title.trim() ? '제목을 먼저 써 주세요' : '') : '';
@@ -1730,7 +1735,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         <div className="actions">
           {/* R4: 빈 원고에는 '원고 승인'을 숨기고 제목·본문이 생기면 보인다 */}
           {fields.status !== 'published' && (fields.title.trim() || fields.body.trim() || fields.status === 'approved') && (
-            <button className={`btn${stage === 'approve' ? ' primary' : fields.status === 'approved' ? ' ghost' : ''}`} onClick={() => { const to = fields.status === 'approved' ? 'draft' : 'approved'; change({ status: to }); if (to === 'approved') showNext('승인했어요. 다음: 한 번에 복사해서 블로그에 올리고 게시 주소를 넣어요.', '올리기 칸으로', () => document.getElementById('ed-publish')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>{fields.status === 'approved' ? '승인 취소' : '원고 승인'}</button>
+            <button className={`btn${stage === 'approve' ? ' primary' : fields.status === 'approved' ? ' ghost' : ''}`} onClick={() => { const to = fields.status === 'approved' ? 'draft' : 'approved'; change({ status: to }); if (to === 'approved') showNext('올릴 준비가 됐어요. 다음: 한 번에 복사해서 블로그에 올리고 게시 주소를 넣어요.', '올리기 칸으로', () => document.getElementById('ed-publish')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>{fields.status === 'approved' ? '다시 고치기' : '올릴 준비 끝'}</button>
           )}
           <MoreMenu label="원고 메뉴">
             <button type="button" className="btn ghost" onClick={() => { void copyAll(); }} disabled={!fields.title.trim() && !fields.body.trim()}>글자만 복사</button>

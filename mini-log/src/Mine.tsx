@@ -17,7 +17,7 @@ interface Extra {
 type Kind = 'd' | 'b' | 'm' | 's';
 const KIND: Record<Kind, { label: string; icon: string }> = { d: { label: '원고', icon: 'drafts' }, b: { label: '블로그 글', icon: 'blog' }, m: { label: '보낸 메일·제안', icon: 'mail' }, s: { label: 'SNS 글', icon: 'report' } };
 const CHANNEL: Record<string, string> = { instagram: '인스타그램', threads: '스레드', x: 'X' };
-const STATUS: Record<MineDraft['status'], string> = { draft: '작성 중', approved: '승인됨', published: '게시됨' };
+const STATUS: Record<MineDraft['status'], string> = { draft: '쓰는 중', approved: '올릴 준비', published: '게시됨' };
 interface Item { key: string; kind: Kind; title: string; sub: string; status: string; tone: '' | 'ok' | 'pub'; at: number; when: string; extra: string; draftId?: string; url?: string; preview?: string; mailId?: string }
 interface MailView { subject: string; snippet: string; reply_body: string; kind: string; from_name: string; from_addr: string; to_addr: string; sent_at: number | null }
 

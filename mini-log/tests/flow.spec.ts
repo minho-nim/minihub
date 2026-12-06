@@ -23,9 +23,9 @@ test('다음 할 일 알림: 원고를 승인하면 이어서 할 일과 그 칸
   await newDraft(page);
   await page.getByLabel('제목').fill('다음 할 일 시험');
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('button', { name: '원고 승인' }).click();
+  await page.getByRole('button', { name: '올릴 준비 끝' }).click();
   const toast = page.locator('.next-toast');
-  await expect(toast).toContainText('승인했어요');
+  await expect(toast).toContainText('올릴 준비가 됐어요');
   await toast.getByRole('button', { name: /올리기 칸으로/ }).click();
   await expect(toast).toHaveCount(0);
   const id = await page.evaluate(() => location.hash.split('/')[1]);

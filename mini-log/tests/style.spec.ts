@@ -100,8 +100,8 @@ test('더 내 스타일로: 고쳐서 승인한 원고만 모아 문체를 다�
   const aiBody = await page.getByLabel('본문').inputValue();
   await page.getByLabel('본문').fill(`${aiBody}\n소금빵은 바삭했어요. 다음엔 크루아상도 먹어 볼게요.`);
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('button', { name: '원고 승인' }).click();
-  await expect(page.locator('.badge')).toHaveText('승인됨');
+  await page.getByRole('button', { name: '올릴 준비 끝' }).click();
+  await expect(page.locator('.badge')).toHaveText('올릴 준비');
   // 화면·API에는 AI 원문(ai_body)을 내보내지 않는다
   const drafts = await page.evaluate(async () => (await (await fetch('/api/drafts')).json()).drafts);
   expect(JSON.stringify(drafts)).not.toContain('ai_body');
@@ -114,8 +114,8 @@ test('더 내 스타일로: 고쳐서 승인한 원고만 모아 문체를 다�
   await expect(page.getByLabel('제목')).toHaveValue(/가짜 Gemini가 쓴 제목/);
   await page.getByLabel('본문').fill('완전히 다르게 다시 쓴 산책 이야기. 바람이 차가웠고 커피를 들고 걸었다.');
   await expect(page.getByText('저장됨')).toBeVisible();
-  await page.getByRole('button', { name: '원고 승인' }).click();
-  await expect(page.locator('.badge')).toHaveText('승인됨');
+  await page.getByRole('button', { name: '올릴 준비 끝' }).click();
+  await expect(page.locator('.badge')).toHaveText('올릴 준비');
   expect(await ready()).toBe(Math.min(before + 1, 5));
 
   // ③ 문체 화면: 제안 → 바뀔 내용 확인 → 그대로 두면 안 바뀜 → 다시 제안 → 적용

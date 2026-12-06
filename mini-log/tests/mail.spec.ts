@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { CODE_C, CODE_D } from '../playwright.config';
-import { login, openTools } from './helpers';
+import { goMenu, login } from './helpers';
 
 const MAIL = 'http://127.0.0.1:8905';
 const GMAIL = 'http://127.0.0.1:8915';
@@ -99,10 +99,11 @@ test('메일 자동 처리: 받기 → 분류·협찬 담기 → 답장 초안 �
 
   // 화면: 메뉴 숫자, 메일 앱처럼 목록 → 읽기, 서식 있는 답장을 고쳐 보내기(확인 한 번 더)
   await page.goto('/');
-  await openTools(page); // ③ 메일은 도구함 안
-  await expect(page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^메일(\s|$)/ })).toContainText('2');
-  await openTools(page);
-  await page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^메일(\s|$)/ }).click();
+  // K(2026-12-06): 메일은 협찬 안 탭. 협찬 메뉴 숫자에 답장 기다리는 메일이 더해진다
+  await expect(page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^협찬/ })).toHaveAccessibleName(/답장 기다리는 메일 2통/);
+  await page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^협찬/ }).click();
+  await expect(page.getByRole('navigation', { name: '협찬 메뉴' }).getByRole('button', { name: /^메일/ })).toContainText('2');
+  await page.getByRole('navigation', { name: '협찬 메뉴' }).getByRole('button', { name: /^메일/ }).click();
   const rows = page.getByRole('complementary', { name: '메일 목록' });
   await expect(rows.getByRole('button', { name: /이번 주 소식/ })).toHaveCount(0); // 기타는 '협찬 관련'에 안 보인다
   await rows.getByRole('button', { name: /\[협찬 제안\] 겨울 신메뉴 체험/ }).click();
@@ -139,7 +140,7 @@ test('메일 자동 처리: 받기 → 분류·협찬 담기 → 답장 초안 �
   expect(parseMail(sent[0].data).text).toBe('안녕하세요, 제안 감사합니다.\n12월 둘째 주에 방문할게요.');
   const htmlPart = Buffer.from(sent[0].data.split('Content-Type: text/html; charset=UTF-8')[1].split('\r\n\r\n')[1].split('--minilog')[0].replace(/\s/g, ''), 'base64').toString('utf8');
   expect(htmlPart).toContain('<b>안녕하세요, 제안 감사합니다.</b>');
-  await expect(page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^메일(\s|$)/ })).toContainText('1');
+  await expect(page.getByRole('navigation', { name: '협찬 메뉴' }).getByRole('button', { name: /^메일/ })).toContainText('1');
 
   // 다시 받아도 겹치지 않는다, 보낸 답장은 다시 못 보낸다
   const again = await page.evaluate(async () => (await fetch('/api/mail/sync', { method: 'POST', body: '{}' })).json());
@@ -196,8 +197,7 @@ test('받은 HTML 메일은 원래 모양으로 보되 스크립트·바깥 이�
   await page.evaluate(async () => { await fetch('/api/mail/sync', { method: 'POST', body: '{}' }); });
   const blocked: string[] = [];
   page.on('request', r => { if (r.url().includes('tracker.example')) blocked.push(r.url()); });
-  await openTools(page);
-  await page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^메일(\s|$)/ }).click();
+  await goMenu(page, '메일');
   await page.getByRole('tab', { name: '전체' }).click();
   await page.getByRole('complementary', { name: '메일 목록' }).getByRole('button', { name: /HTML 안내 메일/ }).click();
   const reader = page.getByRole('region', { name: '메일 읽기' });
@@ -255,8 +255,7 @@ test('네이버·Gmail을 한 메일함에: 같은 번호도 겹치지 않고, �
   expect(synced.accounts).toEqual([{ provider: 'naver', address: 'c-***@naver.com' }, { provider: 'gmail', address: 'c-***@gmail.com' }]);
 
   // 화면: 계정 표시, Gmail로 받은 메일의 답장은 Gmail로 나간다
-  await openTools(page);
-  await page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: /^메일(\s|$)/ }).click();
+  await goMenu(page, '메일');
   const rows = page.getByRole('complementary', { name: '메일 목록' });
   await expect(rows.getByRole('button', { name: /Gmail로 온 제안/ })).toContainText('Gmail');
   await expect(rows.getByRole('button', { name: /네이버로 온 제안/ })).toContainText('네이버');

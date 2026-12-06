@@ -12,24 +12,32 @@ test('넓은 화면 메뉴(③): 오늘·내 글·캘린더·협찬 + 도구함,
   await nav.getByRole('button', { name: '내 글', exact: true }).click();
   await expect(page).toHaveURL(/#mine$/);
   await expect(nav.getByRole('button', { name: '내 글', exact: true })).toHaveAttribute('aria-current', 'true');
-  // 도구함을 펴면 글감·문체·메일·대시보드·월간보고·블로그
+  // 도구함을 펴면 글감·문체·대시보드·월간보고·블로그(K: 메일은 협찬 안 탭)
   await tools.click();
   await expect(tools).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('group', { name: '도구함' })).toHaveText(/도구함.*글감.*문체.*메일.*대시보드.*월간보고.*블로그/);
+  await expect(nav.getByRole('group', { name: '도구함' })).toHaveText(/도구함.*글감.*문체.*대시보드.*월간보고.*블로그/);
   await page.screenshot({ path: 'test-results/nav-tools-open-1400.png' });
-  // 메일을 메뉴에 고정하면 도구함을 접어도 보이고, 새로고침해도 기억
-  await nav.getByRole('button', { name: '메뉴에 고정: 메일' }).click();
+  // 문체를 메뉴에 고정하면 도구함을 접어도 보이고, 새로고침해도 기억
+  await nav.getByRole('button', { name: '메뉴에 고정: 문체' }).click();
   await tools.click();
   await expect(tools).toHaveAttribute('aria-expanded', 'false');
-  await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeVisible();
+  await expect(nav.getByRole('button', { name: '문체', exact: true })).toBeVisible();
   await expect(nav.getByRole('button', { name: '글감', exact: true })).toBeHidden();
   await page.reload();
-  await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeVisible();
+  await expect(nav.getByRole('button', { name: '문체', exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/nav-tools-pinned-1400.png' });
   // 고정 풀기는 도구함 안에서
   await tools.click();
-  await nav.getByRole('button', { name: '고정 풀기: 메일' }).click();
-  await expect(nav.getByRole('group', { name: '도구함' }).getByRole('button', { name: '메일', exact: true })).toBeVisible();
+  await nav.getByRole('button', { name: '고정 풀기: 문체' }).click();
+  await expect(nav.getByRole('group', { name: '도구함' }).getByRole('button', { name: '문체', exact: true })).toBeVisible();
+  // K: 메일은 협찬을 누르면 화면 위 탭으로(협찬 칸에 불이 남는다)
+  await nav.getByRole('button', { name: /^협찬/ }).click();
+  const deal = page.getByRole('navigation', { name: '협찬 메뉴' });
+  await deal.getByRole('button', { name: /^메일/ }).click();
+  await expect(page).toHaveURL(/#mail$/);
+  await expect(nav.getByRole('button', { name: /^협찬/ })).toHaveAttribute('aria-current', 'true');
+  await deal.getByRole('button', { name: '협찬', exact: true }).click();
+  await expect(page).toHaveURL(/#campaigns$/);
   // 분석 화면은 화면 위 탭으로 서로 오간다
   await nav.getByRole('button', { name: '대시보드', exact: true }).click();
   await expect(page).toHaveURL(/#dashboard$/);
@@ -58,12 +66,16 @@ test('휴대폰 메뉴(③): 아래 탭 오늘·내 글·캘린더·협찬·도�
   await expect(page.getByRole('navigation', { name: '미니로그 메뉴' })).toBeHidden();
   await tabs.getByRole('button', { name: '협찬 묶음' }).click();
   await expect(page).toHaveURL(/#campaigns$/);
+  // K(2026-12-06): 메일은 협찬 안 칩
+  await page.getByRole('navigation', { name: '협찬 메뉴' }).getByRole('button', { name: '메일', exact: true }).click();
+  await expect(page).toHaveURL(/#mail$/);
+  await expect(tabs.getByRole('button', { name: '협찬 묶음' })).toHaveAttribute('aria-current', 'true');
   await tabs.getByRole('button', { name: '도구함 묶음' }).click();
   await expect(page).toHaveURL(/#ideas$/);
+  // 도구함 칩은 옆으로 넘기고, 설정 단추는 오른쪽에 붙어 있다
   const chips = page.getByRole('navigation', { name: '도구함 메뉴' });
-  await chips.getByRole('button', { name: '메일', exact: true }).click();
-  await expect(page).toHaveURL(/#mail$/);
-  await expect(tabs.getByRole('button', { name: '도구함 묶음' })).toHaveAttribute('aria-current', 'true');
+  await expect(chips.getByRole('button', { name: '설정' })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await tabs.getByRole('button', { name: '캘린더 묶음' }).click();
   await expect(page).toHaveURL(/#calendar$/);
   await page.getByRole('button', { name: '설정' }).click();

@@ -58,22 +58,22 @@ export function TrendKey({ res, onChanged, inSettings = false }: { res: TrendRes
     finally { setBusy(false); }
   }
   async function remove() {
-    if (!await askConfirm('화면에서 넣은 네이버 API 키를 지울까요? Cloudflare에 넣은 키가 있으면 그 키를 써요.')) return;
+    if (!await askConfirm('화면에서 넣은 네이버 API 키를 지울까요? 관리자가 넣어 둔 키가 있으면 그 키를 써요.')) return;
     try { await api('/api/ideas/trend', { method: 'DELETE' }); setMsg({ kind: 'info', text: '키를 지웠어요.' }); onChanged(); announceConnections(); } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '지우지 못했어요.' }); }
   }
   return (
     <div className="trend-key" role="group" aria-label="네이버 검색량 키">
       {res.connected
-        ? <p className="muted small" style={{ margin: 0 }}>네이버 검색량: 이 계정 키로 보는 중({res.from === 'saved' ? '화면에서 넣은 키' : 'Cloudflare 비밀값'}) · 숫자는 가장 많은 주 = 100인 상대값{res.from === 'saved' && <> · <button type="button" className="link-btn small" onClick={() => { void remove(); }}>키 지우기</button></>}</p>
+        ? <p className="muted small" style={{ margin: 0 }}>네이버 검색량: 이 계정 키로 보는 중({res.from === 'saved' ? '화면에서 넣은 키' : '관리자가 넣은 키'}) · 숫자는 가장 많은 주 = 100인 상대값{res.from === 'saved' && <> · <button type="button" className="link-btn small" onClick={() => { void remove(); }}>키 지우기</button></>}</p>
         : <div className="kit-buttons"><span className="muted small">네이버 API 키를 넣으면 주제마다 검색량 그래프를 보여 줘요(계정마다 자기 키).</span><button type="button" className="btn small" aria-expanded={open} onClick={() => setOpen(v => !v)}>{open ? '닫기' : '키 넣기'}</button></div>}
       {open && !res.connected && (
         <div className="trend-form">
           <span className="muted small">네이버 클라우드 NAVER API HUB에서 '검색어 트렌드' 키를 받아 넣어 주세요. 비밀은 암호화해 이 계정에만 저장해요.</span>
-          <label className="small" htmlFor="tk-id">Client ID</label>
+          <label className="small" htmlFor="tk-id">아이디</label>
           <input id="tk-id" className="input" autoComplete="off" value={id} onChange={e => setId(e.target.value)} />
-          <label className="small" htmlFor="tk-secret">Client Secret</label>
+          <label className="small" htmlFor="tk-secret">비밀 열쇠</label>
           <input id="tk-secret" className="input" type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} />
-          <div className="kit-buttons"><button type="button" className="btn small primary" disabled={busy || !id.trim() || !secret.trim() || res.can_save === false} onClick={() => { void save(); }}>{busy ? '저장 중…' : '저장'}</button>{res.can_save === false && <span className="muted small">서버 암호화 키가 없어 화면에서는 저장할 수 없어요. Cloudflare에 NAVER_API_{'{'}C·D{'}'}로 넣어 주세요.</span>}</div>
+          <div className="kit-buttons"><button type="button" className="btn small primary" disabled={busy || !id.trim() || !secret.trim() || res.can_save === false} onClick={() => { void save(); }}>{busy ? '저장 중…' : '저장'}</button>{res.can_save === false && <span className="muted small">아직 화면에서는 저장할 수 없어요. 관리자에게 네이버 키를 넣어 달라고 부탁해 주세요.</span>}</div>
         </div>
       )}
       {msg && <p className={msg.kind === 'error' ? 'error' : 'muted small'} role={msg.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{msg.text}</p>}

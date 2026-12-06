@@ -104,7 +104,7 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
     for (const d of drafts) {
       const title = d.title.trim() || '제목 없는 원고';
       if (d.status === 'published' && d.published_at) add(kstDate(d.published_at), { kind: 'published', id: `p${d.id}`, label: title, sub: '게시 완료', draftId: d.id, cover: d.cover_id });
-      else if (d.planned_on) add(d.planned_on, { kind: 'planned', id: `d${d.id}`, label: title, sub: d.status === 'approved' ? '승인됨 · 게시 예정' : '게시 예정', draftId: d.id, cover: d.cover_id, approved: d.status === 'approved' });
+      else if (d.planned_on) add(d.planned_on, { kind: 'planned', id: `d${d.id}`, label: title, sub: d.status === 'approved' ? '올릴 준비 · 게시 예정' : '게시 예정', draftId: d.id, cover: d.cover_id, approved: d.status === 'approved' });
     }
     for (const c of campaigns) {
       if (c.deadline && ['proposed', 'in_progress', 'posted'].includes(c.status)) {
@@ -221,7 +221,7 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
                       const rest = chips.filter(it => it !== card);
                       const room = card ? 2 : 3;
                       return <>
-                        {card && <span className={`cal-card k-${card.kind}`}><img src={`/api/photos/${card.cover}`} alt="" loading="lazy" /><span className="cal-card-t">{card.kind === 'published' ? '✓ ' : card.approved ? '승인 · ' : ''}{card.label}</span></span>}
+                        {card && <span className={`cal-card k-${card.kind}`}><img src={`/api/photos/${card.cover}`} alt="" loading="lazy" /><span className="cal-card-t">{card.kind === 'published' ? '✓ ' : card.approved ? '준비 · ' : ''}{card.label}</span></span>}
                         {rest.slice(0, room).map(item => <span key={item.id} className={`cal-chip k-${item.kind}`}>{item.label}</span>)}
                         {rest.length > room && <span className="cal-more">+{rest.length - room}</span>}
                       </>;
@@ -267,11 +267,14 @@ export function CalendarView<D extends CalendarDraft>({ drafts, onBack, onOpenDr
       </div>}
       {/* 11개 고치기 ⑧(2026-12-06): 달력 아래 연결 카드 3장은 접기 한 줄로(펴면 예전 그대로) */}
       <details className="card cal-connect" open={connectOpen} onToggle={e => setConnectOpen((e.currentTarget as HTMLDetailsElement).open)}>
-        <summary>캘린더 연결<span className="muted small"> · 구글 {gcal?.connected ? '✓' : '–'}{ncal?.available ? ` · 네이버 ${ncal.connected ? '✓' : '–'}` : ''} · 휴대폰 달력 알림</span></summary>
+        <summary>캘린더 연결<span className="muted small"> · 구글 {gcal?.connected ? '✓' : '–'}{ncal?.available ? ` · 네이버 ${ncal.connected ? '✓' : '–'}` : ''} · 휴대폰 달력 알림</span>
+          {/* L(2026-12-06 소유자 B): 늘 접어 두고, 아무것도 연결 안 했으면 접힌 줄에 '연결하기' 버튼 */}
+          {!connectOpen && gcal && !gcal.connected && !ncal?.connected && <button type="button" className="btn small primary cal-connect-go" onClick={e => { e.preventDefault(); setConnectOpen(true); }}>연결하기</button>}
+        </summary>
         <div className="stack">
         {/* ④(2026-12-05): 연결이 없으면 입력 칸 대신 '연결 먼저' 카드부터 */}
         <ConnectGate id="gcal" title="구글 캘린더" what="구글 일정이 이 달력에 회색으로 겹쳐 보여요(읽기만, 구글 일정은 바꾸지 않아요)." connected={gcal ? gcal.connected : null}
-          steps={['PC에서 구글 캘린더 → 설정 → 내 캘린더를 열어요', "‘캘린더 통합’의 ‘iCal 형식의 비공개 주소’를 복사해요", '여기 붙여 넣고 연결을 눌러요']}>
+          steps={['PC에서 구글 캘린더 → 설정 → 내 캘린더를 열어요', "‘캘린더 통합’의 ‘비공개 주소’를 복사해요", '여기 붙여 넣고 연결을 눌러요']}>
           <GoogleCalendarCard gcal={gcal} onChanged={loadGcal} />
         </ConnectGate>
         {ncal?.available && <NaverCalendarCard ncal={ncal} onChanged={loadNcal} />}
@@ -309,7 +312,7 @@ function GoogleCalendarCard({ gcal, onChanged }: { gcal: GoogleCal | null; onCha
         </div>
       ) : (
         <form className="stack" style={{ gap: 6 }} onSubmit={e => { e.preventDefault(); void connect(); }}>
-          <label htmlFor="gcal-url" className="small">구글 캘린더 → 설정 → 내 캘린더 → 캘린더 통합의 ‘iCal 형식의 비공개 주소’</label>
+          <label htmlFor="gcal-url" className="small">구글 캘린더 → 설정 → 내 캘린더 → 캘린더 통합의 ‘비공개 주소’</label>
           <div className="ai-row">
             <input id="gcal-url" className="input" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={url} onChange={e => setUrl(e.target.value)} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" style={{ flex: '1 1 260px' }} />
             <button type="submit" className="btn" disabled={busy || !url.trim()}>{busy ? '확인하는 중…' : '연결'}</button>

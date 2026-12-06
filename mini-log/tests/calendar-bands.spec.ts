@@ -23,7 +23,7 @@ test('캘린더 달력: 협찬은 시작~마감 가로 띠, 사진 있는 원고
   await page.getByRole('tab', { name: '달력' }).click();
   await expect(page.locator('.cal-band').filter({ hasText: '띠시험상점' }).first()).toBeVisible();
   const card = page.locator('.cal-card').filter({ hasText: '띠시험 원고' });
-  await expect(card).toContainText('승인 · 띠시험 원고');
+  await expect(card).toContainText('준비 · 띠시험 원고');
   await expect(card.locator('img')).toHaveAttribute('src', `/api/photos/${ids.cover}`);
   await page.evaluate(async ({ id, c }) => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); await fetch(`/api/campaigns/${c}`, { method: 'DELETE' }); }, { id, c: ids.campaign });
 });

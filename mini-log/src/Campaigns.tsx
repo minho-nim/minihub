@@ -20,6 +20,12 @@ import { AffiliateIncome, AiCampaignSearch, ExcludeEditor, MallLinks, PreApply, 
 interface Plan { excludes: Excludes; finder?: { region: string; topic: string }; auto?: AutoPick; posted_days: string[]; writing: number; busy_days: string[]; progress: Record<string, Progress> }
 
 // 협찬·광고 캠페인과 수익 기록(본인만 보는 계약 정보)
+// H-B(2026-12-06 소유자): 금액이 없으면 '—' 대신 '+ 금액 넣기'. 카드를 열면서 금액 칸으로 간다(카드 전체가 버튼이라 글자 모양만 다르게)
+let amountNext = false;
+function AmountAdd() {
+  return <span className="amount-add" onClick={() => { amountNext = true; }}>+ 금액 넣기</span>;
+}
+
 export type Kind = 'sponsor' | 'ad' | 'other' | 'affiliate';
 export type Status = 'interested' | 'applied' | 'proposed' | 'in_progress' | 'posted' | 'paid' | 'cancelled';
 export interface Campaign {
@@ -158,6 +164,8 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
   function startEdit(c: Campaign) {
     setMessage(null);
     setEditing({ id: c.id, form: { ...c, amount: String(c.amount) } });
+    // H-B: '+ 금액 넣기'를 눌러 열었으면 금액 칸으로 바로
+    if (amountNext) { amountNext = false; window.setTimeout(() => { const el = document.getElementById('c-amount'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }, 60); }
   }
   const set = (patch: Partial<Form>) => setEditing(e => (e ? { ...e, form: { ...e.form, ...patch } } : e));
   // 가이드 정리 결과는 빈 칸만 채우고(이미 적은 건 그대로), 가이드는 새로 바꾼다
@@ -483,7 +491,7 @@ export function CampaignsView({ drafts, onBack, onOpenDraft, onProposal, shared 
                       )}
                     </span>
                   </span>
-                  <span className="c-amount">{c.amount ? won(c.amount) : '—'}</span>
+                  <span className="c-amount">{c.amount ? won(c.amount) : <AmountAdd />}</span>
                 </button>
                 {c.suggest && (
                   <div className="suggest" role="group" aria-label={`${c.brand} 단계 제안`}>
@@ -572,7 +580,7 @@ export function MoneyBoard({ items, onOpen }: { items: Campaign[]; onOpen: (c: C
                     <span className="mr-name"><b>{c.brand}</b>{c.title && <span className="muted small"> {c.title}</span>}</span>
                     <span className="mr-steps" aria-hidden="true">{STEPS.map(([, label], i) => <span key={label} className={i < at ? 'done' : i === at ? 'now' : ''}>{label}</span>)}</span>
                     <span className="sr-only">{STEPS[at]?.[1]} 단계</span>
-                    <span className="mr-meta small">{c.amount ? won(c.amount) : '금액 —'}{c.deadline && c.status !== 'posted' && <span className={`dday${dDay(c.deadline).includes('지남') ? ' late' : ''}`}> · {dDay(c.deadline)}</span>}</span>
+                    <span className="mr-meta small">{c.amount ? won(c.amount) : <AmountAdd />}{c.deadline && c.status !== 'posted' && <span className={`dday${dDay(c.deadline).includes('지남') ? ' late' : ''}`}> · {dDay(c.deadline)}</span>}</span>
                   </button>
                 </li>
               );
@@ -609,7 +617,7 @@ function Board({ items, onMove, onOpen }: { items: Campaign[]; onMove: (c: Campa
                     <li key={c.id} className="board-card" draggable onDragStart={e => { e.dataTransfer.setData(DRAG, c.id); e.dataTransfer.effectAllowed = 'move'; }}>
                       <button type="button" className="board-open" onClick={() => onOpen(c)} aria-label={`${c.brand} 고치기`}>
                         <b>{c.brand}</b>{c.title && <span className="muted small">{c.title}</span>}
-                        <span className="small">{c.amount ? won(c.amount) : '금액 —'}{due && <span className={`dday${dDay(due).includes('지남') ? ' late' : ''}`}> · {dDay(due)}</span>}{c.suggest && ' · 📩 제안'}</span>
+                        <span className="small">{c.amount ? won(c.amount) : <AmountAdd />}{due && <span className={`dday${dDay(due).includes('지남') ? ' late' : ''}`}> · {dDay(due)}</span>}{c.suggest && ' · 📩 제안'}</span>
                       </button>
                       <span className="board-move">
                         <button type="button" className="btn ghost small" disabled={i === 0} onClick={() => onMove(c, BOARD[i - 1])} aria-label={`${c.brand} ${i > 0 ? STATUS_LABEL[BOARD[i - 1]] : ''}(으)로`}>‹</button>

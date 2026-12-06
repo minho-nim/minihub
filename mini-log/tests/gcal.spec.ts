@@ -26,7 +26,7 @@ test('구글 캘린더 겹쳐 보기: 비공개 주소만 받고, 계정에 저�
   // 화면에서 연결
   await page.goto('/#calendar');
   const card = page.getByRole('region', { name: /구글 일정 겹쳐 보기/ });
-  await card.getByLabel(/iCal 형식의 비공개 주소/).fill(ICS);
+  await card.getByLabel(/비공개 주소/).fill(ICS);
   await card.getByRole('button', { name: '연결' }).click();
   await expect(card).toContainText('연결됨');
   await expect(page.getByLabel('표시')).toContainText('구글 일정');
@@ -50,5 +50,5 @@ test('구글 캘린더 겹쳐 보기: 비공개 주소만 받고, 계정에 저�
   await other.close();
 
   await card.getByRole('button', { name: '연결 끊기' }).click();
-  await expect(card.getByLabel(/iCal 형식의 비공개 주소/)).toBeVisible();
+  await expect(card.getByLabel(/비공개 주소/)).toBeVisible();
 });

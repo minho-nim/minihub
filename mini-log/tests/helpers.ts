@@ -61,10 +61,15 @@ export async function acceptNextConfirm(page: Page) {
 /** 마지막으로 물은 확인 창 문장 */
 export const lastConfirm = (page: Page) => page.evaluate(() => localStorage.getItem('minilog.confirm.last') ?? '');
 
-/** ③(2026-12-05): 옆 메뉴는 오늘·내 글·캘린더·협찬 + 도구함(글감·문체·메일·대시보드·월간보고·블로그). 도구함이 접혀 있으면 먼저 편다 */
-const TOOLS = new Set(['글감', '문체', '메일', '대시보드', '월간보고', '블로그']);
+/** ③(2026-12-05): 옆 메뉴는 오늘·내 글·캘린더·협찬 + 도구함(글감·문체·대시보드·월간보고·블로그). 도구함이 접혀 있으면 먼저 편다. K(2026-12-06): 메일은 협찬 안 탭 */
+const TOOLS = new Set(['글감', '문체', '대시보드', '월간보고', '블로그']);
 export async function goMenu(page: Page, name: string) {
   const nav = page.getByRole('navigation', { name: '미니로그 메뉴' });
+  if (name === '메일') {
+    await nav.getByRole('button', { name: /^협찬/ }).click();
+    await page.getByRole('navigation', { name: '협찬 메뉴' }).getByRole('button', { name: /^메일/ }).click();
+    return;
+  }
   const item = nav.getByRole('button', { name, exact: true });
   if (TOOLS.has(name) && !(await item.isVisible())) {
     const head = nav.getByRole('button', { name: '도구함 묶음' });
