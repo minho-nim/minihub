@@ -1978,7 +1978,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} aiPhotos={(photos ?? []).filter(p => p.ai).length} experience={fields.experience} onFill={fill} privacyPending={privacyPending} postType={fields.post_type}
         sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} recentPublished={recentPublished} canAi={gemini}
         myPosts={myPosts} onAppend={text => change({ body: fields.body.replace(/\s+$/, '') + text })} keyword={kwChoice?.main} />
-      {gemini && <PrePublish draftId={draft.id} body={fields.body} disabled={aiBusy || editLocked} onBody={body => change({ body })} onError={text => setMessage({ kind: 'error', text })} />}
+      {gemini && <PrePublish draftId={draft.id} title={fields.title} body={fields.body} sponsored={fields.post_type === 'sponsored'} disabled={aiBusy || editLocked} onBody={body => change({ body })} onError={text => setMessage({ kind: 'error', text })} />}
       <AffiliateBox body={fields.body} onBody={body => change({ body })} draftId={draft.id} canAi={gemini} />
       </div>
 

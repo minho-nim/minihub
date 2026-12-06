@@ -26,7 +26,7 @@ export function checkDraft(d: { title: string; body: string; hashtags: string[];
   // 가이드가 없어도 보는 기본 점검
   const first = guide?.keywords[0];
   if (first) items.push({ label: '제목에 첫 키워드', ok: norm(d.title).includes(norm(first)), hint: `'${first}'을(를) 제목 앞쪽에` });
-  items.push({ label: '제목 길이 15~40자', ok: d.title.trim().length >= 15 && d.title.trim().length <= 40, hint: `지금 ${d.title.trim().length}자` });
+  items.push({ label: '제목 길이 25자 안팎(15~30자)', ok: d.title.trim().length >= 15 && d.title.trim().length <= 30, hint: `지금 ${d.title.trim().length}자 · 키워드·가게 이름은 빼지 말고 25자 안팎으로` });
   if (!guide?.min_chars) items.push({ label: '본문 1,000자 이상(공백 빼고)', ok: chars >= 1000, hint: `지금 ${chars.toLocaleString('ko-KR')}자` });
   if (!guide?.min_photos) items.push({ label: '사진 5장 이상', ok: d.photos >= 5, hint: `지금 ${d.photos}장` });
   items.push({ label: '해시태그 3개 이상', ok: d.hashtags.length >= 3, hint: `지금 ${d.hashtags.length}개` });
@@ -35,9 +35,9 @@ export function checkDraft(d: { title: string; body: string; hashtags: string[];
 
 // AI 글에 흔한 상투 표현(내 말투가 아닌 티가 나는 곳). 두 개 넘게 나오면 알려 준다.
 export const CLICHES = ['결론적으로', '다양한', '소중한 시간', '특별한 경험', '완벽한', '에 대해 알아보', '마무리하며', '도움이 되셨', '많은 분들', '한마디로', '그야말로', '매력적인', '잊지 못할', '꼭 한번', '강력 추천'];
-const AD_WORDS = /제공받|협찬|광고|원고료|소정의|지원받/;
+export const AD_WORDS = /제공받|협찬|광고|원고료|소정의|지원받/;
 /** 표시 문구를 찾는 본문 앞부분 길이(글자) */
-const AD_FRONT = 300;
+export const AD_FRONT = 300;
 export const MONEY_PROMISE = /수익\s*보장|원금\s*보장|무조건\s*(수익|돈)|100%\s*수익|확정\s*수익|손실\s*없/;
 const count = (text: string, word: string) => (word ? text.split(word).length - 1 : 0);
 /** 핵심어 반복 기준: 공백 뺀 1,500자당 3~5번, 7번부터 스팸 의심(짧은 글은 비율대로, 최소 1~2번) */

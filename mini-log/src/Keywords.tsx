@@ -1,15 +1,23 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../shared/client/api';
+import { AD_FRONT, AD_WORDS } from './DraftCheck';
 
 // K1 키워드 고르기 · K4 발행 전 점검(2026-12-05 소유자 승인, 시안 K1~K4)
 // AI 글은 모두 React 글자로만 그린다(HTML로 넣지 않음). AI가 낸 것은 사람이 눌러야 원고에 들어간다.
 
-export interface KeywordChoice { main: string; subs: string[] }
-interface Candidate { keyword: string; why: string; source: 'checked' | 'ai'; total?: number; rising?: boolean; top?: string[] }
+export interface KeywordCheck { keyword: string; source: 'checked' | 'ai'; total?: number; at?: string }
+export interface KeywordChoice { main: string; subs: string[]; checks?: KeywordCheck[] }
+interface Candidate { keyword: string; why: string; source: 'checked' | 'ai'; total?: number; rising?: boolean; top?: string[]; at?: string }
+const MAX_SUBS = 3;
+
+/** '2026-12-06' → '12/6' */
+const md = (at?: string) => (at && /^\d{4}-\d{2}-\d{2}$/.test(at) ? `${Number(at.slice(5, 7))}/${Number(at.slice(8, 10))}` : '');
+/** 출처·확인 날짜 표시(A 2026-12-06 소유자: 숫자 옆에 어디서 언제 확인했나) */
+const checkLabel = (c?: { source: 'checked' | 'ai'; at?: string }) => (c?.source === 'checked' ? `네이버 ${md(c.at)}`.trim() : 'AI 제안');
 
 const num = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}만` : n.toLocaleString('ko-KR'));
 
-/** 키워드 고르기: AI 후보 5개(네이버 키가 있으면 '확인됨' 숫자) → 메인 1개·서브 2개까지 → 개요·초안·점검이 같이 쓴다 */
+/** 키워드 고르기: AI 후보 5개(네이버 키가 있으면 확인한 날짜와 숫자) → 메인 1개·보조 3개까지 → 개요·초안·점검이 같이 쓴다 */
 export function KeywordPick({ draftId, title, experience, disabled, onChoice, onError }: {
   draftId: string; title: string; experience: string; disabled: boolean;
   onChoice: (c: KeywordChoice | null) => void; onError: (text: string) => void;
@@ -44,18 +52,34 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
     } catch (e) { onError(e instanceof Error ? e.message : '키워드를 저장하지 못했어요.'); }
     finally { setBusy(false); }
   }
+  // 고른 키워드마다 후보에서 본 출처·숫자·확인 날짜를 같이 저장한다
+  const withChecks = (p: KeywordChoice): KeywordChoice => ({ main: p.main, subs: p.subs, checks: [p.main, ...p.subs].map(k => {
+    const c = list?.candidates.find(x => x.keyword === k) ?? choice?.checks?.find(x => x.keyword === k);
+    return c && c.source === 'checked' ? { keyword: k, source: 'checked' as const, total: c.total, at: c.at } : { keyword: k, source: 'ai' as const };
+  }) });
   const setMain = (k: string) => setPick(p => ({ main: k, subs: p.subs.filter(s => s !== k) }));
-  const toggleSub = (k: string) => setPick(p => (p.subs.includes(k) ? { ...p, subs: p.subs.filter(s => s !== k) } : p.subs.length >= 2 ? p : { main: p.main === k ? '' : p.main, subs: [...p.subs, k] }));
+  const toggleSub = (k: string) => setPick(p => (p.subs.includes(k) ? { ...p, subs: p.subs.filter(s => s !== k) } : p.subs.length >= MAX_SUBS ? p : { main: p.main === k ? '' : p.main, subs: [...p.subs, k] }));
 
   if (!list) {
     return (
       <div className="kw-pick kw-closed">
         {choice ? (
-          <span className="kw-now">
-            <span className="small muted">키워드</span>
-            <span className="kw-tag main">메인 {choice.main}</span>
-            {choice.subs.map(s => <span key={s} className="kw-tag">서브 {s}</span>)}
-          </span>
+          <table className="kw-table" aria-label="고른 키워드">
+            <thead><tr><th scope="col"><span className="visually-hidden">역할</span></th><th scope="col">키워드</th><th scope="col">블로그 글</th><th scope="col">확인</th></tr></thead>
+            <tbody>
+              {[choice.main, ...choice.subs].map((k, i) => {
+                const c = choice.checks?.find(x => x.keyword === k);
+                return (
+                  <tr key={k}>
+                    <td className="kw-role">{i === 0 ? '메인' : '보조'}</td>
+                    <td className="kw-word">{k}</td>
+                    <td>{c?.source === 'checked' && c.total !== undefined ? num(c.total) : '—'}</td>
+                    <td className={c?.source === 'checked' ? 'kw-ok' : 'muted'}>{checkLabel(c)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         ) : <span className="small muted">키워드를 고르면 개요·초안·점검이 그 키워드를 써요</span>}
         <span className="kw-actions">
           <button type="button" className="btn small" onClick={() => { void load(); }} disabled={disabled || busy}>{busy ? '고르는 중…' : choice ? '다시 고르기' : '키워드 5개 고르기'}</button>
@@ -68,7 +92,7 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
     <section className="kw-pick kw-open" aria-label="키워드 고르기">
       <div className="kw-head">
         <b>키워드 고르기</b>
-        <span className="muted small">메인 1개, 서브 2개까지 눌러 정해요</span>
+        <span className="muted small">메인 1개, 보조 3개까지 눌러 정해요</span>
       </div>
       <ul className="kw-list">
         {list.candidates.map(c => {
@@ -77,10 +101,10 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
             <li key={c.keyword} className={`kw-item${role ? ` on-${role}` : ''}`}>
               <div className="kw-row">
                 <strong className="kw-word">{c.keyword}</strong>
-                <span className={`kw-badge ${c.source}`}>{c.source === 'checked' ? '확인됨' : 'AI 제안'}</span>
+                <span className={`kw-badge ${c.source}`}>{checkLabel(c)}</span>
                 <span className="kw-roles" role="group" aria-label={`${c.keyword} 역할`}>
                   <button type="button" className="chip-btn small" aria-pressed={role === 'main'} onClick={() => setMain(c.keyword)}>메인</button>
-                  <button type="button" className="chip-btn small" aria-pressed={role === 'sub'} onClick={() => toggleSub(c.keyword)} disabled={role !== 'sub' && pick.subs.length >= 2}>서브</button>
+                  <button type="button" className="chip-btn small" aria-pressed={role === 'sub'} onClick={() => toggleSub(c.keyword)} disabled={role !== 'sub' && pick.subs.length >= MAX_SUBS}>보조</button>
                 </span>
               </div>
               {c.source === 'checked' && c.total !== undefined && (
@@ -101,8 +125,8 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
       {list.note && <p className="small warn-text kw-note">{list.note}</p>}
       <div className="kw-foot">
         <button type="button" className="btn small ghost" onClick={() => setList(null)}>닫기</button>
-        <button type="button" className="btn small primary" onClick={() => { void save(pick); }} disabled={busy || !pick.main}>
-          {pick.main ? `이 키워드로 정하기${pick.subs.length ? ` (서브 ${pick.subs.length})` : ''}` : '메인을 하나 골라 주세요'}
+        <button type="button" className="btn small primary" onClick={() => { void save(withChecks(pick)); }} disabled={busy || !pick.main}>
+          {pick.main ? `이 키워드로 정하기${pick.subs.length ? ` (보조 ${pick.subs.length})` : ''}` : '메인을 하나 골라 주세요'}
         </button>
       </div>
     </section>
@@ -112,10 +136,29 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
 interface PrepubItem { kind: string; from: string; to: string; why: string }
 type Mark = 'apply' | 'skip';
 
+/** 발행 전 점검 요약 묶음(B 2026-12-06 소유자: 한 줄 신호 + 항목별 통과/수정 필요 표를 섞어서) */
+const GROUPS: { key: string; label: string; kinds: string[] }[] = [
+  { key: 'keyword', label: '검색 의도·키워드', kinds: ['키워드'] },
+  { key: 'info', label: '경험·정보', kinds: ['경험 빠짐', '독자 질문'] },
+  { key: 'read', label: '읽기 쉬움', kinds: ['줄바꿈', '감탄 줄이기', '문장 다듬기'] },
+];
+export interface PrepubRow { key: string; label: string; fixes: number; note?: string }
+
+/** 요약 줄: 제목 길이(25자 안팎)·AI 항목 묶음·협찬 표기 */
+export function prepubSummary(title: string, body: string, items: { kind: string }[], sponsored: boolean): PrepubRow[] {
+  const len = title.trim().length;
+  const rows: PrepubRow[] = [{ key: 'title', label: `제목 ${len}자`, fixes: len >= 15 && len <= 30 ? 0 : 1, note: len > 30 ? '25자 안팎으로' : len < 15 ? '조금 더 길게' : undefined }];
+  for (const g of GROUPS) rows.push({ key: g.key, label: g.label, fixes: items.filter(i => g.kinds.includes(i.kind)).length });
+  if (sponsored) rows.push({ key: 'ad', label: '협찬 표기', fixes: AD_WORDS.test(title) || AD_WORDS.test(body.slice(0, AD_FRONT)) ? 0 : 1, note: '제목이나 첫 부분에' });
+  return rows;
+}
+const groupOf = (kind: string) => GROUPS.find(g => g.kinds.includes(kind))?.key ?? 'read';
+
 /** 발행 전 점검: AI가 고칠 곳 최대 5개(원문 → 수정안 → 이유). '반영'을 누른 것만 원고가 바뀐다 */
-export function PrePublish({ draftId, body, disabled, onBody, onError }: {
-  draftId: string; body: string; disabled: boolean; onBody: (body: string) => void; onError: (text: string) => void;
+export function PrePublish({ draftId, title = '', body, sponsored = false, disabled, onBody, onError }: {
+  draftId: string; title?: string; body: string; sponsored?: boolean; disabled: boolean; onBody: (body: string) => void; onError: (text: string) => void;
 }) {
+  const [only, setOnly] = useState('');
   const [items, setItems] = useState<PrepubItem[] | null>(null);
   const [marks, setMarks] = useState<Record<number, Mark>>({});
   const [busy, setBusy] = useState(false);
@@ -126,7 +169,7 @@ export function PrePublish({ draftId, body, disabled, onBody, onError }: {
     setBusy(true); setNote('');
     try {
       const r = await api<{ items: PrepubItem[] }>(`/api/drafts/${draftId}/prepub`, { body: { body } });
-      setItems(r.items); setMarks({});
+      setItems(r.items); setMarks({}); setOnly('');
       if (!r.items.length) setNote('고칠 곳을 찾지 못했어요. 이대로 올려도 돼요.');
     } catch (e) { onError(e instanceof Error ? e.message : '점검하지 못했어요.'); }
     finally { setBusy(false); }
@@ -156,6 +199,37 @@ export function PrePublish({ draftId, body, disabled, onBody, onError }: {
       <p className="small muted" style={{ margin: 0 }}>
         {short ? '본문을 100자 이상 쓰면 점검할 수 있어요.' : "원고는 저절로 바뀌지 않아요. '반영'을 누른 것만 바뀌어요."}
       </p>
+      {items && (() => {
+        const rows = prepubSummary(title, body, items, sponsored);
+        const pass = rows.filter(r => !r.fixes).length;
+        const fix = rows.reduce((n, r) => n + r.fixes, 0);
+        return (
+          <div className="prepub-sum">
+            <p className="prepub-sig" aria-label="점검 요약">
+              <span className="sig-pass">통과 {pass}</span>
+              {fix > 0 && <span className="sig-fix">수정 필요 {fix}</span>}
+            </p>
+            <ul className="prepub-rows">
+              {rows.map(r => {
+                const canFilter = r.fixes > 0 && GROUPS.some(g => g.key === r.key);
+                const state = <span className={r.fixes ? 'sig-fix-t' : 'sig-pass-t'}>{r.fixes ? `수정 필요${r.key === 'title' || r.key === 'ad' ? '' : ` ${r.fixes}`}` : '통과'}</span>;
+                return (
+                  <li key={r.key}>
+                    {canFilter ? (
+                      <button type="button" className="prepub-rowbtn" aria-pressed={only === r.key} onClick={() => setOnly(o => (o === r.key ? '' : r.key))}>
+                        <span>{r.label}</span>{state}
+                      </button>
+                    ) : (
+                      <div className="prepub-rowbtn is-static"><span>{r.label}{r.fixes && r.note ? <span className="small muted"> · {r.note}</span> : null}</span>{state}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {only && <button type="button" className="btn small ghost" onClick={() => setOnly('')}>수정안 모두 보기</button>}
+          </div>
+        );
+      })()}
       {items && items.length > 0 && (
         <>
           <div className="prepub-progress" aria-label={`${items.length}개 중 ${seen}개 봄`}>
@@ -163,7 +237,7 @@ export function PrePublish({ draftId, body, disabled, onBody, onError }: {
             <span className="small">{seen} / {items.length} 봄</span>
           </div>
           <ol className="prepub-list">
-            {items.map((it, i) => (
+            {items.map((it, i) => (only && groupOf(it.kind) !== only ? null :
               <li key={i} className={`prepub-item${marks[i] ? ` is-${marks[i]}` : ''}`}>
                 <div className="prepub-row">
                   <span className="kw-badge">{it.kind}</span>
