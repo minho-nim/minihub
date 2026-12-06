@@ -25,8 +25,9 @@ const seqWith = async (page: Page, code: string) => {
   } catch { return -1; }
 };
 async function openAccount(page: Page) {
-  await page.getByRole('button', { name: '설정 및 프리셋' }).click();
   const settings = page.getByRole('dialog', { name: '설정', exact: true });
+  // 설정에서 로그아웃 → 다시 들어오면 설정 창이 열린 채 남아 있을 때가 있다(그때 바깥 버튼을 누르면 창에 가려 시간 초과)
+  if (!(await settings.isVisible())) await page.getByRole('button', { name: '설정 및 프리셋' }).click();
   await settings.getByRole('button', { name: '공유·백업', exact: true }).click();
   await settings.getByRole('button', { name: /백업\/복원/ }).click();
   return settings;
@@ -62,16 +63,16 @@ test('아이디 로그인: 틀리면 안내, 맞으면 미니허브 코드와 �
   await expect(pc.getByRole('dialog', { name: '연결 코드 입력' }).getByLabel('아이디', { exact: true })).toBeVisible();
 });
 
-test('얼굴·지문: 미니허브 코드로 들어와 이 기기 등록 → 로그아웃 → 얼굴·지문으로 들어오기 → 기기 지우면 못 들어옴', async ({ browser }) => {
-  // 패스키는 IP 주소에서 쓸 수 없어 localhost로 연다. 크롬 가상 인증기(지문 대신)
+test('얼굴·지문: 미니허브 코드로 들어와 이 기기 등록 → 로그아웃 → 얼굴·지문으로 들어오기 → 기기 지우면 못 들어옴', async ({ page }) => {
+  // 패스키는 IP 주소에서 쓸 수 없어 localhost로 연다. 크롬 가상 인증기(지문 대신).
+  // 기본 page를 쓴다: 직접 만든 컨텍스트·CDP를 시험 끝에 닫다가 가끔 멈춰(CI 시간 초과) 정리는 Playwright에 맡긴다(미니허브 시험과 같은 방식)
   const base = (test.info().project.use.baseURL ?? '').replace('127.0.0.1', 'localhost');
-  const context = await browser.newContext({ baseURL: base });
-  const page = await context.newPage();
   page.on('dialog', d => d.accept());
-  const cdp = await context.newCDPSession(page);
+  const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
-  await page.goto('/');
+  await page.route('**/fonts.googleapis.com/**', r => r.abort()); // 다른 시험(device)과 같게: 바깥 글꼴을 기다리지 않음
+  await page.goto(base + '/');
   await login(page, CODE_A);
   let settings = await openAccount(page);
   const group = settings.getByRole('group', { name: '얼굴·지문 로그인' });
@@ -94,9 +95,6 @@ test('얼굴·지문: 미니허브 코드로 들어와 이 기기 등록 → 로
   await settings.getByLabel('기기 연결').getByRole('button', { name: '로그아웃' }).click();
   await page.getByRole('dialog', { name: '연결 코드 입력' }).getByRole('button', { name: '얼굴·지문으로 들어가기' }).click();
   await expect(page.getByRole('dialog', { name: '연결 코드 입력' }).getByRole('status')).toContainText('등록된 얼굴·지문 로그인이 아니에요');
-  await cdp.send('WebAuthn.disable');
-  await cdp.detach();
-  await context.close();
 });
 
 test('얼굴·지문: 미니허브에 없는 예전 미니어리 전용 코드로는 등록할 수 없다고 안내', async ({ browser }) => {
