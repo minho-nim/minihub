@@ -1,0 +1,10 @@
+/* 미모티콘: 아직 기본 틀(로그인·설정)만. 만들기 화면은 시안 승인 뒤(docs/EMOTICON_APP_PLAN.md) */
+.seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--surface-2); justify-self: start; flex-wrap: wrap; }
+.seg button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 700; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.setting { display: grid; gap: 6px; }
+.setting label, .setting-label { font-weight: 700; font-size: 0.9rem; }
+.mimo-main { max-width: 720px; margin-inline: auto; padding: 24px 16px 40px; display: grid; gap: 16px; }
+.mimo-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mimo-top h1 { margin: 0; font-size: 1.3rem; }
+.mimo-logo { width: 56px; height: 56px; }

@@ -1,7 +1,7 @@
 import { json, readJson, type D1Database, type HubContext, type HubEnv } from './d1';
 import { ensureHubSchema } from './schema';
 
-export type AppName = 'hub' | 'minilog';
+export type AppName = 'hub' | 'minilog' | 'mimoticon';
 export const USERS = ['C', 'D'] as const;
 export type UserName = (typeof USERS)[number];
 
