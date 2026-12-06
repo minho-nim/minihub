@@ -15,7 +15,7 @@ import {
   AppSettings,
   AppData,
 } from '../../types';
-import { X, Sliders, Bookmark, Palette, Download, Upload, Smartphone, Users, Keyboard, Info, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, Sliders, Bookmark, Download, Upload, Smartphone, Users, Keyboard, Info, ChevronLeft, ChevronRight } from 'lucide-react';
 import { CategoryActions, CategoryManager } from './CategoryManager';
 import { PhraseManager } from './PhraseManageModal';
 import { useDiscardGuard } from '../../hooks/useDiscardGuard';
@@ -48,7 +48,6 @@ const SETTINGS_GROUPS: { id: SettingsGroup; title: string; sub: string; icon: ty
   { id: 'info', title: '정보', sub: '단축키·앱 설치·버전', icon: Info, tabs: [{ id: 'keys', label: '단축키' }, { id: 'pwa', label: '앱 설치' }] },
 ];
 
-const SHOW_OLD_TABS = false;
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
@@ -126,80 +125,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
-        {/* N1A: 묶음 안에서는 ‹ 뒤로 + (화면이 둘 이상이면) 작은 탭. 예전 탭 7개 줄은 SHOW_OLD_TABS로 코드만 남김 */}
-        {SHOW_OLD_TABS && <>
-        {/* 넘치는 탭은 옆으로 밀어 보되, 끝 탭 뒤에도 여백(스크롤 영역은 오른쪽 padding을 무시해 after로 둠)·누른 탭은 보이게 */}
-        <div className="flex border-b border-app-line bg-app-canvas px-4 gap-1 overflow-x-auto text-xs font-semibold shrink-0 no-scrollbar [&>button]:shrink-0 after:block after:w-3 after:shrink-0 after:content-['']" onClickCapture={event => (event.target as HTMLElement).closest('button')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>
-          <button
-            onClick={() => changeTab('presets')}
-            className={`py-2.5 px-3 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              activeTab === 'presets'
-                ? 'border-app-accent text-app-accent-ink'
-                : 'border-transparent text-app-muted hover:text-app-ink'
-            }`}
-          >
-            <Bookmark className="w-3.5 h-3.5" />
-            <span>프리셋</span>
-          </button>
-          <button
-            onClick={() => changeTab('categories')}
-            className={`py-2.5 px-3 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              activeTab === 'categories'
-                ? 'border-app-accent text-app-accent-ink'
-                : 'border-transparent text-app-muted hover:text-app-ink'
-            }`}
-          >
-            <Palette className="w-3.5 h-3.5" />
-            <span>카테고리</span>
-          </button>
-          <button type="button" onClick={()=>changeTab('notes')} className={'py-2.5 px-3 border-b-2 whitespace-nowrap '+(activeTab==='notes'?'border-app-accent text-app-accent-ink':'border-transparent text-app-muted')}>메모 서식</button>
-          <button
-            onClick={() => changeTab('calendar')}
-            className={`py-2.5 px-3 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              activeTab === 'calendar'
-                ? 'border-app-accent text-app-accent-ink'
-                : 'border-transparent text-app-muted hover:text-app-ink'
-            }`}
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>달력 설정</span>
-          </button>
-          <button
-            onClick={() => changeTab('share')}
-            className={`py-2.5 px-3 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              activeTab === 'share'
-                ? 'border-app-accent text-app-accent-ink'
-                : 'border-transparent text-app-muted hover:text-app-ink'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>공유</span>
-          </button>
-          <button
-            onClick={() => changeTab('backup')}
-            className={`py-2.5 px-3 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              activeTab === 'backup'
-                ? 'border-app-accent text-app-accent-ink'
-                : 'border-transparent text-app-muted hover:text-app-ink'
-            }`}
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>백업/복원</span>
-          </button>
-          <button
-            onClick={() => changeTab('pwa')}
-            className={`py-2.5 px-3 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              activeTab === 'pwa'
-                ? 'border-app-accent text-app-accent-ink'
-                : 'border-transparent text-app-muted hover:text-app-ink'
-            }`}
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>앱 설치</span>
-          </button>
-        </div>
-
-        </>}
         {groupDef && (
           <div className="px-3 py-2 border-b border-app-line bg-app-canvas flex items-center gap-2 shrink-0">
             <button type="button" onClick={() => openGroup(null)} aria-label="설정 목록으로" className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-app-muted hover:text-app-ink hover:bg-app-soft cursor-pointer"><ChevronLeft className="w-5 h-5" aria-hidden="true" /></button>

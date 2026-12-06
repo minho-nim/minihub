@@ -33,7 +33,6 @@ function sectionOf(at: number, now: number) {
 }
 const VIEW_KEY = 'minilog.mine.view';
 
-const SHOW_MINE_NEW = false;
 export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, onMail, pickBar, picking, picked, onPick, olderButton, rhythm }: {
   drafts: MineDraft[] | null; onRefresh: () => void; onOpenDraft: (id: string) => void; onCreate: () => void; creating: boolean; onMail: () => void;
   pickBar: ReactNode; picking: boolean; picked: Set<string>; onPick: (id: string) => void; olderButton: ReactNode; rhythm: ReactNode;
@@ -109,7 +108,6 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
         <input className="input mine-search" type="search" aria-label="내 글 찾기" placeholder="제목·내용 찾기" value={q} onChange={e => setQ(e.target.value)} />
         <button type="button" className="link-btn mine-news" onClick={() => setNews(true)}>이달의 소식 →</button>
         {/* R1: 새 원고는 옆 메뉴·휴대폰 '+' 하나로(여기 버튼은 숨김) */}
-        {SHOW_MINE_NEW && <button type="button" className="btn primary" disabled={creating} onClick={onCreate}>+ 원고 쓰기</button>}
       </div>
       <div className="mine-chips" role="group" aria-label="종류">
         <button type="button" className="chip-btn" aria-pressed={kind === 'all'} onClick={() => setKind('all')}>전체 {items.length}</button>

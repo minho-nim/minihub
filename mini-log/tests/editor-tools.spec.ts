@@ -14,6 +14,8 @@ test('원고 카드 도구는 처음에 접혀 있고 열면 이 기기에 기�
   await expect(page.getByText('도구 ▾').first()).toBeVisible();
   await tools.nth(1).locator(':scope > summary').click();
   await expect(tools.nth(1)).toHaveAttribute('open', '');
+  // 열림 기억(toggle 이벤트)은 비동기라, 저장된 뒤에 새로 고친다(느린 CI에서 저장 전에 새로 고치던 문제)
+  await page.waitForFunction(() => localStorage.getItem('minilog.editor.tools') === '1');
   await page.reload();
   await expect(page.locator('details.card-tools').first()).toHaveAttribute('open', '');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

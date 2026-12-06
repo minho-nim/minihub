@@ -866,7 +866,6 @@ export default function App() {
       <BottomTabBar
         activeTab={activeTab}
         onTabChange={(tab) => {setOpenNoteId(undefined);setFocusedTaskId(undefined);setActiveTab(tab);}}
-        onOpenSettingsModal={() => setSettingsModalOpen(true)}
       />
 
       {actionError && <div role="alert" className="mx-auto max-w-4xl p-3 text-sm text-red-600">{actionError}<button type="button" aria-label="오류 알림 닫기" onClick={() => setActionError('')} className="min-h-9 px-3">닫기</button></div>}
