@@ -2194,3 +2194,9 @@ body { background: var(--page-bg); }
 .ed-dots i.now { background: var(--app); width: 18px; border-radius: 4px; }
 .ed-steps-1b ol { flex-basis: 100%; }
 .ed-steps-1b ol[hidden] { display: none; }
+
+/* E-B 마무리에 넣을 것(구매 안내) */
+.buy-pick { border: 0; margin: 0; padding: 0; min-width: 0; }
+.buy-pick legend { padding: 0; margin-bottom: 6px; }
+.buy-pick .chip-check { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.85rem; cursor: pointer; }
+.buy-pick .chip-check:has(input:checked) { border-color: var(--app); background: var(--app-soft); }

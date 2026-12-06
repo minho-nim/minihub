@@ -21,7 +21,7 @@ import { ErrorLogBox, FeedbackBox, buildLabel } from './Reports';
 import { CampaignPrefsBox, CoupangKeyBox, NaverKeyBox, SettingsGroup, focusSettings, useSettingsOpen, useSettingsStatus, type GroupKey } from './Settings';
 import { ConnectGate } from './ConnectGate';
 import { ShootChecklist, TopPosts } from './ShootPrep';
-import { DraftCheck, type MyPost } from './DraftCheck';
+import { DraftCheck, relatedPosts, type MyPost } from './DraftCheck';
 import { NavIcon } from './NavIcon';
 import { FirstSteps } from './FirstSteps';
 import { PushCard, usePhone } from './Brief';
@@ -1185,6 +1185,10 @@ type Fields = Pick<Draft, 'title' | 'body' | 'experience' | 'hashtags' | 'status
 
 const isPostTypeKey = (v: string): v is PostType => v in POST_TYPES;
 
+const BUY_KEY = 'minilog.buyguide';
+const BUY_GUIDE: Record<string, string> = { who: '추천 대상', price: '가격·예약 방법', compare: '비교표' };
+const RELATED_HEAD = '함께 읽으면 좋은 글';
+
 function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onRestored, onBack, otherTitles, recentPublished = [], myPosts = [], myName = '나' }: {
   myName?: string; myPosts?: MyPost[];
   draft: Draft; gemini: boolean; otherTitles: string[]; recentPublished?: string[]; onSaved: (d: Draft) => void; onCopied: (d: Draft) => void; onPhotoCount: (n: number) => void; onDeleted: (id: string) => void; onRestored: (draft: Draft) => void; onBack: () => void;
@@ -1411,6 +1415,13 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const [aiBusy, setAiBusy] = useState(false);
   // 글 전개: 자동이면 글마다 다르게(최근에 쓴 방식은 피함). 지난 초안이 어떤 방식이었는지·최근 원고와 많이 겹치는지 보여 준다
   const [flow, setFlow] = useState<'auto' | Flow>('auto');
+  // E-B(2026-12-06 소유자): 글 종류는 그대로, 고른 것만 AI 초안 마무리에(이 기기에 기억)
+  const [buyGuide, setBuyGuide] = useState<string[]>(() => { try { return (localStorage.getItem(BUY_KEY) ?? '').split(',').filter(k => k in BUY_GUIDE); } catch { return []; } });
+  const toggleBuy = (k: string) => setBuyGuide(list => {
+    const next = list.includes(k) ? list.filter(x => x !== k) : [...list, k];
+    try { localStorage.setItem(BUY_KEY, next.join(',')); } catch { /* 이번 화면만 */ }
+    return next;
+  });
   const [aiNote, setAiNote] = useState<{ variety: string | null; similar: { id: string; title: string; percent: number } | null } | null>(null);
   // AI 초안 되돌리기: 초안을 넣기 직전의 제목·본문·해시태그(이 화면을 떠나기 전까지 한 번)와 AI가 넣은 본문
   const [beforeAi, setBeforeAi] = useState<{ title: string; body: string; hashtags: string[]; aiBody: string } | null>(null);
@@ -1539,14 +1550,22 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     let ok = false;
     setAiBusy(true); setMessage(null);
     try {
-      const { draft: made, guide, variety, similar } = await api<{ draft: Draft; guide?: string | null; variety?: string | null; similar?: { id: string; title: string; percent: number } | null }>(`/api/drafts/${draft.id}/generate`, { body: { experience, post_type: fields.post_type, structure, ...(flow !== 'auto' ? { flow } : {}), ...(outline ? { outline } : {}), ...(extras?.intro ? { intro: extras.intro } : {}), ...(extras?.questions.length ? { questions: extras.questions } : {}) } });
+      const { draft: made, guide, variety, similar } = await api<{ draft: Draft; guide?: string | null; variety?: string | null; similar?: { id: string; title: string; percent: number } | null }>(`/api/drafts/${draft.id}/generate`, { body: { experience, post_type: fields.post_type, structure, ...(flow !== 'auto' ? { flow } : {}), ...(outline ? { outline } : {}), ...(extras?.intro ? { intro: extras.intro } : {}), ...(extras?.questions.length ? { questions: extras.questions } : {}), ...(buyGuide.length ? { buy_guide: buyGuide } : {}) } });
       setAiNote({ variety: variety ?? null, similar: similar ?? null });
       setBeforeAi(before.title.trim() || before.body.trim() || before.hashtags.length ? { ...before, aiBody: made.body } : null);
       setFields({ title: made.title, body: made.body, experience: made.experience, hashtags: made.hashtags, status: made.status, style_id: made.style_id, post_type: made.post_type ?? 'none', planned_on: made.planned_on });
       setTagText(made.hashtags.map(t => `#${t}`).join(' '));
       onSaved(made);
       ok = true;
-      setMessage({ kind: 'info', text: `AI 초안을 넣었어요${photos?.length ? `(사진 ${Math.min(photos.length, 8)}장 분석)` : ''}${outline ? ' · 고친 개요대로' : ''}${kwChoice ? ` · 키워드 '${kwChoice.main}'` : ''}${guide ? ` · ${guide} 협찬 가이드(필수 키워드·해시태그·광고 표시) 반영` : ''}. [작성자 확인 필요] 표시가 있으면 꼭 고쳐 주세요.` });
+      // C-B(2026-12-06 소유자): 같이 보면 좋은 내 글을 초안 끝에 바로 붙인다. 본문 글자라 고치거나 지울 수 있다
+      const rel = relatedPosts(made.title, made.hashtags, made.body, myPosts);
+      if (rel.length) {
+        // AI 초안으로 서버 원고가 막 바뀌었으니 그 판을 기준으로 저장한다(안 그러면 '다른 기기에서 고침'으로 잘못 본다)
+        baseUpdatedAt.current = Math.max(baseUpdatedAt.current, made.updated_at);
+        latestFields.current = { ...latestFields.current, title: made.title, body: made.body, experience: made.experience, hashtags: made.hashtags, status: made.status, style_id: made.style_id, post_type: made.post_type ?? 'none', planned_on: made.planned_on };
+        change({ body: `${made.body.replace(/\s+$/, '')}\n\n${RELATED_HEAD}\n${rel.map(p => `${p.title}\n${p.url}`).join('\n')}` });
+      }
+      setMessage({ kind: 'info', text: `AI 초안을 넣었어요${photos?.length ? `(사진 ${Math.min(photos.length, 8)}장 분석)` : ''}${outline ? ' · 고친 개요대로' : ''}${kwChoice ? ` · 키워드 '${kwChoice.main}'` : ''}${guide ? ` · ${guide} 협찬 가이드(필수 키워드·해시태그·광고 표시) 반영` : ''}${rel.length ? ` · 끝에 '${RELATED_HEAD}' ${rel.length}개를 붙였어요(고치거나 지워도 돼요)` : ''}. [작성자 확인 필요] 표시가 있으면 꼭 고쳐 주세요.` });
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : 'AI 초안을 만들지 못했어요.' });
     } finally { setAiBusy(false); }
@@ -1897,6 +1916,14 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               {(Object.keys(FLOWS) as Flow[]).map(k => <option key={k} value={k}>{FLOWS[k].label}</option>)}
             </select>
           </div>
+          <fieldset className="field buy-pick">
+            <legend className="label-row">마무리에 넣을 것 <Help short="구매·예약으로 이어지게">고른 것만 AI 초안 마무리 문단에 넣어요. 자료에 없는 가격은 지어내지 않고 [작성자 확인 필요]로 남겨요.</Help></legend>
+            <div className="chip-row">
+              {Object.entries(BUY_GUIDE).map(([k, label]) => (
+                <label key={k} className="chip-check"><input type="checkbox" checked={buyGuide.includes(k)} onChange={() => toggleBuy(k)} /> {label}</label>
+              ))}
+            </div>
+          </fieldset>
         </div>
         {aiNote && (aiNote.variety || aiNote.similar) && (
           <div className="ai-note" role="status">
@@ -1979,7 +2006,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} recentPublished={recentPublished} canAi={gemini}
         myPosts={myPosts} onAppend={text => change({ body: fields.body.replace(/\s+$/, '') + text })} keyword={kwChoice?.main} />
       {gemini && <PrePublish draftId={draft.id} title={fields.title} body={fields.body} sponsored={fields.post_type === 'sponsored'} disabled={aiBusy || editLocked} onBody={body => change({ body })} onError={text => setMessage({ kind: 'error', text })} />}
-      <AffiliateBox body={fields.body} onBody={body => change({ body })} draftId={draft.id} canAi={gemini} />
+      <AffiliateBox key={draft.id} body={fields.body} onBody={body => change({ body })} draftId={draft.id} canAi={gemini} travel={fields.post_type === 'travel'} />
       </div>
 
       <section className="card step" aria-labelledby="s4" id="ed-publish" data-wstep="4">

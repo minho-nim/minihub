@@ -136,6 +136,9 @@ export function qualityCheck(d: { title: string; body: string; hashtags: string[
     const back = !front && AD_WORDS.test(d.body);
     items.push({ label: '광고·협찬 표시 문구', ok: front, hint: back ? '뒤쪽에만 있어요. 제목이나 본문 첫 부분으로 옮겨 주세요(공정위 지침)' : '제목이나 본문 첫 부분에 넣어 주세요. 예) 업체로부터 제품을 제공받아 솔직하게 작성했어요', ...(back ? { fill: 'adtop' as const } : {}) });
   }
+  // D-B: AI가 표시한 예약 링크 자리가 남아 있으면 링크를 넣거나 지우게
+  const booking = d.body.split('[예약 링크 자리]').length - 1;
+  if (booking) items.push({ label: '예약 링크 자리 채우기', ok: false, hint: `${booking}개 남음: 아래 '제휴 링크 넣기'에서 링크를 넣거나 그 줄을 지워 주세요` });
   // 쿠팡 일반 주소는 파트너스 수익으로 잡히지 않는다(파트너스에서 만든 링크만)
   const plainCoupang = d.body.match(COUPANG_PLAIN) ?? [];
   if (plainCoupang.length) items.push({ label: '쿠팡 링크는 파트너스 링크로', ok: false, hint: `일반 쿠팡 주소 ${plainCoupang.length}개 · 아래 '제휴 링크 넣기 › 쿠팡에서 상품 찾기'로 바꿔 주세요` });
