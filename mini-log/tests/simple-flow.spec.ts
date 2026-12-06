@@ -111,7 +111,7 @@ test('④ 연결 먼저: 연결이 없으면 할 일·순서·연결하러 가�
   await login(page, CODE_D);
   await page.goto('/#calendar');
   const gcal = page.getByRole('region', { name: '구글 캘린더 연결' });
-  await expect(gcal).toContainText('iCal 형식의 비공개 주소');
+  await expect(gcal).toContainText('비공개 주소');
   await expect(page.locator('#gcal-url')).toHaveCount(0);
   await gcal.getByRole('button', { name: '구글 캘린더 연결하러 가기' }).click();
   await expect(page.locator('#gcal-url')).toBeVisible();

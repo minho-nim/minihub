@@ -26,7 +26,7 @@ export function checkDraft(d: { title: string; body: string; hashtags: string[];
   // 가이드가 없어도 보는 기본 점검
   const first = guide?.keywords[0];
   if (first) items.push({ label: '제목에 첫 키워드', ok: norm(d.title).includes(norm(first)), hint: `'${first}'을(를) 제목 앞쪽에` });
-  items.push({ label: '제목 길이 15~40자', ok: d.title.trim().length >= 15 && d.title.trim().length <= 40, hint: `지금 ${d.title.trim().length}자` });
+  items.push({ label: '제목 길이 25자 안팎(15~30자)', ok: d.title.trim().length >= 15 && d.title.trim().length <= 30, hint: `지금 ${d.title.trim().length}자 · 키워드·가게 이름은 빼지 말고 25자 안팎으로` });
   if (!guide?.min_chars) items.push({ label: '본문 1,000자 이상(공백 빼고)', ok: chars >= 1000, hint: `지금 ${chars.toLocaleString('ko-KR')}자` });
   if (!guide?.min_photos) items.push({ label: '사진 5장 이상', ok: d.photos >= 5, hint: `지금 ${d.photos}장` });
   items.push({ label: '해시태그 3개 이상', ok: d.hashtags.length >= 3, hint: `지금 ${d.hashtags.length}개` });
@@ -35,9 +35,9 @@ export function checkDraft(d: { title: string; body: string; hashtags: string[];
 
 // AI 글에 흔한 상투 표현(내 말투가 아닌 티가 나는 곳). 두 개 넘게 나오면 알려 준다.
 export const CLICHES = ['결론적으로', '다양한', '소중한 시간', '특별한 경험', '완벽한', '에 대해 알아보', '마무리하며', '도움이 되셨', '많은 분들', '한마디로', '그야말로', '매력적인', '잊지 못할', '꼭 한번', '강력 추천'];
-const AD_WORDS = /제공받|협찬|광고|원고료|소정의|지원받/;
+export const AD_WORDS = /제공받|협찬|광고|원고료|소정의|지원받/;
 /** 표시 문구를 찾는 본문 앞부분 길이(글자) */
-const AD_FRONT = 300;
+export const AD_FRONT = 300;
 export const MONEY_PROMISE = /수익\s*보장|원금\s*보장|무조건\s*(수익|돈)|100%\s*수익|확정\s*수익|손실\s*없/;
 const count = (text: string, word: string) => (word ? text.split(word).length - 1 : 0);
 /** 핵심어 반복 기준: 공백 뺀 1,500자당 3~5번, 7번부터 스팸 의심(짧은 글은 비율대로, 최소 1~2번) */
@@ -136,6 +136,9 @@ export function qualityCheck(d: { title: string; body: string; hashtags: string[
     const back = !front && AD_WORDS.test(d.body);
     items.push({ label: '광고·협찬 표시 문구', ok: front, hint: back ? '뒤쪽에만 있어요. 제목이나 본문 첫 부분으로 옮겨 주세요(공정위 지침)' : '제목이나 본문 첫 부분에 넣어 주세요. 예) 업체로부터 제품을 제공받아 솔직하게 작성했어요', ...(back ? { fill: 'adtop' as const } : {}) });
   }
+  // D-B: AI가 표시한 예약 링크 자리가 남아 있으면 링크를 넣거나 지우게
+  const booking = d.body.split('[예약 링크 자리]').length - 1;
+  if (booking) items.push({ label: '예약 링크 자리 채우기', ok: false, hint: `${booking}개 남음: 아래 '제휴 링크 넣기'에서 링크를 넣거나 그 줄을 지워 주세요` });
   // 쿠팡 일반 주소는 파트너스 수익으로 잡히지 않는다(파트너스에서 만든 링크만)
   const plainCoupang = d.body.match(COUPANG_PLAIN) ?? [];
   if (plainCoupang.length) items.push({ label: '쿠팡 링크는 파트너스 링크로', ok: false, hint: `일반 쿠팡 주소 ${plainCoupang.length}개 · 아래 '제휴 링크 넣기 › 쿠팡에서 상품 찾기'로 바꿔 주세요` });

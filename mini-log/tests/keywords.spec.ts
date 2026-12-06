@@ -9,11 +9,17 @@ import { bodyRules, qualityCheck } from '../src/DraftCheck';
 // K1 키워드 고르기 · K2 개요 강화 · K3 본문 규칙 · K4 발행 전 점검(2026-12-05 소유자 승인)
 
 test('K 검사 함수: 키워드·개요·본문 규칙·발행 전 점검 항목', () => {
-  // K1: 같은 말·빈 말·5개 넘는 것은 빼고, 고른 키워드는 메인 필수·서브 2개까지
+  // K1: 같은 말·빈 말·5개 넘는 것은 빼고, 고른 키워드는 메인 필수·보조 3개까지
   expect(readCandidates({ keywords: [{ keyword: '성수 브런치' }, { keyword: '성수 브런치' }, { keyword: '' }, { keyword: '<b>a</b>' }, 1, { keyword: 'c' }, { keyword: 'd' }, { keyword: 'e' }, { keyword: 'f' }] }).map(c => c.keyword))
     .toEqual(['성수 브런치', 'b a b', 'c', 'd', 'e']);
   expect(cleanChoice({ main: '', subs: ['a'] })).toBeNull();
-  expect(cleanChoice({ main: '성수 브런치', subs: ['성수 브런치', '주차', '아이랑', '넷째'] })).toEqual({ main: '성수 브런치', subs: ['주차', '아이랑'] });
+  expect(cleanChoice({ main: '성수 브런치', subs: ['성수 브런치', '주차', '아이랑', '셋째', '넷째'] })).toEqual({ main: '성수 브런치', subs: ['주차', '아이랑', '셋째'] });
+  // A: 확인 기록은 고른 키워드 것만, 날짜·숫자가 맞아야 '네이버 확인'
+  expect(cleanChoice({ main: '성수 브런치', subs: ['주차'], checks: [
+    { keyword: '성수 브런치', source: 'checked', total: 82000, at: '2026-12-06' },
+    { keyword: '주차', source: 'checked', total: 10, at: '어제' },
+    { keyword: '남의 말', source: 'checked', total: 1, at: '2026-12-06' },
+  ] })).toEqual({ main: '성수 브런치', subs: ['주차'], checks: [{ keyword: '성수 브런치', source: 'checked', total: 82000, at: '2026-12-06' }, { keyword: '주차', source: 'ai' }] });
   expect(keywordBlock({ main: '성수 브런치', subs: ['주차'] })).toContain('메인 "성수 브런치", 서브 "주차"');
   expect(keywordBlock(null)).toBe('');
 
@@ -70,7 +76,7 @@ for (const width of [1400, 390]) {
     await page.getByRole('button', { name: '키워드 5개 고르기' }).click();
     let pick = page.getByRole('region', { name: '키워드 고르기' });
     await expect(pick.getByRole('listitem').filter({ has: page.locator('.kw-word') })).toHaveCount(5);
-    await expect(pick.getByText('확인됨', { exact: true })).toHaveCount(0);
+    await expect(pick.locator('.kw-badge.checked')).toHaveCount(0);
     await expect(pick).toContainText('네이버 키가 없어');
     await pick.getByRole('button', { name: '닫기' }).click();
 
@@ -79,21 +85,24 @@ for (const width of [1400, 390]) {
     await page.getByRole('button', { name: '키워드 5개 고르기' }).click();
     pick = page.getByRole('region', { name: '키워드 고르기' });
     const item = (k: string) => pick.getByRole('listitem').filter({ has: page.locator('.kw-word', { hasText: new RegExp(`^${k}$`) }) });
-    await expect(item('성수 브런치')).toContainText('확인됨');
+    await expect(item('성수 브런치').locator('.kw-badge')).toHaveText(/^네이버 \d{1,2}\/\d{1,2}$/);
     await expect(item('성수 브런치')).toContainText('블로그 글 8.2만');
     await expect(item('성수 오르는 브런치')).toContainText('오르는 중');
     await expect(item('성수 없는말 카페')).toContainText('AI 제안');
     await expect(pick).not.toContainText('네이버 키가 없어');
     await expect(pick.getByRole('button', { name: '메인을 하나 골라 주세요' })).toBeDisabled();
     await item('성수 브런치').getByRole('button', { name: '메인' }).click();
-    await item('성수 브런치 주차').getByRole('button', { name: '서브' }).click();
-    await item('성수 아이랑 브런치').getByRole('button', { name: '서브' }).click();
-    await expect(item('성수 오르는 브런치').getByRole('button', { name: '서브' })).toBeDisabled(); // 서브는 2개까지
+    await item('성수 브런치 주차').getByRole('button', { name: '보조' }).click();
+    await item('성수 아이랑 브런치').getByRole('button', { name: '보조' }).click();
+    await item('성수 없는말 카페').getByRole('button', { name: '보조' }).click();
+    await expect(item('성수 오르는 브런치').getByRole('button', { name: '보조' })).toBeDisabled(); // 보조는 3개까지
     await noOverflow(page);
     await pick.screenshot({ path: `test-results/k1-keywords-${width}.png` });
     await pick.getByRole('button', { name: /이 키워드로 정하기/ }).click();
-    await expect(page.getByText('메인 성수 브런치')).toBeVisible();
-    await expect(page.getByText('서브 성수 아이랑 브런치')).toBeVisible();
+    const chosen = page.getByRole('table', { name: '고른 키워드' });
+    await expect(chosen.getByRole('row')).toHaveCount(5); // 머리 + 메인 1 + 보조 3
+    await expect(chosen.getByRole('row').nth(1)).toContainText('메인성수 브런치8.2만네이버');
+    await expect(chosen.getByRole('row').filter({ hasText: '성수 없는말 카페' })).toContainText('—AI 제안');
 
     // 개요: 독자 질문 3개·도입 2안·소제목별 경험/키워드/분량(고른 메인 키워드가 들어감)
     await page.getByRole('button', { name: '개요 먼저 보기' }).click();
@@ -118,6 +127,13 @@ for (const width of [1400, 390]) {
     const pre = page.getByRole('region', { name: '발행 전 점검(AI)' });
     await pre.getByRole('button', { name: '고칠 곳 5개 보기' }).click();
     await expect(pre.locator('.prepub-item')).toHaveCount(2);
+    // B: 한 줄 신호 + 항목별 통과/수정 필요, 누르면 그 묶음 수정안만
+    await expect(pre.locator('.prepub-sig')).toContainText(/통과 \d+수정 필요 \d+/);
+    await expect(pre.getByRole('button', { name: /읽기 쉬움\s*수정 필요 2/ })).toBeVisible();
+    await expect(pre.locator('.prepub-rows li').filter({ hasText: '경험·정보' })).toContainText('통과');
+    await pre.getByRole('button', { name: /읽기 쉬움/ }).click();
+    await expect(pre.locator('.prepub-item')).toHaveCount(2);
+    await pre.getByRole('button', { name: '수정안 모두 보기' }).click();
     await expect(pre.locator('.prepub-item').nth(1)).toContainText('문장 다듬기'); // 모르는 종류
     await expect(body).toHaveValue(text); // 저절로 바뀌지 않음
     await pre.locator('.prepub-item').first().getByRole('button', { name: '반영' }).click();

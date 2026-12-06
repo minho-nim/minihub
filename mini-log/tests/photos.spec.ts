@@ -62,7 +62,7 @@ test('게시 주소를 넣으면 게시 완료, 사진 삭제 예정이 보이�
   await page.getByRole('table', { name: '내 글' }).getByRole('row').filter({ hasText: '게시됨' }).getByRole('button').first().click();
   await expect(page.getByRole('link', { name: 'https://blog.naver.com/test/123' })).toBeVisible();
   await page.getByRole('button', { name: '게시 취소' }).click();
-  await expect(page.locator('.badge')).toHaveText('승인됨');
+  await expect(page.locator('.badge')).toHaveText('올릴 준비');
   await expect(page.getByText(/게시 후 30일이 지나면/)).toHaveCount(0);
 });
 

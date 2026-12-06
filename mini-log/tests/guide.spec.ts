@@ -7,12 +7,12 @@ test('원고 점검 규칙: 가이드 키워드·해시태그·사진·글자 �
   const guide = { keywords: ['성수 카페'], hashtags: ['성수카페'], min_photos: 3, min_chars: 10, links: [], visit_on: null, notes: '' };
   const bad = checkDraft({ title: '짧은 제목', body: '본문', hashtags: [], photos: 1 }, guide);
   expect(bad.filter(i => !i.ok).map(i => i.label)).toEqual([
-    "키워드 '성수 카페'", '해시태그 #성수카페', '사진 3장 이상', '10자 이상(공백 빼고)', '제목에 첫 키워드', '제목 길이 15~40자', '해시태그 3개 이상',
+    "키워드 '성수 카페'", '해시태그 #성수카페', '사진 3장 이상', '10자 이상(공백 빼고)', '제목에 첫 키워드', '제목 길이 25자 안팎(15~30자)', '해시태그 3개 이상',
   ]);
   const good = checkDraft({ title: '성수카페 소금빵 맛집 다녀온 솔직 후기', body: '[사진 1] 성수 카페에 다녀왔어요 정말 좋았어요', hashtags: ['성수카페', 'a', 'b'], photos: 3 }, guide);
   expect(good.every(i => i.ok)).toBe(true);
   // 가이드가 없으면 기본 점검만
-  expect(checkDraft({ title: '', body: '', hashtags: [], photos: 0 }, null).map(i => i.label)).toEqual(['제목 길이 15~40자', '본문 1,000자 이상(공백 빼고)', '사진 5장 이상', '해시태그 3개 이상']);
+  expect(checkDraft({ title: '', body: '', hashtags: [], photos: 0 }, null).map(i => i.label)).toEqual(['제목 길이 25자 안팎(15~30자)', '본문 1,000자 이상(공백 빼고)', '사진 5장 이상', '해시태그 3개 이상']);
 });
 
 test('가이드로 채우기: 붙여 넣은 글로 칸을 채우고, 연결한 원고에서 점검한다', async ({ page }) => {

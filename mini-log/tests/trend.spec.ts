@@ -29,8 +29,8 @@ for (const width of [1400, 390]) test(`네이버 검색량(5B+5A, ${width}px): �
   // 키 넣기(틀린 키 → 안내, 맞는 키 → 막대)
   const box = page.getByRole('group', { name: '네이버 검색량 키' });
   await box.getByRole('button', { name: '키 넣기' }).click();
-  await box.getByLabel('Client ID').fill('test-id');
-  await box.getByLabel('Client Secret').fill('wrong-secret');
+  await box.getByLabel('아이디', { exact: true }).fill('test-id');
+  await box.getByLabel('비밀 열쇠').fill('wrong-secret');
   await box.getByRole('button', { name: '저장' }).click();
   await expect(page.getByRole('alert').filter({ hasText: '키가 맞지 않거나' })).toBeVisible();
   await page.evaluate(async () => { await fetch('/api/ideas/trend', { method: 'PUT', body: JSON.stringify({ client_id: 'test-id', client_secret: 'test-secret' }) }); });

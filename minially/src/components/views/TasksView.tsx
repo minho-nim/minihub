@@ -51,6 +51,8 @@ interface TasksViewProps {
 type CompletionFilter = 'pending' | 'completed' | 'all';
 
 const SHOW_STATUS_TABS = false;
+/** N3-B(2026-12-06): 입력 칸 위 '날짜 · 간편 등록' 줄(끄면 숨김, 코드는 남김) */
+const SHOW_QUICK_HEAD = false;
 
 export const TasksView: React.FC<TasksViewProps> = ({
   tasks, categories = [], onOpenNote, onOpenSchedule, onCreateSchedule, scheduleTaskIds = [], focusedTaskId, selectedDate, selectedEndDate, onSelectRange, onSelectDate,
@@ -119,7 +121,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   const handleQuickAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!quickTitle.trim() || composing.current) return;
+    if (composing.current) return;
+    // N2-A: + 버튼은 늘 진하게. 빈 칸에서 누르면 입력 칸으로 데려간다
+    if (!quickTitle.trim()) { quickInput.current?.focus(); return; }
     if(blocks.some(b=>!b.text.trim())){setError('빈 제목 블록을 입력하거나 제거해 주세요.');return;}
     await run(async () => { await onQuickAddTask(quickTitle.trim(), selectedDate, undefined, 'medium'); setQuickTitle('');setBlocks([]);setTitleHistory([]);setCompletionFilter('pending');requestAnimationFrame(()=>quickInput.current?.focus({preventScroll:true})); });
   };
@@ -172,7 +176,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
     <div data-task-list style={{touchAction: 'pan-y pinch-zoom'}} className="divide-y divide-app-line bg-white">
           {filteredTasks.length === 0 && doneTasks.length > 0 ? null : filteredTasks.length === 0 ? (
             <div className="pt-3 text-center text-xs text-app-muted">
-              등록된 할 일이 없습니다.
+              아직 할 일이 없어요.
             </div>
           ) : (
             filteredTasks.map((task) => {
@@ -344,7 +348,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
       <div className="bg-white rounded-2xl border border-app-line shadow-2xs overflow-hidden">
         {/* Quick Inline Add Bar */}
         <form aria-label="할 일 등록" onSubmit={handleQuickAdd} onKeyDown={e=>{if(e.key==='Enter'&&e.target instanceof HTMLInputElement&&e.target!==quickInput.current)e.preventDefault();}} className="p-3 space-y-2 border-b border-app-line bg-app-canvas/50">
-          <div className="flex flex-wrap items-center gap-2"><div className="flex-1 min-w-0"><p className="text-xs text-app-muted px-1">{formatKoreanDate(selectedDate)} · 간편 등록</p></div><button type="button" onClick={onOpenPresetManager} aria-label="프리셋 설정" title="프리셋 설정" className="min-h-9 px-2 flex items-center gap-1 text-xs text-app-accent-ink rounded-lg hover:bg-app-soft"><Settings2 aria-hidden="true" className="w-4 h-4"/></button></div>
+          {/* N3-B(2026-12-06 소유자): 위 날짜 줄과 겹치는 '날짜 · 간편 등록' 줄은 숨김(프리셋 설정은 프리셋 칸의 관리로) */}
+          {SHOW_QUICK_HEAD && <div className="flex flex-wrap items-center gap-2"><div className="flex-1 min-w-0"><p className="text-xs text-app-muted px-1">{formatKoreanDate(selectedDate)} · 간편 등록</p></div><button type="button" onClick={onOpenPresetManager} aria-label="프리셋 설정" title="프리셋 설정" className="min-h-9 px-2 flex items-center gap-1 text-xs text-app-accent-ink rounded-lg hover:bg-app-soft"><Settings2 aria-hidden="true" className="w-4 h-4"/></button></div>}
           <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-app-line focus-within:border-app-accent transition-colors">
             <input
               type="text"
@@ -356,15 +361,15 @@ export const TasksView: React.FC<TasksViewProps> = ({
               onKeyDown={e=>{if(e.key==='Enter'&&(e.nativeEvent.isComposing || e.keyCode===229 || composing.current))e.preventDefault();}}
               value={quickTitle}
               onChange={(e) => {setQuickTitle(e.target.value);setBlocks([]);}}
-              placeholder="+ 새로운 할 일 입력 후 Enter"
+              placeholder="할 일 적기"
               className="flex-1 min-w-0 text-base sm:text-sm bg-transparent text-app-ink placeholder:text-app-muted/70 focus:outline-none"
             />
             <button type="button" disabled={pending} aria-expanded={presetsOpen} onClick={()=>setPresetsOpen(!presetsOpen)} className="min-h-9 px-2 text-xs text-app-accent-ink bg-app-soft rounded-lg">프리셋</button>
             <button
               type="submit"
               aria-label="추가" title="할 일 추가"
-              disabled={pending || !quickTitle.trim()}
-              className="px-2.5 py-1 text-xs font-semibold text-white bg-app-accent-ink hover:bg-app-accent-ink-hover disabled:opacity-40 rounded-lg transition-all cursor-pointer"
+              disabled={pending}
+              className="min-h-9 px-2.5 py-1 text-xs font-semibold text-white bg-app-accent-ink hover:bg-app-accent-ink-hover disabled:opacity-40 rounded-lg transition-all cursor-pointer"
             >
               <Plus aria-hidden="true" className="h-4 w-4"/>
             </button>

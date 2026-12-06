@@ -11,7 +11,7 @@ for (const width of [1400, 390]) test(`설정 목록·할 일 머리·달력 한
   if (width >= 768) expect(Math.abs((prev.y + prev.height / 2) - (view.y + view.height / 2))).toBeLessThan(6);
   await noOverflow(); await page.screenshot({ path: `test-results/n4-calendar-${width}.png` });
   // N1A: 설정은 4묶음 목록 → 누르면 ‹ 뒤로
-  await page.getByRole('button', { name: width < 768 ? '설정' : '설정 및 프리셋', exact: true }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: '설정 및 프리셋', exact: true }).filter({ visible: true }).first().click();
   const settings = page.getByRole('dialog', { name: '설정', exact: true });
   await expect(settings.getByRole('list', { name: '설정 묶음' }).getByRole('button')).toHaveText([/^내 단어/, /^달력/, /^공유·백업/, /^정보/]);
   await noOverflow(); await page.screenshot({ path: `test-results/n1-settings-${width}.png` });

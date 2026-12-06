@@ -53,7 +53,7 @@ for (const width of [390, 1280]) {
       await closeSheet(page);
       await page.getByRole('button', { name: '할 일', exact: true }).filter({ visible: true }).first().click();
       const list = page.locator('[data-task-swipe]');
-      const empty = list.getByText('등록된 할 일이 없습니다.', { exact: true });
+      const empty = list.getByText('아직 할 일이 없어요.', { exact: true });
       await expect(empty).toBeVisible();
       const initialHeight = (await list.boundingBox())!.height;
       expect(initialHeight).toBeGreaterThanOrEqual(156);

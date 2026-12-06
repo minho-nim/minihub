@@ -6,25 +6,46 @@ import type { UserName } from '../../shared/server/auth';
 import { cleanTopic, naverKey, trends } from './_naverApi';
 import { topPosts } from './_topPosts';
 
-export const KEYWORD_LIMITS = { word: 30, candidates: 5, subs: 2, why: 80 };
-export interface KeywordChoice { main: string; subs: string[] }
+export const KEYWORD_LIMITS = { word: 30, candidates: 5, subs: 3, why: 80 };
+/** 키워드마다 어디서 언제 확인했나(A 2026-12-06 소유자: 보조 3개 + 출처·확인 날짜 표) */
+export interface KeywordCheck { keyword: string; source: 'checked' | 'ai'; total?: number; at?: string }
+export interface KeywordChoice { main: string; subs: string[]; checks?: KeywordCheck[] }
 export interface KeywordCandidate {
   keyword: string; why: string; source: 'checked' | 'ai';
   /** 네이버 블로그 검색 결과 수(확인됨일 때만) */
   total?: number; rising?: boolean; top?: string[];
+  /** 네이버로 확인한 날(한국 날짜 YYYY-MM-DD) */
+  at?: string;
 }
+
+/** 오늘 한국 날짜 */
+export const kstDate = (now = Date.now()) => new Date(now + 9 * 3600_000).toISOString().slice(0, 10);
 
 /** 키워드 한 개: 글자·숫자·빈칸만, 30자까지(지시문·태그가 섞여 들어오지 않게) */
 export const cleanKeyword = (v: unknown) => (typeof v === 'string' ? v.replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, KEYWORD_LIMITS.word) : '');
 
-/** 화면이 보낸 고른 키워드 검사: 메인은 꼭, 서브는 2개까지(메인과 같은 것은 뺌) */
+/** 화면이 보낸 고른 키워드 검사: 메인은 꼭, 서브는 3개까지(메인과 같은 것은 뺌), 확인 기록은 고른 키워드 것만 */
 export function cleanChoice(v: unknown): KeywordChoice | null {
   if (!v || typeof v !== 'object') return null;
   const r = v as Record<string, unknown>;
   const main = cleanKeyword(r.main);
   if (!main) return null;
   const subs = Array.isArray(r.subs) ? [...new Set(r.subs.map(cleanKeyword).filter(s => s && s !== main))].slice(0, KEYWORD_LIMITS.subs) : [];
-  return { main, subs };
+  const words = [main, ...subs];
+  const checks: KeywordCheck[] = [];
+  if (Array.isArray(r.checks)) {
+    for (const c of r.checks) {
+      if (!c || typeof c !== 'object') continue;
+      const o = c as Record<string, unknown>;
+      const keyword = cleanKeyword(o.keyword);
+      if (!words.includes(keyword) || checks.some(x => x.keyword === keyword)) continue;
+      const total = typeof o.total === 'number' && Number.isFinite(o.total) && o.total >= 0 ? Math.min(Math.round(o.total), 1e9) : undefined;
+      const at = typeof o.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.at) ? o.at : undefined;
+      const source = o.source === 'checked' && total !== undefined && at ? 'checked' : 'ai';
+      checks.push(source === 'checked' ? { keyword, source, total, at } : { keyword, source });
+    }
+  }
+  return checks.length ? { main, subs, checks } : { main, subs };
 }
 
 export function readChoice(raw: string | null | undefined): KeywordChoice | null {
@@ -86,13 +107,14 @@ export async function verifyCandidates(env: HubEnv, db: D1Database, user: UserNa
   const rising = new Map(Array.isArray(trendList) ? trendList.map(t => [t.topic, t]) : []);
   if (!Array.isArray(trendList)) note = trendList.error;
   const candidates: KeywordCandidate[] = [];
+  const at = kstDate();
   for (const c of list) {
     try {
       const stats = await topPosts(env, key, c.keyword);
       const t = rising.get(cleanTopic(c.keyword));
       // 글이 하나도 없으면 숫자로 볼 게 없으니 AI 제안으로 둔다
       if (!stats.total) { candidates.push({ ...c, source: 'ai' }); continue; }
-      candidates.push({ ...c, source: 'checked', total: stats.total, rising: t ? t.rising : undefined, top: stats.posts.slice(0, 3).map(p => p.title) });
+      candidates.push({ ...c, source: 'checked', total: stats.total, rising: t ? t.rising : undefined, top: stats.posts.slice(0, 3).map(p => p.title), at });
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === 'key') note = '네이버 API 키가 맞지 않거나 블로그 검색 사용 신청이 안 됐어요.';
