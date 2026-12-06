@@ -2,13 +2,13 @@
 name: minihub-new-app
 description: "미니허브 저장소에 새 앱 붙이기. 미니허브(minihub) 저장소에 새 앱 폴더를 만들거나(예: mimoticon), 클라우드플레어 Pages 프로젝트를 새로 세팅하거나, 새 앱에 미니로그와 같은 로그인(아이디·비밀번호, 긴 코드, 얼굴·지문)을 붙일 때 쓴다. 소유자가 할 클라우드플레어 체크리스트, AI가 고칠 파일 순서, 다 붙었는지 확인하는 검사 스크립트가 들어 있다."
 metadata:
-  minoffia-category: 개발
+  minoffia-category: 시작·구조
   minoffia-related: db-security-check, ui-check, security-and-hardening
 ---
 
 # 미니허브 저장소에 새 앱 붙이기
 
-> **minoffia 메모:** 2026-12-06 소유자 "미모티콘 세팅하고 로그인 만들기를 스킬로". 미니허브·미니로그·미니어리에 로그인을 맞춘 경험을 정리했다. 기준 앱은 **hub**(쿠키 세션 방식)이다. 미니어리는 코드 동기화 앱이라 방식이 다르다(맨 아래 참고).
+> **minoffia 메모:** 미노피아가 만든 스킬(2026-12-06 소유자 "미모티콘 세팅하고 로그인 만들기를 스킬로"). 미니허브·미니로그·미니어리에 로그인을 맞춘 경험을 정리했다. 기준 앱은 **hub**(쿠키 세션 방식)이다. 실제로 이대로 만든 예: minihub `mimoticon/`(로그인·설정만 있는 기본 틀). 미니어리는 코드 동기화 앱이라 방식이 다르다(맨 아래 참고).
 
 ## 0. 먼저 정할 것(소유자에게 확인)
 
@@ -66,7 +66,7 @@ metadata:
    - 설정: hub `src/LoginSecurity.tsx`(아이디·비밀번호 정하기, 이 기기 등록·지우기)를 설정 화면에 넣는다
 5. **보안 헤더**: hub `public/_headers`를 그대로. 외부 출처가 꼭 필요하면 그 출처만 더하고 이유를 적는다
 6. **시험**
-   - `playwright.config.ts`: hub 것 복사, **포트를 다른 앱과 겹치지 않게**(지금 쓰는 것: hub 8813·8897, mini-log 8812·8898·8903·8913, minially 8799·8897 → 새 앱은 예: 8814·8899)
+   - `playwright.config.ts`: hub 것 복사(AI를 안 쓰는 앱이면 가짜 Gemini 서버 줄은 뺀다), **포트를 다른 앱과 겹치지 않게**(지금 쓰는 것: hub 8813·8897, mini-log 8812·8898·8903·8913, minially 8799·8897, mimoticon 8814 → 새 앱은 예: 8815·8899)
    - `tests/passkey.spec.ts`: hub 것 복사(로그인 없이 401, 다른 사이트 403, 가상 인증기로 등록→로그아웃→얼굴·지문 로그인→지우면 못 들어옴, 아이디 만들기→아이디 로그인)
 7. **CI**: `.github/workflows/hub-minilog-check.yml`의 `matrix.app`과 `paths`에 폴더 추가
 8. **문서**: `docs/SETUP_CLOUDFLARE.md`에 새 앱 칸(1번 표·비밀값 이름)
