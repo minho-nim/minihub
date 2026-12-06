@@ -156,6 +156,14 @@ export default function App() {
   return <Workspace me={state.me} onLogout={() => setState({ kind: 'login' })} onRenamed={name => setState({ kind: 'ready', me: { ...state.me, name } })} />;
 }
 
+/** U7-B 체험 모드 알림 줄: 예시 데이터, 바꾼 것은 저장되지 않음 */
+function DemoBar() {
+  return (
+    <div className="demo-bar" role="status"><span><b>체험 모드</b> · 예시 데이터예요. 바꾼 내용은 새로 고치면 처음으로 돌아가요.</span>
+      <button type="button" className="btn small" onClick={() => { try { localStorage.removeItem('minilog.demo'); } catch { /* 없음 */ } location.assign('/'); }}>체험 끝내기</button></div>
+  );
+}
+const isDemoOn = () => { try { return localStorage.getItem('minilog.demo') === '1'; } catch { return false; } };
 const LOGIN_METHOD = 'minilog.login.method';
 function Login({ onDone }: { onDone: () => void }) {
   // 마지막에 들어온 방법을 기억한다(처음은 긴 코드)
@@ -225,6 +233,8 @@ function Login({ onDone }: { onDone: () => void }) {
         </>}
         {error && <p id="code-error" className="error" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
+        {/* U7-B(2026-12-06 소유자): 소개는 체험 모드로. 정해진 예시로 써 보는 시늉만(서버·AI 안 부름) */}
+        <a className="btn ghost" href="/demo">로그인 없이 체험해 보기</a>
       </form>
     </main>
   );
@@ -473,6 +483,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         </nav>
         {/* U1-B(2026-12-06): 원고가 0개일 때 처음 한 번 '처음 3단계' 창(휴대폰·PC) */}
         {view === 'drafts' && !selected && drafts?.length === 0 && <FirstSteps onNew={() => { void create(); }} />}
+        {phone && view === 'drafts' && !selected && isDemoOn() && <DemoBar />}
         {phone && view === 'drafts' && !selected && <TodayBoard user={me.user} name={me.name} drafts={drafts ?? []} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={() => { void create(); }} onGo={t => go(t)} />}
         {listError && <p className="error" role="alert">{listError}</p>}
         {drafts === null && !listError && <Skeleton rows={4} compact label="원고 목록을 불러오는 중…" />}
@@ -484,6 +495,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         </div>
       </aside>
       <main className="main" key={`${view}-${selected ? selected.id : ''}`} data-motion={selected ? undefined : 'enter'}>
+        {/* U7-B 체험 모드 알림: 예시 데이터, 바꾼 것은 저장되지 않음 */}
+        {isDemoOn() && !(phone && view === 'drafts' && !selected) && <DemoBar />}
         {/* 위 막대(넓은 화면): 찾기·화면 이동과 빠른 추가 */}
         {!phone && !selected && (
           <div className="top-bar">

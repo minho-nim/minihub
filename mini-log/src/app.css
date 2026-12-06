@@ -2237,3 +2237,5 @@ body { background: var(--page-bg); }
 .danger-confirm { display: grid; gap: 6px; }
 .btn.danger { color: var(--danger, #b42318); border-color: currentColor; }
 .btn.danger:not(.ghost) { background: var(--danger, #b42318); color: #fff; }
+/* U7-B 체험 모드 알림 줄 */
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; margin-bottom: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 0.875rem; }
