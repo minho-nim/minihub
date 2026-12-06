@@ -17,11 +17,11 @@ h1 { font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.25; letter-spacing: -.0
 .app-brand span { font: 700 31px/1 var(--font-sign); }
 .app-brand b { color: var(--app); }
 .app-nav { display: flex; gap: 2px; padding: 3px 8px; overflow-x: auto; background: var(--surface-2); }
-.app-nav button, .tool-groups button, .part-tabs button {
+.app-nav button, .part-tabs button {
   min-height: 44px; border: 0; background: transparent; border-radius: 6px;
   color: var(--muted); padding: 0 11px; white-space: nowrap; font-weight: 650;
 }
-.app-nav button[aria-current], .tool-groups button[aria-pressed="true"], .part-tabs button[aria-pressed="true"] {
+.app-nav button[aria-current], .part-tabs button[aria-pressed="true"] {
   color: var(--app); background: var(--app-soft);
 }
 .app-nav button:disabled { opacity: .64; }
@@ -44,7 +44,6 @@ main { width: min(100%, 1300px); padding: clamp(12px, 3vw, 40px); margin-inline:
 .artboard svg { display: block; width: 100%; height: 100%; }
 .wide-art { aspect-ratio: 740 / 640; }
 .tools { background: var(--surface); padding: 12px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
-.tool-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: 6px; border-bottom: 1px solid var(--line); gap: 3px; }
 .part-tabs { display: flex; overflow-x: auto; gap: 3px; padding: 5px 0; }
 .part-tabs button { font-size: .86rem; }
 .options, .set-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -57,8 +56,6 @@ main { width: min(100%, 1300px); padding: clamp(12px, 3vw, 40px); margin-inline:
 .option svg { display: block; width: 47px; height: 34px; max-width: 100%; }
 .fold { border-top: 1px solid var(--line); margin-top: 8px; }
 .fold summary { min-height: 44px; padding-top: 8px; font-weight: 650; cursor: pointer; }
-.contours { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr)); }
-.contours .input { padding-inline: 7px; font-size: .82rem; }
 .palette { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 8px; font-size: .85rem; }
 .palette button { display: grid; place-items: center; width: 44px; height: 44px; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; }
 .palette button[aria-pressed="true"] { border-color: var(--app); background: var(--app-soft); }
@@ -94,3 +91,11 @@ main { width: min(100%, 1300px); padding: clamp(12px, 3vw, 40px); margin-inline:
   .screen-title { gap: 8px; }
   .screen-title .btn { padding: 0 8px; font-size: .83rem; }
 }
+
+.app-brand .logout { margin-left: auto; }
+.tool-heading { font-size: 1rem; margin: 5px 0 8px; }
+.contours { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.contours fieldset { margin: 0; border: 0; padding: 0; min-width: 0; }
+.contours legend { font-size: .85rem; font-weight: 700; padding: 0; margin-bottom: 4px; }
+.contour-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.background-next { margin-top: 10px; }

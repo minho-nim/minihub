@@ -19,6 +19,8 @@ const TABLES = [
   // 서버 세션: 토큰 원문 대신 해시만 저장. app은 세션을 만든 앱(다른 앱에서는 못 씀).
   'CREATE TABLE IF NOT EXISTS hub_sessions (token_hash TEXT PRIMARY KEY, user TEXT NOT NULL, app TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS hub_sessions_user ON hub_sessions (user)',
+  'CREATE TABLE IF NOT EXISTS mimoticon_activity (user TEXT NOT NULL, kind TEXT NOT NULL, event_id TEXT NOT NULL, count INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user, kind, event_id))',
+  'CREATE INDEX IF NOT EXISTS mimoticon_activity_period ON mimoticon_activity (created_at, user)',
   // 틀린 코드 시도 횟수(IP별, 10분 창)
   'CREATE TABLE IF NOT EXISTS hub_attempts (ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, failures INTEGER NOT NULL)',
   // 개인 아이디 로그인(사용자마다 하나, 소유자 결정 2026-11-29): 비밀번호 원문 대신 PBKDF2 해시와 소금만.

@@ -1,6 +1,7 @@
 import { json, type HubContext } from '../../../shared/server/d1';
 import { renewCookie, sessionFor } from '../../../shared/server/auth';
 import { ensureHubSchema } from '../../../shared/server/schema';
+import { mimoticonUsage } from '../../../shared/server/mimoticon';
 import { profiles } from '../../../shared/server/profile';
 import { geminiStatus, monthStart, userUsage } from '../../../shared/server/usage';
 
@@ -19,6 +20,7 @@ export const onRequestGet = async ({ request, env }: HubContext) => {
     name: all[session.user].name,
     theme: all[session.user].theme,
     names: Object.fromEntries(Object.entries(all).map(([u, p]) => [u, p.name])),
+    mimoticon: (await mimoticonUsage(env.DB, since, session.user))[0] ?? null,
     gemini: geminiStatus(env, session.user),
     usage: { since: new Date(since).toISOString(), apps: await userUsage(env.DB, session.user, since) },
   }, 200, cookie ? { 'set-cookie': cookie } : {});

@@ -33,13 +33,25 @@ test('이마·볼·턱 편집, 장면 저장과 두 플랫폼 제출용 ZIP', as
         page.on('pageerror', error => errors.push(error.message));
         page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
         const address = server.httpServer.address();
+        let signedIn = false;
+        const activity = [];
+        await page.route('**/api/me', route => route.fulfill({ json: { user: signedIn ? 'C' : null } }));
+        await page.route('**/api/login', route => { signedIn = true; return route.fulfill({ json: { user: 'C' } }); });
+        await page.route('**/api/logout', route => { signedIn = false; return route.fulfill({ json: { ok: true } }); });
+        await page.route('**/api/activity', route => {
+          activity.push(route.request().postDataJSON());
+          return route.fulfill({ json: { ok: true } });
+        });
         await page.goto(`http://127.0.0.1:${address.port}/`);
+        await page.getByLabel('로그인 코드').fill('테스트');
+        await page.getByRole('button', { name: '로그인', exact: true }).click();
         await page.getByRole('button', { name: '새 캐릭터 만들기' }).click();
-        await page.getByText('윤곽 자세히', { exact: true }).click();
+        assert.ok(await page.getByRole('heading', { name: '윤곽 자세히' }).isVisible());
+        assert.equal(await page.getByRole('button', { name: '둥근 네모' }).isVisible(), false);
         const path = page.locator('.artboard [data-layer="face"] path');
         let last = await path.getAttribute('d');
-        for (const [label, value] of [['이마', '1'], ['볼', '1'], ['턱', '3']]) {
-          await page.getByLabel(label, { exact: true }).selectOption(value);
+        for (const label of ['이마: 봉긋한 이마', '볼: 통통한 볼', '턱: 뾰족한 턱']) {
+          await page.getByRole('button', { name: label, exact: true }).click();
           const next = await path.getAttribute('d');
           assert.notEqual(next, last);
           last = next;
@@ -48,11 +60,22 @@ test('이마·볼·턱 편집, 장면 저장과 두 플랫폼 제출용 ZIP', as
         const screenshotDir = process.env.MIMOTICON_SCREENSHOTS;
         if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/미모티콘-개발-${width}px.png`, fullPage: true });
 
-        await page.getByRole('button', { name: '세트 보기' }).click();
+        await page.getByRole('button', { name: '외형 완성 · 세트 보기' }).click();
         await page.getByRole('button', { name: '장면 복제' }).click();
-        await page.getByRole('button', { name: '장면', exact: true }).click();
         await page.getByRole('textbox', { name: '글자' }).fill('축하해요!');
         assert.equal(await path.getAttribute('d'), last);
+        await page.getByRole('button', { name: '배경 고르기 (선택)' }).click();
+        await page.getByRole('button', { name: '점무늬' }).click();
+        assert.equal(await page.locator('.artboard text').textContent(), '축하해요!');
+        await page.getByRole('navigation').getByRole('button', { name: '만들기' }).click();
+        await page.getByRole('button', { name: '턱: 짧고 납작한 턱' }).click();
+        const newOutline = await path.getAttribute('d');
+        assert.notEqual(newOutline, last);
+        await page.getByRole('button', { name: '외형 완성 · 세트 보기' }).click();
+        const thumbnails = page.locator('.set-grid button');
+        assert.deepEqual(await thumbnails.locator('[data-layer="face"] path').evaluateAll(items => items.map(item => item.getAttribute('d'))),
+          [newOutline, newOutline]);
+        assert.deepEqual(await thumbnails.locator('[data-layer="back"]').evaluateAll(items => items.map(item => item.childElementCount)), [0, 2]);
         await page.reload();
         await page.getByRole('button', { name: /내 캐릭터.*2장/ }).click();
         assert.equal(await page.locator('.artboard text').textContent(), '축하해요!');
@@ -63,7 +86,7 @@ test('이마·볼·턱 편집, 장면 저장과 두 플랫폼 제출용 ZIP', as
         verifyPng(await readFile(await (await one).path()), 740, 740, Infinity);
 
         if (width === 1400) {
-          const backup = await page.evaluate(() => JSON.parse(localStorage.getItem('mimoticon-projects')));
+          const backup = await page.evaluate(() => JSON.parse(localStorage.getItem('mimoticon-projects-C')));
           for (const [platform, count, entryWidth, entryHeight, limit] of [
             ['ogq', 24, 740, 640, 1_000_000], ['kakao', 32, 360, 360, 150_000],
           ]) {
@@ -88,6 +111,10 @@ test('이마·볼·턱 편집, 장면 저장과 두 플랫폼 제출용 ZIP', as
             } else verifyPng(files['icon.png'], 78, 78, 16_000);
           }
         }
+        assert.ok(activity.some(event => event.kind === 'character' && event.count === 1));
+        assert.ok(activity.some(event => event.kind === 'export' && event.count === 1));
+        await page.getByRole('button', { name: '로그아웃' }).click();
+        await page.getByRole('button', { name: '로그인', exact: true }).waitFor();
         assert.deepEqual(errors, []);
         await page.close();
       }

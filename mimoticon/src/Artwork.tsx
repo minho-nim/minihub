@@ -24,15 +24,15 @@ function facePath({ forehead, cheeks, chin }: Drawing['outline'], face: number) 
   ].join(' ');
 }
 
-export function Artwork({ drawing, transparent = false, icon = false }: {
-  drawing: Drawing; transparent?: boolean; icon?: boolean;
+export function Artwork({ drawing, transparent = false, icon = false, faceOnly = false }: {
+  drawing: Drawing; transparent?: boolean; icon?: boolean; faceOnly?: boolean;
 }) {
   const color = shades[drawing.color];
   const custom = Object.values(drawing.outline).some(Boolean);
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox={icon ? '12 2 76 76' : '0 0 100 100'}
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox={faceOnly ? '13 7 74 68' : icon ? '12 2 76 76' : '0 0 100 100'}
       role="img" aria-label="캐릭터 미리보기" color="#2B2233">
-      {layers.filter(layer => !(transparent && layer === 'back')).map(layer => (
+      {(faceOnly ? ['face'] as const : layers.filter(layer => !(transparent && layer === 'back'))).map(layer => (
         <g key={layer} data-layer={layer} stroke="currentColor" strokeWidth="2.4"
           strokeLinecap="round" strokeLinejoin="round" fill={filled.has(layer) ? color : 'none'}>
           {layer === 'face' && custom
@@ -40,7 +40,7 @@ export function Artwork({ drawing, transparent = false, icon = false }: {
             : catalog[layer].options[drawing.parts[layer]].art}
         </g>
       ))}
-      {!icon && drawing.words && (
+      {!icon && !faceOnly && drawing.words && (
         <text x="50" y="98" textAnchor="middle" dominantBaseline="auto"
           fontFamily="system-ui, sans-serif" fontWeight="800" fontSize={Math.min(8, 90 / drawing.words.length)}
           fill="#2B2233" stroke="white" strokeWidth="1.15" paintOrder="stroke">

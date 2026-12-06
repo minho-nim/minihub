@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/caveat/latin-700.css';
 import '../../shared/ui/base.css';
@@ -7,14 +7,17 @@ import { Artwork } from './Artwork';
 import { catalog, scenes as presets, starters } from './catalog';
 import { contours, fromStarter, newProject, readProjects, shades, type Contour, type Drawing, type Part, type Project } from './model';
 import { download, formats, png, submissionZip, type Platform } from './export';
+import { AccountGate, type Account } from './account';
+import { sendActivity } from './activity';
 import './style.css';
 
-const storageKey = 'mimoticon-projects';
-const groups: Record<string, Part[]> = {
-  외형: ['face', 'ears', 'marks', 'body'],
-  표정: ['brows', 'eyes', 'nose', 'mouth', 'cheeks'],
-  장면: ['pose', 'effect', 'prop', 'back'],
+const oldStorageKey = 'mimoticon-projects';
+const groups: Record<EditMode, Part[]> = {
+  appearance: ['face', 'ears', 'marks', 'nose', 'body'],
+  expression: ['brows', 'eyes', 'mouth', 'cheeks', 'pose', 'effect', 'prop'],
+  background: ['back'],
 };
+type EditMode = 'appearance' | 'expression' | 'background';
 const outlineNames: Record<Contour, string> = { forehead: '이마', cheeks: '볼', chin: '턱' };
 const pages = { home: '내 작업', make: '만들기', set: '세트', export: '내보내기' };
 type Page = keyof typeof pages;
@@ -39,7 +42,16 @@ function Options({ part, drawing, onChange }: { part: Part; drawing: Drawing; on
   );
 }
 
-function App() {
+function App({ user, logout }: { user: Account; logout: () => void }) {
+  const storageKey = oldStorageKey + '-' + user;
+  const [activityError, setActivityError] = useState(false);
+  function report(event?: Parameters<typeof sendActivity>[1]) {
+    void sendActivity(user, event).then(() => setActivityError(false), () => setActivityError(true));
+  }
+  useEffect(() => { report(); }, [user]);
+  const [legacyAvailable, setLegacyAvailable] = useState(() => {
+    try { return Boolean(localStorage.getItem(oldStorageKey)); } catch { return false; }
+  });
   const [initial] = useState(() => {
     try { return { projects: readProjects(localStorage.getItem(storageKey) ?? projectFile([])), error: '' }; }
     catch { return { projects: [], error: '저장한 작업을 읽지 못했어요.' }; }
@@ -47,9 +59,9 @@ function App() {
   const [projects, setProjects] = useState(initial.projects);
   const [id, setId] = useState('');
   const [page, go] = useState<Page>('home');
-  const [group, setGroup] = useState('외형');
+  const [mode, setMode] = useState<EditMode>('appearance');
   const [part, setPart] = useState<Part>('face');
-  const [undo, setUndo] = useState<Drawing[]>([]);
+  const [undo, setUndo] = useState<Project[]>([]);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState(initial.error);
   const [busy, setBusy] = useState(false);
@@ -75,20 +87,41 @@ function App() {
     return store(projects.map(item => item.id === next.id ? next : item));
   }
 
-  function modify(next: Drawing, track = true) {
-    if (!project || !scene || !drawing) return;
-    if (update({ ...project, scenes: project.scenes.map(item => item.id === scene.id ? { ...item, drawing: next } : item) }) && track) {
-      setUndo([...undo.slice(-39), drawing]);
-    }
+  function modify(next: Drawing) {
+    if (!project || !scene) return;
+    const scenes = project.scenes.map(item => {
+      if (mode === 'appearance') {
+        const parts = { ...item.drawing.parts };
+        for (const key of groups.appearance) parts[key] = next.parts[key];
+        return { ...item, drawing: { ...item.drawing, parts, outline: next.outline, color: next.color } };
+      }
+      return item.id === scene.id ? { ...item, drawing: next } : item;
+    });
+    if (update({ ...project, scenes })) setUndo([...undo.slice(-39), project]);
+  }
+
+  function edit(next: EditMode) {
+    setMode(next);
+    setPart(groups[next][0]);
+    setUndo([]);
+    go('make');
   }
 
   function open(next: Project) {
     setId(next.id);
-    setUndo([]);
     chooseIcon('');
-    setGroup('외형');
-    setPart('face');
-    go('make');
+    edit('appearance');
+  }
+
+  function importLegacy() {
+    try {
+      const old = readProjects(localStorage.getItem(oldStorageKey) ?? projectFile([]));
+      const existing = new Set(projects.map(item => item.id));
+      if (store([...projects, ...old.filter(item => !existing.has(item.id))])) {
+        setLegacyAvailable(false);
+        setNotice('이전 작업을 이 계정에 복사했어요.');
+      }
+    } catch { setError('이전 작업을 읽지 못했어요.'); }
   }
 
   function selectScene(next: string) {
@@ -102,8 +135,7 @@ function App() {
     const list = [...project.scenes];
     list.splice(index + 1, 0, next);
     if (update({ ...project, active: next.id, scenes: list })) {
-      setUndo([]);
-      go('make');
+      edit('expression');
     }
   }
 
@@ -148,6 +180,7 @@ function App() {
         ? await submissionZip(project, platform, iconScene)
         : new Blob([await png(drawing, 740, 740)], { type: 'image/png' });
       download(blob, bundle ? `${name}-${formats[platform].label}.zip` : `${name}.png`);
+      report({ id: crypto.randomUUID(), kind: 'export', count: bundle ? format.count : 1 });
       setNotice('내려받기를 시작했어요.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '파일을 준비하지 못했어요.');
@@ -161,15 +194,16 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="app-brand"><img src={tomong} alt="" /><span aria-label="미모티콘">mi<b>moticon</b></span></header>
+      <header className="app-brand"><img src={tomong} alt="" /><span aria-label="미모티콘">mi<b>moticon</b></span><button className="btn logout" onClick={logout}>로그아웃</button></header>
       <nav className="app-nav" aria-label="작업 메뉴">
         {(Object.entries(pages) as [Page, string][]).map(([key, label]) => (
           <button key={key} type="button" aria-current={page === key ? 'page' : undefined}
-            disabled={key !== 'home' && !project} onClick={() => { go(key); setNotice(''); }}>{label}</button>
+            disabled={key !== 'home' && !project} onClick={() => { if (key === 'make') edit('appearance'); else go(key); setNotice(''); }}>{label}</button>
         ))}
       </nav>
       <main>
         {error && <p className="feedback error" role="alert">{error}</p>}
+        {activityError && <div className="feedback actions"><span>미니허브에 활동을 보내지 못했어요.</span><button className="btn" onClick={() => report()}>다시 보내기</button></div>}
         {notice && <p className="feedback muted" role="status">{notice}</p>}
         {page === 'home' && (
           <section className="home">
@@ -179,7 +213,7 @@ function App() {
               <p>부품을 골라 나만의 이모티콘을 만들어요.</p>
               <button className="btn primary" onClick={() => {
                 const next = newProject();
-                if (store([...projects, next])) open(next);
+                if (store([...projects, next])) { open(next); report({ id: next.id, kind: 'character', count: 1 }); }
               }}>새 캐릭터 만들기</button>
             </div>
             <div className="project-list">
@@ -194,6 +228,7 @@ function App() {
               {projects.length > 0 && <button className="btn" onClick={() => download(
                 new Blob([projectFile(projects)], { type: 'application/json' }), '미모티콘-작업.json',
               )}>작업 백업</button>}
+              {legacyAvailable && <button className="btn" onClick={importLegacy}>이전 작업 가져오기</button>}
               <label className="btn import-label">작업 불러오기<input type="file" accept=".json,application/json" onChange={importFile} /></label>
             </div>
           </section>
@@ -201,60 +236,66 @@ function App() {
         {project && drawing && page === 'make' && (
           <section>
             <header className="screen-title">
-              <div><p className="muted small">{activeIndex + 1}번째 장면</p><h1>캐릭터 만들기</h1></div>
+              <div><p className="muted small">{mode !== 'appearance' && `${activeIndex + 1}번째 장면`}</p>
+                <h1>{mode === 'appearance' ? '기본 외형 만들기' : mode === 'expression' ? '표정과 동작 만들기' : '배경 고르기'}</h1></div>
               <div className="actions">
                 <button className="btn" disabled={!undo.length} onClick={() => {
-                  modify(undo[undo.length - 1], false); setUndo(undo.slice(0, -1));
+                  if (update(undo[undo.length - 1])) setUndo(undo.slice(0, -1));
                 }}>되돌리기</button>
-                <button className="btn primary" onClick={() => go('set')}>세트 보기</button>
+                <button className="btn primary" onClick={() => go('set')}>{mode === 'appearance' ? '외형 완성 · 세트 보기' : '세트 보기'}</button>
               </div>
             </header>
             <div className="editor">
               <figure className="stage"><div className="artboard"><Artwork drawing={drawing} /></div><figcaption>미리보기</figcaption></figure>
               <div className="tools">
-                <div className="tool-groups" aria-label="편집 범위">
-                  {Object.keys(groups).map(label => <button key={label} aria-pressed={group === label}
-                    onClick={() => { setGroup(label); setPart(groups[label][0]); }}>{label}</button>)}
-                </div>
-                <div className="part-tabs" aria-label="부품 종류">
-                  {groups[group].map(key => <button key={key} aria-pressed={part === key}
+                {mode !== 'background' && <div className="part-tabs" aria-label="부품 종류">
+                  {groups[mode].map(key => <button key={key} aria-pressed={part === key}
                     onClick={() => setPart(key)}>{catalog[key].label}</button>)}
-                </div>
-                <Options part={part} drawing={drawing} onChange={index => modify({ ...drawing, parts: { ...drawing.parts, [part]: index } })} />
-                {part === 'face' && (
-                  <details className="fold">
-                    <summary>윤곽 자세히</summary>
-                    <div className="contours">
-                      {(Object.keys(contours) as Contour[]).map(key => (
-                        <label className="field" key={key}>{outlineNames[key]}
-                          <select className="input" aria-label={outlineNames[key]} value={drawing.outline[key]} onChange={event => modify({
-                            ...drawing, outline: { ...drawing.outline, [key]: Number(event.target.value) },
-                          })}>
-                            {contours[key].map((label, index) => <option key={label} value={index}>{label}</option>)}
-                          </select>
-                        </label>
-                      ))}
-                    </div>
+                </div>}
+                {part === 'face' ? <>
+                  <h2 className="tool-heading">윤곽 자세히</h2>
+                  <div className="contours">
+                    {(Object.keys(contours) as Contour[]).map(key => (
+                      <fieldset key={key}>
+                        <legend>{outlineNames[key]}</legend>
+                        <div className="options contour-options">
+                          {contours[key].map((label, index) => (
+                            <button className="option" key={label} aria-pressed={drawing.outline[key] === index}
+                              aria-label={`${outlineNames[key]}: ${label}`}
+                              onClick={() => modify({ ...drawing, outline: { ...drawing.outline, [key]: index } })}>
+                              <Artwork drawing={{ ...drawing, outline: { ...drawing.outline, [key]: index } }} faceOnly />
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ))}
+                  </div>
+                  <details className="fold"><summary>윤곽 프리셋</summary>
+                    <Options part="face" drawing={drawing} onChange={index => modify({
+                      ...drawing, parts: { ...drawing.parts, face: index }, outline: { forehead: 0, cheeks: 0, chin: 0 },
+                    })} />
                   </details>
-                )}
-                {group === '외형' && <div className="palette" aria-label="캐릭터 색">
+                </> : <Options part={part} drawing={drawing} onChange={index => modify({ ...drawing, parts: { ...drawing.parts, [part]: index } })} />}
+                {mode === 'appearance' && <div className="palette" aria-label="캐릭터 색">
                   <span>색</span>
                   {shades.map((color, index) => <button aria-label={['볕 노랑', '크림색', '복숭아색', '민트색', '하늘색'][index]}
                     aria-pressed={drawing.color === index} key={color} onClick={() => modify({ ...drawing, color: index })}><i style={{ background: color }} /></button>)}
                 </div>}
-                {group === '장면' && <label className="field">글자<input className="input" value={drawing.words}
+                {mode === 'expression' && <label className="field">글자<input className="input" value={drawing.words}
                   maxLength={24} onChange={event => modify({ ...drawing, words: event.target.value })} /></label>}
-                <details className="fold"><summary>기본 캐릭터 고르기</summary><div className="options">
+                {mode === 'appearance' && <details className="fold"><summary>전체 외형 프리셋</summary><div className="options">
                   {starters.map((starter, index) => <button key={starter.label} className="option" onClick={() => modify(fromStarter(index))}>
                     <Artwork drawing={fromStarter(index)} />{starter.label}
                   </button>)}
-                </div></details>
-                <details className="fold"><summary>추천 장면 고르기</summary><div className="options">
+                </div></details>}
+                {mode === 'expression' && <details className="fold"><summary>추천 표정과 동작</summary><div className="options">
                   {presets.map(preset => {
-                    const next = { ...drawing, words: preset.label, parts: { ...drawing.parts, ...preset.parts } };
+                    const next = { ...drawing, words: preset.label, parts: { ...drawing.parts, ...preset.parts, back: drawing.parts.back } };
                     return <button key={preset.label} className="option" onClick={() => modify(next)}><Artwork drawing={next} />{preset.label}</button>;
                   })}
-                </div></details>
+                </div></details>}
+                {mode === 'expression' && <button className="btn background-next" onClick={() => edit('background')}>배경 고르기 (선택)</button>}
               </div>
             </div>
             <p className="muted small local-note">변경 내용은 이 브라우저에 저장돼요.</p>
@@ -273,7 +314,8 @@ function App() {
               ))}
             </div>
             <div className="actions set-actions">
-              <button className="btn" onClick={() => go('make')}>선택한 장면 편집</button>
+              <button className="btn" onClick={() => edit('expression')}>선택한 장면 표정 편집</button>
+              <button className="btn" onClick={() => edit('background')}>배경 고르기 (선택)</button>
               <button className="btn" disabled={activeIndex === 0} onClick={() => moveScene(-1)}>앞으로</button>
               <button className="btn" disabled={activeIndex === project.scenes.length - 1} onClick={() => moveScene(1)}>뒤로</button>
               <button className="btn" disabled={project.scenes.length < 2} onClick={dropScene}>장면 빼기</button>
@@ -315,4 +357,4 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<AccountGate>{(user, logout) => <App key={user} user={user} logout={logout} />}</AccountGate>);

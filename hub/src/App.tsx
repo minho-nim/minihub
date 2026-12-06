@@ -19,6 +19,7 @@ interface Me {
   theme: Theme;
   names: Record<string, string>;
   gemini: { connected: boolean };
+  mimoticon?: { characters: number; exported: number } | null;
   usage: { since: string; apps: UsageRow[] };
 }
 
@@ -359,6 +360,13 @@ const APPS = [
   { id: 'minilog', kind: 'minilog', word: 'log', name: '미니로그', desc: '사진으로 블로그 원고 만들기', href: APP_LINKS.minilog },
 ] as const;
 
+const mimoticonUrl = (() => {
+  try {
+    const url = new URL(import.meta.env.VITE_MIMOTICON_URL ?? '');
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+})();
+
 function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (next: Partial<Pick<Me, 'name' | 'theme'>>) => void }) {
   const [busy, setBusy] = useState(false);
   const [scope, setScopeState] = useState<Scope>(savedScope);
@@ -518,6 +526,17 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
                 </article>
               );
             })}
+            <article className="card app-card">
+              <div className="app-info">
+                <h3>미모티콘</h3>
+                <p>캐릭터와 이모티콘 세트 만들기</p>
+                <div className="app-stats">
+                  <span>이번 달 만든 캐릭터 <strong>{formatNumber(me.mimoticon?.characters ?? 0)}</strong></span>
+                  <span>내보낸 장면 <strong>{formatNumber(me.mimoticon?.exported ?? 0)}</strong></span>
+                </div>
+              </div>
+              {mimoticonUrl ? <a className="btn primary" href={mimoticonUrl}>미모티콘 열기</a> : <span className="muted small">앱 주소 설정 전</span>}
+            </article>
           </div>
         </section>
 
