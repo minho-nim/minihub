@@ -17,7 +17,13 @@ function setHubLogin(user: string, id: string, password: string) {
   db.close();
 }
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('minially-sync-v1') ?? 'null') as { code: string; via?: string } | null);
-const seqWith = (page: Page, code: string) => page.evaluate(async code => { const r = await fetch('/api/sync?since=0', { headers: { authorization: `Bearer ${code}` } }); return r.ok ? (await r.json() as { seq: number }).seq : r.status; }, code);
+/** 서버의 그 공간 seq(로컬 서버가 가끔 늦게 답해도 멈추지 않게 시간 제한, 못 받으면 -1로 다시 시도) */
+const seqWith = async (page: Page, code: string) => {
+  try {
+    const r = await page.request.get('/api/sync?since=0', { headers: { authorization: `Bearer ${code}` }, timeout: 8000 });
+    return r.ok() ? (await r.json() as { seq: number }).seq : r.status();
+  } catch { return -1; }
+};
 async function openAccount(page: Page) {
   await page.getByRole('button', { name: '설정 및 프리셋' }).click();
   const settings = page.getByRole('dialog', { name: '설정', exact: true });
@@ -42,7 +48,7 @@ test('아이디 로그인: 틀리면 안내, 맞으면 미니허브 코드와 �
   const state = await stored(pc);
   expect(state?.via).toBe('token');
   expect(state?.code).not.toBe(CODE_A.replace(/-/g, ''));
-  await expect.poll(async () => [await seqWith(pc, state!.code), await seqWith(pc, CODE_A)].join()).toMatch(/^(\d+),\1$/); // 같은 공간
+  await expect.poll(async () => [await seqWith(pc, state!.code), await seqWith(pc, CODE_A)].join(), { timeout: 30000 }).toMatch(/^(\d+),\1$/); // 같은 공간
 
   // 설정: 코드 대신 '아이디로 로그인했어요', 얼굴·지문 등록 칸
   const settings = await openAccount(pc);
@@ -56,7 +62,7 @@ test('아이디 로그인: 틀리면 안내, 맞으면 미니허브 코드와 �
   await expect(pc.getByRole('dialog', { name: '연결 코드 입력' }).getByLabel('아이디', { exact: true })).toBeVisible();
 });
 
-test('얼굴·지문: 미니허브 코드로 들어와 이 기기 등록 → 로그아웃 → 얼굴·지문으로 들어오기 · 예전 미니어리 전용 코드는 등록 못 함', async ({ browser }) => {
+test('얼굴·지문: 미니허브 코드로 들어와 이 기기 등록 → 로그아웃 → 얼굴·지문으로 들어오기 → 기기 지우면 못 들어옴', async ({ browser }) => {
   // 패스키는 IP 주소에서 쓸 수 없어 localhost로 연다. 크롬 가상 인증기(지문 대신)
   const base = (test.info().project.use.baseURL ?? '').replace('127.0.0.1', 'localhost');
   const context = await browser.newContext({ baseURL: base });
@@ -79,7 +85,7 @@ test('얼굴·지문: 미니허브 코드로 들어와 이 기기 등록 → 로
   await expect(page.getByRole('button', { name: '일정 등록' })).toBeVisible({ timeout: 15000 });
   const state = await stored(page);
   expect(state?.via).toBe('token');
-  await expect.poll(async () => [await seqWith(page, state!.code), await seqWith(page, CODE_A)].join()).toMatch(/^(\d+),\1$/);
+  await expect.poll(async () => [await seqWith(page, state!.code), await seqWith(page, CODE_A)].join(), { timeout: 30000 }).toMatch(/^(\d+),\1$/);
 
   // 기기를 지우면 그 기기로는 못 들어온다
   settings = await openAccount(page);
@@ -88,9 +94,12 @@ test('얼굴·지문: 미니허브 코드로 들어와 이 기기 등록 → 로
   await settings.getByLabel('기기 연결').getByRole('button', { name: '로그아웃' }).click();
   await page.getByRole('dialog', { name: '연결 코드 입력' }).getByRole('button', { name: '얼굴·지문으로 들어가기' }).click();
   await expect(page.getByRole('dialog', { name: '연결 코드 입력' }).getByRole('status')).toContainText('등록된 얼굴·지문 로그인이 아니에요');
+  await cdp.send('WebAuthn.disable');
+  await cdp.detach();
   await context.close();
+});
 
-  // 미니허브에 없는 예전 코드: 등록 칸에 안내만
+test('얼굴·지문: 미니허브에 없는 예전 미니어리 전용 코드로는 등록할 수 없다고 안내', async ({ browser }) => {
   const old = await device(browser);
   await login(old, CODE_B);
   const s2 = await openAccount(old);
