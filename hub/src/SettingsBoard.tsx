@@ -4,6 +4,7 @@ import { applyTheme, type Theme } from '../../shared/client/theme';
 import { useNameOf } from './names';
 import { AiLinkPanel } from './AiLink';
 import { FontsPanel } from './Fonts';
+import { LoginSecurity } from './LoginSecurity';
 import { ErrorLogBox, FeedbackBox, buildLabel } from './Reports';
 
 // 허브 설정(소유자 결정 2026-12-01): 윗줄 '통합'은 다 보이게, 아래는 C / D를 좌우로 비교, 그 아래 '내 것 바꾸기'.
@@ -127,6 +128,7 @@ export function SettingsBoard({ me, scope, setScope, onMe }: { me: MeLite; scope
                 : <ol className="help small muted"><li>Cloudflare → minihub·mini-log 프로젝트 → Settings → Variables and Secrets</li><li>비밀값 이름 <code>GEMINI_KEY_{me.user}</code>, 값에 Gemini API 키</li><li>저장한 뒤 다시 배포하면 연결돼요</li></ol>}
             </div>
           </div>
+          <LoginSecurity />
           <AiLinkPanel />
           <FontsPanel />
           {/* O1·O2: 문의·의견과 화면 오류 기록(내 것만) */}
