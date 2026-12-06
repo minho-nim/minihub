@@ -4,7 +4,7 @@ import { CODE_C, CODE_D } from '../playwright.config';
 import { appendAnswers, readQuestions, ruleQuestions, questionPrompt } from '../functions/_questions';
 
 async function login(page: Page, code: string) {
-  await page.addInitScript(() => { try { localStorage.setItem('minilog.stuck.off', '1'); if (!localStorage.getItem('minilog.editor.mode')) localStorage.setItem('minilog.editor.mode', 'all'); if (!localStorage.getItem('minilog.today.more')) localStorage.setItem('minilog.today.more', '1'); if (!localStorage.getItem('minilog.editor.tools')) localStorage.setItem('minilog.editor.tools', '1'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); } catch { /* 없음 */ } }); // 일부러 오류를 내는 시험이라 막힘 안내는 끈다
+  await page.addInitScript(() => { try { localStorage.setItem('minilog.stuck.off', '1'); localStorage.setItem('minilog.intro.off', '1'); if (!localStorage.getItem('minilog.editor.expmore')) localStorage.setItem('minilog.editor.expmore', '1'); if (!localStorage.getItem('minilog.editor.mode')) localStorage.setItem('minilog.editor.mode', 'all'); if (!localStorage.getItem('minilog.today.more')) localStorage.setItem('minilog.today.more', '1'); if (!localStorage.getItem('minilog.editor.tools')) localStorage.setItem('minilog.editor.tools', '1'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); } catch { /* 없음 */ } }); // 일부러 오류를 내는 시험이라 막힘 안내는 끈다
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(code);
   await page.getByRole('button', { name: '로그인' }).click();

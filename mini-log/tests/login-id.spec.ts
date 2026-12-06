@@ -69,6 +69,7 @@ test('개인 아이디: 10번 틀리면 그 아이디는 10분 잠김(맞는 비
 test('얼굴·지문 로그인: 이 기기 등록 → 로그아웃 → 얼굴·지문으로 들어가기 → 기기 지우면 못 들어옴', async ({ page }) => {
   // 패스키는 IP 주소에서 쓸 수 없어 localhost로 연다. 크롬 가상 인증기(지문 대신)
   const base = (test.info().project.use.baseURL ?? '').replace('127.0.0.1', 'localhost');
+  await page.addInitScript(() => localStorage.setItem('minilog.intro.off', '1')); // 첫 실행 안내 창은 끈다
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });

@@ -57,5 +57,5 @@ test('막혔을 때 안내: 키 없는 AI는 바로, 같은 일 두 번 실패�
   await page.getByRole('button', { name: '한 번에 만들기' }).click();
   await expect(page.getByRole('dialog', { name: '한 번에 만들기' })).toBeVisible();
   await expect(first).toHaveCount(0);
-  await page.evaluate(async i => { await fetch(`/api/drafts/${i}`, { method: 'DELETE' }); localStorage.setItem('minilog.stuck.off', '1'); }, id);
+  await page.evaluate(async i => { await fetch(`/api/drafts/${i}`, { method: 'DELETE' }); localStorage.setItem('minilog.stuck.off', '1'); localStorage.setItem('minilog.intro.off', '1'); if (!localStorage.getItem('minilog.editor.expmore')) localStorage.setItem('minilog.editor.expmore', '1'); }, id);
 });

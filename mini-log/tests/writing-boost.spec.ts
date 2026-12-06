@@ -139,12 +139,13 @@ test('설정 상태 줄 바로 반영(2A): 키를 넣거나 지우면 설정 연
   await call(page, '/api/ideas/trend', 'DELETE'); await call(page, '/api/coupang/key', 'DELETE');
   await page.goto('/#drafts');
   const acc = page.getByRole('region', { name: '연결 계정' });
-  await expect(acc).toContainText('네이버 API ✕');
-  await expect(acc).toContainText('쿠팡 ✕');
+  // U1-A(2026-12-06): 연결 줄은 연결한 곳만 짧게 보인다
+  await expect(acc).not.toContainText('네이버 API');
+  await expect(acc).not.toContainText('쿠팡');
   // 다른 화면에서 연결이 바뀐 것을 알리면(같은 탭) 다시 읽는다
   await call(page, '/api/coupang/key', 'PUT', { access_key: 'goodkey0-1234', secret_key: 'secretsecret01' });
   await page.evaluate(() => window.dispatchEvent(new Event('minilog:connections')));
-  await expect(acc).toContainText('쿠팡 ✓');
+  await expect(acc).toContainText('쿠팡');
   // 설정: 연결 묶음에서 네이버 키 넣기 → 상태 줄 숫자가 바로 하나 늘어난다
   await page.goto('/#settings');
   await openSettingsGroup(page, '연결');
