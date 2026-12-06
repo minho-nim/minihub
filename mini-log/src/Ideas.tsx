@@ -41,8 +41,10 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
   const [note, setNote] = useState({ text: '', memo: '', url: '' });
   const [noteOpen, setNoteOpen] = useState(false);
   // L3A(2026-12-04): 담기 칸은 늘 맨 위, 아래는 탭 3개(담은 것·추천·시기) 중 하나만. 고른 탭은 이 기기에 기억
-  const [tab, setTabState] = useState<'keep' | 'rec' | 'when'>(() => { try { const t = localStorage.getItem('minilog.ideas.tab'); return t === 'rec' || t === 'when' ? t : 'keep'; } catch { return 'keep'; } });
-  const setTab = (t: 'keep' | 'rec' | 'when') => { setTabState(t); try { localStorage.setItem('minilog.ideas.tab', t); } catch { /* 기억만 못 함 */ } };
+  // U5-A(2026-12-06): 맨 위 탭 4개(담은 것·추천·시기·계획). 참고 블로그는 '추천' 안
+  type Tab = 'keep' | 'rec' | 'when' | 'plan';
+  const [tab, setTabState] = useState<Tab>(() => { try { const t = localStorage.getItem('minilog.ideas.tab'); return t === 'rec' || t === 'when' || t === 'plan' ? t : 'keep'; } catch { return 'keep'; } });
+  const setTab = (t: Tab) => { setTabState(t); try { localStorage.setItem('minilog.ideas.tab', t); } catch { /* 기억만 못 함 */ } };
   const fail = (e: unknown, text: string) => setMessage({ kind: 'error', text: e instanceof Error ? e.message : text });
 
   useEffect(() => { api<IdeasData>('/api/ideas').then(setData).catch(e => fail(e, '불러오지 못했어요.')); }, []);
@@ -139,9 +141,12 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
         </div>
       </div>
       {message && <p className={message.kind === 'error' ? 'error' : 'muted small'} role={message.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{message.text}</p>}
+      <div className="style-tabs ideas-tabs" role="tablist" aria-label="글감 보기">
+        {([['keep', `담은 것 ${saved.length}`], ['rec', '추천'], ['when', '시기'], ['plan', '계획']] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
+      </div>
       <SeriesChips onUse={s => { void onUse({ topic: s, title: `[${s}] `, reason: '시리즈', hashtags: [], source: 'series' }, null); }} />
 
-      <section className="card step" aria-labelledby="keep-title">
+      <section className="card step" aria-labelledby="keep-title" hidden={tab !== 'keep'}>
         <h2 id="keep-title" className="step-title">글감 담아 두기<span className="step-sub">{saved.length}개</span></h2>
         <form className="keep-form" onSubmit={e => { void keep(e); }}>
           <label className="sr-only" htmlFor="keep-text">담아 둘 글감</label>
@@ -157,10 +162,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
             </div>
           )}
         </form>
-        <div className="style-tabs ideas-tabs" role="tablist" aria-label="글감 보기">
-          {([['keep', `담은 것 ${saved.length}`], ['rec', '추천'], ['when', '시기·계획']] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
-        </div>
-        {tab !== 'keep' ? null : saved.length === 0 ? <EmptyState title="담아 둔 글감이 없어요" desc="떠오른 글감을 적어 두면 여기 모이고, 원고나 아래 한 달 계획으로 바로 쓸 수 있어요." action={{ label: '글감 적기', onClick: () => document.getElementById('keep-text')?.focus() }}
+        {saved.length === 0 ? <EmptyState title="담아 둔 글감이 없어요" desc="떠오른 글감을 적어 두면 여기 모이고, 원고나 아래 한 달 계획으로 바로 쓸 수 있어요." action={{ label: '글감 적기', onClick: () => document.getElementById('keep-text')?.focus() }}
           example={<ul className="keep-list"><li><span className="keep-main"><b>동네 붕어빵 가게 5곳 가격 지도</b><span className="muted small">팥·슈크림 둘 다, 현금만 받는 곳 표시</span></span></li></ul>} /> : (
           <ul className="keep-list" aria-label="담아 둔 글감">
             {saved.map(item => (
@@ -268,7 +270,7 @@ export function IdeasView<D extends PlannedDraft>({ onBack, onUse, onPlanned }: 
         )}
       </section>
 
-      <section className="card step" aria-labelledby="plan-title" hidden={tab !== 'when'}>
+      <section className="card step" aria-labelledby="plan-title" hidden={tab !== 'plan'}>
         <h2 id="plan-title" className="step-title">한 달 계획 한 번에 짜기{data && <span className="step-sub">주 {data.rhythm.length}편</span>}</h2>
         <Help short={'게시 요일을 정하고 글감을 고르면 빈 게시일에 원고를 한꺼번에 만들어요.'}>고른 글감은 올릴 날이 빠른 것부터 앞으로 8주 안의 게시 요일 중 원고가 아직 없는 날에 하나씩 들어가요. 제목·해시태그만 채우고 경험 칸은 비워 둬요. 게시는 지금처럼 직접 해요.</Help>
         {data && (

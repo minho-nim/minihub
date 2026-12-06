@@ -31,7 +31,7 @@ test('글감 담아 두기: 담고, 한 달 계획 후보에 나오고, 원고�
   expect(await page.evaluate(async () => (await fetch('/api/ideas/saved', { method: 'POST', body: JSON.stringify({ text: '글감', url: 'http://x.com' }) })).status)).toBe(400);
 
   // 한 달 계획 후보에 '담아 둔 글감'으로 보인다
-  await page.getByRole('tab', { name: '시기·계획' }).click(); // L3A 탭
+  await page.getByRole('tab', { name: '계획', exact: true }).click(); // L3A 탭
   const plan = page.locator('section').filter({ has: page.getByRole('heading', { name: /한 달 계획 한 번에 짜기/ }) });
   await expect(plan.getByRole('list', { name: '계획에 넣을 글감' })).toContainText('겨울 캠핑 준비물');
 

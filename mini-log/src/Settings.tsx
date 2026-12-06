@@ -10,7 +10,7 @@ import { loadPrefs } from './campaignFinder';
 // 설정 B(시안 U1, 소유자 결정 2026-12-01): 한 페이지에 묶음 7개를 접어 둔다. 제목 줄에 지금 상태 한 줄.
 // 흐름을 해치지 않게: 기능 화면(글감·제휴 링크·체험단 찾기)의 연결·키 넣기는 그대로 두고, 여기서도 모아 보고 바꿀 수 있게 한다.
 // 연 묶음은 이 기기에 기억하고, 다른 화면에서 '이름 정하기'·'알림 켜기'로 오면 그 묶음을 열어 둔다.
-export type GroupKey = 'me' | 'connect' | 'direction' | 'writing' | 'campaign' | 'alerts' | 'backup' | 'help';
+export type GroupKey = 'me' | 'connect' | 'direction' | 'writing' | 'campaign' | 'alerts' | 'backup' | 'help' | 'account';
 const OPEN_KEY = 'minilog.settings.open';
 const FOCUS_KEY = 'minilog.settings.focus';
 

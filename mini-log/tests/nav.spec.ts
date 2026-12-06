@@ -113,10 +113,12 @@ test('빠른 찾기(Ctrl K): 글자로 화면·원고를 찾아 Enter로 열고,
   await expect(dialog).toHaveCount(0);
 });
 
-test('첫 안내 3단계: 원고가 없을 때 가운데 칸에만 보이고, 넘겨 보다 다 보면 다시 안 보인다', async ({ page }) => {
+test('첫 안내 3단계: 원고가 없을 때 처음 한 번 창으로 뜨고, 넘겨 보다 다 보면 다시 안 보인다', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('intro.on', '1'));
   // 다른 시험이 만든 원고와 상관없이 '원고 없음' 상태를 본다(목록 응답만 비움)
   await page.route('**/api/drafts', route => (route.request().method() === 'GET' ? route.fulfill({ json: { drafts: [], more: false } }) : route.continue()));
   await login(page, CODE_D);
+  await expect(page.getByRole('dialog', { name: '미니로그 시작하기' })).toBeVisible();
   await expect(page.getByRole('region', { name: '원고를 하나 시작해요' })).toBeVisible();
   await page.getByRole('button', { name: '다음 안내' }).click();
   await expect(page.getByRole('heading', { name: '밑줄을 따라 다듬어요' })).toBeVisible();

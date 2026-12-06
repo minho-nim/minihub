@@ -68,6 +68,15 @@ export function MailView({ onBack, onCampaigns, onWaiting, seed = null, onSeedUs
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  // F3(2026-12-06): 메일 내용을 협찬 수정 요청으로 담기(고쳐서 담음, 보내기 없음)
+  const [revDraft, setRevDraft] = useState<string | null>(null);
+  async function saveRevision(campaignId: string) {
+    if (!revDraft?.trim()) return;
+    try {
+      await api(`/api/campaigns/${campaignId}/revisions`, { body: { text: revDraft, from: 'mail', new_round: true } });
+      setRevDraft(null); setMessage({ kind: 'info', text: '수정 요청으로 담았어요. 원고 화면 옆과 협찬 카드에서 볼 수 있어요.' });
+    } catch (e) { fail(e, '수정 요청으로 담지 못했어요.'); }
+  }
   const fail = (e: unknown, text: string) => setMessage({ kind: 'error', text: e instanceof Error ? e.message : text });
   const apply = (d: MailData) => { setData(d); onWaiting(d.waiting); };
 
@@ -91,7 +100,7 @@ export function MailView({ onBack, onCampaigns, onWaiting, seed = null, onSeedUs
   };
 
   async function select(id: string) {
-    setBusy(`open:${id}`); setMessage(null);
+    setBusy(`open:${id}`); setMessage(null); setRevDraft(null);
     try { show((await api<{ mail: FullMail }>(`/api/mail/${id}`)).mail); } catch (e) { fail(e, '메일을 열지 못했어요.'); }
     finally { setBusy(null); }
   }
@@ -267,9 +276,20 @@ export function MailView({ onBack, onCampaigns, onWaiting, seed = null, onSeedUs
               </div>
               <div className="ai-row">
                 {open.body_html && open.kind !== 'outgoing' && <button type="button" className="link-btn small" onClick={() => setPlain(p => !p)}>{plain ? '원래 모양으로 보기' : '글만 보기'}</button>}
+                {open.campaign_id && open.kind !== 'outgoing' && revDraft === null && <button type="button" className="btn ghost small" onClick={() => setRevDraft(open.summary || open.snippet.slice(0, 600))}>수정 요청으로 담기</button>}
                 <button type="button" className="btn ghost small" style={{ marginLeft: 'auto' }} onClick={() => { void removeMail(); }} disabled={busy !== null} title="네이버·Gmail 메일함은 그대로예요">미니로그에서 지우기</button>
               </div>
 
+              {open.campaign_id && revDraft !== null && (
+                <div className="rev-add card" role="group" aria-label="수정 요청으로 담기">
+                  <label className="small" htmlFor="mail-rev">업체가 고쳐 달라고 한 것만 남겨요(한 줄에 하나, 다음 회차로 담겨요)</label>
+                  <textarea id="mail-rev" className="textarea" rows={4} maxLength={3000} value={revDraft} onChange={e => setRevDraft(e.target.value)} />
+                  <div className="rev-actions">
+                    <button type="button" className="btn small primary" disabled={!revDraft.trim()} onClick={() => { void saveRevision(open.campaign_id!); }}>담기</button>
+                    <button type="button" className="btn ghost small" onClick={() => setRevDraft(null)}>그만두기</button>
+                  </div>
+                </div>
+              )}
               {canReply && reply && open.status !== 'done' && (
                 <div className="mail-reply">
                   <div className="row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

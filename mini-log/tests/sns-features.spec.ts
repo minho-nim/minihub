@@ -66,7 +66,7 @@ test('한 달 계획: 게시 요일을 고르고 수요 예측 글감을 골라 
   expect(setup).toEqual([200, 200, 200, 200, 400, 400, 400, 400]);
 
   await goMenu(page, '글감');
-  await page.getByRole('tab', { name: '시기·계획' }).click(); // L3A 탭
+  await page.getByRole('tab', { name: '계획', exact: true }).click(); // L3A 탭
   const plan = page.locator('section').filter({ has: page.getByRole('heading', { name: /한 달 계획 한 번에 짜기/ }) });
   for (const day of ['월', '수', '금']) {
     const btn = plan.getByRole('group', { name: '게시 요일' }).getByRole('button', { name: day, exact: true });
