@@ -5,6 +5,7 @@ import { validateNotePhoto } from '../utils/notePhotos';
 // 마지막으로 서버와 맞춘 각 항목의 지문(shadow)을 기억해 두고, 달라진 항목만 올린다.
 // 서버에서 받은 항목은 그사이 이 기기에서 또 바뀌지 않았을 때만 덮어쓴다(바뀌었으면 다음 번에 올라감).
 import { getDB, DEFAULT_CATEGORIES, recordNoteVersion } from '../db/indexedDB';
+import { forgetToken } from './accountLogin';
 
 const STORES = ['schedules', 'presets', 'categories', 'recurrenceRules', 'recurrenceExceptions', 'tasks', 'appSettings', 'notes', 'noteFolders', 'notePhotos'] as const;
 type SyncStore = (typeof STORES)[number];
@@ -13,7 +14,7 @@ const STATE_KEY = 'minially-sync-v1';
 const SYNC_SCHEMA_VERSION = 3;
 const API = `${import.meta.env.BASE_URL}api/sync`;
 
-interface SyncState { noteSeq?:Record<string,number>; schemaVersion?: number; needsStorePull?: boolean; code: string; lastSeq: number; shadow: Record<string, string>; lastSyncedAt?: number }
+interface SyncState { via?: 'token'; noteSeq?:Record<string,number>; schemaVersion?: number; needsStorePull?: boolean; code: string; lastSeq: number; shadow: Record<string, string>; lastSyncedAt?: number }
 interface RemoteRecord { store: SyncStore; id: string; data: unknown; seq?:number }
 interface Change { store: SyncStore; id: string; data: unknown; baseSeq?:number }
 
@@ -139,6 +140,8 @@ class SyncEngine {
   get connected() { return !!this.state; }
   /** 내 코드(서버 요청용). 로그인 전이면 null */
   get code() { return this.state?.code ?? null; }
+  /** 'token'이면 아이디·얼굴·지문으로 들어온 기기(코드 자리에 기기 토큰) */
+  get via() { return this.state?.via ?? null; }
   getStatus() { return this.status; }
   subscribe(listener: Listener) { this.listeners.add(listener); listener(this.status); return () => { this.listeners.delete(listener); }; }
   setRemoteChangeHandler(handler: () => void | Promise<void>) { this.onRemoteChange = handler; }
@@ -256,9 +259,9 @@ class SyncEngine {
    * - 'merge': 이 기기 데이터를 서버에 올리고 서버 데이터와 합친다(같은 항목은 이 기기 값이 이김).
    * - 'server': 이 기기 데이터를 지우고 서버 데이터로 바꾼다.
    */
-  async connect(rawCode: string, mode: 'merge' | 'server') {
+  async connect(rawCode: string, mode: 'merge' | 'server', via?: 'token') {
     const { code, remote } = await this.inspect(rawCode);
-    const state: SyncState = { code, lastSeq: 0, shadow: {}, schemaVersion: SYNC_SCHEMA_VERSION };
+    const state: SyncState = { code, lastSeq: 0, shadow: {}, schemaVersion: SYNC_SCHEMA_VERSION, ...(via ? { via } : {}) };
     if (mode === 'server') {
       const db = await getDB();
       const tx = db.transaction([...STORES], 'readwrite');
@@ -297,6 +300,7 @@ class SyncEngine {
     const tx = db.transaction([...all], 'readwrite');
     for (const store of all) await tx.objectStore(store).clear();
     await tx.done;
+    if (this.state?.via === 'token') await forgetToken(this.state.code);
     this.disconnect();
   }
 

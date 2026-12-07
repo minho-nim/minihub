@@ -12,6 +12,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { NamesContext, useNameOf } from './names';
 import { Helpers, type HelperMonth } from './Helpers';
 import { applyTheme, type Theme } from '../../shared/client/theme';
+import { passkeyLogin, passkeySupported } from './passkey';
 
 interface Me {
   user: 'C' | 'D';
@@ -62,7 +63,7 @@ export default function App() {
 
 const LOGIN_METHOD = 'hub.login.method';
 function Login({ onDone }: { onDone: () => void }) {
-  // 마지막에 들어온 방법을 기억한다(처음은 긴 코드). 아이디는 미니로그 설정 > 로그인에서 정한다(같은 아이디)
+  // 마지막에 들어온 방법을 기억한다(처음은 긴 코드). 아이디·얼굴·지문은 설정 > 로그인에서 정한다(아이디는 세 앱이 같다)
   const [method, setMethod] = useState<'id' | 'code'>(() => { try { return localStorage.getItem(LOGIN_METHOD) === 'id' ? 'id' : 'code'; } catch { return 'code'; } });
   const [code, setCode] = useState('');
   const [loginId, setLoginId] = useState('');
@@ -89,6 +90,13 @@ function Login({ onDone }: { onDone: () => void }) {
     }
   }
 
+  async function withPasskey() {
+    setBusy(true); setError('');
+    try { if (await passkeyLogin()) onDone(); }
+    catch (err) { setError(err instanceof Error ? err.message : '로그인하지 못했어요.'); }
+    finally { setBusy(false); }
+  }
+
   return (
     <main className="page">
       <form className="card login stack" onSubmit={submit} noValidate>
@@ -98,6 +106,7 @@ function Login({ onDone }: { onDone: () => void }) {
           <Signature kind="hub" word="hub" size={22} tomong={0} />
           <p className="hand login-line">{method === 'id' ? '아이디로 들어가요' : '코드를 입력해 주세요'}</p>
         </div>
+        {passkeySupported() && <button type="button" className="btn" onClick={() => { void withPasskey(); }} disabled={busy}>얼굴·지문으로 들어가기</button>}
         <div className="seg" role="group" aria-label="들어가는 방법">
           <button type="button" aria-pressed={method === 'id'} onClick={() => { setMethod('id'); setError(''); }}>아이디</button>
           <button type="button" aria-pressed={method === 'code'} onClick={() => { setMethod('code'); setError(''); }}>긴 코드</button>
@@ -110,7 +119,7 @@ function Login({ onDone }: { onDone: () => void }) {
           <div className="field">
             <label htmlFor="login-pw">비밀번호</label>
             <input id="login-pw" name="password" className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" maxLength={64} aria-invalid={!!error} aria-describedby={error ? 'code-error' : 'id-help'} />
-            <p id="id-help" className="muted small" style={{ margin: 0 }}>아이디는 미니로그 설정 &gt; 로그인에서 정해요(미니로그와 같은 아이디).</p>
+            <p id="id-help" className="muted small" style={{ margin: 0 }}>아이디는 설정 &gt; 로그인에서 정해요(미니로그·미니어리와 같은 아이디).</p>
           </div>
         </> : <>
           {/* 브라우저 비밀번호 저장(이 기기에 코드 기억)을 쓰도록: 숨은 사용자 칸 + 비밀번호 칸 */}

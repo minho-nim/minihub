@@ -112,6 +112,21 @@ minially 프로젝트에도 아래 비밀값을 **minihub·mini-log와 같은 �
 - 장소 찾기는 OpenStreetMap(무료, 키 없음)을 씁니다. 위치는 알림을 연 휴대폰 안에서만 확인하고 서버로 보내지 않습니다.
 - 시험용 `PUSH_TEST_ORIGIN`·`GEO_TEST_BASE`는 운영에 넣지 않습니다.
 
+## 4-6. 미모티콘 (mimoticon 프로젝트, 2026-12-06)
+이모티콘 만들기 앱. 지금은 로그인·설정만 있는 기본 틀입니다(만들기 화면은 시안 승인 뒤).
+| 칸 | 값 |
+|---|---|
+| Project name | `mimoticon` (주소 https://mimoticon.pages.dev) |
+| Production branch | `main` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Root directory | `mimoticon` |
+| Build watch paths → Include | `mimoticon/*`, `shared/*` (다른 앱만 바뀐 PR에서는 빌드하지 않게) |
+- Settings → Bindings → D1 database: 변수 이름 `DB`, **minihub와 같은 데이터베이스**(아이디·비밀번호가 그대로 통함).
+- Secret: `USER_CODE_HASHES` = minihub와 같은 값. AI를 쓰지 않아 Gemini 키는 넣지 않습니다.
+- 넣은 뒤 Deployments → **Retry deployment**. 확인: `https://mimoticon.pages.dev/api/me` → `{"user":null}`.
+- 얼굴·지문 로그인은 주소마다 따로라, 미모티콘 설정 › 로그인에서 기기를 한 번 더 등록합니다.
+
 ## 5. USER_CODE_HASHES 만들기
 minihub가 배포되면 `https://minihub.pages.dev/code-hash.html`을 엽니다.
 사용자를 고르고 미니어리 로그인 코드를 넣으면 `C:abc…` 한 줄이 나옵니다(코드는 브라우저 안에서만 계산하고 어디에도 보내지 않음).

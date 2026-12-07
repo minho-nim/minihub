@@ -45,7 +45,67 @@ export async function spaceFor(request: Request, env: Env) {
   if (code.length < 12) return null;
   const hash = await sha256Hex(code);
   const allowed = allowedCodeHashes(env);
-  return allowed.includes(hash) ? hash.slice(0, 16) : null;
+  if (allowed.includes(hash)) return hash.slice(0, 16);
+  return env.DB ? spaceForToken(env.DB, env, hash) : null;
+}
+
+/* ---------- 아이디·얼굴·지문으로 들어온 기기의 토큰(2026-12-06 소유자 "미니로그 방식 로그인을 미니어리에도") ----------
+ * 로그인하면 서버가 기기마다 긴 토큰을 하나 주고, 앱은 그것을 코드 자리에 넣어 그대로 동기화한다(코드 형식·공간은 그대로).
+ * 서버에는 토큰 해시와 사용자 이름만 둔다. 데이터 공간은 그 사용자의 미니허브 코드 공간(USER_CODE_HASHES)이다. */
+const TOKEN_IDLE_MS = 180 * 86400000;
+const DAY_MS = 86400000;
+
+/** USER_CODE_HASHES의 사용자 → 그 코드의 데이터 공간 */
+export function spaceForUser(env: Env, user: string) {
+  for (const part of (env.USER_CODE_HASHES ?? '').split(/[\s,]+/)) {
+    const [name, hash] = part.split(':').map(v => v?.trim() ?? '');
+    if (name.toUpperCase() === user && /^[0-9a-f]{64}$/i.test(hash)) return hash.toLowerCase().slice(0, 16);
+  }
+  return null;
+}
+/** 코드 해시 → 미니허브 사용자(USER_CODE_HASHES에 있는 코드만) */
+export function userForCodeHash(env: Env, hash: string) {
+  for (const part of (env.USER_CODE_HASHES ?? '').split(/[\s,]+/)) {
+    const [name, h] = part.split(':').map(v => v?.trim() ?? '');
+    if (h?.toLowerCase() === hash && /^[CD]$/i.test(name)) return name.toUpperCase();
+  }
+  return null;
+}
+
+/** 토큰 해시로 사용자 찾기(180일 안 쓰면 지운다, 쓴 날은 하루 한 번만 적는다) */
+export async function userForToken(db: D1Database, hash: string) {
+  await ensureSchema(db);
+  const row = await db.prepare('SELECT user, last_used_at FROM minially_tokens WHERE token_hash = ?').bind(hash).first<{ user: string; last_used_at: number }>();
+  if (!row) return null;
+  const now = Date.now();
+  if (now - row.last_used_at > TOKEN_IDLE_MS) { await db.prepare('DELETE FROM minially_tokens WHERE token_hash = ?').bind(hash).run(); return null; }
+  if (now - row.last_used_at > DAY_MS) await db.prepare('UPDATE minially_tokens SET last_used_at = ? WHERE token_hash = ?').bind(now, hash).run();
+  return row.user;
+}
+async function spaceForToken(db: D1Database, env: Env, hash: string) {
+  const user = await userForToken(db, hash);
+  return user ? spaceForUser(env, user) : null;
+}
+
+/** 요청의 코드·토큰 → 미니허브 사용자(얼굴·지문 등록에 쓴다). 예전 미니어리 전용 코드는 null */
+export async function hubUserFor(request: Request, env: Env) {
+  const code = bearer(request);
+  if (code.length < 12 || !env.DB) return null;
+  const hash = await sha256Hex(code);
+  return userForCodeHash(env, hash) ?? (await userForToken(env.DB, hash));
+}
+
+/** 새 기기 토큰(40글자, 코드 규칙을 거쳐도 바뀌지 않는 글자만) */
+export async function issueToken(db: D1Database, user: string) {
+  await ensureSchema(db);
+  const bytes = crypto.getRandomValues(new Uint8Array(40));
+  const token = [...bytes].map(b => ALPHABET[b % 32]).join('').match(/.{4}/g)!.join('-');
+  const now = Date.now();
+  await db.batch([
+    db.prepare('DELETE FROM minially_tokens WHERE last_used_at < ?').bind(now - TOKEN_IDLE_MS),
+    db.prepare('INSERT INTO minially_tokens (token_hash, user, created_at, last_used_at) VALUES (?, ?, ?, ?)').bind(await sha256Hex(normalizeCode(token)), user, now, now),
+  ]);
+  return token;
 }
 
 let schemaReady = false;
@@ -59,6 +119,8 @@ export async function ensureSchema(db: D1Database) {
     db.prepare('CREATE TABLE IF NOT EXISTS sync_shares (share_hash TEXT PRIMARY KEY, space TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)'),
     // 틀린 코드 시도 횟수(IP별, 10분 창)
     db.prepare('CREATE TABLE IF NOT EXISTS sync_attempts (ip TEXT PRIMARY KEY, window_start INTEGER NOT NULL, failures INTEGER NOT NULL)'),
+    // 아이디·얼굴·지문으로 들어온 기기의 토큰(원문 대신 해시만)
+    db.prepare('CREATE TABLE IF NOT EXISTS minially_tokens (token_hash TEXT PRIMARY KEY, user TEXT NOT NULL, created_at INTEGER NOT NULL, last_used_at INTEGER NOT NULL)'),
   ]);
   schemaReady = true;
 }

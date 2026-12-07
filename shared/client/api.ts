@@ -49,10 +49,11 @@ export const APP_LINKS = {
   hub: 'https://minihub.pages.dev',
   minially: 'https://minially.pages.dev',
   minilog: 'https://mini-log.pages.dev', // minilog.pages.dev는 이미 다른 사람이 써서 mini-log로 만듦
+  mimoticon: 'https://mimoticon.pages.dev',
 } as const;
 
 export interface UsageRow { app: string; calls: number; errors: number; input_tokens: number; output_tokens: number }
 
-export const APP_LABELS: Record<string, string> = { hub: '미니허브', minially: '미니어리', minilog: '미니로그' };
+export const APP_LABELS: Record<string, string> = { hub: '미니허브', minially: '미니어리', minilog: '미니로그', mimoticon: '미모티콘' };
 
 export const formatNumber = (n: number) => new Intl.NumberFormat('ko-KR').format(n);
