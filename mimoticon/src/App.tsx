@@ -3,6 +3,7 @@ import { api, ApiError, APP_LINKS } from '../../shared/client/api';
 import { applyTheme, type Theme } from '../../shared/client/theme';
 import { passkeyLogin, passkeySupported } from './passkey';
 import { LoginSecurity } from './LoginSecurity';
+import { Tomong } from './Tomong';
 
 // 미모티콘 기본 틀(2026-12-06 소유자 "미니어리·미니로그처럼 똑같은 세팅, 로그인도 똑같이").
 // 로그인은 미니허브와 같다(아이디·비밀번호는 모든 앱 공용, 긴 코드, 얼굴·지문은 이 주소에서 따로 등록).
@@ -48,7 +49,7 @@ function Home({ me, onLogout }: { me: Me; onLogout: () => void }) {
   return (
     <main className="mimo-main">
       <header className="mimo-top">
-        <h1>{me.name}님, 반가워요</h1>
+        <div className="hello"><Tomong size={48} pose="wave" /><h1>{me.name}님, 반가워요</h1></div>
         <div className="code-row">
           <a className="btn ghost small" href={APP_LINKS.hub}>hub</a>
           <button className="btn ghost small" type="button" onClick={() => { void logout(); }} disabled={busy}>로그아웃</button>
@@ -102,7 +103,7 @@ function Login({ onDone }: { onDone: () => void }) {
     <main className="page">
       <form className="card login stack" onSubmit={submit} noValidate>
         <div className="login-hero">
-          <img className="mimo-logo" src="/icon.svg" alt="" />
+          <Tomong size={72} pose="wave" bounce />
           <h1 style={{ margin: 0, fontSize: '1.3rem' }}>미모티콘 로그인</h1>
           <p className="muted small" style={{ margin: 0 }}>{method === 'id' ? '미니허브와 같은 아이디로 들어가요' : '긴 코드를 입력해 주세요'}</p>
         </div>

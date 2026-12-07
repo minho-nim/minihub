@@ -1,7 +1,7 @@
 // 토몽이: 미니 가족 캐릭터(새싹 달린 동글동글 토마토). 앱마다 색만 바꿔 입는다.
 // React 없이 SVG 문자열만 만든다(shared 폴더는 외부 패키지를 쓰지 않음). 안의 값은 모두 이 파일의 상수라 사용자 입력이 섞이지 않는다.
 
-export type TomongKind = 'hub' | 'minially' | 'minilog';
+export type TomongKind = 'hub' | 'minially' | 'minilog' | 'mimoticon';
 export type TomongPose = 'idle' | 'wave';
 
 const INK = '#2B2233';
@@ -9,6 +9,7 @@ export const TOMONG_COLORS: Record<TomongKind, string> = {
   hub: '#FFAA9C',       // 코랄 토마토
   minially: '#F4A3BB',  // 분홍 토마토
   minilog: '#FFBE85',   // 살구 토마토
+  mimoticon: '#FFD36E', // 레몬 토마토
 };
 
 function face() {

@@ -13,6 +13,7 @@ async function login(page: Page, code: string) {
 test('틀린 코드는 거절하고, 맞는 코드로 로그인·로그아웃한다', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => localStorage.setItem('minilog.intro.off', '1')); // 원고가 없으면 뜨는 첫 실행 안내 창이 로그아웃 버튼을 가리지 않게
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill('WRONG-CODE-0000');
   await page.getByRole('button', { name: '로그인' }).click();

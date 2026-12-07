@@ -7,4 +7,5 @@
 .mimo-main { max-width: 720px; margin-inline: auto; padding: 24px 16px 40px; display: grid; gap: 16px; }
 .mimo-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .mimo-top h1 { margin: 0; font-size: 1.3rem; }
-.mimo-logo { width: 56px; height: 56px; }
+.hello { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hello h1 { margin: 0; }
