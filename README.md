@@ -30,7 +30,7 @@ npm ci
 npm run dev
 ```
 
-자세한 사용법과 시험 방법은 [minially/README.md](minially/README.md)를 보세요.
+미니어리 소개는 [minially/README.md](minially/README.md), 실행·시험 방법은 [minially/docs/DEVELOPMENT.md](minially/docs/DEVELOPMENT.md)를 보세요.
 
 ## 배포
 
