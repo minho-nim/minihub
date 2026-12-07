@@ -3,11 +3,11 @@ import {createPortal} from 'react-dom';
 import { CheckCircle2, X, RotateCcw, Bookmark } from 'lucide-react';
 import {formatKoreanDate,DAYS_KR} from '../../utils/dateHelpers';
 
-export interface RegistrationNoticeData {id:string;message:string;title:string;dates:string[];startTime?:string;endTime?:string;kind?:'schedule'|'task';undoId?:string;/** N3A: 새 제목이면 등록 뒤에 '프리셋으로 저장' 한 번 묻기 */presetTitle?:string;}
+export interface RegistrationNoticeData {id:string;message:string;title:string;dates:string[];startTime?:string;endTime?:string;kind?:'schedule'|'task';undoId?:string;/** 시간이 서로 다른 일정을 한 번에 넣었을 때 '시간 여러 개' */mixedTimes?:boolean;/** N3A: 새 제목이면 등록 뒤에 '프리셋으로 저장' 한 번 묻기 */presetTitle?:string;}
 export function RegistrationNotice({notice,onDismiss,onUndo,onSavePreset,container}:{notice:RegistrationNoticeData;onDismiss?:()=>void;onUndo?:()=>Promise<void>;onSavePreset?:()=>Promise<void>;container?:HTMLElement|null}) {
   const [pending,setPending]=useState(false);
   const [preset,setPreset]=useState<'idle'|'saving'|'saved'|'error'>('idle');
-  const time=notice.startTime?[notice.startTime,notice.endTime].filter(Boolean).join(' ~ '):notice.kind==='task'?'시간 미지정':'종일';
+  const time=notice.mixedTimes?'시간 여러 개':notice.startTime?[notice.startTime,notice.endTime].filter(Boolean).join(' ~ '):notice.kind==='task'?'시간 미지정':'종일';
   const first=notice.dates[0],parts=first?.split('-').map(Number);
   const compactDate=parts?parts[1]+'/'+parts[2]+(notice.dates.length>1?' 외 '+(notice.dates.length-1)+'일':'('+DAYS_KR[new Date(parts[0],parts[1]-1,parts[2]).getDay()]+')'):'';
   return createPortal(<div role="status" aria-label="등록 완료 알림" aria-live="polite" aria-atomic="true" style={{top:'max(12px, env(safe-area-inset-top, 0px))'}} className="fixed left-1/2 -translate-x-1/2 z-[80] w-[calc(100%-24px)] max-w-sm shadow-lg rounded-2xl border border-app-outline bg-app-canvas px-2.5 py-2 flex items-center gap-2 text-app-accent-ink">
