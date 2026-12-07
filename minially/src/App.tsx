@@ -323,7 +323,7 @@ export default function App() {
     await reloadData();
     setSelectedDate(list[0].date);
     setRegistrationUndoId(notice.id);
-    setRegistrationNotice({ undoId: notice.id, id: crypto.randomUUID(), message: (() => { const days = list.reduce((n, x) => n + periodDays(x), 0); return titles.length === days ? `일정 ${titles.length}개를 넣었어요` : `일정 ${titles.length}개(${days}일)를 넣었어요`; })(), title: titles.join(', '), dates: [...new Set(list.map(s => s.date))] });
+    setRegistrationNotice({ undoId: notice.id, id: crypto.randomUUID(), message: (() => { const days = list.reduce((n, x) => n + periodDays(x), 0); return titles.length === days ? `일정 ${titles.length}개를 넣었어요` : `일정 ${titles.length}개(${days}일)를 넣었어요`; })(), title: titles.join(', '), dates: [...new Set(list.map(s => s.date))], ...(() => { const times = new Set(list.map(s => `${s.startTime || ''}|${s.endTime || ''}`)); return times.size > 1 ? { mixedTimes: true } : { startTime: list[0].startTime, endTime: list[0].endTime }; })() });
   };
 
   const handleSaveSchedule = async (schedule: Schedule, keepOpen: boolean = false, rule?: RecurrenceRule | null, scope: SeriesScope = 'this') => {
