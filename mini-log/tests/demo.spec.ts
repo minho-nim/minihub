@@ -39,6 +39,8 @@ test('체험: 경험을 적은 원고에서 AI 초안을 누르면 정해진 예
   await page.goto('/demo');
   await expect(page.getByRole('status').filter({ hasText: '체험 모드' })).toBeVisible();
   const hits = watchApi(page);
+  // 앱이 켜지며 주소를 #drafts로 맞춘 뒤에 원고 주소로 간다(그 사이에 바꾸면 앱이 #drafts로 덮어써 가끔 첫 화면에 머묾)
+  await expect(page).toHaveURL(/#drafts$/);
   await page.goto(`/#draft/${tart.id}`); await page.reload();
   await page.getByRole('button', { name: '← 경험' }).click(); // 넓은 화면은 한 단계씩(제목이 있어 초안 단계로 열림)
   await expect(page.getByLabel(/직접 겪은 내용/)).toHaveValue(tart.experience);
