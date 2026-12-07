@@ -22,8 +22,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/calendar.webp" width="300" alt="미니어리 휴대폰 화면 — 12월 달력에 수영 동아리, 영어 학원 같은 반복 일정과 성탄절·신정 빨간 날이 보입니다">
-  <br><sub>체험 모드의 실제 화면(예시 데이터, 1.34). 휴대폰 390px.</sub>
+  <img src="docs/screenshots/hero.webp" width="760" alt="미니어리 PC 화면과 휴대폰 화면 — 같은 12월 달력에 수영 동아리, 영어 학원 같은 반복 일정과 성탄절·신정 빨간 날이 보입니다">
+  <br><sub>체험 모드의 실제 화면(예시 데이터, 1.34). PC 1400px와 휴대폰 390px.</sub>
 </p>
 
 ## 한눈에
@@ -52,22 +52,12 @@
 | PC와 휴대폰 | 따로 놂 | 같은 계정이면 30초마다 자동으로 맞춤 |
 | 예약 문자 | 보고 손으로 옮겨 적음 | 붙여 넣으면 날짜·시간·장소를 찾아 줌 |
 
-## 쓰는 곳 세 군데
+## 기능 네 가지
 
-<table>
-<tr>
-<td align="center" width="33%"><b>웹</b><br><sub>minially.pages.dev</sub></td>
-<td align="center" width="33%"><b>휴대폰</b><br><sub>홈 화면에 추가(PWA)</sub></td>
-<td align="center" width="33%"><b>Windows</b><br><sub>설치 앱</sub></td>
-</tr>
-<tr>
-<td valign="top"><sub>어디서나 열어 씀. 넓은 화면에서는 시간까지 같이 보임</sub></td>
-<td valign="top"><sub>앱처럼 띄워 씀. 일정 알림·녹음 알림이 휴대폰으로 옴</sub></td>
-<td valign="top"><sub>빠른 메모 창, 자동 업데이트. 메모장처럼 바로 열어 씀</sub></td>
-</tr>
-</table>
-
-<p align="center"><img src="docs/screenshots/pc.webp" width="640" alt="PC 화면 — 넓은 달력 칸에 시간과 일정 이름이 함께 보이고, 위쪽에 캘린더·할 일·메모 탭이 있습니다"><br><sub>PC 1400px(예시 데이터)</sub></p>
+| 달력 | 프리셋 | 할 일 | 문자로 일정 넣기 |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/calendar.webp" width="170" alt="12월 달력. 반복 일정과 성탄절·신정 빨간 날이 보임"> | <img src="docs/screenshots/preset.webp" width="170" alt="새 일정 창에서 프리셋을 연 모습. 영어·수영·테니스·넷플릭스·휴대폰 문구를 눌러서 넣음"> | <img src="docs/screenshots/todo.webp" width="170" alt="할 일 화면. 오늘·이번 주·이번 달로 보고, 끝낸 일은 접혀 있음"> | <img src="docs/screenshots/text-found.webp" width="170" alt="찾은 일정. 치과 스케일링 일정이 날짜·시간·장소와 함께 채워짐"> |
+| <sub>날짜를 누르면 그날 일정·할 일이 같이 뜸. 월간·주간, 빨간 날 표시</sub> | <sub>자주 쓰는 일정 이름을 모아 두고 눌러서 넣음. 알맞은 것을 추천</sub> | <sub>오늘·이번 주·이번 달로 나눠 보고, 일정과 같은 화면에서 확인</sub> | <sub>예약 문자를 붙여 넣으면 날짜·시간·장소를 찾아 줌</sub> |
 
 ## 일정 하나 넣기 따라가기
 
@@ -90,13 +80,9 @@ sequenceDiagram
     S-->>U: 다른 기기에도 맞춰짐
 ```
 
-| 글 붙여 넣기 | 찾은 일정 확인 | 날짜 누르기 |
-| --- | --- | --- |
-| <img src="docs/screenshots/text-paste.webp" width="220" alt="사진·글 일정 넣기 창. 문자·메일을 붙여 넣는 칸과 글은 이 기기 안에서만 읽는다는 안내"> | <img src="docs/screenshots/text-found.webp" width="220" alt="찾은 일정. 치과 스케일링 일정이 날짜·시간·장소와 함께 채워지고 원문에서 읽은 부분이 색으로 표시됨"> | <img src="docs/screenshots/day.webp" width="220" alt="12월 7일을 누른 화면. 공부·운동 카테고리별로 일정이 모여 있음"> |
-
-| 새 일정 | 할 일 |
-| --- | --- |
-| <img src="docs/screenshots/new-event.webp" width="220" alt="새 일정 창. 제목 옆 프리셋 버튼, 하루·기간, 시간, 녹음 알림, 카테고리"> | <img src="docs/screenshots/todo.webp" width="220" alt="할 일 화면. 오늘·이번 주·이번 달로 보고, 끝낸 일은 접혀 있음"> |
+| ① 문자 붙여 넣기 | ② 찾은 일정 확인 | ③ 달력에 들어감 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/text-paste.webp" width="230" alt="사진·글 일정 넣기 창에 하늘치과 예약 문자를 붙여 넣은 모습. 글은 이 기기 안에서만 읽는다는 안내"> | <img src="docs/screenshots/text-found.webp" width="230" alt="찾은 일정 1개. 하늘치과 스케일링이 12월 9일 오후 2시 30분으로 채워지고 원문에서 읽은 부분이 색으로 표시됨"> | <img src="docs/screenshots/text-added.webp" width="230" alt="12월 9일을 누른 화면. 약속 칸에 하늘치과 스케일링 14:30이 들어가 있음"> |
 
 ## 결정 기록
 
