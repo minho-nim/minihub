@@ -91,3 +91,18 @@ test('오전·오후 없는 시간은 오후로 짐작했다고 알려 준다', 
   await expect(row).toContainText('오후로 짐작했어요');
   await expect(row.getByRole('checkbox').first()).not.toBeChecked();
 });
+
+test('글로 넣은 일정의 등록 알림은 실제 시간을 보여 준다(시간이 다르면 종일로 쓰지 않는다)', async ({ page }) => {
+  await seed(page, []);
+  let sheet = await paste(page, '[하늘치과] 12월 9일(수) 오후 2시 30분 스케일링 예약되었습니다. 장소: 하늘치과 2층');
+  await sheet.getByRole('button', { name: '1개 등록' }).click();
+  await expect(sheet).toHaveCount(0);
+  const notice = page.getByRole('status', { name: '등록 완료 알림' });
+  await expect(notice.getByLabel('등록 시간')).toHaveText(/^14:30/);
+
+  sheet = await paste(page, '12월 10일 오전 10시 피아노 레슨\n12월 11일 오후 7시 가족 저녁');
+  await expect(sheet.locator('[data-photo-event]')).toHaveCount(2);
+  await sheet.getByRole('button', { name: '2개 등록' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(notice.getByLabel('등록 시간')).toHaveText('시간 여러 개');
+});
