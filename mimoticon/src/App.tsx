@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { api, ApiError, APP_LINKS } from '../../shared/client/api';
+import { api, ApiError } from '../../shared/client/api';
 import { applyTheme, type Theme } from '../../shared/client/theme';
 import { passkeyLogin, passkeySupported } from './passkey';
-import { LoginSecurity } from './LoginSecurity';
+import Editor from './Editor';
 import { Tomong } from './Tomong';
 
 // 미모티콘 기본 틀(2026-12-06 소유자 "미니어리·미니로그처럼 똑같은 세팅, 로그인도 똑같이").
 // 로그인은 미니허브와 같다(아이디·비밀번호는 모든 앱 공용, 긴 코드, 얼굴·지문은 이 주소에서 따로 등록).
-// shortcut: 이모티콘 만들기 화면은 아직 없음, 시안 승인 뒤 만든다(docs/EMOTICON_APP_PLAN.md).
 interface Me { user: 'C' | 'D'; name: string; theme: Theme }
 type State = { kind: 'loading' } | { kind: 'login' } | { kind: 'error'; message: string } | { kind: 'ready'; me: Me };
 
@@ -46,22 +45,7 @@ function Home({ me, onLogout }: { me: Me; onLogout: () => void }) {
     setBusy(true);
     try { await api('/api/logout', { method: 'POST' }); onLogout(); } catch { setBusy(false); }
   }
-  return (
-    <main className="mimo-main">
-      <header className="mimo-top">
-        <div className="hello"><Tomong size={48} pose="wave" /><h1>{me.name}님, 반가워요</h1></div>
-        <div className="code-row">
-          <a className="btn ghost small" href={APP_LINKS.hub}>hub</a>
-          <button className="btn ghost small" type="button" onClick={() => { void logout(); }} disabled={busy}>로그아웃</button>
-        </div>
-      </header>
-      <section className="card stack" aria-labelledby="soon-title">
-        <h2 id="soon-title" style={{ margin: 0, fontSize: '1.05rem' }}>이모티콘 만들기는 준비 중이에요</h2>
-        <p className="muted small" style={{ margin: 0 }}>얼굴·귀·눈·입·동작·글자를 골라 이모티콘을 만드는 화면을 곧 붙여요. 지금은 로그인과 설정만 있어요.</p>
-      </section>
-      <LoginSecurity />
-    </main>
-  );
+  return <Editor key={me.user} user={me.user} name={me.name} logout={() => { if (!busy) void logout(); }} />;
 }
 
 const LOGIN_METHOD = 'mimoticon.login.method';
