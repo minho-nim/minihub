@@ -11,7 +11,11 @@ export function isNewerVersion(a:string,b:string):boolean {
  return false;
 }
 
-/** 릴리스 노트(desktop/RELEASE-NOTES.md)에서 '- ' 줄만 바뀐 점으로 뽑는다 */
+/** 핵심 변경 영역의 짧은 안내만 최대 3개. 구버전 노트는 첫 3개 항목을 사용한다. */
 export function releaseNoteItems(notes:string):string[] {
- return notes.split(/\r?\n/).filter(line=>line.startsWith('- ')).map(line=>line.slice(2).trim()).filter(Boolean).slice(0,8);
+ const lines=notes.split(/\r?\n/);
+ const start=lines.findIndex(line=>/^##\s+핵심 변경\s*$/.test(line));
+ const end=start<0?-1:lines.findIndex((line,index)=>index>start&&/^#{1,6}\s/.test(line));
+ const summary=start<0?lines:lines.slice(start+1,end<0?undefined:end);
+ return [...new Set(summary.filter(line=>line.startsWith('- ')).map(line=>line.slice(2).trim()).filter(Boolean))].slice(0,3);
 }

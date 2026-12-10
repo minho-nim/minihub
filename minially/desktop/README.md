@@ -42,6 +42,10 @@ npm run desktop:start
 
 최초 설치 파일은 Authenticode 인증서가 없으며 게시자 경고가 발생할 수 있다. 회사 정책에 따라 실행을 차단할 수 있다. 서명은 `WINDOWS_CSC_LINK`, `WINDOWS_CSC_KEY_PASSWORD` 저장소 비밀값으로 설정할 수 있다. 인증서는 소스에 넣지 않는다. 업데이트 라이브러리의 기본 서명 검증을 끄지 않으며, 서명된 배포에서는 인증서 게시자를 함께 검증한다. 서명 없는 현재 배포는 HTTPS와 SHA512를 검증한다.
 
+## 업데이트 알림 문구
+
+`RELEASE-NOTES.md`의 `## 핵심 변경` 아래에 사용자에게 달라진 점을 쉬운 한 문장으로, 최대 3개만 적는다. 기술 용어·파일명·검사 결과는 별도의 `## 개발 기록`에 둔다. 앱과 웹의 업데이트 후 알림은 핵심 변경만 바로 보여 준다. 핵심 변경 영역이 없는 예전 형식은 첫 3개 항목을 사용한다.
+
 ## 의존성 검토
 
 2026-11-22 기준 `npm audit --audit-level=high`: high/critical 0. moderate는 개발·패키징 도구의 electron-builder/universal/dmg/squirrel, PWA/workbox/glob/minimatch 경로에 남는다. 해당 명령에 신뢰하지 않는 glob/압축 파일을 넣지 않으며 런타임 서버 API와 분리되어 있다. 강제 major 변경을 하지 않는다. `shortcut: 빌드 도구의 moderate 경고는 호환되는 수정 버전이 나오면 갱신하며 2026-12-22까지 재검토한다.` 최종 결과는 매번 CI audit가 다시 검사한다.
