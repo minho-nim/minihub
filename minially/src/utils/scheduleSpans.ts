@@ -12,6 +12,8 @@ export interface SpanSlot {
   showTitle: boolean;
   /** 이어진 날 수(1이면 하루짜리) */
   length: number;
+  /** 제목을 그리는 칸에서 이번 주에 실제로 이어지는 열 수. 다음 주 칸까지 넘기지 않는다. */
+  titleColumns: number;
 }
 
 const addDays = (date: string, n: number) => {
@@ -82,6 +84,7 @@ export function layoutWeek(days: string[], byDate: Map<string, Schedule[]>, runO
         joinsPrev: days[col] !== seg.start,
         joinsNext: days[col] !== seg.end,
         showTitle: col === seg.first,
+        titleColumns: col === seg.first ? seg.last - seg.first + 1 : 1,
       });
     }
   }
@@ -92,7 +95,7 @@ export function layoutWeek(days: string[], byDate: Map<string, Schedule[]>, runO
       if (run && run.length >= 2) continue;
       let lane = 0;
       while (taken(col, lane)) lane++;
-      place(col, lane, { schedule: s, joinsPrev: false, joinsNext: false, showTitle: true, length: 1 });
+      place(col, lane, { schedule: s, joinsPrev: false, joinsNext: false, showTitle: true, length: 1, titleColumns: 1 });
     }
   });
   return lanes;

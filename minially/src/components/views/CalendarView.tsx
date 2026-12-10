@@ -334,8 +334,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         if(!slot)return <div key={'empty'+lane} data-calendar-lane-empty aria-hidden="true" className="h-[18px]"/>;
                         const schedule=slot.schedule;
                         const color=categoryMap.get(schedule.category)?.color || '#DCA78F';
-                        const label=slot.showTitle?schedule.title:''; // 글자 수로 자르지 않고 칸 너비만큼 보인다(좁은 폰에서 5글자 안팎)
-                        return <div key={schedule.id} data-calendar-title data-span={slot.length>1?slot.length:undefined} title={schedule.title} aria-label={schedule.title} className={'calendar-chip overflow-hidden whitespace-nowrap text-clip px-[3px] py-0.5 text-[10px] tracking-[-0.04em] leading-[18px] '+spanShape(slot)+' '+(schedule.completed?'opacity-50 text-app-muted':schedule.isImportant?'font-bold':'font-normal')} style={{borderLeft:slot.joinsPrev?undefined:'3px solid '+color,backgroundColor:color+'2E',color:schedule.completed?undefined:`color-mix(in srgb, ${color} 45%, #4A3A40)`}}>{slot.showTitle&&schedule.isImportant&&<span aria-label="중요 일정" className="mr-0.5">★</span>}{slot.showTitle&&schedule.recurrenceRuleId&&<Repeat aria-label="반복 일정" className="inline w-2 h-2 mr-px -mt-px opacity-70"/>}{preview?<span className="cal-pv" data-label={label||'\u00a0'}/>:(label||'\u00a0')}</div>;
+                        const label=slot.showTitle?schedule.title:'';
+                        return (
+                          <div key={schedule.id} data-calendar-title data-span={slot.length>1?slot.length:undefined}
+                            title={schedule.title} aria-label={schedule.title}
+                            className={'calendar-chip '+(slot.showTitle&&slot.titleColumns>1?'calendar-span-label-host ':'overflow-hidden ')+'whitespace-nowrap text-clip px-[3px] py-0.5 text-[10px] tracking-[-0.04em] leading-[18px] '+spanShape(slot)+' '+(schedule.completed?'opacity-50 text-app-muted':schedule.isImportant?'font-bold':'font-normal')}
+                            style={{borderLeft:slot.joinsPrev?undefined:'3px solid '+color,backgroundColor:color+'2E',color:schedule.completed?undefined:`color-mix(in srgb, ${color} 45%, #4A3A40)`}}>
+                            {slot.showTitle ? (
+                              <span data-span-caption className="calendar-span-caption" style={{'--span-title-columns':slot.titleColumns} as React.CSSProperties}>
+                                {schedule.isImportant&&<span aria-label="중요 일정" className="mr-0.5">★</span>}
+                                {schedule.recurrenceRuleId&&<Repeat aria-label="반복 일정" className="inline w-2 h-2 mr-px -mt-px opacity-70"/>}
+                                {preview?<span className="cal-pv" data-label={label}/>:label}
+                              </span>
+                            ) : '\u00a0'}
+                          </div>
+                        );
                       })}
                       {daySchedules.length>1&&<span className="calendar-compact-count hidden absolute top-2 right-1 text-[9px] text-app-muted">+{daySchedules.length-1}</span>}
                       {hidden>0&&<p className="calendar-extra-count text-[9px] leading-3 text-app-muted text-right">+{hidden}개</p>}
@@ -357,7 +370,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               e.stopPropagation();
                               onEditSchedule(s);
                             }}
-                            className={`px-1.5 py-0.5 text-[11px] truncate leading-tight flex items-center gap-1 transition-all ${spanShape(slot)} ${
+                            className={`px-1.5 py-0.5 text-[11px] truncate leading-tight flex items-center gap-1 transition-all ${slot.showTitle&&slot.titleColumns>1 ? 'calendar-span-label-host' : ''} ${spanShape(slot)} ${
                               s.completed
                                 ? 'opacity-50 text-app-muted bg-stone-100'
                                 : 'text-app-ink hover:shadow-2xs'
@@ -374,7 +387,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                   {s.startTime}
                                 </span>
                               )}
-                              <span className={`truncate ${s.isImportant ? 'font-bold' : 'font-medium'}`}>{s.isImportant && <Star aria-label="중요 일정" className="inline w-2.5 h-2.5 mr-0.5 fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-2.5 h-2.5 mr-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</span>
+                              <span className={`min-w-0 flex-1 ${s.isImportant ? 'font-bold' : 'font-medium'}`}><span data-span-caption className="calendar-span-caption" style={{'--span-title-columns':slot.titleColumns} as React.CSSProperties}>{s.isImportant && <Star aria-label="중요 일정" className="inline w-2.5 h-2.5 mr-0.5 fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-2.5 h-2.5 mr-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</span></span>
                             </> : <span aria-hidden="true">{'\u00a0'}</span>}
                           </div>
                         );
