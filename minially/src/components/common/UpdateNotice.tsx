@@ -1,7 +1,7 @@
 // 켤 때 새 버전 알림(켜고 3초 뒤 한 번 확인).
 // - Windows 앱: 새 버전이 받아져 있으면 '준비됨 · 지금 재시작', 자동 다운로드가 꺼져 있으면 '받기'. 재시작은 기존 저장 확인을 거친다.
 // - 웹·폰: 서버 version.json이 지금보다 새로우면 '새 버전이 있어요 · 새로고침'.
-// - 업데이트 뒤 처음 켰을 때: '0.1.x로 바뀌었어요'와 바뀐 점(이 빌드의 릴리스 노트) 한 번.
+// - 업데이트 뒤 처음 켰을 때: 짧은 제목·버전과 핵심 변경점 최대 3개를 한 번 보여 준다.
 // 같은 버전 알림은 닫으면 다시 띄우지 않는다(이 기기 브라우저 저장소, 못 쓰면 이번 실행 동안만).
 import { useEffect, useState } from 'react';
 import { Download, RefreshCw, Sparkles, X } from 'lucide-react';
@@ -18,7 +18,7 @@ type Notice = { kind: 'changed' } | { kind: 'web'; version: string } | { kind: '
 export function UpdateNotice({ raised = false }: { raised?: boolean }) {
   const current = __APP_RELEASE__;
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -69,24 +69,25 @@ export function UpdateNotice({ raised = false }: { raised?: boolean }) {
     finally { setBusy(false); }
   }
 
-  const title = notice.kind === 'changed' ? `${formatAppVersion(current)}로 바뀌었어요`
-    : notice.kind === 'ready' ? `새 버전 ${formatAppVersion(notice.version)} 준비됨`
-    : `새 버전 ${formatAppVersion(notice.version)}이 있어요`;
+  const title = notice.kind === 'changed' ? '업데이트했어요'
+    : notice.kind === 'ready' ? '업데이트 준비 완료'
+    : '새 업데이트가 있어요';
+  const version = formatAppVersion(notice.kind === 'changed' ? current : notice.version);
   const action = notice.kind === 'ready' ? '지금 재시작' : notice.kind === 'available' ? '받기' : notice.kind === 'web' ? '새로고침' : '';
   const Icon = notice.kind === 'changed' ? Sparkles : notice.kind === 'web' ? RefreshCw : Download;
 
   return <div role="status" aria-label="새 버전 알림" data-update-notice={notice.kind}
-    className={`fixed left-1/2 z-40 w-[min(92vw,26rem)] -translate-x-1/2 rounded-2xl border border-app-line bg-white p-3 text-app-ink shadow-lg ${raised ? 'bottom-36 md:bottom-20' : 'bottom-20 md:bottom-6'}`}>
+    className={`fixed left-1/2 z-40 w-[min(92vw,26rem)] -translate-x-1/2 rounded-2xl border border-app-line bg-white p-4 text-app-ink shadow-lg ${raised ? 'bottom-36 md:bottom-20' : 'bottom-20 md:bottom-6'}`}>
     <div className="flex items-center gap-2">
       <Icon className="h-4 w-4 shrink-0 text-app-accent-ink" aria-hidden="true" />
-      <p className="min-w-0 flex-1 text-sm font-semibold">{title}</p>
+      <div className="min-w-0 flex-1"><p className="text-sm font-semibold leading-5">{title}</p><p aria-label="업데이트 버전" className="mt-0.5 text-xs leading-5 text-app-muted">{version}</p></div>
       {notice.kind === 'changed' && items.length > 0 && <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-app-accent-ink hover:bg-app-soft md:min-h-9">{open ? '접기' : '바뀐 점 보기'}</button>}
       {action && <button type="button" disabled={busy} onClick={() => { void act(); }} className="min-h-11 shrink-0 rounded-lg bg-app-accent-ink px-3 text-xs font-bold text-white disabled:opacity-60 md:min-h-9">{busy ? '잠시만요…' : action}</button>}
       <button type="button" aria-label="새 버전 알림 닫기" onClick={close} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-app-muted hover:bg-app-soft md:h-9 md:w-9"><X className="h-4 w-4" /></button>
     </div>
-    {notice.kind === 'ready' && <p className="mt-1 pl-6 text-xs text-app-muted">저장 상태를 확인한 뒤 다시 켜져요. 나중에 하려면 위쪽 버전 표시에서 재시작할 수 있어요.</p>}
-    {notice.kind === 'web' && <p className="mt-1 pl-6 text-xs text-app-muted">새로고침하면 바로 적용돼요. 작성 중인 글은 먼저 저장해 주세요.</p>}
-    {open && <ul className="mt-2 max-h-48 list-disc space-y-1 overflow-y-auto rounded-xl bg-app-soft py-2 pl-7 pr-3 text-xs leading-5">{items.map(item => <li key={item}>{item}</li>)}</ul>}
+    {notice.kind === 'ready' && <p className="mt-2 pl-6 text-xs leading-5 text-app-muted">저장을 확인한 뒤 다시 시작해요.</p>}
+    {notice.kind === 'web' && <p className="mt-2 pl-6 text-xs leading-5 text-app-muted">작성 중인 내용을 저장한 뒤 새로고침해 주세요.</p>}
+    {notice.kind === 'changed' && open && items.length > 0 && <ul aria-label="핵심 변경" className="mt-3 max-h-40 list-disc space-y-1.5 overflow-y-auto border-t border-app-line pt-3 pl-5 pr-1 text-sm leading-6 break-words">{items.map(item => <li key={item}>{item}</li>)}</ul>}
     {error && <p role="alert" className="mt-1 pl-6 text-xs text-red-700">{error}</p>}
   </div>;
 }

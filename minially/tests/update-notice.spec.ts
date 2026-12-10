@@ -10,7 +10,9 @@ for (const width of [1400, 390]) test(`웹: 서버에 새 버전이 있으면 3�
   const started = Date.now();
   await page.goto('/'); await ready(page);
   const notice = page.getByRole('status', { name: '새 버전 알림' });
-  await expect(notice).toContainText('새 버전 V.9.9.9이 있어요', { timeout: 8000 });
+  await expect(notice).toContainText('새 업데이트가 있어요', { timeout: 8000 });
+  await expect(notice.getByLabel('업데이트 버전',{exact:true})).toHaveText('V.9.9.9');
+  await expect(notice.getByRole('list')).toHaveCount(0);
   expect(Date.now() - started).toBeGreaterThanOrEqual(2500); // 켜자마자가 아니라 3초 뒤
   await expect(notice.getByRole('button', { name: '새로고침' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
@@ -29,16 +31,29 @@ test('웹: 서버 버전이 같거나 낮거나 못 읽으면 알리지 않는�
   await expect(page.getByRole('status', { name: '새 버전 알림' })).toHaveCount(0);
 });
 
-test('업데이트 뒤 처음 켜면 바뀐 점을 한 번 보여 주고, 처음 설치면 조용하다', async ({ page }) => {
+for(const width of [390,1400]) test(`업데이트 뒤 핵심 변경을 바로 보여 주고, 접기·닫기와 최초 설치 동작을 유지한다 · ${width}px`, async ({ page }) => {
+  await page.setViewportSize({width,height:860});
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/version.json*', route => route.fulfill({ status: 404, body: '' }));
   await page.goto('/'); await ready(page);
   const notice = page.getByRole('status', { name: '새 버전 알림' });
   await expect(notice).toHaveCount(0); // 처음 설치: 기록만 남김
   await page.evaluate(() => localStorage.setItem('minially.version.seen', '0.0.1'));
   await page.reload(); await ready(page);
-  await expect(notice).toContainText('로 바뀌었어요');
-  await notice.getByRole('button', { name: '바뀐 점 보기' }).click();
-  await expect(notice.getByRole('listitem').first()).toBeVisible();
+  await expect(notice).toContainText('업데이트했어요');
+  await expect(notice.getByLabel('업데이트 버전',{exact:true})).toHaveText(/^V\.\d+\.\d+\.\d+$/);
+  const summary=notice.getByRole('list',{name:'핵심 변경'});
+  await expect(summary).toBeVisible();
+  expect(await summary.getByRole('listitem').count()).toBeLessThanOrEqual(3);
+  await expect(summary.getByRole('listitem').first()).toHaveText('업데이트 핵심 내용을 바로 확인할 수 있어요.');
+  await expect(summary.getByRole('listitem').first()).toHaveCSS('font-size','14px');
+  await expect(summary.getByRole('listitem').first()).toHaveCSS('line-height','24px');
+  await expect(notice).not.toContainText('RELEASE-NOTES');
+  await page.screenshot({path:`test-results/update-summary-${width}.png`});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await notice.getByRole('button',{name:'접기',exact:true}).click();await expect(summary).toHaveCount(0);
+  await notice.getByRole('button',{name:'바뀐 점 보기',exact:true}).click();await expect(summary).toBeVisible();
+  expect(errors).toEqual([]);
   await page.reload(); await ready(page);
   await expect(notice).toHaveCount(0); // 한 번만
 });
@@ -55,7 +70,9 @@ test('Windows 앱: 켜고 3초 뒤 새 버전이 받아져 있으면 지금 재�
   await page.route('**/version.json*', route => { asked++; return route.fulfill({ json: { version: '9.9.9' } }); });
   await page.goto('/'); await ready(page);
   const notice = page.getByRole('status', { name: '새 버전 알림' });
-  await expect(notice).toContainText('새 버전 V.0.1.3 준비됨', { timeout: 8000 });
+  await expect(notice).toContainText('업데이트 준비 완료', { timeout: 8000 });
+  await expect(notice.getByLabel('업데이트 버전',{exact:true})).toHaveText('V.0.1.3');
+  await expect(notice.getByRole('list')).toHaveCount(0);
   await notice.getByRole('button', { name: '지금 재시작' }).click();
   await expect(notice.getByRole('alert')).toContainText('저장 상태');
   expect(await page.evaluate(() => (window as any).__installs)).toBe(1);
