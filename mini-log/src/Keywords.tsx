@@ -5,9 +5,15 @@ import { AD_FRONT, AD_WORDS } from './DraftCheck';
 // K1 키워드 고르기 · K4 발행 전 점검(2026-12-05 소유자 승인, 시안 K1~K4)
 // AI 글은 모두 React 글자로만 그린다(HTML로 넣지 않음). AI가 낸 것은 사람이 눌러야 원고에 들어간다.
 
-export interface KeywordCheck { keyword: string; source: 'checked' | 'ai'; total?: number; at?: string }
-export interface KeywordChoice { main: string; subs: string[]; checks?: KeywordCheck[] }
-interface Candidate { keyword: string; why: string; source: 'checked' | 'ai'; total?: number; rising?: boolean; top?: string[]; at?: string }
+export interface KeywordCheck { keyword: string; source: 'checked' | 'ai'; total?: number; at?: string; month?: number; ratio?: number }
+export interface KeywordChoice { main: string; subs: string[]; checks?: KeywordCheck[]; how?: string }
+interface Candidate {
+  keyword: string; why: string; source: 'checked' | 'ai'; total?: number; rising?: boolean; top?: string[]; at?: string;
+  /** K-A: 한 달 검색·한 달 새 글 어림·하루 새 글·기회 배수(검색광고 키가 있을 때) */
+  month?: number; newMonth?: number; perDay?: number; ratio?: number;
+  /** K-C: 쓰는 법 한 줄(AI 제안) */
+  how?: string;
+}
 const MAX_SUBS = 3;
 
 /** '2026-12-06' → '12/6' */
@@ -15,7 +21,14 @@ const md = (at?: string) => (at && /^\d{4}-\d{2}-\d{2}$/.test(at) ? `${Number(at
 /** 출처·확인 날짜 표시(A 2026-12-06 소유자: 숫자 옆에 어디서 언제 확인했나) */
 const checkLabel = (c?: { source: 'checked' | 'ai'; at?: string }) => (c?.source === 'checked' ? `네이버 ${md(c.at)}`.trim() : 'AI 제안');
 
-const num = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}만` : n.toLocaleString('ko-KR'));
+export const num = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}만` : n.toLocaleString('ko-KR'));
+/** 기회 배수 표시: 10배 넘으면 정수, 아래는 소수 한 자리 */
+export const times = (r: number) => `${r >= 10 ? Math.round(r).toLocaleString('ko-KR') : r.toFixed(1).replace(/\.0$/, '')}배`;
+/** K-A 숫자 한 줄: 한 달 검색 · 새 글 하루 · 기회 */
+export function scoreLine(c: { month?: number; perDay?: number; ratio?: number }) {
+  if (c.month === undefined || c.ratio === undefined) return '';
+  return `한 달 검색 ${num(c.month)} · 새 글 하루 ${c.perDay !== undefined ? (c.perDay >= 10 ? Math.round(c.perDay) : c.perDay) : '—'}개 · 기회 ${times(c.ratio)}`;
+}
 
 /** 키워드 고르기: AI 후보 5개(네이버 키가 있으면 확인한 날짜와 숫자) → 메인 1개·보조 3개까지 → 개요·초안·점검이 같이 쓴다 */
 export function KeywordPick({ draftId, title, experience, disabled, onChoice, onError }: {
@@ -23,7 +36,7 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
   onChoice: (c: KeywordChoice | null) => void; onError: (text: string) => void;
 }) {
   const [choice, setChoice] = useState<KeywordChoice | null>(null);
-  const [list, setList] = useState<{ candidates: Candidate[]; connected: boolean; note: string } | null>(null);
+  const [list, setList] = useState<{ candidates: Candidate[]; connected: boolean; searchad?: boolean; note: string } | null>(null);
   const [pick, setPick] = useState<KeywordChoice>({ main: '', subs: [] });
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -38,7 +51,7 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
     if (experience.trim().length < 10 && title.trim().length < 2) { onError('제목이나 경험(10자 이상)을 먼저 적어 주세요.'); return; }
     setBusy(true);
     try {
-      const r = await api<{ candidates: Candidate[]; connected: boolean; note: string }>(`/api/drafts/${draftId}/keywords`, { body: { experience } });
+      const r = await api<{ candidates: Candidate[]; connected: boolean; searchad?: boolean; note: string }>(`/api/drafts/${draftId}/keywords`, { body: { experience } });
       setList(r);
       setPick(choice ?? { main: '', subs: [] });
     } catch (e) { onError(e instanceof Error ? e.message : '키워드를 고르지 못했어요.'); }
@@ -53,19 +66,24 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
     finally { setBusy(false); }
   }
   // 고른 키워드마다 후보에서 본 출처·숫자·확인 날짜를 같이 저장한다
-  const withChecks = (p: KeywordChoice): KeywordChoice => ({ main: p.main, subs: p.subs, checks: [p.main, ...p.subs].map(k => {
-    const c = list?.candidates.find(x => x.keyword === k) ?? choice?.checks?.find(x => x.keyword === k);
-    return c && c.source === 'checked' ? { keyword: k, source: 'checked' as const, total: c.total, at: c.at } : { keyword: k, source: 'ai' as const };
-  }) });
+  // K-C: 메인 키워드의 쓰는 법 한 줄도 같이 저장해 개요·초안이 참고한다
+  const withChecks = (p: KeywordChoice): KeywordChoice => {
+    const how = list?.candidates.find(x => x.keyword === p.main)?.how ?? (choice?.main === p.main ? choice.how : undefined);
+    return { main: p.main, subs: p.subs, ...(how ? { how } : {}), checks: [p.main, ...p.subs].map(k => {
+      const c = list?.candidates.find(x => x.keyword === k) ?? choice?.checks?.find(x => x.keyword === k);
+      return c && c.source === 'checked' ? { keyword: k, source: 'checked' as const, total: c.total, at: c.at, ...(c.month !== undefined ? { month: c.month } : {}), ...(c.ratio !== undefined ? { ratio: c.ratio } : {}) } : { keyword: k, source: 'ai' as const };
+    }) };
+  };
   const setMain = (k: string) => setPick(p => ({ main: k, subs: p.subs.filter(s => s !== k) }));
   const toggleSub = (k: string) => setPick(p => (p.subs.includes(k) ? { ...p, subs: p.subs.filter(s => s !== k) } : p.subs.length >= MAX_SUBS ? p : { main: p.main === k ? '' : p.main, subs: [...p.subs, k] }));
 
+  const hasScore = !!choice?.checks?.some(c => c.month !== undefined);
   if (!list) {
     return (
       <div className="kw-pick kw-closed">
         {choice ? (
           <table className="kw-table" aria-label="고른 키워드">
-            <thead><tr><th scope="col"><span className="visually-hidden">역할</span></th><th scope="col">키워드</th><th scope="col">블로그 글</th><th scope="col">확인</th></tr></thead>
+            <thead><tr><th scope="col"><span className="visually-hidden">역할</span></th><th scope="col">키워드</th><th scope="col">블로그 글</th>{hasScore && <><th scope="col">한 달 검색</th><th scope="col">기회</th></>}<th scope="col">확인</th></tr></thead>
             <tbody>
               {[choice.main, ...choice.subs].map((k, i) => {
                 const c = choice.checks?.find(x => x.keyword === k);
@@ -74,6 +92,7 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
                     <td className="kw-role">{i === 0 ? '메인' : '보조'}</td>
                     <td className="kw-word">{k}</td>
                     <td>{c?.source === 'checked' && c.total !== undefined ? num(c.total) : '—'}</td>
+                    {hasScore && <><td>{c?.month !== undefined ? num(c.month) : '—'}</td><td>{c?.ratio !== undefined ? times(c.ratio) : '—'}</td></>}
                     <td className={c?.source === 'checked' ? 'kw-ok' : 'muted'}>{checkLabel(c)}</td>
                   </tr>
                 );
@@ -81,6 +100,7 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
             </tbody>
           </table>
         ) : <span className="small muted">키워드를 고르면 개요·초안·점검이 그 키워드를 써요</span>}
+        {choice?.how && <p className="small kw-how"><b>쓰는 법</b> {choice.how}</p>}
         <span className="kw-actions">
           <button type="button" className="btn small" onClick={() => { void load(); }} disabled={disabled || busy}>{busy ? '고르는 중…' : choice ? '다시 고르기' : '키워드 5개 고르기'}</button>
           {choice && <button type="button" className="btn small ghost" onClick={() => { void save(null); }} disabled={busy}>지우기</button>}
@@ -110,7 +130,9 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
               {c.source === 'checked' && c.total !== undefined && (
                 <p className="small kw-stats">블로그 글 {num(c.total)}{c.rising !== undefined ? ` · 최근 흐름 ${c.rising ? '오르는 중 ↑' : '그대로 →'}` : ''}</p>
               )}
+              {scoreLine(c) && <p className="small kw-stats kw-score">{scoreLine(c)}</p>}
               {c.why && <p className="small muted kw-why">{c.why}</p>}
+              {c.how && <p className="small kw-how"><b>쓰는 법</b> {c.how}</p>}
               {c.top && c.top.length > 0 && (
                 <details className="kw-top">
                   <summary className="small">위 글 제목 {c.top.length}개</summary>
@@ -122,6 +144,8 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
         })}
       </ul>
       {!list.connected && <p className="small muted kw-note">네이버 키가 없어 모두 'AI 제안'이에요. 숫자를 보려면 설정 › 연결 › 네이버 검색 키를 넣어 주세요.</p>}
+      {list.connected && list.searchad === false && <p className="small muted kw-note">한 달 검색 수와 기회 배수(검색 ÷ 새 글)를 보려면 설정 › 연결 › 네이버 검색광고 키를 넣어 주세요.</p>}
+      {list.candidates.some(c => c.ratio !== undefined) && <p className="small muted kw-note">기회 = 한 달 검색 ÷ 한 달 새 글(어림). 클수록 찾는 사람에 비해 글이 적어요. 노출을 약속하지는 않아요.</p>}
       {list.note && <p className="small warn-text kw-note">{list.note}</p>}
       <div className="kw-foot">
         <button type="button" className="btn small ghost" onClick={() => setList(null)}>닫기</button>

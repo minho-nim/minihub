@@ -113,6 +113,51 @@ export function CoupangKeyBox({ onChanged }: { onChanged: () => void }) {
   );
 }
 
+/** 네이버 검색광고 API 키(K-A): 키워드 도구의 한 달 검색 수 → 기회 배수·오늘의 키워드. 광고를 안 해도 무료로 받는다 */
+export function SearchAdKeyBox({ onChanged }: { onChanged: () => void }) {
+  const [key, setKey] = useState<{ connected: boolean; from: string | null; can_save?: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [customer, setCustomer] = useState('');
+  const [access, setAccess] = useState('');
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  useEffect(() => { api<{ connected: boolean; from: string | null; can_save?: boolean }>('/api/ideas/searchad').then(setKey).catch(() => setKey({ connected: false, from: null })); }, []);
+  async function save() {
+    setBusy(true); setMsg(null);
+    try { setKey(await api('/api/ideas/searchad', { method: 'PUT', body: { customer_id: customer, access_license: access, secret_key: secret } })); setCustomer(''); setAccess(''); setSecret(''); setOpen(false); setMsg({ kind: 'info', text: '네이버 검색광고 키를 연결했어요.' }); onChanged(); announceConnections(); }
+    catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '연결하지 못했어요.' }); }
+    finally { setBusy(false); }
+  }
+  async function remove() {
+    if (!await askConfirm('화면에서 넣은 네이버 검색광고 키를 지울까요?')) return;
+    try { setKey(await api('/api/ideas/searchad', { method: 'DELETE' })); setMsg({ kind: 'info', text: '키를 지웠어요.' }); onChanged(); announceConnections(); } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '지우지 못했어요.' }); }
+  }
+  return (
+    <section className="set-sub" aria-labelledby="set-searchad-title">
+      <h3 id="set-searchad-title" className="small">네이버 검색광고 <span className="muted">· 한 달 검색 수·오늘의 키워드</span></h3>
+      {!key ? <p className="muted small" style={{ margin: 0 }}>확인하는 중…</p> : (
+        <div className="ai-row">
+          <span className={`tag${key.connected ? ' on' : ''}`}>{key.connected ? '연결됨' : '연결 안 함'}</span>
+          {!open && <button type="button" className="btn small" onClick={() => setOpen(true)}>{key.connected ? '키 바꾸기' : '연결'}</button>}
+          {key.connected && key.from === 'saved' && <button type="button" className="btn small ghost" onClick={() => { void remove(); }}>지우기</button>}
+        </div>
+      )}
+      {open && (
+        <form className="set-key-form" onSubmit={e => { e.preventDefault(); void save(); }}>
+          <span className="muted small">searchad.naver.com › 도구 › API 사용 관리에서 받아요(광고를 하지 않아도 무료). 비밀키는 암호화해 이 계정에만 저장해요.</span>
+          <label className="small">고객 ID(CUSTOMER_ID)<input className="input" inputMode="numeric" autoComplete="off" spellCheck={false} value={customer} onChange={e => setCustomer(e.target.value)} /></label>
+          <label className="small">액세스라이선스<input className="input" autoComplete="off" spellCheck={false} value={access} onChange={e => setAccess(e.target.value)} /></label>
+          <label className="small">비밀키<input className="input" type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} /></label>
+          <div className="ai-row"><button type="submit" className="btn small primary" disabled={busy || !customer.trim() || !access.trim() || !secret.trim() || key?.can_save === false}>{busy ? '저장 중…' : '저장'}</button><button type="button" className="btn small ghost" onClick={() => setOpen(false)}>취소</button></div>
+          {key?.can_save === false && <span className="muted small">아직 화면에서는 저장할 수 없어요(서버 암호화 키 없음).</span>}
+        </form>
+      )}
+      {msg && <p role={msg.kind === 'error' ? 'alert' : 'status'} className={msg.kind === 'error' ? 'error small' : 'muted small'} style={{ margin: 0 }}>{msg.text}</p>}
+    </section>
+  );
+}
+
 /** 체험단 묶음: 제외 품목(체험단 찾기와 같은 값)과 지역·분야 요약 */
 export function CampaignPrefsBox({ onGoFinder, onChanged }: { onGoFinder: () => void; onChanged: () => void }) {
   const [ex, setEx] = useState<Excludes | null>(null);
