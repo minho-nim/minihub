@@ -7,13 +7,15 @@
     "dev": "vite --port=3300 --host=0.0.0.0",
     "build": "vite build",
     "lint": "tsc --noEmit",
-    "test": "playwright test"
+    "test": "npm run build && node --test tests/editor.test.mjs && playwright test"
   },
   "dependencies": {
     "@simplewebauthn/browser": "14.0.0",
     "@simplewebauthn/server": "14.1.0",
     "react": "^19.0.1",
-    "react-dom": "^19.0.1"
+    "react-dom": "^19.0.1",
+    "@fontsource/caveat": "^5.3.0",
+    "fflate": "^0.8.2"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
@@ -23,6 +25,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.0",
-    "wrangler": "^4.159.0"
+    "wrangler": "^4.159.0",
+    "playwright": "1.64.1"
   }
 }

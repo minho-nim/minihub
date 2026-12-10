@@ -433,6 +433,21 @@
 .calendar-span-area { overflow-x: visible; overflow-y: clip; min-height: 0; }
 .calendar-span-prev { margin-left: calc(-1 * var(--cell-pad)); }
 .calendar-span-next { margin-right: calc(-1 * var(--cell-pad)); }
+/* 기간 제목은 첫 날짜가 아니라 이번 주의 띠 전체 너비에서만 자른다.
+   날짜별 배경·클릭 영역은 그대로 두고, 글자는 터치를 가로채지 않는다. */
+.calendar-month-grid { container-type: inline-size; }
+.calendar-month-grid .calendar-day-cell { overflow-x: visible; overflow-y: clip; }
+.calendar-span-label-host { position: relative; z-index: 1; overflow: visible; }
+.calendar-span-caption {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: calc(100% + (var(--span-title-columns, 1) - 1) * (100cqw / 7));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
 /* 연휴(쉬는 날 3일 이상): 은은한 붉은 바탕 */
 .calendar-long-weekend { background-color: rgb(217 83 79 / 0.06); }
 
