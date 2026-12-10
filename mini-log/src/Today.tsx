@@ -10,6 +10,7 @@ import { matchFeed, type FeedItem } from '../functions/_campaignFeed';
 import { loadPrefs, openFinderNext } from './campaignFinder';
 import { focusSettings } from './Settings';
 import { useConnectionsChanged } from './connEvents';
+import { DailyKeywords, type DailyItem } from './DailyKeywords';
 
 // 오늘 보드(첫 화면): 지금 할 일 · 다가오는 7일 · 답장할 메일 · 진행 흐름(협찬·내 글 한 줄씩) · 블로그/받을 돈/연결 계정.
 // 기능을 이어서 보여 주고, 누르면 그 화면으로 간다. 보는 계정(전체·네이버·구글)으로 일정·메일을 거른다.
@@ -25,8 +26,8 @@ const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
 const memo: { user: string; brief: Brief | null; camps: Campaign[]; mail: { mails: MailRow[]; accounts?: { provider: string }[] } | null; gcal: { connected: boolean; events: ExtEvent[] } | null; ncal: { available: boolean; connected: boolean; events: ExtEvent[] } | null } =
   { user: '', brief: null, camps: [], mail: null, gcal: null, ncal: null };
 
-export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: {
-  user: string; name: string; drafts: TodayDraft[]; onOpenDraft: (id: string) => void; onCreate: () => void; onGo: (t: Target | 'ideas') => void;
+export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onCreateKeyword, onGo }: {
+  user: string; name: string; drafts: TodayDraft[]; onOpenDraft: (id: string) => void; onCreate: () => void; onCreateKeyword: (item: DailyItem) => Promise<void>; onGo: (t: Target | 'ideas') => void;
 }) {
   const chosen = useSource();
   if (memo.user !== user) Object.assign(memo, { user, brief: null, camps: [], mail: null, gcal: null, ncal: null });
@@ -181,6 +182,8 @@ export function TodayBoard({ user, name, drafts, onOpenDraft, onCreate, onGo }: 
         </section>
       )}
 
+      {/* K-B: 오늘의 키워드 3개(키가 없으면 한 줄 안내) */}
+      <DailyKeywords onStart={onCreateKeyword} onSettings={() => onGo('settings')} />
       {/* 시안 3: 블로그·받을 돈·새 공고를 '이번 주' 한 카드에 숫자로, 연결 계정은 맨 아래 한 줄 */}
       <section className="card step today-week" aria-labelledby="t-sum">
         <h2 id="t-sum" className="step-title">이번 주</h2>

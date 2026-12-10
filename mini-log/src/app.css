@@ -2096,7 +2096,9 @@ body { background: var(--page-bg); }
 .kw-badge { padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
 .kw-badge.checked { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 .kw-roles { display: inline-flex; gap: 6px; margin-left: auto; }
-.kw-stats, .kw-why, .kw-note { margin: 0; }
+.kw-stats, .kw-why, .kw-note, .kw-how { margin: 0; }
+.kw-how b { font-weight: 700; margin-right: 4px; }
+.kw-score { font-variant-numeric: tabular-nums; }
 .kw-top summary { cursor: pointer; color: var(--muted); }
 .kw-top ol { margin: 4px 0 0; padding-left: 20px; }
 .kw-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
@@ -2239,3 +2241,11 @@ body { background: var(--page-bg); }
 .btn.danger:not(.ghost) { background: var(--danger, #b42318); color: #fff; }
 /* U7-B 체험 모드 알림 줄 */
 .demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; margin-bottom: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 0.875rem; }
+/* K-B 오늘의 키워드 */
+.today-kw-hint { margin: 0; }
+.kw-daily { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.kw-daily li { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.kw-daily li .btn { justify-self: start; margin-top: 4px; }
+.kw-daily-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.kw-daily-top .kw-word { overflow-wrap: anywhere; }
+.kw-ratio { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }

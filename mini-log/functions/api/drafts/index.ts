@@ -1,6 +1,7 @@
 import { json, readJson, type HubContext } from '../../../../shared/server/d1';
 import { requireSession } from '../../../../shared/server/auth';
 import { createDraft, listDrafts, readPatch, updateDraft } from '../../_drafts';
+import { cleanChoice, saveChoice } from '../../_keywords';
 import { purgeTrash } from '../../_trash';
 import { cleanupExpired } from '../../_photos';
 
@@ -33,5 +34,8 @@ export const onRequestPost = async (ctx: HubContext) => {
     const updated = await updateDraft(auth.db, auth.session.user, draft.id, rest);
     if (updated && typeof updated !== 'string') draft = updated;
   }
+  // K-B: 오늘의 키워드에서 만들면 { keyword, how?, checks? } → 그 키워드를 메인으로 정해 둔다(사람이 누를 때만)
+  const choice = body.keyword ? cleanChoice({ main: body.keyword, subs: [], how: body.how, checks: body.checks }) : null;
+  if (choice) await saveChoice(auth.db, auth.session.user, draft.id, choice);
   return json({ draft: { ...draft, photo_count: 0 } }, 201);
 };

@@ -34,6 +34,13 @@ const days = Math.round((Date.parse(`${kstToday()}T00:00:00Z`) - Date.parse(`${f
 const store: Record<string, Json> = shiftDates(structuredClone(fx.get), days);
 // AI 버튼이 열리게 '연결됨'으로 보인다(누르면 정해진 예시 초안만, 실제 AI는 부르지 않음)
 if (store['/api/me']) store['/api/me'] = { ...store['/api/me'], gemini: { connected: true } };
+// K-B 오늘의 키워드 예시(체험은 네이버를 부르지 않는다, 숫자는 예시)
+store['/api/ideas/daily'] = { state: 'ready', daily: { day: '', hints: ['성수 브런치'], items: [
+  { keyword: '성수 베이글', month: 12000, newMonth: 30, perDay: 1, ratio: 400, rising: true, how: '줄 서는 시간부터, 메뉴는 사진으로, 가격은 표로' },
+  { keyword: '성수 디저트 카페', month: 3000, newMonth: 20, perDay: 0.7, ratio: 150, how: '자리·콘센트 먼저, 디저트는 단면 사진으로' },
+  { keyword: '성수 카페 추천', month: 45000, newMonth: 1500, perDay: 50, ratio: 30, how: '고른 기준을 먼저, 카페마다 한 줄 요약' },
+] } };
+store['/api/ideas/searchad'] = { connected: false, from: null, can_save: false };
 
 const ok = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 const blocked = () => ok({ error: BLOCKED, code: 'demo' }, 403);

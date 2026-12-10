@@ -3,6 +3,7 @@
 // "OVERLOAD-ONCE"면 처음 한 번만 503(다시 부르기 시험), "OVERLOAD-ALWAYS"면 계속 503, "BAD-REQUEST"면 400을 흉내 낸다.
 import { createServer } from 'node:http';
 import { deflateSync } from 'node:zlib';
+import { createHmac } from 'node:crypto';
 
 const port = Number(process.argv[2] ?? 8899);
 const overloadedOnce = new Set(); // 'OVERLOAD-ONCE' 글은 처음 한 번만 503
@@ -79,6 +80,28 @@ createServer((req, res) => {
       const base = `http://127.0.0.1:${port}`;
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ items: [{ title: '<b>소금빵</b> 가게', link: `${base}/img/orange.png`, thumbnail: `${base}/img/orange.png`, sizewidth: '48', sizeheight: '36' }] }));
+    }
+    // 네이버 검색광고 키워드 도구 흉내(/keywordstool, K-A·K-B): 고객 1234567·액세스 test-access-key·비밀 test-secret-key 서명만 통과
+    if ((req.url ?? '').startsWith('/keywordstool')) {
+      const ts = String(req.headers['x-timestamp'] ?? '');
+      const sig = createHmac('sha256', 'test-secret-key').update(`${ts}.GET./keywordstool`).digest('base64');
+      if (req.headers['x-api-key'] !== 'test-access-key' || req.headers['x-customer'] !== '1234567' || req.headers['x-signature'] !== sig) { res.writeHead(403); return res.end('{}'); }
+      const hints = (new URL(req.url, 'http://x').searchParams.get('hintKeywords') ?? '').split(',').filter(Boolean);
+      const months = { 성수브런치: [4000, 20000], 성수오르는브런치: [100, 1900], 성수브런치주차: [50, 950], 성수아이랑브런치: ['< 10', 300] };
+      const related = [['성수베이글', 2000, 10000], ['성수카페추천', 9000, 36000], ['성수디저트', 1000, 7000], ['성수디저트카페', 500, 2500], ['성수맛집', 100000, 400000], ['성수팝업', 50, 250], ['성수소금빵', '< 10', '< 10']];
+      const list = [...hints.map(h => [h, ...(months[h] ?? ['< 10', '< 10'])]), ...(hints.includes('성수브런치') ? related : [])]
+        .map(([relKeyword, monthlyPcQcCnt, monthlyMobileQcCnt]) => ({ relKeyword, monthlyPcQcCnt, monthlyMobileQcCnt }));
+      return send(200, { keywordList: list });
+    }
+    // 블로그 검색 최신순(sort=date, K-A 새 글 수): '카페추천'은 이틀에 100개(더 있음), '디저트'는 닷새에 100개, '베이글'은 30일에 30개, 나머지는 60일에 40개
+    if ((req.url ?? '').startsWith('/search/v1/blog') && new URL(req.url, 'http://x').searchParams.get('sort') === 'date') {
+      if (req.headers['x-ncp-apigw-api-key-id'] !== 'test-id' || req.headers['x-ncp-apigw-api-key'] !== 'test-secret') { res.writeHead(401); return res.end('{}'); }
+      const q = (new URL(req.url, 'http://x').searchParams.get('query') ?? '').replace(/\s/g, '');
+      if (q.includes('없는말')) return send(200, { total: 0, items: [] });
+      const [n, days, total] = q.includes('카페추천') ? [100, 2, 50000] : q.includes('디저트') && !q.includes('카페') ? [100, 5, 9000] : q.includes('베이글') ? [30, 30, 30] : [40, 60, 40];
+      const ymd = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
+      const items = Array.from({ length: n }, (_, i) => ({ title: `${q} 글 ${i}`, link: `https://blog.naver.com/test/d${i}`, bloggername: 'b', postdate: ymd(Date.now() - Math.floor((i * days) / n) * 86400000) }));
+      return send(200, { total, items });
     }
     // 네이버 블로그 검색 흉내(/search/v1/blog): 상위 글 참고(시안 ⑤A)
     if ((req.url ?? '').startsWith('/search/v1/blog')) {
@@ -278,9 +301,14 @@ createServer((req, res) => {
     }
     if (prompt.includes('검색 키워드를 고르는 도우미')) {
       // K1: 같은 말·빈 말은 서버가 빼고 5개까지. '없는말'은 네이버 글 수 0 → AI 제안, '오르는'은 흐름이 오른다
-      return ok({ keywords: [{ keyword: '성수 브런치', why: '가장 넓은 검색어' }, { keyword: '성수 브런치', why: '같은 말' }, { keyword: '', why: '빈 말' },
+      return ok({ keywords: [{ keyword: '성수 브런치', why: '가장 넓은 검색어', how: '위치·주차를 먼저, 메뉴는 사진으로, 가격은 표로' }, { keyword: '성수 브런치', why: '같은 말' }, { keyword: '', why: '빈 말' },
         { keyword: '성수 오르는 브런치', why: '요즘 찾는 사람이 늘어요' }, { keyword: '성수 브런치 주차', why: '차 가져갈 사람' }, { keyword: '성수 없는말 카페', why: '숫자 없음' },
         { keyword: '성수 아이랑 브런치', why: '아이와 갈 사람' }, { keyword: '여섯번째 키워드', why: '5개를 넘음' }] });
+    }
+    if (prompt.includes('네이버 블로그 글감을 돕는 편집자')) {
+      // K-C 오늘의 키워드 쓰는 법: 키워드마다 한 줄, 모르는 키워드는 서버가 뺀다
+      const words = (prompt.match(/<키워드>\n([\s\S]*?)\n<\/키워드>/)?.[1] ?? '').split('\n').filter(Boolean);
+      return ok({ items: [...words.map(k => ({ keyword: k, how: `${k} 고른 이유부터, 가격은 공식 자료로 확인` })), { keyword: '모르는 말', how: '빠져야 함' }] });
     }
     if (prompt.includes('발행하기 전에 고칠 곳을 짚어 주는 편집자')) {
       // K4: 본문에 없는 원문·원문과 같은 수정안·겹치는 원문은 서버가 뺀다. 모르는 종류는 '문장 다듬기'로

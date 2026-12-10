@@ -18,7 +18,7 @@ import { StuckHelp } from './StuckHelp';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ConfirmHost } from './confirm';
 import { ErrorLogBox, FeedbackBox, buildLabel } from './Reports';
-import { CampaignPrefsBox, CoupangKeyBox, NaverKeyBox, SettingsGroup, focusSettings, useSettingsOpen, useSettingsStatus, type GroupKey } from './Settings';
+import { CampaignPrefsBox, CoupangKeyBox, NaverKeyBox, SearchAdKeyBox, SettingsGroup, focusSettings, useSettingsOpen, useSettingsStatus, type GroupKey } from './Settings';
 import { ConnectGate } from './ConnectGate';
 import { ShootChecklist, TopPosts } from './ShootPrep';
 import { DraftCheck, relatedPosts, type MyPost } from './DraftCheck';
@@ -62,6 +62,7 @@ import { PostPreview } from './PostPreview';
 import { DraftQuestions } from './DraftQuestions';
 import { OutlinePlanner, TitleIdeas, VersionHistory, type OutlineExtras, type OutlineSection } from './Writing';
 import { KeywordPick, PrePublish, type KeywordChoice } from './Keywords';
+import type { DailyItem } from './DailyKeywords';
 import { SharedPhotos } from './SharedPhotos';
 import { SocialPosts } from './SocialPosts';
 import { OneGo } from './OneGo';
@@ -344,6 +345,17 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
     finally { setCreating(false); }
   }
 
+  // K-B: 오늘의 키워드로 새 원고(그 키워드를 메인으로, 쓰는 법 한 줄·숫자도 같이 저장)
+  async function createWithKeyword(it: DailyItem) {
+    try {
+      const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      const { draft } = await api<{ draft: Draft }>('/api/drafts', { method: 'POST', body: { keyword: it.keyword, how: it.how, checks: [{ keyword: it.keyword, source: 'checked', at: today, month: it.month, ratio: it.ratio }] } });
+      setDrafts(list => [draft, ...(list ?? [])]);
+      setSelectedId(draft.id);
+      setView('drafts');
+    } catch (error) { setListError(error instanceof Error ? error.message : '새 원고를 만들지 못했어요.'); }
+  }
+
   // 메뉴 이동: 원고가 아닌 화면으로 가면 열린 원고를 닫는다
   const go = (key: Exclude<View, 'proposal'>) => { setView(key); if (key !== 'drafts') setSelectedId(null); };
   const phone = usePhone(); // 휴대폰은 첫 화면이 원고 목록이라 브리핑 카드를 목록 위에
@@ -484,7 +496,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         {/* U1-B(2026-12-06): 원고가 0개일 때 처음 한 번 '처음 3단계' 창(휴대폰·PC) */}
         {view === 'drafts' && !selected && drafts?.length === 0 && <FirstSteps onNew={() => { void create(); }} />}
         {phone && view === 'drafts' && !selected && isDemoOn() && <DemoBar />}
-        {phone && view === 'drafts' && !selected && <TodayBoard user={me.user} name={me.name} drafts={drafts ?? []} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={() => { void create(); }} onGo={t => go(t)} />}
+        {phone && view === 'drafts' && !selected && <TodayBoard user={me.user} name={me.name} drafts={drafts ?? []} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={() => { void create(); }} onCreateKeyword={createWithKeyword} onGo={t => go(t)} />}
         {listError && <p className="error" role="alert">{listError}</p>}
         {drafts === null && !listError && <Skeleton rows={4} compact label="원고 목록을 불러오는 중…" />}
         <button type="button" className="side-settings" title={side.mini ? '설정' : undefined} aria-current={view === 'settings'} onClick={() => go('settings')}><NavIcon name="settings" />설정</button>
@@ -553,7 +565,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           ? <Editor key={selected.id} draft={selected} gemini={me.gemini.connected} myName={me.name} otherTitles={(drafts ?? []).filter(d => d.id !== selected.id && d.title.trim()).map(d => d.title)} recentPublished={(drafts ?? []).filter(d => d.id !== selected.id && d.status === 'published').sort((a, b) => (b.published_at ?? 0) - (a.published_at ?? 0)).slice(0, 5).map(d => d.id)} myPosts={(drafts ?? []).filter(d => d.id !== selected.id && d.status === 'published' && d.published_url).map(d => ({ id: d.id, title: d.title, url: d.published_url, hashtags: d.hashtags }))} onSaved={onSaved} onCopied={copy => setDrafts(list => [copy, ...(list ?? [])])} onPhotoCount={onPhotoCount} onDeleted={onDeleted} onRestored={d => { setDrafts(list => [d, ...(list ?? []).filter(x => x.id !== d.id)]); setSelectedId(d.id); setView('drafts'); }} onBack={() => { setSelectedId(null); setView('mine'); }} />
           : (
             <div className="stack">
-            {!phone && <TodayBoard user={me.user} name={me.name} drafts={drafts ?? []} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={() => { void create(); }} onGo={t => go(t)} />}
+            {!phone && <TodayBoard user={me.user} name={me.name} drafts={drafts ?? []} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={() => { void create(); }} onCreateKeyword={createWithKeyword} onGo={t => go(t)} />}
             {/* 11개 고치기 ⑨(2026-12-06): 키는 관리자가 넣으니 오늘 화면에선 처음부터 한 줄 안내로 */}
             {/* ④(2026-12-05): 빨간 오류 줄 대신 '연결 먼저' 카드(나중에 → 한 줄 안내). 원고 저장은 키 없이도 된다 */}
             {<ConnectGate compact id="gemini" title="Gemini(AI 초안)" what="사진·경험으로 AI 초안·점검·제목을 만들어요. 키가 없어도 원고 저장과 직접 쓰기는 돼요." connected={me.gemini.connected}
@@ -817,6 +829,7 @@ function SettingsView({ name, onRenamed, onBack, onGo }: { name: string; onRenam
         <SettingsGroup {...g('connect')} title="연결" status={connTotal === null ? '확인하는 중…' : `${connOn}/${connTotal} 연결됨`} warn={connTotal !== null && connOn === 0}>
           <ConnectCard onConnected={bump} />
           <NaverKeyBox onChanged={bump} />
+          <SearchAdKeyBox onChanged={bump} />
           <CoupangKeyBox onChanged={bump} />
           <p className="muted small" style={{ margin: 0 }}>글감·원고·체험단 화면에서도 그 자리에서 바로 연결할 수 있어요.</p>
         </SettingsGroup>
