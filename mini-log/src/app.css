@@ -2249,3 +2249,47 @@ body { background: var(--page-bg); }
 .kw-daily-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .kw-daily-top .kw-word { overflow-wrap: anywhere; }
 .kw-ratio { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 2026-12-11 시안 D2: 옆 메뉴 대신 위 막대 + 아래 떠 있는 메뉴(미니허브와 같은 틀). 옆 메뉴 코드는 SIDE_MENU로 남겨 둠 */
+html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; } /* 위 막대·아래 메뉴에 가려지지 않게 */
+.shell { display: block; min-height: 100vh; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.shell.editing { padding-bottom: 24px; }
+.lg-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: color-mix(in srgb, var(--page-bg, var(--bg)) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.lg-top .top-search { max-width: 460px; }
+.lg-top .lg-new { flex: none; }
+.side-foot.lg-top-right { margin: 0 0 0 auto; padding: 0; border: 0; justify-content: flex-end; flex-wrap: nowrap; gap: 6px; min-width: 0; }
+.lg-top-right .side-name { max-width: 9em; }
+.lg-tools { display: inline-flex; align-items: center; gap: 6px; }
+.lg-tools[aria-current="true"] { background: var(--app-soft); color: var(--app); }
+.lg-gear { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; }
+.lg-gear:hover, .lg-gear[aria-current="true"] { background: var(--surface-2); color: var(--text); }
+.shell .main { display: block; max-width: 1120px; margin: 0 auto; padding: 18px 24px 32px; }
+.group-tabs { display: flex; width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.group-tabs::-webkit-scrollbar { display: none; }
+.group-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.dock { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 10px; }
+.dock-pill { display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: var(--ink); box-shadow: 0 10px 28px rgba(43, 34, 51, 0.25); }
+.dock-pill button { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: color-mix(in srgb, var(--ink-text) 78%, transparent); font: inherit; font-weight: 600; font-size: 0.925rem; white-space: nowrap; cursor: pointer; }
+.dock-pill button[aria-current="true"] { background: var(--ink-text); color: var(--ink); font-weight: 800; }
+.dock-pill .nav-badge { margin: 0; }
+.dock-new, .dock-search { display: grid; place-items: center; border-radius: 50%; cursor: pointer; box-shadow: 0 10px 28px rgba(43, 34, 51, 0.15); }
+.dock-new { width: 50px; height: 50px; border: 0; background: var(--app); color: #fff; }
+.dock-new:disabled { opacity: 0.6; }
+.dock-search { width: 50px; height: 50px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.dock-pill button:focus-visible, .dock-new:focus-visible, .dock-search:focus-visible, .lg-gear:focus-visible { outline: 2px solid var(--app); outline-offset: 2px; }
+@media (pointer: coarse) { .dock-pill button { min-height: 44px; } }
+@media (max-width: 839px) {
+  .shell, .shell:not(.editing) { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .shell:not(.editing) .main { display: block; }
+  .shell .main { padding: 12px 12px 32px; }
+  .lg-top { gap: 8px; padding: 8px 12px; }
+  .lg-top .top-search { min-width: 0; }
+  .lg-top .top-search span, .lg-top .top-search kbd { display: none; }
+  .lg-top .top-search { flex: none; width: 40px; padding: 0; justify-content: center; }
+  .lg-top-right .side-name, .lg-top-right .lg-hub, .lg-tools span { display: none; }
+  .dock { gap: 8px; }
+  .dock-pill button { padding: 0 14px; font-size: 0.875rem; }
+  .dock-new, .dock-search { width: 46px; height: 46px; }
+  .editor-head { padding-right: 0; }
+}
+@media print { .lg-top, .dock { display: none !important; } .shell { padding: 0; } }
