@@ -1,7 +1,7 @@
 import { json, readJson, type HubContext, type HubEnv } from '../../../shared/server/d1';
 import { requireSession, type UserName } from '../../../shared/server/auth';
 import { MailError, PROVIDER_LABEL, PROVIDERS, mailAccountOf, testLogin, type Provider } from '../_mailbox';
-import { credReady, deleteCred, readLogin, saveCred, savedCreds } from '../_creds';
+import { credReady, deleteCred, readLogin, rekeySealed, saveCred, savedCreds } from '../_creds';
 
 // 연결 안내 화면: 네이버(메일·캘린더)·Gmail 앱 비밀번호를 화면에서 직접 연결한다.
 // GET → { can_save, accounts:[{provider,label,connected,source,address}] }  (비밀번호는 내보내지 않음, 주소는 앞 두 글자만)
@@ -26,6 +26,8 @@ type D1Database = NonNullable<HubEnv['DB']>;
 export const onRequestGet = async (ctx: HubContext) => {
   const auth = await requireSession(ctx, 'minilog');
   if (auth instanceof Response) return auth;
+  // CRED_KEY를 넣은 뒤 예전 키로 잠근 연결·알림 키를 새 키로 옮긴다. 메일 예약 작업이 안 돌 때도 앱을 열면 옮겨지게(이미 옮긴 것은 건너뜀)
+  await rekeySealed(ctx.env, auth.db).catch(() => 0);
   return json(await state(ctx.env, auth.db, auth.session.user));
 };
 
