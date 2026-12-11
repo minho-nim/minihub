@@ -42,3 +42,16 @@ test('예약 작업이 예전 키로 잠근 연결·알림 키를 새 키로 다
   expect(await rekeySealed(withKey, d1)).toBe(0); // 두 번째는 할 일 없음
   expect(secret("SELECT secret FROM minilog_creds WHERE user = 'C' AND provider = 'gmail'")).toBe(untouched);
 });
+
+test('MAIL_CRON_TOKEN을 나중에 넣어도 USER_CODE_HASHES로 잠근 값이 풀리고 새 키로 옮겨진다', async () => {
+  const hashesOnly = { USER_CODE_HASHES: 'C:hash-for-test-0123456789abcdef' };
+  const later = { ...hashesOnly, ...legacy };
+  const sealed = (await sealWith(hashesOnly, 'C:naver', 'app-pass'))!;
+  expect(await unsealWith(later, 'C:naver', sealed)).toBe('app-pass'); // CRED_KEY 없이 토큰만 더해도
+  expect(await unsealWith({ ...later, CRED_KEY: withKey.CRED_KEY }, 'C:naver', sealed)).toBe('app-pass');
+  const { sqlite, d1 } = db();
+  sqlite.prepare("INSERT INTO minilog_creds (user, provider, login, secret, updated_at) VALUES ('C', 'naver', 'c@naver.com', ?, 0)").run(sealed);
+  expect(await rekeySealed({ ...later, CRED_KEY: withKey.CRED_KEY }, d1)).toBe(1);
+  const moved = (sqlite.prepare("SELECT secret FROM minilog_creds WHERE user = 'C'").get() as { secret: string }).secret;
+  expect(await unsealWith(keyOnly, 'C:naver', moved)).toBe('app-pass');
+});
