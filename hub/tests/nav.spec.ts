@@ -8,39 +8,46 @@ async function login(page: Page) {
   await expect(page.locator('.scope')).toBeVisible();
 }
 
-test('넓은 화면 메뉴: 보기·관리·앱 열기 묶음, 누른 칸에 띠, 설정은 맨 아래, 아래 탭은 없음', async ({ page }) => {
+test('넓은 화면: 아래 알약 메뉴 3개(한눈에·비교·월간 보고)로 보기를 바꾸고, 설정은 오른쪽 서랍', async ({ page }) => {
   await login(page);
-  const nav = page.getByRole('navigation', { name: '미니허브 메뉴' });
-  await expect(nav).toContainText('보기');
-  await expect(nav).toContainText('관리');
-  await expect(nav).toContainText('앱 열기');
-  await nav.getByRole('link', { name: '월간 보고' }).click();
-  await expect(nav.getByRole('link', { name: '월간 보고' })).toHaveAttribute('aria-current', 'true');
+  const dock = page.getByRole('navigation', { name: '미니허브 메뉴' });
+  await expect(dock.getByRole('link')).toHaveText(['한눈에', '비교', '월간 보고']);
+  await expect(dock.getByRole('link', { name: '한눈에' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: /눈에 띄는 것/ })).toBeVisible();
+  await dock.getByRole('link', { name: '월간 보고' }).click();
+  await expect(dock.getByRole('link', { name: '월간 보고' })).toHaveAttribute('aria-current', 'page');
   await expect(page).toHaveURL(/#monthly$/);
-  await expect(page.getByRole('link', { name: '설정', exact: true })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: '미니허브 아래 탭' })).toBeHidden();
+  await expect(page.locator('#overview')).toBeHidden();
+  await expect(page.locator('#monthly')).toBeVisible();
+  await page.getByRole('button', { name: '설정 열기' }).click();
+  const drawer = page.getByRole('dialog', { name: '설정' });
+  await expect(drawer).toBeVisible();
+  await expect(page.getByRole('button', { name: '설정 닫기' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/#monthly$/);
+  await expect(page.getByRole('navigation', { name: '미니허브 아래 탭' })).toHaveCount(0);
 });
 
-test('휴대폰: 아래 탭 4개와 톱니로 이동하고, 사람별 표는 사람마다 카드로 보이며 옆으로 넘치지 않는다', async ({ page }) => {
+test('휴대폰: 알약 메뉴로 비교를 열면 사람별 표가 사람마다 카드로 보이고, 옛 주소 #usage는 내 AI 사용량으로 열린다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
-  const tabs = page.getByRole('navigation', { name: '미니허브 아래 탭' });
-  await expect(tabs.getByRole('link')).toHaveText(['대시보드', '월간 보고', '앱 연결', 'AI 사용량']);
-  await expect(page.getByRole('navigation', { name: '미니허브 메뉴' })).toBeHidden();
-  await tabs.getByRole('link', { name: '앱 연결 탭' }).click();
-  await expect(page).toHaveURL(/#apps$/);
-  await tabs.getByRole('link', { name: 'AI 사용량 탭' }).click();
-  await expect(page.getByRole('button', { name: '나만', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('link', { name: '설정 열기' }).click();
-  await expect(page).toHaveURL(/#settings$/);
-  // U9: 휴대폰은 탭마다 그 칸만 보인다(설정 탭에선 대시보드·월간 보고가 안 보임) → 대시보드 탭으로 돌아가 본다
-  await expect(page.locator('#monthly')).toBeHidden();
-  await tabs.getByRole('link', { name: '대시보드 탭' }).click();
-  await expect(page.locator('#settings')).toBeHidden();
+  const dock = page.getByRole('navigation', { name: '미니허브 메뉴' });
+  await expect(dock).toBeVisible();
   await page.getByRole('button', { name: '두 사람 같이' }).click();
+  await dock.getByRole('link', { name: '비교' }).click();
+  await expect(page).toHaveURL(/#compare$/);
   await expect(page.locator('.people tr.user-row').first()).toBeVisible();
+  await expect(page.locator('#overview')).toBeHidden();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: '설정 열기' }).click();
+  await expect(page.getByRole('dialog', { name: '설정' })).toBeVisible();
+  await page.getByRole('button', { name: '설정 닫기' }).click();
+  await page.goto('/#usage');
+  await expect(page.locator('#usage')).toBeVisible();
+  await expect(page.getByRole('button', { name: '나만', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '두 사람 같이' }).click(); // 다른 시험은 '두 사람 같이'를 본다
 });
 
 test('빠른 찾기(Ctrl K): 글자로 화면을 찾아 Enter로 가고, 보는 범위도 바꾼다', async ({ page }) => {

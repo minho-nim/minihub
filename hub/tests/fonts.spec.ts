@@ -12,6 +12,7 @@ test('글씨체: 허브에 두 계정 글씨체, 내 것만 같이 쓰기를 끄
   db.exec("DELETE FROM minilog_fonts WHERE id LIKE '00000000-0000-4000-8000-00000000000%'");
   db.exec("INSERT INTO minilog_fonts (id, user, name, r2_key, content_type, size, created_at, shared) VALUES ('00000000-0000-4000-8000-000000000001', 'C', '씨손글씨', 'C/fonts/x', 'font/woff2', 20480, 1, 1), ('00000000-0000-4000-8000-000000000002', 'D', '디손글씨', 'D/fonts/y', 'font/ttf', 40960, 2, NULL), ('00000000-0000-4000-8000-000000000003', 'D', '디비밀', 'D/fonts/z', 'font/ttf', 1024, 3, 0)");
   await page.reload();
+  await page.getByRole('button', { name: '설정 열기' }).click(); // 설정은 오른쪽 서랍(2026-12-11 시안)
   const panel = page.getByRole('region', { name: '글씨체' });
   await expect(panel).toContainText('씨손글씨');
   await expect(panel).toContainText('디손글씨');
@@ -26,6 +27,7 @@ test('글씨체: 허브에 두 계정 글씨체, 내 것만 같이 쓰기를 끄
   const other = await (await browser.newContext()).newPage();
   await other.goto('/'); await other.getByLabel('로그인 코드').fill(CODE_D); await other.getByRole('button', { name: '로그인' }).click();
   await expect(other.locator('.scope')).toBeVisible();
+  await other.getByRole('button', { name: '설정 열기' }).click();
   const otherPanel = other.getByRole('region', { name: '글씨체' });
   await expect(otherPanel).toContainText('디비밀');
   await expect(otherPanel).not.toContainText('씨손글씨');

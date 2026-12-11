@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
-import { NavIcon } from './NavIcon';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { CommandPalette, openPalette, type Command } from './CommandPalette';
 import { Skeleton } from './Skeleton';
 import { BarList, Columns, Donut } from './Charts';
@@ -7,6 +6,7 @@ import { AI_ERROR_LABEL, AI_TASK_LABEL } from '../../shared/client/aiLabels';
 import { api, ApiError, APP_LABELS, APP_LINKS, formatNumber, type UsageRow } from '../../shared/client/api';
 import { Tomong, Signature } from './Tomong';
 import { Monthly } from './Monthly';
+import { HistoryCompare } from './History';
 import { SettingsBoard } from './SettingsBoard';
 import { ErrorBoundary } from './ErrorBoundary';
 import { NamesContext, useNameOf } from './names';
@@ -171,13 +171,6 @@ function dDay(deadline: string) {
   return diff === 0 ? 'D-day' : `D-${diff}`;
 }
 type Scope = 'all' | 'me';
-// 메뉴 4개(넓은 화면 옆 메뉴 '보기·관리'와 휴대폰 아래 탭이 같음)
-const NAV_MAIN = [{ id: 'overview', label: '대시보드' }, { id: 'monthly', label: '월간 보고' }, { id: 'apps', label: '앱 연결' }, { id: 'usage', label: 'AI 사용량' }];
-// 휴대폰 아래 탭(4칸)에는 넣지 않고 옆 메뉴·빠른 찾기에만
-const NAV_MORE = [{ id: 'ai-link', label: 'AI 연결' }];
-// 휴대폰 탭 묶음(U9): 메뉴 칸 → 보일 탭
-const TAB_OF: Record<string, string> = { overview: 'overview', usage: 'usage', monthly: 'monthly', apps: 'apps', 'ai-link': 'settings', settings: 'settings' };
-const NAV_IDS = [...NAV_MAIN.map(n => n.id), ...NAV_MORE.map(n => n.id), 'settings'];
 const SCOPE_KEY = 'minihub.scope';
 function savedScope(): Scope {
   try { return localStorage.getItem(SCOPE_KEY) === 'me' ? 'me' : 'all'; } catch { return 'all'; }
@@ -185,13 +178,18 @@ function savedScope(): Scope {
 
 function sum<T>(rows: T[], pick: (row: T) => number) { return rows.reduce((n, row) => n + pick(row), 0); }
 
-function OverviewPanel({ month }: { month: number }) {
-  const nameOf = useNameOf();
+/** 통합 대시보드 숫자: 한 번 불러와 한눈에·비교 두 보기가 같이 쓴다 */
+function useOverview(on: boolean) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => { api<Overview>('/api/overview').then(setData).catch(e => setError(e instanceof Error ? e.message : '불러오지 못했어요.')); }, []);
-  if (error) return <p className="error" role="alert">{error}</p>;
-  if (!data) return <p className="muted small" role="status">전체 숫자를 불러오는 중…</p>;
+  useEffect(() => {
+    if (!on || data) return;
+    api<Overview>('/api/overview').then(setData).catch(e => setError(e instanceof Error ? e.message : '불러오지 못했어요.'));
+  }, [on, data]);
+  return { data, error };
+}
+
+function summarize(data: Overview, nameOf: (u: string) => string) {
   const tokens = (r: UsageRow) => r.input_tokens + r.output_tokens;
   const users = data.users.map(u => {
     const rows = data.usage.filter(r => r.user === u.user);
@@ -217,13 +215,29 @@ function OverviewPanel({ month }: { month: number }) {
     ...users.filter(u => !u.gemini_connected).map(u => ({ text: `${nameOf(u.user)} Gemini 연결 안 됨`, href: '#settings', link: '연결 방법' })),
     ...users.filter(u => u.errors > 0).map(u => ({ text: `${nameOf(u.user)} 이번 달 AI 오류 ${formatNumber(u.errors)}번`, href: '', link: '' })),
   ];
+  return { users, apps, byModelTask, errorCodes, total, connected, fixes, tokens };
+}
+
+type OverviewProps = { data: Overview | null; error: string; month: number };
+function OverviewWait({ data, error }: { data: Overview | null; error: string }) {
+  if (error) return <p className="error" role="alert">{error}</p>;
+  if (!data) return <p className="muted small" role="status">전체 숫자를 불러오는 중…</p>;
+  return null;
+}
+
+/** 한눈에: 눈에 띄는 것 3가지 + 숫자 4칸 + 손볼 것 */
+function OverviewTop({ data, error, month, onUsage, onCompare }: OverviewProps & { onUsage: () => void; onCompare: () => void }) {
+  const nameOf = useNameOf();
+  if (!data) return <OverviewWait data={data} error={error} />;
+  const { users, total, connected, fixes } = summarize(data, nameOf);
   return (
     <>
+      <Highlights data={data} month={month} onCompare={onCompare} onUsage={onUsage} />
       <div className="kpis">
         {/* 앞에는 글·돈(하는 일), AI 숫자는 한 칸으로(토큰·오류는 작은 글씨) */}
         <div className="card kpi"><span className="label">{month}월 게시 글</span><span className="value">{formatNumber(sum(users, u => u.published))}개</span><span className="hint">이번 주 {formatNumber(sum(users, u => u.week))}편 · {users.map(u => nameOf(u.user)).join('·')} 합계</span></div>
         <div className="card kpi"><span className="label">{month}월 받은 금액</span><span className="value">{won(sum(users, u => u.revenue))}</span><span className="hint">받을 금액 {won(sum(users, u => u.openTotal))}</span></div>
-        <div className="card kpi"><span className="label">{month}월 전체 AI 호출</span><span className="value">{formatNumber(total.calls)}</span><span className={`hint${total.errors ? ' off' : ''}`}>토큰 {formatNumber(total.tokens)} · 오류 {formatNumber(total.errors)}</span></div>
+        <div className="card kpi"><span className="label">{month}월 전체 AI 호출<button type="button" className="kpi-more" onClick={onUsage}>자세히 ›</button></span><span className="value">{formatNumber(total.calls)}</span><span className={`hint${total.errors ? ' off' : ''}`}>토큰 {formatNumber(total.tokens)} · 오류 {formatNumber(total.errors)}</span></div>
         <div className={`card kpi${connected === users.length ? ' sig' : ''}`}><span className="label">Gemini 연결</span><span className="value">{connected}/{users.length}</span><span className="hint">{users.filter(u => !u.gemini_connected).map(u => `${nameOf(u.user)} 연결 안 됨`).join(', ') || '모두 연결됨'}</span></div>
       </div>
 
@@ -233,6 +247,18 @@ function OverviewPanel({ month }: { month: number }) {
         {fixes.length ? <ul>{fixes.map(f => <li key={f.text}>{f.text}{f.href && <> · <a href={f.href}>{f.link}</a></>}</li>)}</ul> : <span className="muted small">두 사람 모두 연결돼 있고 이번 달 오류가 없어요.</span>}
       </div>
 
+    </>
+  );
+}
+
+/** 비교: C·D 나란히 + 사람별 표·도우미·오늘 Gemini·수익·앱별·모델별 */
+function OverviewCompare({ data, error, month }: OverviewProps) {
+  const nameOf = useNameOf();
+  if (!data) return <OverviewWait data={data} error={error} />;
+  const { users, apps, byModelTask, errorCodes, total, tokens } = summarize(data, nameOf);
+  return (
+    <>
+      <PairCards users={users} month={month} />
       <section className="card" aria-labelledby="users-title">
         <h2 id="users-title" className="section-title">{month}월 사용자별</h2>
         {total.tokens > 0 && <Donut label="사용자별 토큰" sub="토큰" size={96} slices={users.map((u, i) => ({ label: nameOf(u.user), value: u.tokens, color: USER_COLORS[i % USER_COLORS.length] }))} />}
@@ -352,6 +378,110 @@ function OverviewPanel({ month }: { month: number }) {
   );
 }
 
+type UserSum = ReturnType<typeof summarize>['users'][number];
+
+/** 한눈에 맨 위: 이번 달 눈에 띄는 것 3가지(숫자로 고른 순서). 뒤 카드를 누르면 앞으로 온다 */
+function Highlights({ data, month, onCompare, onUsage }: { data: Overview; month: number; onCompare: () => void; onUsage: () => void }) {
+  const nameOf = useNameOf();
+  const [front, setFront] = useState(0);
+  const { users, byModelTask } = summarize(data, nameOf);
+  const cards: { tag: string; title: string; body: ReactNode; action?: ReactNode }[] = [];
+  if (users.length) {
+    const max = (pick: (u: UserSum) => number) => Math.max(1, ...users.map(pick));
+    const bar = (label: string, pick: (u: UserSum) => number, show: (n: number) => string) => (
+      <div className="hl-bars" role="img" aria-label={`${label}: ${users.map(u => `${nameOf(u.user)} ${show(pick(u))}`).join(', ')}`}>
+        <span className="hl-bar-label">{label}</span>
+        {users.map((u, i) => (
+          <span className="hl-bar-row" key={u.user}>
+            <span className="hl-who">{u.user}</span>
+            <span className="hl-track"><span style={{ width: `${(pick(u) / max(pick)) * 100}%`, background: USER_COLORS[i % USER_COLORS.length] }} /></span>
+            <span className="hl-num">{show(pick(u))}</span>
+          </span>
+        ))}
+      </div>
+    );
+    cards.push({
+      tag: '미니로그 게시',
+      title: users.map(u => `${nameOf(u.user)} ${formatNumber(u.published)}편`).join(', ') + ' 올렸어요',
+      body: <>{bar('게시 글', u => u.published, n => `${formatNumber(n)}편`)}{bar('받은 돈', u => u.revenue, shortWon)}</>,
+      action: <button type="button" className="btn small primary" onClick={onCompare}>비교 자세히</button>,
+    });
+  }
+  const next = data.revenue.upcoming[0];
+  cards.push(next ? {
+    tag: '다가오는 마감',
+    title: `${nameOf(next.user)} · ${next.brand} ${dDay(next.deadline)}`,
+    body: <p className="muted small hl-text">{CAMPAIGN_STATUS[next.status] ?? next.status} · {next.deadline.slice(5).replace('-', '/')}{next.amount ? ` · ${won(next.amount)}` : ''}{data.revenue.upcoming.length > 1 ? ` · 그 밖에 ${data.revenue.upcoming.length - 1}건` : ''}</p>,
+  } : { tag: '다가오는 마감', title: '다가오는 협찬 마감이 없어요', body: <p className="muted small hl-text">미니로그 협찬 칸에 마감일을 넣으면 여기에 먼저 떠요.</p> });
+  const topTask = byTask(byModelTask)[0];
+  cards.push({
+    tag: `${month}월 AI`,
+    title: topTask ? `'${topTask.label}'에 AI를 가장 많이 썼어요` : '이번 달은 아직 AI를 쓰지 않았어요',
+    body: <p className="muted small hl-text">{topTask ? `토큰 ${formatNumber(topTask.value)} · ${topTask.hint}` : '미니로그에서 원고를 만들면 여기에 쌓여요.'}</p>,
+    action: <button type="button" className="btn small" onClick={onUsage}>AI 사용량 보기</button>,
+  });
+  const at = Math.min(front, cards.length - 1);
+  const order = [...cards.keys()].slice(at).concat([...cards.keys()].slice(0, at));
+  return (
+    <section className="highlights" aria-labelledby="hl-title">
+      <h2 id="hl-title" className="hl-head">{month}월에 눈에 띄는 것 {cards.length}가지</h2>
+      <p className="muted small hl-sub">숫자로 고른 순서예요. 뒤 카드를 누르면 앞으로 와요.</p>
+      <ol className="hl-stack">
+        {order.map((i, pos) => {
+          const c = cards[i];
+          return pos === 0 ? (
+            <li key={i} className="card hl-card">
+              <span className="hl-tag">{i + 1} · {c.tag}</span>
+              <h3 className="hl-title">{c.title}</h3>
+              {c.body}
+              {c.action && <div className="hl-actions">{c.action}</div>}
+            </li>
+          ) : (
+            <li key={i} className={`hl-peek hl-peek-${pos}`}>
+              <button type="button" onClick={() => setFront(i)}><span className="hl-tag">{i + 1} · {c.tag}</span> {c.title}</button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** 비교 맨 위: 두 사람 카드 나란히, 가운데에 차이 */
+function PairCards({ users, month }: { users: UserSum[]; month: number }) {
+  const nameOf = useNameOf();
+  if (users.length !== 2) return null;
+  const [a, b] = users;
+  const rows: { label: string; pick: (u: UserSum) => number; show: (n: number) => string; short: (n: number) => string }[] = [
+    { label: '미니로그 게시', pick: u => u.published, show: n => `${formatNumber(n)}편`, short: n => formatNumber(n) },
+    { label: '이번 주 게시', pick: u => u.week, show: n => `${formatNumber(n)}편`, short: n => formatNumber(n) },
+    { label: '받은 돈', pick: u => u.revenue, show: won, short: shortWon },
+    { label: '다른 곳 공유', pick: u => u.shares, show: n => `${formatNumber(n)}번`, short: n => formatNumber(n) },
+    { label: 'AI 호출', pick: u => u.calls, show: n => `${formatNumber(n)}회`, short: n => formatNumber(n) },
+  ];
+  const side = (u: UserSum, dark: boolean) => (
+    <div className={`card pair-card${dark ? ' dark' : ''}`}>
+      <div className="pair-who"><span className="avatar" aria-hidden="true">{u.user}</span><b>{nameOf(u.user)}</b>{!u.gemini_connected && <span className="badge off">Gemini 연결 안 됨</span>}</div>
+      <dl>{rows.map(r => <div key={r.label}><dt>{r.label}</dt><dd>{r.show(r.pick(u))}</dd></div>)}</dl>
+    </div>
+  );
+  return (
+    <section className="pair" aria-labelledby="pair-title">
+      <h2 id="pair-title" className="pair-head">{month}월 {nameOf(a.user)}와 {nameOf(b.user)}</h2>
+      <div className="pair-grid">
+        {side(a, true)}
+        <ul className="pair-diff" aria-label="차이">
+          {rows.map(r => {
+            const d = r.pick(a) - r.pick(b);
+            return <li key={r.label}><span className={`pair-chip${d === 0 ? ' same' : ''}`}>{d === 0 ? '같음' : `${d > 0 ? a.user : b.user} +${r.short(Math.abs(d))}`}</span><span className="sr-only"> {r.label}</span></li>;
+          })}
+        </ul>
+        {side(b, false)}
+      </div>
+    </section>
+  );
+}
+
 /** 사용자 색(C·D…): 서명 색과 보조 색 */
 const USER_COLORS = ['var(--sig)', '#7C8CE0', '#3FAE8B'];
 /** 그래프 위 짧은 금액: 12,000 → 1.2만원 */
@@ -368,23 +498,21 @@ const APPS = [
   { id: 'minilog', kind: 'minilog', word: 'log', name: '미니로그', desc: '사진으로 블로그 원고 만들기', href: APP_LINKS.minilog },
 ] as const;
 
+// 보기(2026-12-11 시안): 아래 알약 메뉴 3개(한눈에·비교·월간 보고) + 앱·AI 사용량은 숫자 칸·빠른 찾기로, 설정은 오른쪽 서랍
+type View = 'overview' | 'compare' | 'monthly' | 'apps';
+const DOCK: { id: View; label: string }[] = [{ id: 'overview', label: '한눈에' }, { id: 'compare', label: '비교' }, { id: 'monthly', label: '월간 보고' }];
+// 주소의 #칸 → 보기(옛 주소 #usage·#accounts 등도 그대로 열린다)
+const VIEW_OF: Record<string, View> = { overview: 'overview', compare: 'compare', monthly: 'monthly', apps: 'apps', usage: 'apps' };
+const DRAWER_IDS = ['settings', 'ai-link', 'accounts', 'fonts'];
+
 function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (next: Partial<Pick<Me, 'name' | 'theme'>>) => void }) {
   const [busy, setBusy] = useState(false);
+  const first = window.location.hash.slice(1);
   const [scope, setScopeState] = useState<Scope>(savedScope);
-  // 지금 보는 칸(화면 위쪽 3분의 1에 들어온 칸)에 메뉴 띠를 둔다
-  const [active, setActive] = useState('overview');
-  // U9 휴대폰 탭: 누른 메뉴로만 바뀐다(스크롤로 바뀌는 띠와 따로). 처음엔 주소의 #칸
-  const [tab, setTab] = useState(() => TAB_OF[window.location.hash.slice(1)] ?? 'overview');
-  useEffect(() => {
-    const seen = new Map<string, boolean>();
-    const io = new IntersectionObserver(entries => {
-      for (const e of entries) seen.set(e.target.id, e.isIntersecting);
-      const first = NAV_IDS.find(id => seen.get(id));
-      if (first) setActive(first);
-    }, { rootMargin: '0px 0px -66% 0px' });
-    for (const id of NAV_IDS) { const el = document.getElementById(id); if (el) io.observe(el); }
-    return () => io.disconnect();
-  }, [scope]);
+  const [view, setView] = useState<View>(() => VIEW_OF[first] ?? 'overview');
+  const [drawer, setDrawer] = useState(() => DRAWER_IDS.includes(first));
+  const overview = useOverview(scope === 'all');
+  const closeBtn = useRef<HTMLButtonElement>(null);
   const setScope = (next: Scope) => { setScopeState(next); try { localStorage.setItem(SCOPE_KEY, next); } catch { /* 저장 못 해도 화면은 바뀜 */ } };
   const byApp = new Map(me.usage.apps.map(row => [row.app, row]));
   const totals = me.usage.apps.reduce(
@@ -398,26 +526,52 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
     ? 'Gemini를 연결하면 같이 일할 수 있어요'
     : totals.calls > 0 ? `이번 달 AI랑 ${formatNumber(totals.calls)}번 같이 일했어요` : '이번 달은 아직 AI를 안 썼어요';
 
-  // 메뉴 이동: 'AI 사용량'은 내 대시보드의 사용량 칸(통합 화면이면 잠깐 내 대시보드로 바꿔 보여 줌, 기본 보기 설정은 그대로)
+  // 서랍: 열면 닫기 단추에 초점, Esc로 닫는다
+  useEffect(() => {
+    if (!drawer) return;
+    closeBtn.current?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.palette-backdrop')) closeDrawer(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [drawer]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 메뉴 이동: 'AI 사용량'은 내 숫자 칸(통합 화면이면 잠깐 나만 보기로 바꿔 보여 줌, 기본 보기 설정은 그대로)
   const goNav = (event: MouseEvent<HTMLAnchorElement>, id: string) => { event.preventDefault(); goTo(id); };
   const goTo = (id: string) => {
     if (id === 'usage') setScopeState('me');
-    setActive(id);
-    setTab(TAB_OF[id] ?? 'overview');
     window.history.replaceState(null, '', `#${id}`);
-    window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-    // 보는 범위를 바꾼 직후 위 칸들이 다시 그려지며 높이가 바뀌면 칸이 밀려날 수 있다 → 자리 잡은 뒤 한 번 더 맞춘다
-    window.setTimeout(() => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const top = el.getBoundingClientRect().top;
-      if (top < -4 || top > window.innerHeight * 0.4) el.scrollIntoView({ block: 'start' });
-    }, 700);
+    if (DRAWER_IDS.includes(id)) {
+      setDrawer(true);
+      if (id !== 'settings') window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 80);
+      return;
+    }
+    setDrawer(false);
+    setView(VIEW_OF[id] ?? 'overview');
+    window.setTimeout(() => (id === 'usage' ? document.getElementById(id)?.scrollIntoView({ block: 'start' }) : window.scrollTo({ top: 0 })), 50);
   };
+  // 주소의 #칸을 바꾸거나 뒤로 가기를 누르면 그 보기로(옛 주소 #usage·#settings 등도)
+  useEffect(() => {
+    const onHash = () => {
+      const id = window.location.hash.slice(1);
+      if (DRAWER_IDS.includes(id)) { setDrawer(true); return; }
+      setDrawer(false);
+      if (id === 'usage') setScopeState('me');
+      if (VIEW_OF[id]) setView(VIEW_OF[id]);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  function closeDrawer() {
+    setDrawer(false);
+    window.history.replaceState(null, '', `#${view}`);
+  }
 
   // 빠른 찾기 목록: 화면 → 보는 범위 → 앱 열기
   const commands: Command[] = [
-    ...[...NAV_MAIN, ...NAV_MORE].map(n => ({ id: `n-${n.id}`, label: n.label, group: '화면', run: () => goTo(n.id) })),
+    ...DOCK.map(n => ({ id: `n-${n.id}`, label: n.label, group: '화면', run: () => goTo(n.id) })),
+    { id: 'n-apps', label: '앱 연결', group: '화면', run: () => goTo('apps') },
+    { id: 'n-usage', label: 'AI 사용량', hint: '내 앱별 토큰', group: '화면', run: () => goTo('usage') },
+    { id: 'n-ai-link', label: 'AI 연결', hint: 'Claude 연결 주소', group: '화면', run: () => goTo('ai-link') },
     { id: 'n-settings', label: '설정', hint: '이름·테마·Gemini 키', group: '화면', run: () => goTo('settings') },
     { id: 's-all', label: '두 사람 같이 보기', group: '보는 범위', run: () => { setScope('all'); goTo('overview'); } },
     { id: 's-me', label: '나만 보기', group: '보는 범위', run: () => { setScope('me'); goTo('overview'); } },
@@ -431,55 +585,34 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
   }
 
   return (
-    <div className="shell">
+    <div className="hub">
       <CommandPalette commands={commands} />
-      <aside className="side" aria-label="메뉴">
-        <a className="brand" href="#overview" aria-label="미니허브 처음으로"><Signature kind="hub" word="hub" size={17} tomong={32} /></a>
-        <button type="button" className="side-search" onClick={openPalette}><span>빠른 찾기</span><kbd aria-hidden="true">Ctrl K</kbd></button>
-        <nav className="nav-wrap" aria-label="미니허브 메뉴">
-          {/* 미니로그 시안 A와 같은 모양: 묶음 이름은 위에 작게, 메뉴는 아이콘 + 이름, 지금 보는 칸은 띠로 */}
-          <div className="nav-label">보기</div>
-          <div className="nav">
-            {NAV_MAIN.slice(0, 2).map(item => <a key={item.id} href={`#${item.id}`} aria-current={active === item.id ? 'true' : undefined} onClick={event => goNav(event, item.id)}><NavIcon name={item.id} />{item.label}</a>)}
-          </div>
-          <div className="nav-label">관리</div>
-          <div className="nav">
-            {[...NAV_MAIN.slice(2), ...NAV_MORE].map(item => <a key={item.id} href={`#${item.id}`} aria-current={active === item.id ? 'true' : undefined} onClick={event => goNav(event, item.id)}><NavIcon name={item.id} />{item.label}</a>)}
-          </div>
-          <div className="nav-label">앱 열기</div>
-          <div className="nav">
-            {APPS.map(app => (
-              <a key={app.id} href={app.href}><span className="nav-app"><Tomong kind={app.kind} size={20} />{app.name}</span><span className="ext" aria-hidden="true">↗</span></a>
-            ))}
-          </div>
-        </nav>
-        <a className="side-settings" href="#settings" aria-current={active === 'settings' ? 'true' : undefined} onClick={event => goNav(event, 'settings')}><NavIcon name="settings" />설정</a>
-        <div className="side-foot">
-          <div className="who">
-            <span className="avatar" aria-hidden="true">{me.user}</span>
-            <span className="who-text small">{me.name}</span>
-          </div>
-          <button className="btn ghost small" onClick={logout} disabled={busy}>로그아웃</button>
+      <header className="topbar no-print">
+        <a className="brand" href="#overview" aria-label="미니허브 처음으로" onClick={event => goNav(event, 'overview')}><Signature kind="hub" word="hub" size={17} tomong={28} /></a>
+        <div className="scope" role="group" aria-label="대시보드 보기">
+          <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>두 사람 같이</button>
+          <button aria-pressed={scope === 'me'} onClick={() => setScope('me')}>나만</button>
         </div>
-      </aside>
+        <div className="top-right">
+          {APPS.map(app => <a key={app.id} className={`app-chip ${app.id}`} href={app.href} aria-label={`${app.name} 바로 가기`} title={`${app.name} 열기`}><Tomong kind={app.kind} size={24} /></a>)}
+          <button type="button" className="user-chip" aria-label="설정 열기" aria-expanded={drawer} onClick={() => goTo('settings')}>
+            <span className="avatar" aria-hidden="true">{me.user}</span><span className="who-text">{me.name}</span>
+          </button>
+        </div>
+      </header>
 
-      {/* U9: 휴대폰에서는 아래 탭을 누르면 그 탭의 칸만 보인다(넓은 화면은 한 페이지 그대로) */}
-      <main className="main" data-tab={tab}>
-        <ErrorBoundary where={`#${active}`} version={`${__APP_COMMIT__} ${__APP_BUILT__}`}>
+      <main className="main" data-view={view}>
+        <ErrorBoundary where={`#${view}`} version={`${__APP_COMMIT__} ${__APP_BUILT__}`}>
         <section id="overview" className="stack" aria-labelledby="hello-title">
-          <div className="card hello">
-            <Tomong kind="hub" size={52} pose="wave" />
+          <div className="hello">
+            <Tomong kind="hub" size={44} pose="wave" />
             <div>
               <h1 id="hello-title">{me.name === `사용자 ${me.user}` ? me.user : me.name}님, 오늘도 반가워요</h1>
               <p className="hello-line"><span className="hand">{line}</span><span className="muted small"> · {today}</span></p>
             </div>
-            <div className="scope" role="group" aria-label="대시보드 보기">
-              <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>두 사람 같이</button>
-              <button aria-pressed={scope === 'me'} onClick={() => setScope('me')}>나만</button>
-            </div>
           </div>
 
-          {scope === 'all' ? <OverviewPanel month={month} /> : (
+          {scope === 'all' ? <OverviewTop {...overview} month={month} onUsage={() => goTo('usage')} onCompare={() => goTo('compare')} /> : (
           <div className="kpis">
             <div className="card kpi">
               <span className="label">{month}월 AI 호출</span>
@@ -505,7 +638,19 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
           )}
         </section>
 
-        <Monthly compare={scope === 'all'} />
+        <section id="compare" className="stack" aria-label="두 사람 비교">
+          {scope === 'all' ? <>
+            <OverviewCompare {...overview} month={month} />
+            <HistoryCompare />
+          </> : (
+            <div className="card empty-usage">
+              <Tomong kind="hub" size={48} />
+              <p className="muted small" style={{ margin: 0 }}>지금은 '나만' 보기예요. 두 사람을 나란히 보려면 위에서 '두 사람 같이'를 눌러 주세요.</p>
+            </div>
+          )}
+        </section>
+
+        <Monthly />
 
         <section id="apps" aria-labelledby="apps-title">
           <h2 id="apps-title" className="section-title">앱 연결</h2>
@@ -574,24 +719,34 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
           )}
         </section>}
 
-        {/* AI 연결·글씨체는 설정 › 내 것 바꾸기로 옮김(소유자 결정 2026-12-01) */}
-        <p className="muted small set-moved">AI 연결(Claude)·글씨체·계정은 <a href="#settings" onClick={event => goNav(event, 'settings')}>설정에서 보기 →</a></p>
-
-        <section id="settings" aria-labelledby="settings-title">
-          <h2 id="settings-title" className="section-title">설정</h2>
-          <SettingsBoard me={me} scope={scope} setScope={setScope} onMe={onMe} />
-        </section>
         </ErrorBoundary>
       </main>
-      {/* 휴대폰(839px 이하): 아래 탭 4개, 설정은 오른쪽 위 톱니 */}
-      <nav className="m-tabs" aria-label="미니허브 아래 탭">
-        {NAV_MAIN.map(item => (
-          <a key={item.id} href={`#${item.id}`} aria-label={`${item.label} 탭`} aria-current={active === item.id ? 'true' : undefined} onClick={event => goNav(event, item.id)}>
-            <span className="m-tab-icon"><NavIcon name={item.id} size={20} /></span>{item.label}
-          </a>
-        ))}
+
+      {drawer && <div className="drawer-backdrop no-print" onClick={closeDrawer} aria-hidden="true" />}
+      <section id="settings" className="drawer no-print" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden={!drawer}>
+        <div className="drawer-head">
+          <span className="avatar" aria-hidden="true">{me.user}</span>
+          <div>
+            <h2 id="settings-title" className="section-title" style={{ margin: 0 }}>설정</h2>
+            <p className="muted small" style={{ margin: 0 }}>{me.name} · 미니로그·미니어리와 같은 아이디</p>
+          </div>
+          <button ref={closeBtn} type="button" className="drawer-close" aria-label="설정 닫기" onClick={closeDrawer}>✕</button>
+        </div>
+        <div className="drawer-links">
+          <button type="button" className="btn small" onClick={() => goTo('apps')}>앱 연결·AI 사용량 보기</button>
+          <button type="button" className="btn small ghost" onClick={logout} disabled={busy}>로그아웃</button>
+        </div>
+        {drawer && <ErrorBoundary where="#settings" version={`${__APP_COMMIT__} ${__APP_BUILT__}`}><SettingsBoard me={me} scope={scope} setScope={setScope} onMe={onMe} /></ErrorBoundary>}
+      </section>
+
+      <nav className="dock no-print" aria-label="미니허브 메뉴">
+        <div className="dock-pill">
+          {DOCK.map(item => <a key={item.id} href={`#${item.id}`} aria-current={!drawer && view === item.id ? 'page' : undefined} onClick={event => goNav(event, item.id)}>{item.label}</a>)}
+        </div>
+        <button type="button" className="dock-search" aria-label="빠른 찾기" title="빠른 찾기 (Ctrl K)" onClick={openPalette}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        </button>
       </nav>
-      <a className="m-gear" href="#settings" aria-label="설정 열기" onClick={event => goNav(event, 'settings')}><NavIcon name="settings" size={20} /></a>
     </div>
   );
 }
