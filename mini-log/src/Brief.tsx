@@ -97,9 +97,10 @@ export function BriefCard({ name, onGo, drafts = [], campaigns = [], onOpenDraft
     const order = [...brief.items.filter(it => !later.includes(itemKey(it))), ...brief.items.filter(it => later.includes(itemKey(it)))];
     const first = order[0] && !later.includes(itemKey(order[0])) ? order[0] : undefined;
     const rest = first ? order.slice(1) : order;
-    const then = first ? rest[0] : undefined;
-    /** 접힌 칸 목록: 위 '그다음'에 이미 보인 하나는 빼고 */
-    const others = then ? rest.slice(1) : rest;
+    // 2026-12-11 시안 D2: 오늘 할 일 3장 — 지금 할 일 아래에 다음 두 장을 겹친 카드로
+    const thens = first ? rest.slice(0, 2) : [];
+    /** 접힌 칸 목록: 위 겹친 카드에 이미 보인 것은 빼고 */
+    const others = rest.slice(thens.length);
     const flow = heroFlow(first, writing, drafts, campaigns);
     const foldParts = [others.length ? `다른 할 일 ${others.length}개` : '', autoCount ? `자동으로 해 둔 일 ${autoCount}개` : '', '일정·메일·이번 주'].filter(Boolean).join(' · ');
     return (
@@ -116,7 +117,7 @@ export function BriefCard({ name, onGo, drafts = [], campaigns = [], onOpenDraft
         <div className="brief-hero">
           {first ? (
             <>
-              <div className="brief-hero-t"><span className="small">지금 할 일</span><b>{first.title}</b><span className="small">{first.sub}</span></div>
+              <div className="brief-hero-t"><span className="small">1 · 지금 할 일</span><b>{first.title}</b><span className="small">{first.sub}</span></div>
               <div className="ai-row">
                 <button type="button" className="btn brief-hero-go" onClick={() => onGo(first.target)} aria-label={`열기: ${first.title}`}>이어서 하기 →</button>
                 <button type="button" className="btn ghost" onClick={() => { saveLater(brief.today, [...later, itemKey(first)]); bump(n => n + 1); }} aria-label={`나중에: ${first.title}`}>나중에</button>
@@ -134,12 +135,16 @@ export function BriefCard({ name, onGo, drafts = [], campaigns = [], onOpenDraft
             </>
           )}
         </div>
-        {first && then && (
-          <div className="brief-then">
-            <span className="muted small">그다음</span>
-            <span className="brief-t">{then.title}<small>{later.includes(itemKey(then)) ? '나중에로 미룸 · ' : ''}{then.sub}</small></span>
-            <button type="button" className="btn small" onClick={() => onGo(then.target)} aria-label={`열기: ${then.title}`}>열기</button>
-          </div>
+        {thens.length > 0 && (
+          <ol className="brief-then" aria-label="그다음 할 일">
+            {thens.map((it, i) => (
+              <li key={`${it.kind}-${i}`} style={{ ['--depth' as string]: i + 1 }}>
+                <span className="brief-then-n">{i + 2} · {i === 0 ? '그다음' : '그 뒤'}</span>
+                <span className="brief-t">{it.title}<small>{later.includes(itemKey(it)) ? '나중에로 미룸 · ' : ''}{it.sub}</small></span>
+                <button type="button" className="btn small" onClick={() => onGo(it.target)} aria-label={`열기: ${it.title}`}>열기</button>
+              </li>
+            ))}
+          </ol>
         )}
         {lead}
         <details className="today-more" open={moreOpen} onToggle={e => setMore((e.currentTarget as HTMLDetailsElement).open)}>
@@ -151,7 +156,7 @@ export function BriefCard({ name, onGo, drafts = [], campaigns = [], onOpenDraft
                 <ol className="brief-list">
                   {others.slice(0, 8).map((it, i) => (
                     <li key={`${it.kind}-${i}`}>
-                      <span className="brief-n" aria-hidden="true">{i + (first ? (then ? 3 : 2) : 1)}</span>
+                      <span className="brief-n" aria-hidden="true">{i + (first ? thens.length + 2 : 1)}</span>
                       <span className="brief-t">{it.title}<small>{later.includes(itemKey(it)) ? '나중에로 미룸 · ' : ''}{it.sub}</small></span>
                       <button type="button" className="btn small" onClick={() => onGo(it.target)} aria-label={`열기: ${it.title}`}>열기</button>
                     </li>
