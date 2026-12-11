@@ -14,6 +14,7 @@ test('Claude 연결: 주소 만들기 → 읽기 도구만 → 쓰기 켜면 넣
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
   await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '설정 열기' }).click(); // 설정은 오른쪽 서랍(2026-12-11 시안)
   const panel = page.getByRole('region', { name: 'AI 연결(Claude)' });
   await expect(panel.getByText('아직 연결하지 않았어요')).toBeVisible();
   await panel.getByRole('button', { name: '연결 주소 만들기' }).click();
@@ -102,7 +103,7 @@ test('Claude 연결: 주소 만들기 → 읽기 도구만 → 쓰기 켜면 넣
   expect((await request.post(url.replace(/\/mcp\/.*/, '/mcp'), { headers: { authorization: `Bearer ${token}` }, data: { jsonrpc: '2.0', id: 1, method: 'ping' } })).status()).toBe(200);
   await panel.screenshot({ path: 'test-results/ai-link-1400.png' });
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.getByRole('link', { name: '설정 열기' }).click(); // 휴대폰: AI 연결은 설정(톱니) › 내 것 바꾸기
+  await expect(page.getByRole('dialog', { name: '설정' })).toBeVisible(); // 휴대폰: 설정 서랍이 아래에서 올라온 그대로
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await panel.screenshot({ path: 'test-results/ai-link-390.png' });
   await panel.getByRole('button', { name: '연결 끊기' }).click();

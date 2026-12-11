@@ -14,9 +14,12 @@ test('로그인 후 대시보드에 본인 정보만 보이고 로그아웃된�
   await expect(page.getByRole('heading', { name: 'D님, 오늘도 반가워요' })).toBeVisible();
   await page.getByRole('button', { name: '나만', exact: true }).click();
   // D는 키가 없어서 연결 안 됨 + 연결 방법 안내
-  await expect(page.locator('.kpi .value.off')).toHaveText('연결 안 됨');
+  await expect(page.locator('#overview .kpi .value.off', { hasText: '연결' })).toHaveText('연결 안 됨'); // 오류 수 칸도 빨갈 수 있어 Gemini 칸만
+  await page.getByRole('button', { name: '설정 열기' }).click(); // 연결 방법은 설정 서랍 안
   await expect(page.getByText('GEMINI_KEY_D').first()).toBeVisible();
+  await page.getByRole('button', { name: '앱 연결·AI 사용량 보기' }).click(); // 앱 연결은 서랍·빠른 찾기에서
   await expect(page.getByRole('link', { name: '미니로그 열기' })).toHaveAttribute('href', 'https://mini-log.pages.dev');
+  await page.getByRole('button', { name: '설정 열기' }).click(); // 로그아웃은 설정 서랍 안
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page.getByLabel('로그인 코드')).toBeVisible();
   await page.reload();
@@ -72,6 +75,7 @@ test('통합 대시보드에 C·D 합계와 사용자별 숫자가 보이고, �
   // 손볼 것: D는 키가 없고 이번 달 오류가 1번
   await expect(page.getByRole('status', { name: '손볼 것' })).toContainText('사용자 D Gemini 연결 안 됨');
   await expect(page.getByRole('status', { name: '손볼 것' })).toContainText('사용자 D 이번 달 AI 오류 1번');
+  await page.getByRole('navigation', { name: '미니허브 메뉴' }).getByRole('link', { name: '비교' }).click(); // 자세한 표·그래프는 '비교' 보기
   await expect(page.getByLabel('오류 종류')).toContainText('호출 제한 1');
   await expect(page.getByRole('list', { name: '작업별 토큰' })).toContainText('문체 분석'); // 표는 접어 두고 그래프로
   await expect(page.getByRole('img', { name: /^사용자별 토큰: .*1,200, .*3,500$/ })).toBeVisible();
@@ -94,7 +98,7 @@ test('통합 대시보드에 C·D 합계와 사용자별 숫자가 보이고, �
   await expect(page.getByRole('button', { name: '나만', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(async () => (await fetch('/api/overview')).status)).toBe(200);
   const anon = await page.context().browser()!.newContext();
-  expect((await anon.request.get(page.url().replace(/\/$/, '') + '/api/overview')).status()).toBe(401);
+  expect((await anon.request.get(new URL(page.url()).origin + '/api/overview')).status()).toBe(401);
 });
 
 test('통계 API는 맞는 토큰에만 숫자만 내보내고, 세션 API는 로그인해야 한다', async ({ request }) => {
@@ -136,6 +140,7 @@ test('개인 아이디로 로그인(미니로그와 같은 아이디), 긴 코�
   await page.getByRole('button', { name: '로그인' }).click();
   await expect(page.getByRole('heading', { name: /C님/ })).toBeVisible();
   expect(await page.evaluate(async () => (await fetch('/api/login-id', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'hub-c', password: 'secret1' }) })).status)).toBe(200);
+  await page.getByRole('button', { name: '설정 열기' }).click(); // 로그아웃은 설정 서랍 안
   await page.getByRole('button', { name: '로그아웃' }).click();
   await page.getByRole('group', { name: '들어가는 방법' }).getByRole('button', { name: '아이디' }).click();
   await page.getByLabel('아이디', { exact: true }).fill('hub-c');

@@ -14,7 +14,7 @@ test('허브 설정: 의견 보내기 → 내가 보낸 것, 화면 오류 기�
   await login(page);
   const err = `허브 시험 오류 ${Date.now()}`;
   await page.evaluate(async t => { await fetch('/api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'error', text: t, where: '#overview', version: 'test' }) }); }, err);
-  await page.getByRole('link', { name: '설정', exact: true }).click();
+  await page.getByRole('button', { name: '설정 열기' }).click(); // 설정은 오른쪽 서랍
   const fb = page.getByRole('region', { name: '문의·의견 보내기' });
   const msg = `허브 의견 ${Date.now()}`;
   await fb.getByLabel('문의·의견').fill(msg);
@@ -22,8 +22,7 @@ test('허브 설정: 의견 보내기 → 내가 보낸 것, 화면 오류 기�
   await expect(fb.getByRole('status')).toContainText('보냈어요');
   await fb.locator('summary', { hasText: '내가 보낸 것' }).click();
   await expect(fb).toContainText(msg);
-  await page.reload();
-  await page.getByRole('link', { name: '설정', exact: true }).click();
+  await page.reload(); // 주소가 #settings라 새로고침해도 설정 서랍이 열려 있다
   await expect(page.getByRole('region', { name: /화면 오류 기록/ })).toContainText(err);
   await expect(page.locator('.app-version')).toContainText(/미니허브 빌드 \S+ · \d{4}-\d{2}-\d{2}/);
 });
