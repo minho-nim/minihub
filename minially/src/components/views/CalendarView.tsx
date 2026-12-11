@@ -383,7 +383,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           >
                             {slot.showTitle ? <span data-span-caption className={`calendar-span-caption ${s.isImportant ? 'font-bold' : 'font-medium'}`} style={{'--span-title-columns':slot.titleColumns} as React.CSSProperties}>
                               {s.startTime && <span className="mr-1 font-semibold text-[10px] text-app-muted">{s.startTime}</span>}
-                              {s.isImportant && <Star aria-label="중요 일정" className="inline w-2.5 h-2.5 mr-0.5 fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-2.5 h-2.5 mr-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}
+                              <span>{s.isImportant && <Star aria-label="중요 일정" className="inline w-2.5 h-2.5 mr-0.5 fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-2.5 h-2.5 mr-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</span>
                             </span> : <span aria-hidden="true">{'\u00a0'}</span>}
                           </div>
                         );
