@@ -319,7 +319,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                   {/* 공휴일·연휴 이름: 날짜 아래 줄에 */}
                   {(holidays.length > 0 || (offRun && offRun.start === cell.dateStr && cell.isCurrentMonth)) && (
-                    <p data-holiday-name className={`block min-w-0 overflow-hidden whitespace-nowrap text-clip -mx-0.5 px-0 sm:mx-0 sm:px-0.5 -mt-0.5 mb-0.5 text-[min(10px,2.6vw)] sm:text-[11px] tracking-[-0.05em] sm:tracking-normal font-semibold leading-tight ${cell.isCurrentMonth ? 'text-[#D9534F]' : 'text-[#D9534F]/50'}`} title={[...holidays.map(h => h.name), offRun && offRun.start === cell.dateStr ? `${offRun.days}일 연휴` : ''].filter(Boolean).join(' · ')}>
+                    <p data-holiday-name className={`block min-w-0 text-center overflow-hidden whitespace-nowrap text-clip -mx-0.5 px-0 sm:mx-0 sm:px-0.5 -mt-0.5 mb-0.5 text-[min(10px,2.6vw)] sm:text-[11px] tracking-[-0.05em] sm:tracking-normal font-semibold leading-tight ${cell.isCurrentMonth ? 'text-[#D9534F]' : 'text-[#D9534F]/50'}`} title={[...holidays.map(h => h.name), offRun && offRun.start === cell.dateStr ? `${offRun.days}일 연휴` : ''].filter(Boolean).join(' · ')}>
                       {holidays.length ? holidays[0].name.replace(/\(.*\)$/, '') : <><span className="sm:hidden">연휴</span><span className="hidden sm:inline">{offRun!.days}일 연휴</span></>}
                     </p>
                   )}
