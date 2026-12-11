@@ -23,6 +23,7 @@ import { ConnectGate } from './ConnectGate';
 import { ShootChecklist, TopPosts } from './ShootPrep';
 import { DraftCheck, relatedPosts, type MyPost } from './DraftCheck';
 import { NavIcon } from './NavIcon';
+import { DraftDrawer } from './DraftDrawer';
 import { FirstSteps } from './FirstSteps';
 import { PushCard, usePhone } from './Brief';
 import { CalendarFeed } from './CalendarFeed';
@@ -392,6 +393,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
   const selected = drafts?.find(d => d.id === selectedId) ?? null;
   const group = groupOf(view);
   const [pins, setPins] = useState<MenuView[]>(loadPins);
+  const [drawer, setDrawer] = useState(false);
   const togglePin = (key: MenuView) => setPins(list => { const next = list.includes(key) ? list.filter(k => k !== key) : TOOL_KEYS.filter(k => k === key || list.includes(k)); try { localStorage.setItem(PIN_KEY, JSON.stringify(next)); } catch { /* 이 기기 기억만 못 함 */ } return next; });
   const sideSub = (key: MenuView, kind: 'sub' | 'top' = 'sub') => (
     <button key={key} type="button" className={kind === 'top' ? 'sub top' : 'sub'} title={side.mini ? VIEW_LABEL[key] : undefined} aria-current={kind === 'top' && key === 'campaigns' ? (DEAL_KEYS as string[]).includes(menuKeyNow(view, !!selected)) : menuKeyNow(view, !!selected) === key} onClick={() => go(key)}>
@@ -509,6 +511,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
       </aside>}
       <header className="lg-top no-print">
         <a className="brand-home" href="/" aria-label="미니로그 첫 화면으로(새로고침)"><Signature kind="minilog" word="log" size={17} tomong={30} /></a>
+        {/* 2026-12-12 '1가': 원고를 쓰는 동안 다른 원고로 넘어가는 서랍 */}
+        {selected && <button type="button" className="btn small lg-drafts" aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰ 원고 <span className="muted">{drafts?.length ?? 0}</span></button>}
         {selected && phone
           ? <button type="button" className="btn small primary lg-new" onClick={() => { void create(); }} disabled={creating} aria-busy={creating}><NavIcon name="plus" size={15} />새 원고</button>
           : <button type="button" className="top-search" onClick={openPalette}><NavIcon name="search" size={16} /><span>원고·화면 찾기, 바로 이동</span><kbd aria-hidden="true">Ctrl K</kbd></button>}
@@ -517,6 +521,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
             <button type="button" className="btn small soft" onClick={() => go('campaigns')}>+ 협찬</button>
             <button type="button" className="btn small soft" onClick={() => go('calendar')}>+ 일정</button>
           </>}
+          {/* 2026-12-12 '2가': 도구함 탭에서 고정한 도구는 위 막대 칩으로 바로(넓은 화면) */}
+          {pins.map(key => <button key={key} type="button" className="btn small lg-pin" aria-current={view === key && !selected} onClick={() => go(key)}>★ {VIEW_LABEL[key]}</button>)}
           <button type="button" className="btn ghost small lg-tools" aria-label="도구함" aria-current={group?.id === 'tools' && !selected} onClick={() => go(pins[0] ?? 'ideas')}><NavIcon name="tools" size={16} /><span>도구함</span></button>
           <a className="btn ghost small lg-hub" href={APP_LINKS.hub}>hub</a>
           <span className="small muted side-name">{me.name}</span>
@@ -531,7 +537,13 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         {/* 묶음 안 화면 고르기(글: 목록·달력, 협찬: 협찬·메일, 도구함: 글감…블로그) */}
         {!selected && group && group.keys.length > 1 && (
           <nav className="group-tabs" aria-label={`${group.label} 메뉴`}>
-            {group.keys.map(key => <button key={key} type="button" aria-current={menuKeyNow(view, false) === key} onClick={() => go(key)}>{TAB_LABEL[key] ?? VIEW_LABEL[key]}{key === 'mail' && mailWaiting > 0 && <span className="nav-badge" aria-label={`답장 기다리는 메일 ${mailWaiting}통`}>{mailWaiting}</span>}</button>)}
+            {group.keys.map(key => group.id === 'tools' ? (
+              // 2026-12-12 '2가': 도구 탭마다 ☆로 위 막대에 고정·풀기(이 기기에 기억)
+              <span key={key} className="gt-pin-wrap">
+                <button type="button" aria-current={menuKeyNow(view, false) === key} onClick={() => go(key)}>{VIEW_LABEL[key]}</button>
+                <button type="button" className="gt-pin" aria-pressed={pins.includes(key)} aria-label={pins.includes(key) ? `고정 풀기: ${VIEW_LABEL[key]}` : `위 막대에 고정: ${VIEW_LABEL[key]}`} title={pins.includes(key) ? '고정 풀기' : '위 막대에 고정'} onClick={() => togglePin(key)}>{pins.includes(key) ? '★' : '☆'}</button>
+              </span>
+            ) : <button key={key} type="button" aria-current={menuKeyNow(view, false) === key} onClick={() => go(key)}>{TAB_LABEL[key] ?? VIEW_LABEL[key]}{key === 'mail' && mailWaiting > 0 && <span className="nav-badge" aria-label={`답장 기다리는 메일 ${mailWaiting}통`}>{mailWaiting}</span>}</button>)}
           </nav>
         )}
         {sharePhotos && drafts && <SharedPhotos drafts={drafts} onClose={() => setSharePhotos(false)} onUpload={async (draftId, files, progress) => {
@@ -582,6 +594,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         </Suspense>
         </ErrorBoundary>
       </main>
+      {drawer && <DraftDrawer drafts={drafts ?? []} current={selected?.id ?? null} onPick={id => { setSelectedId(id); setView('drafts'); }} onClose={() => setDrawer(false)} />}
       {/* 2026-12-11 시안 D2: 아래 떠 있는 메뉴(오늘·글·협찬) + 새 원고 + 빠른 찾기. 휴대폰에서 원고를 쓰는 동안은 숨긴다 */}
       {!(phone && view === 'drafts' && selected) && (
         <nav className="dock no-print" aria-label="미니로그 메뉴">

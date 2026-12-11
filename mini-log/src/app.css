@@ -2314,3 +2314,28 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; } /* 위 막대·�
 .stage-card:focus-visible { outline: 2px solid var(--app); outline-offset: 2px; }
 @media (max-width: 899px) { .stage-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 479px) { .stage-board { grid-template-columns: minmax(0, 1fr); } }
+/* 2026-12-12 '1가' 원고 서랍 · '2가' 고정 도구 칩 */
+.lg-drafts { flex: none; display: inline-flex; gap: 6px; align-items: center; }
+.lg-pin { flex: none; border-color: color-mix(in srgb, var(--app) 45%, var(--line)); background: var(--app-soft); color: var(--app); font-weight: 700; }
+.lg-pin[aria-current="true"] { background: var(--app); color: #fff; }
+.gt-pin-wrap { display: inline-flex; align-items: center; }
+.group-tabs .gt-pin { min-height: 36px; padding: 0 8px 0 2px; color: var(--app); font-size: 0.85rem; }
+.group-tabs .gt-pin[aria-pressed="false"] { color: var(--muted); }
+.dd-wrap { position: fixed; inset: 0; z-index: 60; }
+.dd-backdrop { position: absolute; inset: 0; border: 0; padding: 0; background: rgba(43, 34, 51, 0.28); cursor: default; }
+.dd { position: absolute; top: 0; bottom: 0; left: 0; width: min(340px, 86vw); display: flex; flex-direction: column; gap: 10px; padding: 16px 14px; background: var(--surface); border-right: 1px solid var(--line); box-shadow: 12px 0 32px rgba(43, 34, 51, 0.16); animation: dd-in 180ms ease-out; }
+@keyframes dd-in { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dd { animation: none; } }
+.dd-head { display: flex; align-items: center; justify-content: space-between; }
+.dd-head h2 { margin: 0; font-size: 1.1rem; }
+.dd-close { width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; }
+.dd-body { flex: 1; overflow-y: auto; display: grid; gap: 12px; align-content: start; }
+.dd-label { margin: 0 0 6px; font-size: 0.8rem; color: var(--muted); }
+.dd-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dd-item { width: 100%; display: grid; gap: 2px; text-align: left; padding: 9px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+.dd-item b { overflow-wrap: anywhere; }
+.dd-item small { color: var(--muted); }
+.dd-item[aria-current="true"] { border-color: var(--app); background: var(--app-soft); }
+.dd-item:hover { border-color: var(--app); }
+.dd-item:focus-visible, .dd-close:focus-visible, .gt-pin:focus-visible { outline: 2px solid var(--app); outline-offset: 2px; }
+@media (max-width: 839px) { .lg-pin { display: none; } .lg-drafts .muted { display: none; } }

@@ -25,7 +25,18 @@ test('넓은 화면 메뉴(2026-12-11 시안 D2): 위 막대(찾기·도구함·
   const top = page.locator('header.lg-top');
   await top.getByRole('button', { name: /^도구함/ }).click();
   const tools = page.getByRole('navigation', { name: '도구함 메뉴' });
-  await expect(tools.getByRole('button')).toHaveText([/글감/, /문체/, /대시보드/, /월간보고/, /블로그/]);
+  await expect(tools.getByRole('button', { name: /^(글감|문체|대시보드|월간보고|블로그)$/ })).toHaveText(['글감', '문체', '대시보드', '월간보고', '블로그']);
+  // 2026-12-12 '2가': ☆로 위 막대에 고정하면 칩으로 바로 가고, 새로고침해도 기억, 풀면 사라진다
+  await tools.getByRole('button', { name: '위 막대에 고정: 문체' }).click();
+  const pin = top.getByRole('button', { name: '★ 문체' });
+  await expect(pin).toBeVisible();
+  await page.reload();
+  await expect(pin).toBeVisible();
+  await page.goto(`${new URL(page.url()).origin}/#mine`);
+  await pin.click();
+  await expect(page).toHaveURL(/#style$/);
+  await tools.getByRole('button', { name: '고정 풀기: 문체' }).click();
+  await expect(pin).toHaveCount(0);
   await tools.getByRole('button', { name: '대시보드', exact: true }).click();
   await expect(page).toHaveURL(/#dashboard$/);
   await tools.getByRole('button', { name: '블로그', exact: true }).click();
@@ -105,4 +116,32 @@ test('첫 안내 3단계: 원고가 없을 때 처음 한 번 창으로 뜨고, 
   await page.reload();
   await expect(page.getByRole('heading', { name: '사진과 경험으로 블로그 원고 만들기' })).toHaveCount(0); // R9: 위 '새 글 시작하기'와 겹치는 큰 카드는 뺌
   await expect(page.locator('.first-steps')).toHaveCount(0);
+});
+
+test('원고 서랍(2026-12-12 1가): 원고를 쓰다가 ☰ 원고로 다른 원고를 골라 넘어가고, 찾기·Esc가 된다', async ({ page }) => {
+  await login(page, CODE_D);
+  const first = await newDraft(page);
+  await page.getByLabel('제목').fill('서랍 시험 첫 원고');
+  await expect(page.getByText('저장됨')).toBeVisible();
+  await newDraft(page);
+  await page.getByLabel('제목').fill('서랍 시험 둘째 원고');
+  await expect(page.getByText('저장됨')).toBeVisible();
+  for (const w of [1400, 400]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.getByRole('button', { name: /☰ 원고/ }).click();
+    const dd = page.getByRole('dialog', { name: '원고' });
+    await expect(dd.getByRole('button', { name: /서랍 시험 둘째 원고/ })).toHaveAttribute('aria-current', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/draft-drawer-${w}.png`, animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(dd).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: /☰ 원고/ }).click();
+  const dd = page.getByRole('dialog', { name: '원고' });
+  await dd.getByLabel('원고 제목 찾기').fill('첫 원고');
+  await expect(dd.getByRole('button', { name: /서랍 시험 둘째 원고/ })).toHaveCount(0);
+  await dd.getByRole('button', { name: /서랍 시험 첫 원고/ }).click();
+  await expect(dd).toHaveCount(0);
+  await expect(page.getByLabel('제목')).toHaveValue('서랍 시험 첫 원고');
+  await expect(page).toHaveURL(new RegExp(first));
 });
