@@ -245,7 +245,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   }`}
                 >
                   {/* Date Number Header */}
-                  <div className="flex items-center justify-between leading-none mb-1">
+                  <div className="relative flex items-center justify-center leading-none mb-1">
                     <span data-date-number
                       className={`inline-flex items-center justify-center text-xs font-normal sm:font-semibold rounded-full w-6 h-6 transition-all ${
                         cell.isToday
@@ -261,7 +261,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     </span>
 
                     {/* Subtle Menu Icon on hover/selected */}
-                    <div className="relative">
+                    <div className="absolute right-0 top-1/2 -translate-y-1/2">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -370,7 +370,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               e.stopPropagation();
                               onEditSchedule(s);
                             }}
-                            className={`px-1.5 py-0.5 text-[11px] truncate leading-tight flex items-center gap-1 transition-all ${slot.showTitle&&slot.titleColumns>1 ? 'calendar-span-label-host' : ''} ${spanShape(slot)} ${
+                            className={`px-1.5 py-0.5 text-[11px] truncate leading-tight transition-all ${slot.showTitle&&slot.titleColumns>1 ? 'calendar-span-label-host' : ''} ${spanShape(slot)} ${
                               s.completed
                                 ? 'opacity-50 text-app-muted bg-stone-100'
                                 : 'text-app-ink hover:shadow-2xs'
@@ -381,14 +381,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             }}
                             title={`${s.startTime ? `[${s.startTime}] ` : ''}${s.title}${slot.length > 1 ? ` (${slot.length}일)` : ''}`}
                           >
-                            {slot.showTitle ? <>
-                              {s.startTime && (
-                                <span className="font-semibold shrink-0 text-[10px] text-app-muted">
-                                  {s.startTime}
-                                </span>
-                              )}
-                              <span className={`min-w-0 flex-1 ${s.isImportant ? 'font-bold' : 'font-medium'}`}><span data-span-caption className="calendar-span-caption" style={{'--span-title-columns':slot.titleColumns} as React.CSSProperties}>{s.isImportant && <Star aria-label="중요 일정" className="inline w-2.5 h-2.5 mr-0.5 fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-2.5 h-2.5 mr-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</span></span>
-                            </> : <span aria-hidden="true">{'\u00a0'}</span>}
+                            {slot.showTitle ? <span data-span-caption className={`calendar-span-caption ${s.isImportant ? 'font-bold' : 'font-medium'}`} style={{'--span-title-columns':slot.titleColumns} as React.CSSProperties}>
+                              {s.startTime && <span className="mr-1 font-semibold text-[10px] text-app-muted">{s.startTime}</span>}
+                              <span>{s.isImportant && <Star aria-label="중요 일정" className="inline w-2.5 h-2.5 mr-0.5 fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-2.5 h-2.5 mr-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</span>
+                            </span> : <span aria-hidden="true">{'\u00a0'}</span>}
                           </div>
                         );
                       })}
@@ -411,7 +407,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {bands.map(b => { const cat = categoryMap.get(b.schedule.category); return (
                 <button key={b.schedule.id} type="button" data-week-band={preview ? undefined : b.schedule.id} title={b.schedule.title} aria-label={`${b.schedule.title} ${b.days}일 일정`}
                   onClick={e => { e.stopPropagation(); onEditSchedule(b.schedule); }}
-                  className={`absolute h-[18px] !min-h-0 px-1.5 text-[10px] sm:text-[11px] font-bold text-white text-left truncate cursor-pointer ${b.cutLeft ? 'rounded-l-none' : 'rounded-l-md'} ${b.cutRight ? 'rounded-r-none' : 'rounded-r-md'} ${b.schedule.completed ? 'opacity-50' : ''}`}
+                  className={`absolute h-[18px] !min-h-0 px-1.5 text-[10px] sm:text-[11px] font-bold text-white text-center truncate cursor-pointer ${b.cutLeft ? 'rounded-l-none' : 'rounded-l-md'} ${b.cutRight ? 'rounded-r-none' : 'rounded-r-md'} ${b.schedule.completed ? 'opacity-50' : ''}`}
                   style={{ top: b.lane * 22 + 2, left: `calc(${(b.start / 7) * 100}% + 2px)`, width: `calc(${((b.end - b.start + 1) / 7) * 100}% - 4px)`, background: cat?.color || '#9E5873' }}>
                   {b.cutLeft ? '‹ ' : ''}{b.schedule.title} ({b.days}일){b.cutRight ? ' ›' : ''}
                 </button>
@@ -481,7 +477,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             onEditSchedule(s);
                           }}
                           data-week-color={cat?.color || '#DCA78F'}
-                          className={`p-1.5 rounded-lg text-xs transition-all ${
+                          className={`p-1.5 rounded-lg text-center text-xs transition-all ${
                             s.completed
                               ? 'bg-stone-50 text-app-muted opacity-60'
                               : 'text-app-ink hover:shadow-2xs'
