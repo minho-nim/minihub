@@ -12,16 +12,24 @@ const fromB64 = (s: string) => { try { return Uint8Array.from(atob(s), c => c.ch
 
 // 암호화 키: CRED_KEY가 있으면 그것. 없으면 이미 운영에 있는 서버 비밀값(MAIL_CRON_TOKEN → USER_CODE_HASHES)에서 HKDF로 뽑는다(소유자 결정 2026-11-28:
 // '미노피아처럼 Cloudflare에 따로 넣지 않아도 바로 켜지게'). 그 비밀값을 바꾸면 저장된 연결·알림 키를 다시 만들어야 한다.
-async function key(env: HubEnv): Promise<CryptoKey | null> {
+// CRED_KEY를 나중에 넣으면 예전 키로 잠근 것도 풀리고, 메일 예약 작업이 CRED_KEY로 다시 잠가 둔다(rekeySealed, 2026-12-11 보안 리뷰).
+/** 전용 키 CRED_KEY(32바이트 base64). 없으면 null */
+async function primaryKey(env: HubEnv): Promise<CryptoKey | null> {
   const raw = typeof env.CRED_KEY === 'string' ? fromB64(env.CRED_KEY.trim()) : null;
-  if (raw && raw.length === 32) return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-  // 그다음 MAIL_CRON_TOKEN, 그것도 없으면 로그인에 쓰는 USER_CODE_HASHES(운영에 늘 있음, 소유자 요청 2026-11-29: '미노피아처럼 알림이 바로').
-  // 시드가 바뀌면(사용자 코드를 바꾸면) 화면에서 넣은 연결은 다시 하고, 알림 키는 새로 만들어진다(알림은 다시 켜기).
+  return raw && raw.length === 32 ? crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']) : null;
+}
+/** 예전 키: CRED_KEY가 없을 때 쓰던 것. MAIL_CRON_TOKEN, 그것도 없으면 로그인에 쓰는 USER_CODE_HASHES(운영에 늘 있음)에서 HKDF로 뽑는다
+ *  (소유자 결정 2026-11-28·29: '미노피아처럼 Cloudflare에 따로 넣지 않아도 바로 켜지게'). 시드가 바뀌면 이 키로 잠근 것은 다시 해야 한다. */
+async function legacyKey(env: HubEnv): Promise<CryptoKey | null> {
   const pick = (v: unknown) => (typeof v === 'string' && v.trim().length >= 16 ? v.trim() : '');
   const seed = pick(env.MAIL_CRON_TOKEN) || pick(env.USER_CODE_HASHES);
   if (!seed) return null;
   const base = await crypto.subtle.importKey('raw', te.encode(seed), 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('minilog-cred-v1'), info: te.encode('creds+vapid') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+/** 새로 잠글 때 쓰는 키: CRED_KEY가 있으면 그것, 없으면 예전 키 */
+async function key(env: HubEnv): Promise<CryptoKey | null> {
+  return (await primaryKey(env)) ?? legacyKey(env);
 }
 /** 화면에서 연결을 저장할 수 있는지(CRED_KEY가 있는지) */
 export const credReady = async (env: HubEnv) => !!(await key(env));
@@ -35,12 +43,43 @@ export async function sealWith(env: HubEnv, aad: string, text: string): Promise<
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: te.encode(aad) }, k, te.encode(text)));
   return `v1.${toB64(iv)}.${toB64(ct)}`;
 }
-export async function unsealWith(env: HubEnv, aad: string, sealed: string): Promise<string | null> {
-  const k = await key(env); if (!k) return null;
+async function open(k: CryptoKey, aad: string, sealed: string): Promise<string | null> {
   const [v, ivs, cts] = sealed.split('.');
   const iv = fromB64(ivs ?? ''), ct = fromB64(cts ?? '');
   if (v !== 'v1' || !iv || !ct) return null;
   try { return td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: te.encode(aad) }, k, ct)); } catch { return null; }
+}
+/** 지금 키로 풀고, CRED_KEY를 나중에 넣었으면 예전 키로도 한 번 더 풀어 본다(넣는 순간 연결이 끊기지 않게, 2026-12-11) */
+export async function unsealWith(env: HubEnv, aad: string, sealed: string): Promise<string | null> {
+  const k = await key(env); if (!k) return null;
+  const got = await open(k, aad, sealed);
+  if (got !== null || !(await primaryKey(env))) return got;
+  const old = await legacyKey(env);
+  return old ? open(old, aad, sealed) : null;
+}
+
+/** CRED_KEY를 넣은 뒤 예전 키로 잠근 값(화면 연결·쿠팡·검색광고·네이버 API 키·알림 키)을 CRED_KEY로 다시 잠근다.
+ *  메일 예약 작업이 15분마다 부른다. 이미 새 키인 것·못 푸는 것은 그대로 두고, 그사이 바뀐 줄은 덮지 않는다. 다시 잠근 개수를 돌려준다. */
+export async function rekeySealed(env: HubEnv, db: D1Database): Promise<number> {
+  const k = await primaryKey(env), old = await legacyKey(env);
+  if (!k || !old) return 0;
+  const creds = (await db.prepare('SELECT user, provider, secret FROM minilog_creds').all<{ user: string; provider: string; secret: string }>()).results;
+  const keys = (await db.prepare("SELECT name, secret FROM minilog_keys WHERE name = 'vapid'").all<{ name: string; secret: string }>()).results;
+  const jobs = [
+    ...creds.map(r => ({ aad: `${r.user}:${r.provider}`, secret: r.secret, sql: 'UPDATE minilog_creds SET secret = ? WHERE user = ? AND provider = ? AND secret = ?', where: [r.user, r.provider] })),
+    ...keys.map(r => ({ aad: `app:${r.name}`, secret: r.secret, sql: 'UPDATE minilog_keys SET secret = ? WHERE name = ? AND secret = ?', where: [r.name] })),
+  ];
+  let moved = 0;
+  for (const j of jobs) {
+    if ((await open(k, j.aad, j.secret)) !== null) continue;
+    const plain = await open(old, j.aad, j.secret);
+    if (plain === null) continue;
+    const next = await sealWith(env, j.aad, plain);
+    if (!next) continue;
+    await db.prepare(j.sql).bind(next, ...j.where, j.secret).run();
+    moved++;
+  }
+  return moved;
 }
 
 /** 화면에서 연결한 계정(풀리는 것만) */
