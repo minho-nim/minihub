@@ -9,7 +9,8 @@ for(const width of [390,400,1400]) test(`날짜·일정 글씨는 가운데, 휴
   await page.evaluate(async()=>{
     const path='/src/db/indexedDB.ts';const db=await import(path);
     await db.importAllData({categories:[{id:'cat',name:'업무',color:'#60A5FA'}],schedules:[
-      {id:'normal',title:'휴일 근무',date:'2026-02-19',category:'cat',completed:false},
+      {id:'normal',title:'휴일',date:'2026-02-19',category:'cat',completed:false},
+      {id:'holiday-work',title:'휴일 근무',date:'2026-02-20',category:'cat',completed:false},
       {id:'holiday',title:'설날 준비',date:'2026-02-17',category:'cat',completed:false},
       {id:'period',title:'휴일 점검',date:'2026-02-19',endDate:'2026-02-20',category:'cat',completed:false,startTime:'10:00'},
     ]});
@@ -25,13 +26,20 @@ for(const width of [390,400,1400]) test(`날짜·일정 글씨는 가운데, 휴
   await expect(cell('2026-02-19').locator('[data-holiday-name]')).toHaveCount(0);
   await expect(cell('2026-02-17')).toHaveAttribute('data-holiday','설날');
   await expect(cell('2026-02-17').locator('[data-holiday-name]')).toHaveText('설날');
-  const title=cell('2026-02-19').locator('[data-span-caption]').filter({hasText:'휴일 근무'});
+  const title=cell('2026-02-19').locator('[data-span-caption]').filter({hasText:'휴일'}).filter({hasNotText:'점검'});
+  // 원문 전체가 들어가는 짧은 제목의 실제 글자 중심을 잰다. 말줄임된 글자 범위는 중심 측정에 쓰지 않는다.
+  expect(await title.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   const centered=await title.evaluate(el=>{
     const range=document.createRange();range.selectNodeContents(el);const ink=range.getBoundingClientRect(),cell=el.closest('[data-calendar-date]')!.getBoundingClientRect();
     return Math.abs(ink.x+ink.width/2-cell.x-cell.width/2);
   });
   expect(centered).toBeLessThanOrEqual(2); // 왼쪽 카테고리 선 3px는 그대로 유지
   await expect(title).not.toHaveCSS('color','rgb(217, 83, 79)');
+  const longTitle=cell('2026-02-20').locator('[data-span-caption]').filter({hasText:'휴일 근무'});
+  await expect(longTitle).toHaveText('휴일 근무');await expect(longTitle).toHaveCSS('text-overflow','ellipsis');
+  await expect(longTitle).not.toHaveCSS('color','rgb(217, 83, 79)');
+  await expect(cell('2026-02-20')).not.toHaveAttribute('data-holiday');
+  await expect(cell('2026-02-20').locator('[data-holiday-name]')).toHaveCount(0);
   await expect(cell('2026-02-17').locator('[data-span-caption]').filter({hasText:'설날 준비'})).not.toHaveCSS('color','rgb(217, 83, 79)');
   const first=cell('2026-02-19').locator('[data-span="2"]').filter({visible:true}),last=cell('2026-02-20').locator('[data-span="2"]').filter({visible:true});
   const startBox=(await first.boundingBox())!,endBox=(await last.boundingBox())!;
@@ -42,7 +50,7 @@ for(const width of [390,400,1400]) test(`날짜·일정 글씨는 가운데, 휴
   await page.getByRole('button',{name:'주간',exact:true}).click();
   await expect(page.locator('[data-week-band="period"]')).toHaveCSS('text-align','center');
   const weekCard=page.locator('[data-week-schedule="normal"]');
-  await expect(weekCard).toContainText('휴일 근무');await expect(weekCard).toHaveCSS('text-align','center');
+  await expect(weekCard).toContainText('휴일');await expect(weekCard).toHaveCSS('text-align','center');
   await expect(weekCard).not.toHaveCSS('color','rgb(217, 83, 79)');
   await expect(cell('2026-02-19')).not.toHaveAttribute('data-holiday');
   await page.screenshot({path:`test-results/calendar-centered-week-${width}.png`,fullPage:true});
