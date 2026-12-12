@@ -500,7 +500,8 @@ const APPS = [
 
 // 보기(2026-12-11 시안): 아래 알약 메뉴 3개(한눈에·비교·월간 보고) + 앱·AI 사용량은 숫자 칸·빠른 찾기로, 설정은 오른쪽 서랍
 type View = 'overview' | 'compare' | 'monthly' | 'apps';
-const DOCK: { id: View; label: string }[] = [{ id: 'overview', label: '한눈에' }, { id: 'compare', label: '비교' }, { id: 'monthly', label: '월간 보고' }];
+// 2026-12-12 소유자 "아래 메뉴에 '앱 연결' 넣기": 찾기·설정 버튼으로만 가던 앱 연결을 4번째 칸으로
+const DOCK: { id: View; label: string }[] = [{ id: 'overview', label: '한눈에' }, { id: 'compare', label: '비교' }, { id: 'monthly', label: '월간 보고' }, { id: 'apps', label: '앱 연결' }];
 // 주소의 #칸 → 보기(옛 주소 #usage·#accounts 등도 그대로 열린다)
 const VIEW_OF: Record<string, View> = { overview: 'overview', compare: 'compare', monthly: 'monthly', apps: 'apps', usage: 'apps' };
 const DRAWER_IDS = ['settings', 'ai-link', 'accounts', 'fonts'];
