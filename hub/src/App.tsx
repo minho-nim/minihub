@@ -660,7 +660,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
               const row = byApp.get(app.id);
               return (
                 <article key={app.id} className={`card app-card ${app.id}`}>
-                  <Tomong kind={app.kind} size={64} />
+                  <Tomong kind={app.kind} size={44} />
                   <div className="app-info">
                     <h3><Signature kind={app.kind} word={app.word} size={17} tomong={0} /><span className="sr-only">{app.name}</span></h3>
                     <p>{app.name} · {app.desc}</p>
@@ -669,7 +669,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
                       <span>내 토큰 <strong>{formatNumber((row?.input_tokens ?? 0) + (row?.output_tokens ?? 0))}</strong></span>
                     </div>
                   </div>
-                  <a className="btn primary" href={app.href}>{app.name} 열기</a>
+                  <a className="btn primary" href={app.href} aria-label={`${app.name} 열기`}><span className="app-open-name">{app.name} </span>열기</a>
                 </article>
               );
             })}
