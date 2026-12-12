@@ -42,6 +42,7 @@ test('휴대폰: 알약 메뉴로 비교를 열면 사람별 표가 사람마다
   await dock.getByRole('link', { name: '앱 연결' }).click(); // 2026-12-12: 앱 연결도 아래 메뉴에서 바로
   await expect(page).toHaveURL(/#apps$/);
   await expect(page.getByRole('heading', { name: '앱 연결' })).toBeVisible();
+  expect((await page.getByRole('link', { name: '미니어리 열기' }).boundingBox())!.height).toBeLessThanOrEqual(40); // 얇은 열기 버튼(2026-12-12)
   await page.screenshot({ path: 'test-results/hub-dock-apps-390.png', animations: 'disabled' });
   await dock.getByRole('link', { name: '비교' }).click();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
