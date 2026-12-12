@@ -136,7 +136,7 @@ export function SettingsBoard({ me, scope, setScope, onMe }: { me: MeLite; scope
         </div>
       </div>
       {/* Q6: 어느 판인지 */}
-      <p className="muted small app-version" style={{ margin: 0 }}>미니허브 빌드 {buildLabel()}</p>
+      <p className="muted small app-version" style={{ margin: 0 }}>미니허브 {buildLabel()}</p>
     </div>
   );
 }

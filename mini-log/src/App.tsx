@@ -884,7 +884,7 @@ function SettingsView({ name, onRenamed, onBack, onGo }: { name: string; onRenam
         </SettingsGroup>
       </div>
       {/* Q6: 어느 판인지(문의할 때 같이 알려 주세요) */}
-      <p className="muted small app-version" style={{ margin: 0 }}>미니로그 빌드 {buildLabel()}</p>
+      <p className="muted small app-version" style={{ margin: 0 }}>미니로그 {buildLabel()}</p>
     </article>
   );
 }

@@ -24,11 +24,19 @@ test('허브 설정: 의견 보내기 → 내가 보낸 것, 화면 오류 기�
   await expect(fb).toContainText(msg);
   await page.reload(); // 주소가 #settings라 새로고침해도 설정 서랍이 열려 있다
   await expect(page.getByRole('region', { name: /화면 오류 기록/ })).toContainText(err);
-  await expect(page.locator('.app-version')).toContainText(/미니허브 빌드 \S+ · \d{4}-\d{2}-\d{2}/);
+  await expect(page.locator('.app-version')).toContainText(/미니허브 v\d+\.\d+\.\d+ · 빌드 \S+ · \d{4}-\d{2}-\d{2}/);
 });
 
 test('없는 주소는 "없는 화면" 안내', async ({ page }) => {
   await page.goto('/없는/주소');
   await expect(page.getByRole('heading', { name: '없는 화면이에요' })).toBeVisible();
   await expect(page.getByRole('link', { name: '처음으로' })).toHaveAttribute('href', '/');
+});
+
+test('version.json에 package.json 버전 번호가 있다(배포 뒤 번호로 반영 확인, 2026-12-12)', async ({ request }) => {
+  const { readFileSync } = await import('node:fs');
+  const want = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string;
+  const got = await (await request.get('/version.json')).json() as { version?: string; commit?: string };
+  expect(got.version).toBe(want);
+  expect(got.version).toMatch(/^\d+\.\d+\.\d+$/);
 });
