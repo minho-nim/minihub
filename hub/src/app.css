@@ -25,18 +25,20 @@
 .kpi.sig .label, .kpi.sig .hint, .kpi.sig .value { color: #fff; }
 
 .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--gap); }
-.app-card { --text: #2B2233; --muted: #5E5262; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 14px var(--pad); border: 0; }
+/* 2026-12-12 소유자 "블럭이 두껍다": 캐릭터 44px·한 줄(캐릭터 | 이름·설명·숫자 | 열기)로 카드 높이를 줄임 */
+.app-card { --text: #2B2233; --muted: #5E5262; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 14px; border: 0; }
 /* 앱 카드는 어두운 모드에서도 밝은 파스텔 바탕이라 글자(로고 'mini' 포함)를 진한색으로 고정 */
 .app-card.minially { --app: #D9577F; background: #FDE3EA; }
 .app-card.minilog { --app: #E37D12; background: #FFEBD6; }
 .app-card h3 { margin: 0; color: #2B2233; }
-.app-card p { margin: 2px 0 6px; font-size: 0.85rem; color: #5E5262; }
+.app-card p { margin: 1px 0 2px; font-size: 0.85rem; color: #5E5262; }
 .app-stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8rem; color: #5E5262; }
 .app-stats strong { color: #2B2233; font-variant-numeric: tabular-nums; }
 /* 2026-12-12 소유자 "앱 열기 너무 두꺼운데": 꽉 찬 검은 큰 버튼 → 글자 옆 얇은 테두리 버튼(카드 높이도 줄어듦) */
-.app-card .btn { grid-column: 2; justify-self: start; margin-top: 4px; min-height: 34px; padding: 0 14px; border: 1.5px solid color-mix(in srgb, #2B2233 30%, transparent); border-radius: 999px; background: rgba(255, 255, 255, 0.55); color: #2B2233; font-size: 0.85rem; font-weight: 600; box-shadow: none; }
+.app-card .btn { grid-column: 3; justify-self: end; margin: 0; white-space: nowrap; min-height: 34px; padding: 0 14px; border: 1.5px solid color-mix(in srgb, #2B2233 30%, transparent); border-radius: 999px; background: rgba(255, 255, 255, 0.55); color: #2B2233; font-size: 0.85rem; font-weight: 600; box-shadow: none; }
 .app-card .btn:hover { background: #fff; border-color: var(--app); }
 @media (pointer: coarse) { .app-card .btn { min-height: 40px; } }
+@media (max-width: 420px) { .app-card .app-open-name { display: none; } .app-card .btn { padding: 0 12px; } }
 
 .empty-usage { display: flex; align-items: center; gap: 12px; }
 .bars { display: grid; gap: 10px; margin-bottom: 12px; }
