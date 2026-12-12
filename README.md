@@ -16,7 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="https://minially.pages.dev/demo"><b>▶ 미니어리 바로 써 보기(로그인 없음)</b></a> ·
+  <a href="https://minially.pages.dev/demo"><b>▶ 미니어리 바로 써 보기</b></a> ·
+  <a href="https://mini-log.pages.dev/demo"><b>▶ 미니로그 바로 써 보기</b></a>(둘 다 로그인 없음) ·
   <a href="https://minho-nim.github.io/MinLab/">MinLab에서 전체 프로젝트 보기</a> ·
   <a href="https://github.com/minho-nim/minoffia">미노피아</a>
 </p>
@@ -62,6 +63,29 @@
 | <img src="mini-log/public/pwa-192x192.png" width="40" alt=""> | **미니로그** | 사진 중심 블로그 관리 도구. 사진 → 경험 → 원고 → 올리기 순서로 원고를 쓰고, 글감 추천, 내 문체, 콘텐츠 달력, 협찬·수익 기록, 제안서·제안 메일, 월간 보고까지 한곳에서 합니다. | [mini-log.pages.dev](https://mini-log.pages.dev) |
 | <img src="hub/public/pwa-192x192.png" width="40" alt=""> | **미니허브** | 공용 로그인과 계정 설정, Gemini 연결 상태, 앱별 AI 사용량, 사람별 비교, 월간 보고를 모아 보는 대시보드입니다. | [minihub.pages.dev](https://minihub.pages.dev) |
 | <img src="mimoticon/public/icon.svg" width="40" alt=""> | **미모티콘** | 부품을 골라 캐릭터를 만들고 장면 세트를 꾸며, 카카오·네이버 OGQ 규격에 맞춘 PNG 묶음으로 내려받는 이모티콘 앱입니다. 12월 7일에 시작해 만드는 중입니다. | [mimoticon.pages.dev](https://mimoticon.pages.dev) |
+
+## 화면 둘러보기
+
+체험 모드의 실제 화면입니다(예시 데이터). 로그인 없이 같은 화면을 직접 열어 볼 수 있습니다.
+
+**미니어리** — 같은 달력이 PC와 휴대폰에서 똑같이 맞춰집니다.
+
+<p align="center">
+  <img src="minially/docs/screenshots/hero.webp" width="760" alt="미니어리 PC 화면과 휴대폰 화면. 같은 12월 달력에 반복 일정과 빨간 날이 보입니다">
+</p>
+
+**미니로그 · 오늘** — 들어오면 지금 할 일 하나와 그다음 일이 먼저 보입니다.
+
+<p align="center">
+  <img src="docs/screenshots/minilog-today.webp" width="760" alt="미니로그 오늘 화면. 지금 할 일 카드, 그다음 할 일, 시작하기 단계가 보입니다">
+</p>
+
+**미니로그 · 올리기** — 다 쓴 원고를 제목·문단별로 눌러 복사해 블로그에 붙여 넣습니다.
+
+<p align="center">
+  <img src="docs/screenshots/minilog-publish.webp" width="760" alt="미니로그 원고 올리기 단계. 게시 예정일과 제목·문단별 복사 미리보기가 보입니다">
+  <br><sub>PC 1400px에서 찍은 화면(2026-12-12).</sub>
+</p>
 
 ## 어떻게 이어지나
 
