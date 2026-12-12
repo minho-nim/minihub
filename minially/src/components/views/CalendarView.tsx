@@ -341,7 +341,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           <div key={schedule.id} data-calendar-title data-shared-schedule={shared || undefined} data-span={slot.length>1?slot.length:undefined}
                             title={schedule.title} aria-label={schedule.title}
                             className={'calendar-chip '+(shared?'calendar-shared-schedule ':'')+(slot.showTitle&&slot.titleColumns>1?'calendar-span-label-host ':'overflow-hidden ')+'whitespace-nowrap text-clip px-[3px] py-0.5 text-[10px] tracking-[-0.04em] leading-[18px] '+spanShape(slot)+' '+(schedule.completed?'opacity-50 text-app-muted':schedule.isImportant?'font-bold':'font-normal')}
-                            style={{'--shared-color':color,borderLeft:slot.joinsPrev?undefined:`3px ${shared?'dashed':'solid'} ${color}`,backgroundColor:shared?undefined:color+'2E',color:schedule.completed?undefined:`color-mix(in srgb, ${color} 45%, #4A3A40)`} as React.CSSProperties}>
+                            style={{'--shared-color':color,borderLeft:slot.joinsPrev?undefined:`3px solid ${color}`,backgroundColor:shared?undefined:color+'2E',color:schedule.completed?undefined:`color-mix(in srgb, ${color} 45%, #4A3A40)`} as React.CSSProperties}>
                             {slot.showTitle ? (
                               <span data-span-caption className="calendar-span-caption" style={{'--span-title-columns':slot.titleColumns} as React.CSSProperties}>
                                 {shared&&<Users aria-label="공유 받은 일정" className="inline w-2.5 h-2.5 mr-0.5 -mt-px"/>}
@@ -383,7 +383,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             style={{
                               '--shared-color': cat?.color || '#DCA78F',
                               backgroundColor: shared || s.completed ? undefined : `${cat?.color || '#DCA78F'}${slot.length > 1 ? '30' : '18'}`,
-                              borderLeft: slot.joinsPrev ? undefined : `3px ${shared ? 'dashed' : 'solid'} ${cat?.color || '#DCA78F'}`,
+                              borderLeft: slot.joinsPrev ? undefined : `3px solid ${cat?.color || '#DCA78F'}`,
                             } as React.CSSProperties}
                             title={`${s.startTime ? `[${s.startTime}] ` : ''}${s.title}${slot.length > 1 ? ` (${slot.length}일)` : ''}`}
                           >
@@ -490,7 +490,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               ? 'bg-stone-50 text-app-muted opacity-60'
                               : 'text-app-ink hover:shadow-2xs'
                           }`}
-                          style={{ '--shared-color': cat?.color || '#DCA78F', backgroundColor: shared || s.completed ? undefined : `${cat?.color || '#DCA78F'}22`, borderLeft: `3px ${shared ? 'dashed' : 'solid'} ${cat?.color || '#DCA78F'}` } as React.CSSProperties}
+                          style={{ '--shared-color': cat?.color || '#DCA78F', backgroundColor: shared || s.completed ? undefined : `${cat?.color || '#DCA78F'}22`, borderLeft: `3px solid ${cat?.color || '#DCA78F'}` } as React.CSSProperties}
                         >
                           {s.startTime && (
                             <span className="text-[10px] font-semibold block mb-0.5" style={{ color: cat?.color || undefined }}>

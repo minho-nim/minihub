@@ -36,14 +36,16 @@ test('카테고리가 1개뿐이고 일정이 쓰고 있어도 삭제되고 일�
 });
 
 test('캘린더의 같이 보기 전환으로 공유 일정 켜고 끄기, 설정의 단축키 도움말', async ({ page }) => {
-  await page.route('**/api/shared', route => route.fulfill({ json: { name: '민호', schedules: [{ id: 'x', title: '공유 받은 약속', date: today(), category: 'c', completed: false }], recurrenceRules: [], recurrenceExceptions: [], categories: [{ id: 'c', name: '약속', color: '#94BED9' }], tasks: [] } }));
+  await page.route('**/api/shared', route => route.fulfill({ json: { name: '민호', schedules: [{ id: 'x', title: '공유 받은 약속', date: today(), category: 'c', completed: false }, { id: 'y', title: '공유 받은 운동', date: today(), category: 'd', completed: false }], recurrenceRules: [], recurrenceExceptions: [], categories: [{ id: 'c', name: '약속', color: '#94BED9' }, { id: 'd', name: '운동', color: '#8DB596' }], tasks: [] } }));
   await page.evaluate(async () => { const path = '/src/db/indexedDB.ts'; const db = await import(path); await db.saveAppSettings({ ...(await db.getAppSettings()), sharedViews: [{ id: 'v1', code: 'AAAABBBBCCCCDDDD', label: '민호', color: '#7FA7C9', visible: true }] }); });
   await page.reload(); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
   const toggle = page.getByRole('group', { name: '같이 보기 전환' }).getByRole('button', { name: '민호' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   const sharedCard = page.locator('.calendar-view [data-shared-schedule="true"]').filter({ hasText: '공유 받은 약속' }).first();
   await expect(sharedCard.getByLabel('공유 받은 일정', { exact: true })).toBeVisible();
-  await expect(sharedCard).toHaveCSS('border-left-style', 'dashed');
+  await expect(sharedCard).toHaveCSS('border-left-style', 'solid');
+  await expect(sharedCard).toHaveCSS('border-left-color', 'rgb(148, 190, 217)'); // 받는 사람의 구분 색(#7FA7C9) 대신 원래 카테고리 색
+  await expect(page.locator('.calendar-view [data-shared-schedule="true"]').filter({ hasText: '공유 받은 운동' }).first()).toHaveCSS('border-left-color', 'rgb(141, 181, 150)');
   await expect(page.locator('.calendar-view').getByText('공유 받은 약속').first()).toBeVisible();
   await toggle.click(); await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(toggle).toHaveCSS('text-decoration-line', 'none');
