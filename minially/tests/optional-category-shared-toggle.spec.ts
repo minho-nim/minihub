@@ -43,6 +43,7 @@ test('캘린더의 같이 보기 전환으로 공유 일정 켜고 끄기, 설�
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.calendar-view').getByText('공유 받은 약속').first()).toBeVisible();
   await toggle.click(); await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toHaveCSS('text-decoration-line', 'none');
   await expect(page.locator('.calendar-view').getByText('공유 받은 약속')).toHaveCount(0);
   await page.reload(); await expect(toggle).toHaveAttribute('aria-pressed', 'false'); // 끈 상태 유지
   await toggle.click(); await expect(page.locator('.calendar-view').getByText('공유 받은 약속').first()).toBeVisible();
