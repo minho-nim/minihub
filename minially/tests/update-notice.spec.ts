@@ -45,7 +45,7 @@ for(const width of [390,1400]) test(`업데이트 뒤 핵심 변경을 바로 �
   const summary=notice.getByRole('list',{name:'핵심 변경'});
   await expect(summary).toBeVisible();
   expect(await summary.getByRole('listitem').count()).toBeLessThanOrEqual(3);
-  await expect(summary.getByRole('listitem').first()).toHaveText('공유 일정을 꺼도 이름에 취소선이 표시되지 않아요.');
+  await expect(summary.getByRole('listitem').first()).toHaveText('공유받은 일정을 옅은 배경·점선·사람 아이콘으로 구분해요.');
   await expect(summary.getByRole('listitem').first()).toHaveCSS('font-size','14px');
   await expect(summary.getByRole('listitem').first()).toHaveCSS('line-height','24px');
   await expect(notice).not.toContainText('RELEASE-NOTES');

@@ -41,6 +41,9 @@ test('캘린더의 같이 보기 전환으로 공유 일정 켜고 끄기, 설�
   await page.reload(); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
   const toggle = page.getByRole('group', { name: '같이 보기 전환' }).getByRole('button', { name: '민호' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const sharedCard = page.locator('.calendar-view [data-shared-schedule="true"]').filter({ hasText: '공유 받은 약속' }).first();
+  await expect(sharedCard.getByLabel('공유 받은 일정', { exact: true })).toBeVisible();
+  await expect(sharedCard).toHaveCSS('border-left-style', 'dashed');
   await expect(page.locator('.calendar-view').getByText('공유 받은 약속').first()).toBeVisible();
   await toggle.click(); await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(toggle).toHaveCSS('text-decoration-line', 'none');

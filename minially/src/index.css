@@ -451,6 +451,14 @@
 }
 /* 이어진 띠의 마지막 칸 안쪽 여백도 제목에서 제외해 글씨 중심을 맞춘다. */
 .calendar-span-label-host .calendar-span-caption { padding-right: var(--cell-pad); }
+/* 공유 일정: 옅은 종이 바탕 + 점선. 높이와 이어지는 기간 띠는 그대로 둔다. */
+.calendar-shared-schedule {
+  background-color: color-mix(in srgb, var(--shared-color) 6%, white);
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--shared-color) 65%, transparent) 50%, transparent 50%), linear-gradient(to right, color-mix(in srgb, var(--shared-color) 65%, transparent) 50%, transparent 50%);
+  background-position: left top, left bottom;
+  background-size: 6px 1px;
+  background-repeat: repeat-x;
+}
 /* 연휴(쉬는 날 3일 이상): 은은한 붉은 바탕 */
 .calendar-long-weekend { background-color: rgb(217 83 79 / 0.06); }
 

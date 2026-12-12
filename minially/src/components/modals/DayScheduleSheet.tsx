@@ -4,7 +4,7 @@ import { CalendarDateMenu } from '../common/CalendarDateMenu';
 import { CategoryGrid } from '../common/CategoryGrid';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Circle, Copy, GripVertical, Plus, RotateCcw, Star, X, MoreHorizontal, CalendarRange, Calendar, SlidersHorizontal, Repeat, ScanText, Mic } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Circle, Copy, GripVertical, Plus, RotateCcw, Star, X, MoreHorizontal, CalendarRange, Calendar, SlidersHorizontal, Repeat, ScanText, Mic, Users } from 'lucide-react';
 import { AppSettings, CategoryItem, Preset, RecurrenceRule, Schedule, TitleBlock } from '../../types';
 import { RepeatPicker } from '../common/RepeatPicker';
 import { describeRepeat, NO_REPEAT, repeatError, repeatToRule, type RepeatSettings } from '../../utils/repeat';
@@ -92,12 +92,13 @@ function ScheduleRows({ items, grouped, categories, onEdit, onMove, onToggle, on
   return <div ref={drag.rootRef} aria-busy={busy}>
     {items.map(s => {
       const cat = categories.find(c => c.id === s.category);
+      const shared = isSharedId(s.id);
       return <SwipeToDelete key={s.id} id={s.id} label={s.title} enabled={!!onDelete && !busy && !isSharedId(s.id)} onDelete={() => onDelete?.(s)}><div data-day-schedule={s.id} {...drag.itemProps(s.id)} className="flex items-center gap-1 border-b border-app-line py-1.5">
         <button type="button" data-no-swipe {...drag.handleProps(s.id)} disabled={busy} aria-label={s.title + ' 일정 순서 이동'} className={button + ' cursor-grab px-0 min-w-8'}><GripVertical className="w-4 h-4 mx-auto" /></button>
         <button type="button" disabled={busy} aria-label={s.completed ? '일정 완료 해제' : '일정 완료'} aria-pressed={s.completed} onClick={() => void run(() => onToggle(s.id))} className={button + ' px-0 min-w-8'}>{s.completed ? <CheckCircle2 className="w-4 h-4 mx-auto text-app-accent-ink" /> : <Circle className="w-4 h-4 mx-auto text-app-muted" />}</button>
         <button type="button" onClick={() => onEdit(s)} className="min-h-9 flex-1 min-w-0 text-left py-1" aria-label={s.title + ' 수정'}>
-          <span className="flex items-start gap-1.5"><span aria-label={cat?.name || '미분류'} className="w-2 h-2 rounded-full shrink-0 mt-1.5" style={{ background: cat?.color || '#A69BA1' }} />{s.isImportant && <Star aria-label="중요 일정" className="w-3.5 h-3.5 shrink-0 mt-0.5 text-app-accent-ink fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="w-3.5 h-3.5 shrink-0 mt-0.5 text-app-muted" />}<span data-schedule-title className={`text-sm break-words min-w-0 ${s.isImportant ? 'font-bold' : 'font-normal'} ${s.completed ? 'line-through text-app-muted' : ''}`}>{s.title}</span></span>
-          <span className="block ml-3.5 text-xs text-app-muted mt-1">{s.startTime ? s.startTime + (s.endTime ? ' ~ ' + s.endTime : '') : '시간 없음'}{!grouped && ' · ' + (cat?.name || '미분류')}</span>
+          <span className="flex items-start gap-1.5"><span aria-label={cat?.name || '미분류'} className="w-2 h-2 rounded-full shrink-0 mt-1.5" style={{ background: cat?.color || '#A69BA1' }} />{shared && <Users aria-label="공유 받은 일정" className="w-3.5 h-3.5 shrink-0 mt-0.5 text-app-muted" />}{s.isImportant && <Star aria-label="중요 일정" className="w-3.5 h-3.5 shrink-0 mt-0.5 text-app-accent-ink fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="w-3.5 h-3.5 shrink-0 mt-0.5 text-app-muted" />}<span data-schedule-title className={`text-sm break-words min-w-0 ${s.isImportant ? 'font-bold' : 'font-normal'} ${s.completed ? 'line-through text-app-muted' : ''}`}>{s.title}</span></span>
+          <span className="block ml-3.5 text-xs text-app-muted mt-1">{s.startTime ? s.startTime + (s.endTime ? ' ~ ' + s.endTime : '') : '시간 없음'}{shared ? ' · 공유 · ' + (cat?.name || '공유 일정') : !grouped && ' · ' + (cat?.name || '미분류')}</span>
         </button>
         <button type="button" disabled={busy} aria-label={s.title + ' 이동/복사'} onClick={() => onMove(s)} className={button}><ArrowRight className="w-4 h-4" /></button>
       </div></SwipeToDelete>;
