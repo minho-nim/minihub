@@ -27,6 +27,22 @@ test('로그인 후 대시보드에 본인 정보만 보이고 로그아웃된�
   expect(errors).toEqual([]);
 });
 
+test('설정 서랍을 열자마자 로그아웃해도 401 오류가 남지 않는다(진행 중 요청을 먼저 멈춤, 2026-12-12)', async ({ page }) => {
+  const bad: string[] = [];
+  page.on('response', r => { if (r.status() === 401) bad.push(new URL(r.url()).pathname); });
+  // 느린 서버 흉내: 설정 서랍 요청을 0.4초 늦게 보낸다(그 사이 로그아웃). 고치기 전에는 8번 중 8번 401이 남았다
+  await page.route(/\/api\/(people|accounts|fonts|ai-link|login-id|passkeys)$/, async r => { await new Promise(ok => setTimeout(ok, 400)); await r.continue().catch(() => {}); });
+  await page.goto('/');
+  await page.getByLabel('로그인 코드').fill(CODE_D);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page.getByRole('heading', { name: 'D님, 오늘도 반가워요' })).toBeVisible();
+  await page.getByRole('button', { name: '설정 열기' }).click();
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page.getByLabel('로그인 코드')).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(bad).toEqual([]);
+});
+
 test('사용자 C는 Gemini 연결됨으로 보인다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);

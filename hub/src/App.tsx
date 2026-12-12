@@ -3,7 +3,7 @@ import { CommandPalette, openPalette, type Command } from './CommandPalette';
 import { Skeleton } from './Skeleton';
 import { BarList, Columns, Donut } from './Charts';
 import { AI_ERROR_LABEL, AI_TASK_LABEL } from '../../shared/client/aiLabels';
-import { api, ApiError, APP_LABELS, APP_LINKS, formatNumber, type UsageRow } from '../../shared/client/api';
+import { api, ApiError, beginLogout, APP_LABELS, APP_LINKS, formatNumber, type UsageRow } from '../../shared/client/api';
 import { Tomong, Signature } from './Tomong';
 import { Monthly } from './Monthly';
 import { HistoryCompare } from './History';
@@ -581,6 +581,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
 
   async function logout() {
     setBusy(true);
+    beginLogout(); // 2026-12-12: 설정 서랍이 막 연 요청(6개)이 로그아웃 뒤 401로 돌아와 오류로 남던 것 → 멈추고 새 요청도 막는다
     try { await api('/api/logout', { method: 'POST', body: {} }); } catch { /* 서버가 안 받아도 화면은 로그아웃 */ }
     onLogout();
   }

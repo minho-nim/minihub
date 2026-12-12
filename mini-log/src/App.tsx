@@ -49,7 +49,7 @@ import { GoalBar } from './GoalBar';
 import { CategoryPick } from './CategoryPick';
 import { isStructure, outlineText, POST_TYPES, type PostType, type Structure } from '../functions/_postTypes';
 import { FLOWS, type Flow } from '../functions/_variety';
-import { abortAll, api, ApiError, APP_LINKS, formatNumber } from '../../shared/client/api';
+import { api, ApiError, APP_LINKS, beginLogout, formatNumber } from '../../shared/client/api';
 import { Tomong, Signature } from './Tomong';
 import { renumberMarkers } from './photoMarkers';
 import { fullText, instaCheck, instagramText, photoFileName, richHtml, richPlain } from './publishKit';
@@ -385,7 +385,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
   }
 
   async function logout() {
-    abortAll(); // 아직 오는 중인 요청은 멈춘다
+    beginLogout(); // 오는 중인 요청은 멈추고, 로그아웃이 끝날 때까지 새 요청도 막는다
     try { await api('/api/logout', { method: 'POST', body: {} }); } catch { /* 화면은 로그아웃 */ }
     onLogout();
   }
