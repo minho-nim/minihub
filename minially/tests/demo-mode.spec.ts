@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// 체험은 /demo 주소로만 시작한다. 로그인 우회(minially-sync-skip) 없이 실제 첫 화면에서 시작한다.
+// 체험은 /demo 주소나 로그인 화면의 '코드 없이 체험하기' 단추로 시작한다. 로그인 우회(minially-sync-skip) 없이 실제 첫 화면에서 시작한다.
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
 const countSchedules = (page: Page) => page.evaluate(() => new Promise<number>(resolve => {
@@ -8,11 +8,22 @@ const countSchedules = (page: Page) => page.evaluate(() => new Promise<number>(r
   req.onsuccess = () => { const c = req.result.transaction('schedules').objectStore('schedules').count(); c.onsuccess = () => resolve(c.result); };
 }));
 
-test('로그인 화면에는 체험 단추가 없다', async ({ page }) => {
+test('로그인 화면의 체험 단추로 예시 데이터를 열고, 끝내면 다시 로그인 화면이다', async ({ page }) => {
+  const apiCalls: string[] = [];
+  page.on('request', r => { if (r.url().includes('/api/')) apiCalls.push(r.url()); });
   await page.route('**/fonts.googleapis.com/**', r => r.abort());
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('dialog', { name: '연결 코드 입력' })).toBeVisible();
-  await expect(page.getByText('체험', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: '코드 없이 체험하기' }).click();
+
+  await expect(page.getByText('체험 모드', { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('친구', { exact: false }).first()).toBeVisible();
+
+  await page.getByRole('button', { name: '체험 끝내기', exact: true }).first().click();
+  await expect(page.getByRole('dialog', { name: '연결 코드 입력' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('button', { name: '코드 없이 체험하기' })).toBeVisible();
+  expect(await countSchedules(page)).toBe(0);
+  expect(apiCalls).toEqual([]);
 });
 
 test('체험 주소로 들어오면 예시 데이터가 보이고, 서버에 요청하지 않으며, 끝내면 지워진다', async ({ page }) => {
