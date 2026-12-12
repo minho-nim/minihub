@@ -145,3 +145,28 @@ test('원고 서랍(2026-12-12 1가): 원고를 쓰다가 ☰ 원고로 다른 �
   await expect(page.getByLabel('제목')).toHaveValue('서랍 시험 첫 원고');
   await expect(page).toHaveURL(new RegExp(first));
 });
+
+test('원고 서랍 폭 조절(2026-12-12 소유자 \'서랍에 폭 조절만\'): 화살표 키로 넓히면 다시 열어도 그 폭, 두 번 누르면 처음 폭', async ({ page }) => {
+  await login(page, CODE_D);
+  await newDraft(page);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.getByRole('button', { name: /☰ 원고/ }).click();
+  const dd = page.getByRole('dialog', { name: '원고' });
+  const bar = dd.getByRole('separator', { name: '서랍 폭 조절' });
+  await expect(bar).toHaveAttribute('aria-valuenow', '340');
+  await bar.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await expect(bar).toHaveAttribute('aria-valuenow', '440');
+  expect(Math.round((await dd.boundingBox())!.width)).toBe(440);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /☰ 원고/ }).click();
+  await expect(bar).toHaveAttribute('aria-valuenow', '440');
+  await bar.dblclick();
+  await expect(bar).toHaveAttribute('aria-valuenow', '340');
+  await page.screenshot({ path: 'test-results/draft-drawer-width-1400.png', animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 400, height: 900 });
+  await page.getByRole('button', { name: /☰ 원고/ }).click();
+  await expect(bar).toBeHidden(); // 휴대폰은 손잡이 없이 화면 86%
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

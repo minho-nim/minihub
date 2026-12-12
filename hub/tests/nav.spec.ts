@@ -8,10 +8,10 @@ async function login(page: Page) {
   await expect(page.locator('.scope')).toBeVisible();
 }
 
-test('넓은 화면: 아래 알약 메뉴 3개(한눈에·비교·월간 보고)로 보기를 바꾸고, 설정은 오른쪽 서랍', async ({ page }) => {
+test('넓은 화면: 아래 알약 메뉴 4개(한눈에·비교·월간 보고·앱 연결)로 보기를 바꾸고, 설정은 오른쪽 서랍', async ({ page }) => {
   await login(page);
   const dock = page.getByRole('navigation', { name: '미니허브 메뉴' });
-  await expect(dock.getByRole('link')).toHaveText(['한눈에', '비교', '월간 보고']);
+  await expect(dock.getByRole('link')).toHaveText(['한눈에', '비교', '월간 보고', '앱 연결']);
   await expect(dock.getByRole('link', { name: '한눈에' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: /눈에 띄는 것/ })).toBeVisible();
   await dock.getByRole('link', { name: '월간 보고' }).click();
@@ -39,6 +39,11 @@ test('휴대폰: 알약 메뉴로 비교를 열면 사람별 표가 사람마다
   await expect(page).toHaveURL(/#compare$/);
   await expect(page.locator('.people tr.user-row').first()).toBeVisible();
   await expect(page.locator('#overview')).toBeHidden();
+  await dock.getByRole('link', { name: '앱 연결' }).click(); // 2026-12-12: 앱 연결도 아래 메뉴에서 바로
+  await expect(page).toHaveURL(/#apps$/);
+  await expect(page.getByRole('heading', { name: '앱 연결' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/hub-dock-apps-390.png', animations: 'disabled' });
+  await dock.getByRole('link', { name: '비교' }).click();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over).toBeLessThanOrEqual(0);
   await page.getByRole('button', { name: '설정 열기' }).click();
