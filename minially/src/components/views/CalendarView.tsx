@@ -5,6 +5,7 @@ import { MoreMenu } from '../common/MoreMenu';
 import { compareSchedules } from '../../utils/scheduleOrder';
 import { holidaysOn, longWeekends } from '../../utils/koreanHolidays';
 import { buildRuns, layoutWeek, type SpanSlot } from '../../utils/scheduleSpans';
+import { isSharedId } from '../../sync/shared';
 import { isPeriodItem, weekBands } from '../../utils/periodSchedules';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
@@ -25,7 +26,7 @@ import {
   MoreVertical,
   CalendarRange,
   Star,
-  Repeat,
+  Repeat, Users,
   Tags, Palette,
 } from 'lucide-react';
 
@@ -333,15 +334,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       {slots.map((slot,lane)=>{
                         if(!slot)return <div key={'empty'+lane} data-calendar-lane-empty aria-hidden="true" className="h-[18px]"/>;
                         const schedule=slot.schedule;
+                        const shared=isSharedId(schedule.id);
                         const color=categoryMap.get(schedule.category)?.color || '#DCA78F';
                         const label=slot.showTitle?schedule.title:'';
                         return (
-                          <div key={schedule.id} data-calendar-title data-span={slot.length>1?slot.length:undefined}
+                          <div key={schedule.id} data-calendar-title data-shared-schedule={shared || undefined} data-span={slot.length>1?slot.length:undefined}
                             title={schedule.title} aria-label={schedule.title}
-                            className={'calendar-chip '+(slot.showTitle&&slot.titleColumns>1?'calendar-span-label-host ':'overflow-hidden ')+'whitespace-nowrap text-clip px-[3px] py-0.5 text-[10px] tracking-[-0.04em] leading-[18px] '+spanShape(slot)+' '+(schedule.completed?'opacity-50 text-app-muted':schedule.isImportant?'font-bold':'font-normal')}
-                            style={{borderLeft:slot.joinsPrev?undefined:'3px solid '+color,backgroundColor:color+'2E',color:schedule.completed?undefined:`color-mix(in srgb, ${color} 45%, #4A3A40)`}}>
+                            className={'calendar-chip '+(shared?'calendar-shared-schedule ':'')+(slot.showTitle&&slot.titleColumns>1?'calendar-span-label-host ':'overflow-hidden ')+'whitespace-nowrap text-clip px-[3px] py-0.5 text-[10px] tracking-[-0.04em] leading-[18px] '+spanShape(slot)+' '+(schedule.completed?'opacity-50 text-app-muted':schedule.isImportant?'font-bold':'font-normal')}
+                            style={{'--shared-color':color,borderLeft:slot.joinsPrev?undefined:`3px solid ${color}`,backgroundColor:shared?undefined:color+'2E',color:schedule.completed?undefined:`color-mix(in srgb, ${color} 45%, #4A3A40)`} as React.CSSProperties}>
                             {slot.showTitle ? (
                               <span data-span-caption className="calendar-span-caption" style={{'--span-title-columns':slot.titleColumns} as React.CSSProperties}>
+                                {shared&&<Users aria-label="공유 받은 일정" className="inline w-2.5 h-2.5 mr-0.5 -mt-px"/>}
                                 {schedule.isImportant&&<span aria-label="중요 일정" className="mr-0.5">★</span>}
                                 {schedule.recurrenceRuleId&&<Repeat aria-label="반복 일정" className="inline w-2 h-2 mr-px -mt-px opacity-70"/>}
                                 {preview?<span className="cal-pv" data-label={label}/>:label}
@@ -359,31 +362,34 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       {slots.map((slot, lane) => {
                         if (!slot) return <div key={'empty' + lane} data-calendar-lane-empty aria-hidden="true" className="h-[22px]" />;
                         const s = slot.schedule;
+                        const shared = isSharedId(s.id);
                         const cat = categoryMap.get(s.category);
                         return (
                           <div
                             key={s.id}
                             data-span={slot.length > 1 ? slot.length : undefined}
+                            data-shared-schedule={shared || undefined}
                             draggable="true"
                             onDragStart={(e) => handleDragStart(e, s.id)}
                             onClick={(e) => {
                               e.stopPropagation();
                               onEditSchedule(s);
                             }}
-                            className={`px-1.5 py-0.5 text-[11px] truncate leading-tight transition-all ${slot.showTitle&&slot.titleColumns>1 ? 'calendar-span-label-host' : ''} ${spanShape(slot)} ${
+                            className={`${shared ? 'calendar-shared-schedule' : ''} px-1.5 py-0.5 text-[11px] truncate leading-tight transition-all ${slot.showTitle&&slot.titleColumns>1 ? 'calendar-span-label-host' : ''} ${spanShape(slot)} ${
                               s.completed
                                 ? 'opacity-50 text-app-muted bg-stone-100'
                                 : 'text-app-ink hover:shadow-2xs'
                             }`}
                             style={{
-                              backgroundColor: s.completed ? undefined : `${cat?.color || '#DCA78F'}${slot.length > 1 ? '30' : '18'}`,
+                              '--shared-color': cat?.color || '#DCA78F',
+                              backgroundColor: shared || s.completed ? undefined : `${cat?.color || '#DCA78F'}${slot.length > 1 ? '30' : '18'}`,
                               borderLeft: slot.joinsPrev ? undefined : `3px solid ${cat?.color || '#DCA78F'}`,
-                            }}
+                            } as React.CSSProperties}
                             title={`${s.startTime ? `[${s.startTime}] ` : ''}${s.title}${slot.length > 1 ? ` (${slot.length}일)` : ''}`}
                           >
                             {slot.showTitle ? <span data-span-caption className={`calendar-span-caption ${s.isImportant ? 'font-bold' : 'font-medium'}`} style={{'--span-title-columns':slot.titleColumns} as React.CSSProperties}>
                               {s.startTime && <span className="mr-1 font-semibold text-[10px] text-app-muted">{s.startTime}</span>}
-                              <span>{s.isImportant && <Star aria-label="중요 일정" className="inline w-2.5 h-2.5 mr-0.5 fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-2.5 h-2.5 mr-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</span>
+                              <span>{shared && <Users aria-label="공유 받은 일정" className="inline w-2.5 h-2.5 mr-0.5" />}{s.isImportant && <Star aria-label="중요 일정" className="inline w-2.5 h-2.5 mr-0.5 fill-current" />}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-2.5 h-2.5 mr-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</span>
                             </span> : <span aria-hidden="true">{'\u00a0'}</span>}
                           </div>
                         );
@@ -404,12 +410,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <div className="flex min-h-0 flex-1 flex-col">
           {(() => { const bands = weekBands(visibleSchedules, weekDays.map(c => c.dateStr)); if (!bands.length) return null; const rows = Math.max(...bands.map(b => b.lane)) + 1; return (
             <div data-week-bands={preview ? undefined : 'true'} role="group" aria-label="기간 일정" className="relative shrink-0 mx-1 mb-1 border-b border-app-line" style={{ height: rows * 22 + 4 }}>
-              {bands.map(b => { const cat = categoryMap.get(b.schedule.category); return (
-                <button key={b.schedule.id} type="button" data-week-band={preview ? undefined : b.schedule.id} title={b.schedule.title} aria-label={`${b.schedule.title} ${b.days}일 일정`}
+              {bands.map(b => { const cat = categoryMap.get(b.schedule.category); const shared = isSharedId(b.schedule.id); return (
+                <button key={b.schedule.id} type="button" data-shared-schedule={shared || undefined} data-week-band={preview ? undefined : b.schedule.id} title={b.schedule.title} aria-label={`${b.schedule.title} ${b.days}일 일정`}
                   onClick={e => { e.stopPropagation(); onEditSchedule(b.schedule); }}
-                  className={`absolute h-[18px] !min-h-0 px-1.5 text-[10px] sm:text-[11px] font-bold text-white text-center truncate cursor-pointer ${b.cutLeft ? 'rounded-l-none' : 'rounded-l-md'} ${b.cutRight ? 'rounded-r-none' : 'rounded-r-md'} ${b.schedule.completed ? 'opacity-50' : ''}`}
-                  style={{ top: b.lane * 22 + 2, left: `calc(${(b.start / 7) * 100}% + 2px)`, width: `calc(${((b.end - b.start + 1) / 7) * 100}% - 4px)`, background: cat?.color || '#9E5873' }}>
-                  {b.cutLeft ? '‹ ' : ''}{b.schedule.title} ({b.days}일){b.cutRight ? ' ›' : ''}
+                  className={`absolute h-[18px] !min-h-0 px-1.5 text-[10px] sm:text-[11px] font-bold ${shared ? 'calendar-shared-schedule text-app-ink' : 'text-white'} text-center truncate cursor-pointer ${b.cutLeft ? 'rounded-l-none' : 'rounded-l-md'} ${b.cutRight ? 'rounded-r-none' : 'rounded-r-md'} ${b.schedule.completed ? 'opacity-50' : ''}`}
+                  style={{ top: b.lane * 22 + 2, left: `calc(${(b.start / 7) * 100}% + 2px)`, width: `calc(${((b.end - b.start + 1) / 7) * 100}% - 4px)`, backgroundColor: shared ? undefined : cat?.color || '#9E5873', '--shared-color': cat?.color || '#9E5873' } as React.CSSProperties}>
+                  {shared && <Users aria-label="공유 받은 일정" className="inline w-2.5 h-2.5 mr-0.5" />}{b.cutLeft ? '‹ ' : ''}{b.schedule.title} ({b.days}일){b.cutRight ? ' ›' : ''}
                 </button>
               ); })}
             </div>
@@ -465,10 +471,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   <div data-week-schedules={preview ? undefined : cell.dateStr} style={{touchAction: 'pan-y pinch-zoom'}} className="space-y-1 overflow-y-auto overscroll-contain flex-1 min-h-0">
                     {daySchedules.filter(s => !isPeriodItem(s)).map((s) => {
                       const cat = categoryMap.get(s.category);
+                      const shared = isSharedId(s.id);
                       return (
                         <div
                           key={s.id}
                           data-week-schedule={preview ? undefined : s.id}
+                          data-shared-schedule={shared || undefined}
                           title={s.title}
                           draggable="true"
                           onDragStart={(e) => handleDragStart(e, s.id)}
@@ -477,19 +485,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             onEditSchedule(s);
                           }}
                           data-week-color={cat?.color || '#DCA78F'}
-                          className={`p-1.5 rounded-lg text-center text-xs transition-all ${
+                          className={`${shared ? 'calendar-shared-schedule' : ''} p-1.5 rounded-lg text-center text-xs transition-all ${
                             s.completed
                               ? 'bg-stone-50 text-app-muted opacity-60'
                               : 'text-app-ink hover:shadow-2xs'
                           }`}
-                          style={{ backgroundColor: s.completed ? undefined : `${cat?.color || '#DCA78F'}22`, borderLeft: `3px solid ${cat?.color || '#DCA78F'}` }}
+                          style={{ '--shared-color': cat?.color || '#DCA78F', backgroundColor: shared || s.completed ? undefined : `${cat?.color || '#DCA78F'}22`, borderLeft: `3px solid ${cat?.color || '#DCA78F'}` } as React.CSSProperties}
                         >
                           {s.startTime && (
                             <span className="text-[10px] font-semibold block mb-0.5" style={{ color: cat?.color || undefined }}>
                               {s.startTime}
                             </span>
                           )}
-                          <p className={s.isImportant ? 'font-bold truncate' : 'font-medium truncate'}>{s.isImportant && '★ '}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</p>
+                          <p className={s.isImportant ? 'font-bold truncate' : 'font-medium truncate'}>{shared && <Users aria-label="공유 받은 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5" />}{s.isImportant && '★ '}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</p>
                         </div>
                       );
                     })}

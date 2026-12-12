@@ -107,10 +107,14 @@ export function useSharedViews(views: SharedView[] | undefined): SharedOverlay {
       const catId = `${SHARED_PREFIX}${view.id}`;
       const label = view.label || payload.name || '공유 일정';
       out.owners[view.id] = label;
-      out.categories.push({ id: catId, name: label, color: view.color, sortOrder: 1000 + index, isUserManaged: false });
-      for (const s of payload.schedules) out.schedules.push({ ...s, id: p + s.id, category: catId, recurrenceRuleId: s.recurrenceRuleId ? p + s.recurrenceRuleId : undefined, presetId: undefined, linkedProjectId: undefined });
+      // 공유자마다 카테고리를 따로 구분하고, 원래 이름과 색을 그대로 표시한다.
+      const categoryIds = new Map(payload.categories.map(c => [c.id, `${p}category~${c.id}`]));
+      const categoryId = (id: string) => categoryIds.get(id) ?? catId;
+      out.categories.push({ id: catId, name: `${label} · 미분류`, color: view.color, sortOrder: 1000 + index, isUserManaged: false });
+      for (const c of payload.categories) out.categories.push({ ...c, id: categoryIds.get(c.id)!, name: `${label} · ${c.name}`, sortOrder: 1000 + index, isUserManaged: false });
+      for (const s of payload.schedules) out.schedules.push({ ...s, id: p + s.id, category: categoryId(s.category), recurrenceRuleId: s.recurrenceRuleId ? p + s.recurrenceRuleId : undefined, presetId: undefined, linkedProjectId: undefined });
       for (const r of payload.recurrenceRules) out.rules.push({ ...r, id: p + r.id, scheduleId: p + r.scheduleId });
-      for (const ex of payload.recurrenceExceptions) out.exceptions.push({ ...ex, id: p + ex.id, ruleId: p + ex.ruleId, modifiedSchedule: ex.modifiedSchedule ? { ...ex.modifiedSchedule, category: catId } : undefined });
+      for (const ex of payload.recurrenceExceptions) out.exceptions.push({ ...ex, id: p + ex.id, ruleId: p + ex.ruleId, modifiedSchedule: ex.modifiedSchedule ? { ...ex.modifiedSchedule, ...(ex.modifiedSchedule.category !== undefined ? { category: categoryId(ex.modifiedSchedule.category) } : {}) } : undefined });
       for (const t of payload.tasks) out.tasks.push({ ...t, id: p + t.id, title: `${label} · ${t.title}` });
     });
     return out;

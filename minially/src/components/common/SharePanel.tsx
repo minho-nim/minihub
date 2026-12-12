@@ -100,10 +100,10 @@ const SharePanelInner: React.FC<Props> = ({ settings, categories, onUpdateSettin
 
       <section className={box} aria-label="같이 보기">
         <div className="flex items-center gap-1.5"><Users className="w-4 h-4 text-app-accent-ink" /><h4 className="text-sm font-bold text-app-ink">같이 보기</h4></div>
-        <p className="text-xs text-app-muted">다른 사람에게 받은 공유 코드를 넣으면 그 사람의 일정이 내 달력에 다른 색으로 보여요. 내 PC·폰에 같이 저장돼요.</p>
+        <p className="text-xs text-app-muted">공유받은 일정은 상대의 카테고리 색 그대로, 사람 아이콘과 함께 보여요. 내 PC·폰에 같이 저장돼요.</p>
         {views.map(view => (
           <div key={view.id} className="flex items-center gap-2 p-2 rounded-lg bg-white border border-app-line">
-            <input type="color" aria-label={`${view.label} 색상`} value={view.color} onChange={e => void updateView(view.id, { color: e.target.value })} className="w-6 h-6 shrink-0 rounded-full border-0 p-0 cursor-pointer" />
+            <input type="color" aria-label={`${view.label} 이름 옆 표시 색상`} title="이름 옆 표시 색상 · 일정은 상대의 카테고리 색을 따라요" value={view.color} onChange={e => void updateView(view.id, { color: e.target.value })} className="w-6 h-6 shrink-0 rounded-full border-0 p-0 cursor-pointer" />
             <input aria-label="이름" value={view.label} maxLength={20} onChange={e => void updateView(view.id, { label: e.target.value })} className="flex-1 min-w-0 px-2 py-1 text-sm rounded-md border border-transparent hover:border-app-line" />
             <button type="button" aria-label={view.visible ? `${view.label} 숨기기` : `${view.label} 보이기`} onClick={() => void updateView(view.id, { visible: !view.visible })} className="p-1.5 rounded-lg text-app-muted hover:bg-app-soft cursor-pointer">{view.visible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}</button>
             <button type="button" aria-label={`${view.label} 삭제`} onClick={() => removeView(view)} className="p-1.5 rounded-lg text-app-muted hover:text-red-600 hover:bg-app-soft cursor-pointer"><Trash2 className="w-4 h-4" /></button>
