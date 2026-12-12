@@ -47,7 +47,7 @@ test('설정 › 문의·의견: 보내면 내가 보낸 것에 남고, 맨 아�
   await box.locator('summary', { hasText: '내가 보낸 것' }).click();
   await expect(box).toContainText(msg);
   await expect(page.getByRole('region', { name: /화면 오류 기록/ })).toBeVisible();
-  await expect(page.locator('.app-version')).toContainText(/미니로그 빌드 \S+ · \d{4}-\d{2}-\d{2}/);
+  await expect(page.locator('.app-version')).toContainText(/미니로그 v\d+\.\d+\.\d+ · 빌드 \S+ · \d{4}-\d{2}-\d{2}/);
 });
 
 test('없는 주소는 앱 대신 "없는 화면" 안내와 처음으로', async ({ page }) => {
@@ -77,4 +77,12 @@ test('앱 확인 창(Q4): 취소하면 그대로, 확인하면 지워지고 Esc�
   await box.getByRole('button', { name: '지우기' }).click();
   await ask.getByRole('button', { name: '네, 할게요' }).click();
   await expect(box.getByText('연결 안 함')).toBeVisible();
+});
+
+test('version.json에 package.json 버전 번호가 있다(배포 뒤 번호로 반영 확인, 2026-12-12)', async ({ request }) => {
+  const { readFileSync } = await import('node:fs');
+  const want = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string;
+  const got = await (await request.get('/version.json')).json() as { version?: string; commit?: string };
+  expect(got.version).toBe(want);
+  expect(got.version).toMatch(/^\d+\.\d+\.\d+$/);
 });

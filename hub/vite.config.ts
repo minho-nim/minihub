@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -8,16 +9,18 @@ function commitSha() {
   if (process.env.CF_PAGES_COMMIT_SHA) return process.env.CF_PAGES_COMMIT_SHA.slice(0, 7);
   try { return execSync('git rev-parse --short=7 HEAD').toString().trim(); } catch { return 'dev'; }
 }
+// 앱 버전(2026-12-12 version-bump 스킬): package.json 한 곳만 올리면 화면 설정 줄·version.json이 따라온다
+const APP_RELEASE = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version as string;
 const versionFile = (): Plugin => ({
   name: 'minihub-version-file',
   generateBundle() {
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ app: 'hub', commit: commitSha(), builtAt: new Date().toISOString() }) });
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ app: 'hub', version: APP_RELEASE, commit: commitSha(), builtAt: new Date().toISOString() }) });
   },
 });
 
 export default defineConfig({
   // 켤 때 새 버전 알림이 version.json과 비교할 이 화면의 커밋
-  define: { __APP_COMMIT__: JSON.stringify(commitSha()), __APP_BUILT__: JSON.stringify(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)) },
+  define: { __APP_RELEASE__: JSON.stringify(APP_RELEASE), __APP_COMMIT__: JSON.stringify(commitSha()), __APP_BUILT__: JSON.stringify(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)) },
   plugins: [
     versionFile(),
     react(),
