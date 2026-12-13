@@ -16,7 +16,7 @@ const RULES: Rule[] = [
   { test: o => o.code === 'invalid_key', guide: () => ({ id: 'ai-bad-key', immediate: true, title: 'Gemini 키가 맞지 않아요', why: '키가 틀렸거나 구글에서 사용이 막혔어요.',
     steps: ['허브 › 설정 › 계정 비교에서 Gemini 키 상태를 봐요', '관리자에게 AI 키를 새로 넣어 달라고 부탁해요', '바꾼 뒤 다시 해 봐요'], action: { label: '허브 설정 열기', href: HUB_SETTINGS } }) },
   { test: o => o.code === 'quota_exceeded' || o.code === 'rate_limited', guide: o => ({ id: 'ai-limit', title: 'AI 사용 한도에 걸렸어요', why: o.message,
-    steps: [o.code === 'rate_limited' ? '1분쯤 쉬었다가 다시 해 봐요' : '오늘 한도는 내일 다시 차요', '허브 › 비교 › 오늘 Gemini 사용에서 오늘 쓴 양을 볼 수 있어요', '급하면 원고를 직접 고쳐 저장해 두세요'], action: { label: '오늘 사용량 보기', href: `${APP_LINKS.hub}/#compare` } }) },
+    steps: [o.code === 'rate_limited' ? '1분쯤 쉬었다가 다시 해 봐요' : '오늘 한도는 내일 다시 차요', '허브 › 비교 › 오늘 Gemini 사용에서 오늘 쓴 양을 볼 수 있어요', '급하면 원고를 직접 고쳐 저장해 두세요'], action: { label: '오늘 사용량 보기', href: `${APP_LINKS.hub}/#today-usage` } }) },
   { test: o => ['overloaded', 'upstream_error', 'timeout', 'bad_response', 'bad_request', 'blocked'].includes(o.code ?? ''), guide: o => ({ id: `ai-${o.code}`, title: 'AI가 두 번 연속 답하지 못했어요', why: o.message,
     steps: o.code === 'blocked' ? ['내용에서 민감한 말(의료 효과·과장 표현)을 줄여요', '경험 칸을 조금 바꿔 다시 해 봐요'] : ['1~2분 뒤에 다시 해 봐요(구글 쪽 문제일 때가 많아요)', '계속되면 경험 칸을 줄여서 해 봐요'], action: null }) },
   { test: o => /\/api\/(mail|connections)/.test(o.path) && /로그인|비밀번호/.test(o.message), guide: () => ({ id: 'mail-login', immediate: true, title: '메일에 들어가지 못했어요', why: '메일 로그인 정보(앱 비밀번호)가 맞지 않거나 바뀌었어요.',
