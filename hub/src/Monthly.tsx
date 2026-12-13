@@ -28,7 +28,7 @@ export function tone(now: number, before: number): 'good' | 'mid' | 'look' {
   return r > 0.1 ? 'good' : r < -0.1 ? 'look' : 'mid';
 }
 function Cell({ now, before, unit = '', max, color, neutral = false }: { now: number; before: number; unit?: string; max?: number; color?: string; neutral?: boolean }) {
-  return <td className={neutral ? undefined : `tone-${tone(now, before)}`}><b>{formatNumber(now)}{unit}</b>{max !== undefined && <span className="cell-bar" aria-hidden="true"><span style={{ width: `${max ? (now / max) * 100 : 0}%`, background: color }} /></span>}<span className={`diff ${diffKind(now, before)}`}>{diffText(now, before)}</span></td>;
+  return <td className={neutral ? undefined : `tone-${tone(now, before)}`}><b>{formatNumber(now)}{unit}</b>{max !== undefined && <span className="cell-bar" aria-hidden="true"><span style={{ width: `${max ? (now / max) * 100 : 0}%`, background: color }} /></span>}<span className={`diff ${diffKind(now, before)}`}>{now === before ? '같음' : diffText(now, before)}</span></td>;
 }
 const PERSON_COLORS = ['var(--sig)', '#7C8CE0', '#3FAE8B'];
 

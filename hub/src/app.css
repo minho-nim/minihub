@@ -10,8 +10,7 @@
 .hello { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px var(--pad); }
 .hello .scope { margin-left: auto; }
 .hello h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; line-height: 1.25; }
-.hello-line { margin: 2px 0 0; color: var(--muted); line-height: 1.3; }
-.hello-line .hand { font-size: 1.15rem; }
+.hello-line { margin: 2px 0 0; color: var(--muted); line-height: 1.4; font-size: 0.95rem; } /* 2026-12-13 화면 점검: 작은 손글씨는 읽기 어려워 본문 글씨로 */
 
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: var(--gap); }
 .kpi { display: grid; gap: 2px; padding: 12px 14px; }
@@ -25,11 +24,14 @@
 .kpi.sig .label, .kpi.sig .hint, .kpi.sig .value { color: #fff; }
 
 .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--gap); }
+/* 2026-12-13 화면 점검: 앱이 3개라 넓은 화면은 한 줄 3칸(2+1로 남지 않게) */
+@media (min-width: 1000px) { .apps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* 2026-12-12 소유자 "블럭이 두껍다": 캐릭터 44px·한 줄(캐릭터 | 이름·설명·숫자 | 열기)로 카드 높이를 줄임 */
 .app-card { --text: #2B2233; --muted: #5E5262; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 14px; border: 0; }
 /* 앱 카드는 어두운 모드에서도 밝은 파스텔 바탕이라 글자(로고 'mini' 포함)를 진한색으로 고정 */
 .app-card.minially { --app: #D9577F; background: #FDE3EA; }
 .app-card.minilog { --app: #E37D12; background: #FFEBD6; }
+.app-card.mimoticon { --app: #82580B; background: #F8EDC6; } /* 미모티콘 앱의 레몬 바탕·진한 겨자 글자 */
 .app-card h3 { margin: 0; color: #2B2233; }
 .app-card p { margin: 1px 0 2px; font-size: 0.85rem; color: #5E5262; }
 .app-stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8rem; color: #5E5262; }
@@ -182,6 +184,9 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
   table.usage { width: 100%; font-size: 0.8rem; table-layout: auto; }
   table.usage th, table.usage td { white-space: normal; overflow-wrap: anywhere; padding-left: 4px; padding-right: 4px; }
   .compare, .compare-like { min-width: 0; font-size: 0.82rem; } /* 사람이 둘이라 휴대폰 폭에 다 들어간다 */
+  /* 2026-12-13 화면 점검: 월별 비교(누적 합계)는 칸이 7개라 '조회'·'AI'가 한 글자씩 꺾였다 → 글자는 한 줄, 표만 옆으로 밀어 보기 */
+  .compare-like { width: max-content; min-width: 100%; }
+  .compare-like th, .compare-like td { white-space: nowrap; }
   .compare .diff { overflow-wrap: anywhere; }
 }
 
@@ -226,6 +231,8 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
   .people td { padding: 0; border: 0; text-align: left; font-weight: 800; }
   .people td::before { content: attr(data-label); display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
   .people td[data-col="types"] { grid-column: 1 / -1; font-weight: 400; }
+  /* 2026-12-13 화면 점검: 바로 위 두 사람 큰 카드(게시·이번 주·받은 돈·공유·AI 호출)와 같은 숫자는 휴대폰에서 한 번만 */
+  .pair + .card .people td:is([data-col="published"], [data-col="week"], [data-col="shares"], [data-col="revenue"], [data-col="calls"]) { display: none; }
   .hello .scope { margin-left: 0; }
 }
 
@@ -332,6 +339,7 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
 .app-chip { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; text-decoration: none; }
 .app-chip.minilog { background: #FFEBD6; }
 .app-chip.minially { background: #FDE3EA; }
+.app-chip.mimoticon { background: #F8EDC6; }
 .app-chip:hover { filter: brightness(0.96); }
 .user-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 3px 12px 3px 3px; margin-left: 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
 .user-chip .avatar { width: 32px; height: 32px; }
@@ -344,6 +352,8 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
 .hello { display: flex; align-items: center; flex-wrap: nowrap; gap: 12px; padding: 0; }
 .hello > div { min-width: 0; }
 .hello .tomong svg { width: 44px; height: 44px; }
+/* 2026-12-13 화면 점검: 넓은 화면에서 아래 '눈에 띄는 것' 제목이 가운데라 인사도 가운데로 맞춤 */
+@media (min-width: 840px) { #overview:has(.highlights) > .hello { justify-content: center; text-align: center; } }
 
 /* 한눈에: 카드 3장 겹쳐 쌓기 */
 .highlights { display: grid; justify-items: center; text-align: center; gap: 4px; }

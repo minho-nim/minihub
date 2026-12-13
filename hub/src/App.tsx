@@ -496,6 +496,7 @@ function byTask(rows: Map<string, { task: string; calls: number; tokens: number 
 const APPS = [
   { id: 'minially', kind: 'minially', word: 'ally', name: '미니어리', desc: '일정·할 일·메모', href: APP_LINKS.minially },
   { id: 'minilog', kind: 'minilog', word: 'log', name: '미니로그', desc: '사진으로 블로그 원고 만들기', href: APP_LINKS.minilog },
+  { id: 'mimoticon', kind: 'mimoticon', lead: 'mi', word: 'moticon', name: '미모티콘', desc: '부품으로 이모티콘 만들기', href: APP_LINKS.mimoticon },
 ] as const;
 
 // 보기(2026-12-11 시안): 아래 알약 메뉴 3개(한눈에·비교·월간 보고) + 앱·AI 사용량은 숫자 칸·빠른 찾기로, 설정은 오른쪽 서랍
@@ -610,7 +611,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
             <Tomong kind="hub" size={44} pose="wave" />
             <div>
               <h1 id="hello-title">{me.name === `사용자 ${me.user}` ? me.user : me.name}님, 오늘도 반가워요</h1>
-              <p className="hello-line"><span className="hand">{line}</span><span className="muted small"> · {today}</span></p>
+              <p className="hello-line">{line}<span className="small"> · {today}</span></p>
             </div>
           </div>
 
@@ -663,7 +664,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
                 <article key={app.id} className={`card app-card ${app.id}`}>
                   <Tomong kind={app.kind} size={44} />
                   <div className="app-info">
-                    <h3><Signature kind={app.kind} word={app.word} size={17} tomong={0} /><span className="sr-only">{app.name}</span></h3>
+                    <h3><Signature kind={app.kind} lead={'lead' in app ? app.lead : undefined} word={app.word} size={17} tomong={0} /><span className="sr-only">{app.name}</span></h3>
                     <p>{app.name} · {app.desc}</p>
                     <div className="app-stats">
                       <span>내 AI 호출 <strong>{formatNumber(row?.calls ?? 0)}</strong></span>
