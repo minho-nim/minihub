@@ -497,7 +497,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               {s.startTime}
                             </span>
                           )}
-                          <p className={'calendar-week-title '+(s.isImportant ? 'font-bold' : 'font-medium')}>{shared && <Users aria-label="공유 받은 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5" />}{s.isImportant && '★ '}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</p>
+                          <p className={'calendar-week-title truncate '+(s.isImportant ? 'font-bold' : 'font-medium')}>{shared && <Users aria-label="공유 받은 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5" />}{s.isImportant && '★ '}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</p>
                         </div>
                       );
                     })}

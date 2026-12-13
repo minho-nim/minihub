@@ -3,6 +3,7 @@ test.use({viewport:{width:390,height:844},hasTouch:true});
 test('모바일에서 굵게를 먼저 켜고 입력한 내용이 서식과 함께 저장된다',async({page})=>{
  await page.goto('/');await page.getByRole('button',{name:'메모',exact:true}).filter({visible:true}).tap();await page.getByRole('button',{name:/^(새 메모|첫 메모 쓰기)$/}).tap();
  const body=page.getByRole('textbox',{name:'메모 본문',exact:true});await body.tap();await page.getByRole('button',{name:'굵게',exact:true}).tap();await expect(body).toBeFocused();await page.keyboard.insertText('모바일 굵은 글씨');await expect(body.locator('b,strong')).toHaveText('모바일 굵은 글씨');
+ await expect.poll(()=>page.evaluate(async()=>{const path='/src/db/indexedDB.ts';const note=(await(await import(path)).getAllNotes())[0];return note?.body==='모바일 굵은 글씨'&&note.richBody?.[0]?.bold===true;})).toBe(true);
  await page.reload();await page.getByRole('button',{name:'메모',exact:true}).filter({visible:true}).tap();await page.locator('[data-note-id]').tap();await expect(body.locator('b,strong')).toHaveText('모바일 굵은 글씨');
 });
 
