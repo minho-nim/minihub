@@ -26,7 +26,7 @@ for (const width of [390,1280]) {
       await bring.getByRole('button',{name:'할 일 날짜 팝업 닫기'}).click();
       const row=page.locator('[data-task-id="past"]');await expect(row.getByRole('button',{name:/ 날짜 변경$/})).toHaveAttribute('title',dates.today);
       await row.getByRole('button',{name:'어제 미완료 완료',exact:true}).click();await expect(row).toHaveCount(0);
-      await page.getByRole('button',{name:/^완료 \d+개/}).click();await expect(row).toBeVisible();await expect(row.locator('p').first()).toHaveClass(/line-through/);
+      await page.getByRole('button',{name:/^완료 \d+개/}).click();await expect(row).toBeVisible();await expect(row.getByRole('button',{name:'어제 미완료 수정',exact:true})).toHaveClass(/line-through/);
       const saved=await page.evaluate(async()=>{const path='/src/db/indexedDB.ts';return (await import(path)).getAllTasks();});
       expect(saved).toHaveLength(4);expect(saved.find((t:any)=>t.id==='past')).toMatchObject({dueDate:dates.today,status:'done',memo:'유지할 메모',checklist:[{id:'check',text:'준비',done:true}]});
       await page.reload();await page.getByRole('button',{name:'할 일',exact:true}).filter({visible:true}).first().click();await page.getByRole('button',{name:'다음 날짜 할 일',exact:true}).click();await expect(page.locator('[data-task-id="today"]').getByRole('button',{name:/ 날짜 변경$/})).toHaveAttribute('title',dates.future);

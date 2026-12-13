@@ -26,7 +26,7 @@ for (const width of [390,1280]) {
       await expect(page.locator('[data-task-id]')).toHaveCount(1);
       const fold=page.getByRole('button',{name:'완료 1개',exact:true});await expect(fold).toHaveAttribute('aria-expanded','false');await fold.click();
       await expect(page.locator('[data-task-id]')).toHaveCount(2);
-      const done=page.locator('[data-task-id="b"]');await expect(done).toHaveClass(/bg-app-soft/);await expect(done.locator('p').first()).toHaveClass(/line-through/);await expect(done.getByText('완료',{exact:true})).toBeVisible();
+      const done=page.locator('[data-task-id="b"]');await expect(done).toHaveClass(/bg-app-soft/);await expect(done.getByRole('button',{name:'마지막날 완료 수정',exact:true})).toHaveClass(/line-through/);await expect(done.getByText('완료',{exact:true})).toBeVisible();
       await page.getByRole('button',{name:'완료 1개 접기',exact:true}).click();await expect(page.locator('[data-task-id]')).toHaveCount(1);
       await page.getByRole('button',{name:'완료 1개',exact:true}).click();await expect(page.locator('[data-task-id]')).toHaveCount(2);
       await page.screenshot({path:`test-results/tasks-range-${width}.png`});

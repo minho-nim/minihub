@@ -1,3 +1,4 @@
+import {noteAction} from './helpers/noteAction';
 import {test,expect,type Page} from '@playwright/test';
 import type {AppData} from '../src/types';
 async function data(page:Page):Promise<AppData>{return page.evaluate(async()=>{const path='/src/db/indexedDB.ts';return(await import(path)).exportAllData();});}
@@ -19,7 +20,7 @@ for(const width of [400,1400])test.describe(`메모장 ${width}px`,()=>{
   saved=await data(page);expect(saved.schedules).toHaveLength(1);expect(saved.schedules[0]).toMatchObject({title:'여행 준비',memo:saved.notes![0].body,sourceNoteId:saved.notes![0].id});expect(saved.notes).toHaveLength(1);
   await page.getByRole('button',{name:'할 일',exact:true}).filter({visible:true}).click();await expect(page.locator('[data-task-id]')).toContainText('여행 준비');await page.getByRole('button',{name:'원본 메모',exact:true}).click();await expect(editor.getByRole('textbox',{name:'메모 제목',exact:true})).toHaveValue('여행 준비');
   await page.reload();await page.getByRole('button',{name:'메모',exact:true}).filter({visible:true}).click();await page.locator('[data-note-id]').click();await expect(editor.getByRole('textbox',{name:'메모 본문',exact:true})).toHaveText(saved.notes![0].body,{useInnerText:true});
-  await editor.getByRole('button',{name:'메모 휴지통으로',exact:true}).click();await expect(editor.getByRole('textbox',{name:'메모 본문',exact:true})).toHaveAttribute('aria-readonly','true');await editor.getByRole('button',{name:'메모 복원',exact:true}).click();await expect.poll(async()=>!!(await data(page)).notes![0].deletedAt).toBe(false);
+  await noteAction(page,'메모 휴지통으로');await expect(editor.getByRole('textbox',{name:'메모 본문',exact:true})).toHaveAttribute('aria-readonly','true');await noteAction(page,'메모 복원');await expect.poll(async()=>!!(await data(page)).notes![0].deletedAt).toBe(false);
   if(width<768)await editor.getByRole('button',{name:'메모 목록으로',exact:true}).click();
   expect(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:`test-results/notes-${width}.png`,fullPage:true});expect(errors).toEqual([]);

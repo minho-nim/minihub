@@ -1,3 +1,4 @@
+import { isSharedId } from '../../sync/shared';
 import { SwipePager } from '../common/SwipePager';
 import { askConfirm } from '../../utils/confirm';
 import { shiftTaskDateRange } from '../../utils/taskDateRange';
@@ -27,6 +28,7 @@ interface TasksViewProps {
   categories?: CategoryItem[];
   focusedTaskId?: string;
   onCreateSchedule?: (task: Task) => void;
+  onEditTask?: (task: Task) => void;
   scheduleTaskIds?: string[];
   onOpenSchedule?: (task: Task) => void;
   onOpenNote?: (id: string) => void;
@@ -50,7 +52,7 @@ interface TasksViewProps {
 
 
 export const TasksView: React.FC<TasksViewProps> = ({
-  tasks, categories = [], onOpenNote, onOpenSchedule, onCreateSchedule, scheduleTaskIds = [], focusedTaskId, selectedDate, selectedEndDate, onSelectRange, onSelectDate,
+  tasks, categories = [], onEditTask, onOpenNote, onOpenSchedule, onCreateSchedule, scheduleTaskIds = [], focusedTaskId, selectedDate, selectedEndDate, onSelectRange, onSelectDate,
   presets, presetGroups, onUsePreset, onOpenPresetManager, onOpenCalendar, onRescheduleTask,
   onToggleTaskStatus,
   onToggleTaskChecklist,
@@ -65,6 +67,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const chooseDate = (date: string) => { onSelectDate(date); setSelectedTaskIds([]); setError(''); };
   // N2B(2026-12-04 소유자): 완료한 것은 목록 끝에 '완료 n개'로 접는다
   const [doneOpen, setDoneOpen] = useState(false);
+  const [visibleLimit,setVisibleLimit]=useState(100);
+  useEffect(()=>setVisibleLimit(100),[selectedDate,selectedEndDate,doneOpen]);
   const [quickTitle, setQuickTitle] = useState('');
   const [blocks,setBlocks] = useState<TitleBlock[]>([]);
   const [titleHistory,setTitleHistory] = useState<{text:string;blocks:TitleBlock[]}[]>([]);
@@ -94,17 +98,19 @@ export const TasksView: React.FC<TasksViewProps> = ({
       .sort((a, b) => Number(a.status==='done')-Number(b.status==='done') || (a.dueDate || '').localeCompare(b.dueDate || ''));
   }, [tasks, selectedDate, selectedEndDate]);
 
+  const editableTasks = filteredTasks.filter(task => !isSharedId(task.id));
   const toggleSelectTask = (id: string) => {
+    if (isSharedId(id)) return;
     setSelectedTaskIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
 
   const handleSelectAll = () => {
-    if (selectedTaskIds.length === filteredTasks.length) {
+    if (selectedTaskIds.length === editableTasks.length) {
       setSelectedTaskIds([]);
     } else {
-      setSelectedTaskIds(filteredTasks.map((t) => t.id));
+      setSelectedTaskIds(editableTasks.map((t) => t.id));
     }
   };
 
@@ -151,12 +157,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
     });
   };
 
+  useEffect(()=>{if(tasks.find(t=>t.id===focusedTaskId)?.status==='done')setDoneOpen(true);},[focusedTaskId,selectedDate]);
   const tasksForPage = (start: string, end: string) => tasks.filter(task => Boolean(task.dueDate && task.dueDate >= start && task.dueDate <= end)).sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || (a.dueDate || '').localeCompare(b.dueDate || ''));
   useEffect(() => {
     if (!focusedTaskId) return;
+    const index=filteredTasks.findIndex(task=>task.id===focusedTaskId); if(index>=visibleLimit)setVisibleLimit(index+1);
     const frame = requestAnimationFrame(() => { const row = Array.from(document.querySelectorAll<HTMLElement>('[data-task-id]')).find(item=>item.dataset.taskId===focusedTaskId); row?.scrollIntoView({block:'center',behavior:'auto'}); });
     return () => cancelAnimationFrame(frame);
-  }, [focusedTaskId, selectedDate]);
+  }, [focusedTaskId, selectedDate, visibleLimit]);
 
   const renderTaskPage = (pageTasks: Task[], preview = false) => {
     const doneTasks = pageTasks.filter(t => t.status === 'done');
@@ -165,10 +173,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
     <div data-task-list style={{touchAction: 'pan-y pinch-zoom'}} className="divide-y divide-app-line bg-white">
           {filteredTasks.length === 0 && doneTasks.length > 0 ? null : filteredTasks.length === 0 ? (
             <div className="pt-3 text-center text-xs text-app-muted">
-              아직 할 일이 없어요.
+              <p>아직 할 일이 없어요.</p><p className="mt-1">위 입력창에 적고 Enter나 +를 눌러 등록하세요.</p>
             </div>
           ) : (
-            filteredTasks.map((task) => {
+            filteredTasks.slice(0,preview?100:visibleLimit).map((task) => {
+              const shared = isSharedId(task.id);
               const isDone = task.status === 'done';
               const isSelected = selectedTaskIds.includes(task.id);
               const isExpanded = !!expandedChecklists[task.id];
@@ -190,6 +199,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     {isSelectMode ? (
                       <button
                         type="button"
+                        disabled={shared} aria-label={task.title+' 선택'} aria-pressed={isSelected}
                         onClick={() => toggleSelectTask(task.id)}
                         className="w-7 h-7 flex items-center justify-center text-app-accent-ink cursor-pointer shrink-0"
                       >
@@ -202,6 +212,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     ) : (
                       <button
                         type="button"
+                        disabled={shared} title={shared?'공유받은 할 일 · 보기 전용':undefined}
                         onClick={() => void run(async () => { await onToggleTaskStatus(task.id); })}
                         aria-label={task.title + (isDone ? ' 완료 취소' : ' 완료')}
                         aria-pressed={isDone}
@@ -219,20 +230,22 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     <div className="min-w-0 flex-1">
                       {/* 날짜는 제목 옆 작은 칩으로(시안 A) */}
                       <div className="flex items-start gap-1.5">
-                        <p
-                          className={`flex-1 min-w-0 text-sm font-medium whitespace-normal break-words ${
+                        <button type="button" disabled={shared} onClick={()=>onEditTask?.(task)} aria-label={task.title+' 수정'}
+                          className={`flex-1 min-w-0 text-left text-sm font-medium whitespace-normal break-words ${
                             isDone ? 'line-through text-app-muted' : 'text-app-ink'
                           }`}
                         >
                           {task.title}
-                        </p>
-                        <button type="button" aria-label={task.title+' 날짜 변경'} title={task.dueDate || undefined} onClick={()=>setDateTarget(task)} className="shrink-0 mt-px inline-flex items-center gap-1 rounded-full bg-app-soft px-2 py-0.5 text-[11px] font-semibold text-app-accent-ink hover:bg-app-line"><Calendar aria-hidden="true" className="w-3 h-3"/>{task.dueDate ? formatFriendlyDate(task.dueDate, todayStr) : '날짜 선택'}</button>
+                        </button>
+                        <button type="button" aria-label={task.title+' 날짜 변경'} title={task.dueDate || undefined} disabled={shared} onClick={()=>setDateTarget(task)} className="shrink-0 mt-px inline-flex items-center gap-1 rounded-full bg-app-soft px-2 py-0.5 text-[11px] font-semibold text-app-accent-ink hover:bg-app-line"><Calendar aria-hidden="true" className="w-3 h-3"/>{task.dueDate ? formatFriendlyDate(task.dueDate, todayStr) : '날짜 선택'}</button>
                       </div>
 
+                      {task.memo&&<p className="text-xs text-app-muted line-clamp-1 mt-0.5">{task.memo}</p>}
                       <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-app-muted">
+                        {shared&&<span>공유 · 보기 전용</span>}{task.priority!=='medium'&&<span className="font-semibold text-app-accent-ink">{task.priority==='high'?'높은 우선순위':'낮은 우선순위'}</span>}
                         {task.categoryId && categories.some(category=>category.id===task.categoryId) && <span className="rounded px-1.5 py-0.5 bg-app-soft text-app-accent-ink">{categories.find(category=>category.id===task.categoryId)?.name}</span>}
                         {(task.linkedScheduleId || scheduleTaskIds.includes(task.id)) && onOpenSchedule && <button type="button" onClick={()=>onOpenSchedule(task)} className="text-app-accent-ink hover:underline">원본 일정</button>}
-                        {task.sourceNoteId && onOpenNote && <button type="button" onClick={()=>onOpenNote(task.sourceNoteId!)} className="text-app-accent-ink hover:underline">원본 메모</button>}
+                        {!shared && task.sourceNoteId && onOpenNote && <button type="button" onClick={()=>onOpenNote(task.sourceNoteId!)} className="text-app-accent-ink hover:underline">원본 메모</button>}
                         {isDone && <span className="inline-flex items-center gap-0.5 font-semibold text-app-accent-ink"><Check aria-hidden="true" className="h-3 w-3"/>완료</span>}
 
                         {hasChecklist && (
@@ -279,9 +292,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   </div>
 
                   {/* Single Delete Action */}
-                  {!isSelectMode && (
+                  {!isSelectMode && !shared && (
                     // 완료는 왼쪽 동그라미 하나로, 나머지는 ⋯ 안에(시안 3)
                     <MoreMenu label={task.title+' 더보기'} sheet={task.title} items={[
+                      ...(onEditTask ? [{label:'수정',hint:'제목·메모·우선순위',icon:ListChecks,onClick:()=>onEditTask(task)}] : []),
                       ...(!task.linkedScheduleId && !scheduleTaskIds.includes(task.id) && onCreateSchedule && !task.id.startsWith('shared~') ? [{ label: '일정으로 등록', hint: '캘린더에 바로 올리기', icon: CalendarPlus, accent: true, onClick: () => onCreateSchedule(task) }] : []),
                       { label: '날짜 바꾸기', hint: '다른 날로 옮기기', icon: CalendarClock, onClick: () => setDateTarget(task) },
                       { label: isDone ? '완료 취소' : '완료', hint: isDone ? '다시 할 일로' : '끝낸 일로 표시', icon: isDone ? RotateCcw : CheckCircle2, sheetOnly: true, onClick: () => void run(async () => { await onToggleTaskStatus(task.id); }) },
@@ -292,6 +306,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               );
             })
           )}
+          {!preview&&filteredTasks.length>visibleLimit&&<button type="button" className="w-full min-h-11 px-3 text-sm text-app-accent-ink hover:bg-app-soft" onClick={()=>setVisibleLimit(n=>n+100)}>할 일 {Math.min(100,filteredTasks.length-visibleLimit)}개 더 보기 · {filteredTasks.length-visibleLimit}개 남음</button>}
           {doneTasks.length > 0 && (
             <button type="button" aria-expanded={doneOpen} tabIndex={preview ? -1 : undefined} onClick={() => setDoneOpen(v => !v)} className="w-full min-h-10 px-3 flex items-center gap-1.5 text-xs font-semibold text-app-muted hover:bg-app-canvas cursor-pointer">
               {doneOpen ? <ChevronDown aria-hidden="true" className="w-4 h-4" strokeWidth={1.75}/> : <ChevronRight aria-hidden="true" className="w-4 h-4" strokeWidth={1.75}/>}완료 {doneTasks.length}개{doneOpen ? ' 접기' : ''}
@@ -312,7 +327,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             { label: '기간 직접 고르기', hint: '시작일·종료일 정하기', icon: CalendarRange, onClick: () => { const d = new Date(selectedDate + 'T00:00:00'); d.setDate(d.getDate() + 6); onSelectRange(selectedDate, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); } },
             { label: '미완료 가져오기', hint: '지난 할 일을 오늘로', icon: RotateCcw, onClick: () => setImporting(true) },
             { label: '캘린더 일정 가져오기', hint: '일정을 할 일로', icon: CalendarDays, onClick: () => onOpenCalendar() },
-            ...(isSelectMode ? [] : [{ label: '여러 개 선택', hint: '한 번에 완료·삭제', icon: ListChecks, onClick: () => { setIsSelectMode(true); setSelectedTaskIds([]); } }]),
+            ...(isSelectMode || !editableTasks.length ? [] : [{ label: '여러 개 선택', hint: '한 번에 완료·삭제', icon: ListChecks, onClick: () => { setIsSelectMode(true); setSelectedTaskIds([]); } }]),
           ]} />
         </>}/>
 
@@ -365,10 +380,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 onClick={handleSelectAll}
                 className="text-app-accent-ink font-bold cursor-pointer hover:underline"
               >
-                {selectedTaskIds.length === filteredTasks.length ? '전체 해제' : '전체 선택'}
+                {selectedTaskIds.length === editableTasks.length ? '전체 해제' : '전체 선택'}
               </button>
               <span className="text-app-muted">
-                ({selectedTaskIds.length}/{filteredTasks.length}개 선택됨)
+                ({selectedTaskIds.length}/{editableTasks.length}개 선택됨)
               </span>
             </div>
 

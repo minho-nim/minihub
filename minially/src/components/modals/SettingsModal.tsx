@@ -251,12 +251,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="p-3.5 border border-app-line bg-app-canvas hover:bg-app-soft rounded-xl text-left transition-colors cursor-pointer"
                 >
                   <Download className="w-5 h-5 text-app-accent-ink mb-1.5" />
-                  <p className="text-xs font-bold text-app-ink">JSON 백업 다운로드</p>
+                  <p className="text-xs font-bold text-app-ink">백업 파일 다운로드</p>
                   <p className="text-xs text-app-muted mt-0.5">파일로 내보내기</p>
                 </button>
 
                 <div
-                  role="button" tabIndex={backupBusy ? -1 : 0} aria-label="JSON 백업 복원" onKeyDown={e => { if (!backupBusy && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fileInputRef.current?.click(); } }}
+                  role="button" tabIndex={backupBusy ? -1 : 0} aria-label="백업 파일로 복원" onKeyDown={e => { if (!backupBusy && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fileInputRef.current?.click(); } }}
                   onClick={() => { if (!backupBusy) fileInputRef.current?.click(); }}
                   className="p-3.5 border border-app-line bg-app-canvas hover:bg-app-soft rounded-xl text-left transition-colors cursor-pointer"
                 >
@@ -268,7 +268,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className="hidden"
                   />
                   <Upload className="w-5 h-5 text-app-accent-ink mb-1.5" />
-                  <p className="text-xs font-bold text-app-ink">JSON 백업 복원</p>
+                  <p className="text-xs font-bold text-app-ink">백업 파일로 복원</p>
                   <p className="text-xs text-app-muted mt-0.5">파일에서 불러오기</p>
                 </div>
               </div>

@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {expectDate} from './helpers/date';
+import {expectDate,chooseDate} from './helpers/date';
 for(const width of [400,1400])test.describe(`연결된 메모·할 일·달력 ${width}`,()=>{
  test.use({viewport:{width,height:900}});
  test('메모→일정→할 일 가져오기→원본과 연결 목록으로 이동',async({page})=>{
@@ -23,6 +23,6 @@ for(const width of [400,1400])test.describe(`할 일에서 일정 연결 ${width
 for(const width of [400,1400])test.describe(`공통 등록 날짜 ${width}`,()=>{
  test.use({viewport:{width,height:900}});
  test('메모에서 고른 날짜가 일정과 할 일에 함께 적용된다',async({page})=>{
-  await page.goto('/');await page.getByRole('button',{name:'메모',exact:true}).filter({visible:true}).click();await page.getByRole('button',{name:/^(새 메모|첫 메모 쓰기)$/}).click();await page.getByRole('textbox',{name:'메모 본문',exact:true}).fill('같은 날짜의 작업');const editor=page.getByRole('article',{name:'메모 편집기'});await editor.getByLabel('등록 날짜',{exact:true}).fill('2026-12-03');await editor.getByRole('button',{name:'일정으로 등록',exact:true}).click();const schedule=page.getByRole('dialog',{name:'새 일정',exact:true});await expectDate(schedule,'일정 날짜','2026-12-03');await schedule.getByRole('button',{name:'등록',exact:true}).click();await expect(schedule).toHaveCount(0);await editor.getByRole('button',{name:'할 일로 등록',exact:true}).click();await page.getByRole('dialog',{name:'메모에서 할 일 등록',exact:true}).getByRole('button',{name:'등록',exact:true}).click();await editor.getByText('연결된 항목 · 할 일 1 · 일정 1',{exact:true}).click();await editor.getByRole('button',{name:/같은 날짜의 작업.*2026-12-03/}).first().click();await expect(page.locator('[data-task-id]').filter({hasText:'같은 날짜의 작업'})).toBeVisible();
+  await page.goto('/');await page.getByRole('button',{name:'메모',exact:true}).filter({visible:true}).click();await page.getByRole('button',{name:/^(새 메모|첫 메모 쓰기)$/}).click();await page.getByRole('textbox',{name:'메모 본문',exact:true}).fill('같은 날짜의 작업');const editor=page.getByRole('article',{name:'메모 편집기'});await editor.locator('details').filter({hasText:'등록 설정'}).locator('summary').click();await chooseDate(editor,'등록 날짜','2026-12-03');await editor.getByRole('button',{name:'일정으로 등록',exact:true}).click();const schedule=page.getByRole('dialog',{name:'새 일정',exact:true});await expectDate(schedule,'일정 날짜','2026-12-03');await schedule.getByRole('button',{name:'등록',exact:true}).click();await expect(schedule).toHaveCount(0);await editor.getByRole('button',{name:'할 일로 등록',exact:true}).click();await page.getByRole('dialog',{name:'메모에서 할 일 등록',exact:true}).getByRole('button',{name:'등록',exact:true}).click();await editor.getByText('연결된 항목 · 할 일 1 · 일정 1',{exact:true}).click();await editor.getByRole('button',{name:/같은 날짜의 작업.*2026-12-03/}).first().click();await expect(page.locator('[data-task-id]').filter({hasText:'같은 날짜의 작업'})).toBeVisible();
  });
 });

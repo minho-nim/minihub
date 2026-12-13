@@ -37,8 +37,8 @@ test('새 일정 → 사진으로: 찾은 일정을 고치고 고른 것만 한 
   await put(pc, { categories: [category], schedules: [schedule('dental-clash', '기존 회의', { date: '2026-12-02', startTime: '15:30', endTime: '16:30' })] });
   await pc.reload();
   await pc.getByRole('button', { name: '일정 등록', exact: true }).click();
-  await pc.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
-  const sheet = pc.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  await pc.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
+  const sheet = pc.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await sheet.getByLabel('일정이 적힌 사진').setInputFiles({ name: 'sms.png', mimeType: 'image/png', buffer: PNG });
   await expect(sheet.getByRole('heading', { name: '찾은 일정 2개' })).toBeVisible();
   const rows = sheet.locator('[data-photo-event]');
@@ -99,8 +99,8 @@ test('AI 연결 확인: 코드·키·구글 AI 중 어디서 막혔는지 단계
   const page = await device(browser, 400);
   await login(page, CODE_A);
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
-  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await sheet.getByRole('button', { name: 'AI 연결 확인' }).click();
   await expect(sheet.getByRole('status', { name: 'AI 연결 확인 결과' })).toContainText('연결돼 있어요. 사용자 C의 키로 gemini-3.5-flash-lite 모델이 답했어요.');
 });
@@ -118,8 +118,8 @@ test('구글 캘린더 읽기 API(코드는 남김): iCal 비공개 주소만 �
   const page = await device(browser, 400);
   await login(page, CODE_A);
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
-  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await expect(sheet.getByRole('button', { name: '사진 고르기' })).toBeVisible();
   await expect(sheet.getByLabel('구글 캘린더에서 가져오기')).toHaveCount(0);
   await page.close();

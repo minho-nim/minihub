@@ -254,8 +254,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           : isSelected
                           ? 'bg-app-accent/20 text-app-ink font-bold'
                           : cell.isCurrentMonth
-                          ? isRedDay ? 'text-[#D9534F]' : isBlueDay ? 'text-[#3D7BD9]' : 'text-app-ink'
-                          : isRedDay ? 'text-[#D9534F]/50' : isBlueDay ? 'text-[#3D7BD9]/50' : 'text-app-muted/60'
+                          ? isRedDay ? 'text-[#AD3633]' : isBlueDay ? 'text-[#245CA8]' : 'text-app-ink'
+                          : isRedDay ? 'text-[#9B5553]' : isBlueDay ? 'text-[#5B6F8C]' : 'text-app-muted'
                       }`}
                     >
                       {cell.dayNum}
@@ -270,10 +270,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           dateMenuAnchor.current=e.currentTarget;
                           setActiveDateMenu(isMenuOpen ? null : cell.dateStr);
                         }}
-                        className={`hidden sm:block p-1 text-app-muted hover:text-app-ink rounded transition-opacity ${
-                          isSelected || isMenuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                        className={`hidden sm:block min-w-8 min-h-8 p-1 text-app-muted hover:text-app-ink rounded transition-opacity ${
+                          isSelected || isMenuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100'
                         }`}
-                        title="날짜 작업"
+                        aria-label={cell.dateStr+' 날짜 작업'} title="날짜 작업"
                       >
                         <MoreVertical className="w-3 h-3" />
                       </button>
@@ -320,7 +320,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                   {/* 공휴일·연휴 이름: 날짜 아래 줄에 */}
                   {(holidays.length > 0 || (offRun && offRun.start === cell.dateStr && cell.isCurrentMonth)) && (
-                    <p data-holiday-name className={`block min-w-0 text-center overflow-hidden whitespace-nowrap text-clip -mx-0.5 px-0 sm:mx-0 sm:px-0.5 -mt-0.5 mb-0.5 text-[min(10px,2.6vw)] sm:text-[11px] tracking-[-0.05em] sm:tracking-normal font-semibold leading-tight ${cell.isCurrentMonth ? 'text-[#D9534F]' : 'text-[#D9534F]/50'}`} title={[...holidays.map(h => h.name), offRun && offRun.start === cell.dateStr ? `${offRun.days}일 연휴` : ''].filter(Boolean).join(' · ')}>
+                    <p data-holiday-name className={`block min-w-0 text-center overflow-hidden whitespace-nowrap text-clip -mx-0.5 px-0 sm:mx-0 sm:px-0.5 -mt-0.5 mb-0.5 text-[min(10px,2.6vw)] sm:text-[11px] tracking-[-0.05em] sm:tracking-normal font-semibold leading-tight ${cell.isCurrentMonth ? 'text-[#AD3633]' : 'text-[#AD3633]/50'}`} title={[...holidays.map(h => h.name), offRun && offRun.start === cell.dateStr ? `${offRun.days}일 연휴` : ''].filter(Boolean).join(' · ')}>
                       {holidays.length ? holidays[0].name.replace(/\(.*\)$/, '') : <><span className="sm:hidden">연휴</span><span className="hidden sm:inline">{offRun!.days}일 연휴</span></>}
                     </p>
                   )}
@@ -340,7 +340,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         return (
                           <div key={schedule.id} data-calendar-title data-shared-schedule={shared || undefined} data-span={slot.length>1?slot.length:undefined}
                             title={schedule.title} aria-label={schedule.title}
-                            className={'calendar-chip '+(shared?'calendar-shared-schedule ':'')+(slot.showTitle&&slot.titleColumns>1?'calendar-span-label-host ':'overflow-hidden ')+'whitespace-nowrap text-clip px-[3px] py-0.5 text-[10px] tracking-[-0.04em] leading-[18px] '+spanShape(slot)+' '+(schedule.completed?'opacity-50 text-app-muted':schedule.isImportant?'font-bold':'font-normal')}
+                            className={'calendar-chip '+(shared?'calendar-shared-schedule ':'')+(slot.showTitle&&slot.titleColumns>1?'calendar-span-label-host ':'overflow-hidden ')+'whitespace-nowrap text-clip px-[3px] py-0.5 text-[10px] tracking-[-0.04em] leading-[18px] '+spanShape(slot)+' '+(schedule.completed?'text-app-muted':schedule.isImportant?'font-bold':'font-normal')}
                             style={{'--shared-color':color,borderLeft:slot.joinsPrev?undefined:`3px solid ${color}`,backgroundColor:shared?undefined:color+'2E',color:schedule.completed?undefined:`color-mix(in srgb, ${color} 45%, #4A3A40)`} as React.CSSProperties}>
                             {slot.showTitle ? (
                               <span data-span-caption className="calendar-span-caption" style={{'--span-title-columns':slot.titleColumns} as React.CSSProperties}>
@@ -377,7 +377,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             }}
                             className={`${shared ? 'calendar-shared-schedule' : ''} px-1.5 py-0.5 text-[11px] truncate leading-tight transition-all ${slot.showTitle&&slot.titleColumns>1 ? 'calendar-span-label-host' : ''} ${spanShape(slot)} ${
                               s.completed
-                                ? 'opacity-50 text-app-muted bg-stone-100'
+                                ? 'text-app-muted bg-stone-100'
                                 : 'text-app-ink hover:shadow-2xs'
                             }`}
                             style={{
@@ -413,7 +413,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {bands.map(b => { const cat = categoryMap.get(b.schedule.category); const shared = isSharedId(b.schedule.id); return (
                 <button key={b.schedule.id} type="button" data-shared-schedule={shared || undefined} data-week-band={preview ? undefined : b.schedule.id} title={b.schedule.title} aria-label={`${b.schedule.title} ${b.days}일 일정`}
                   onClick={e => { e.stopPropagation(); onEditSchedule(b.schedule); }}
-                  className={`absolute h-[18px] !min-h-0 px-1.5 text-[10px] sm:text-[11px] font-bold ${shared ? 'calendar-shared-schedule text-app-ink' : 'text-white'} text-center truncate cursor-pointer ${b.cutLeft ? 'rounded-l-none' : 'rounded-l-md'} ${b.cutRight ? 'rounded-r-none' : 'rounded-r-md'} ${b.schedule.completed ? 'opacity-50' : ''}`}
+                  className={`absolute h-[18px] !min-h-0 px-1.5 text-[10px] sm:text-[11px] font-bold ${shared ? 'calendar-shared-schedule text-app-ink' : 'text-white'} text-center truncate cursor-pointer ${b.cutLeft ? 'rounded-l-none' : 'rounded-l-md'} ${b.cutRight ? 'rounded-r-none' : 'rounded-r-md'} ${b.schedule.completed ? 'ring-1 ring-stone-300' : ''}`}
                   style={{ top: b.lane * 22 + 2, left: `calc(${(b.start / 7) * 100}% + 2px)`, width: `calc(${((b.end - b.start + 1) / 7) * 100}% - 4px)`, backgroundColor: shared ? undefined : cat?.color || '#9E5873', '--shared-color': cat?.color || '#9E5873' } as React.CSSProperties}>
                   {shared && <Users aria-label="공유 받은 일정" className="inline w-2.5 h-2.5 mr-0.5" />}{b.cutLeft ? '‹ ' : ''}{b.schedule.title} ({b.days}일){b.cutRight ? ' ›' : ''}
                 </button>
@@ -447,7 +447,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   }`}
                 >
                   <div className="shrink-0 text-center pb-2 mb-2">
-                    <span className={`text-[11px] font-semibold block ${isRedDay ? 'text-[#D9534F]' : isBlueDay ? 'text-[#3D7BD9]' : 'text-app-muted'}`}>
+                    <span className={`text-[11px] font-semibold block ${isRedDay ? 'text-[#AD3633]' : isBlueDay ? 'text-[#245CA8]' : 'text-app-muted'}`}>
                       {cell.dayName}
                     </span>
                     <span data-date-number
@@ -456,13 +456,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           ? 'bg-app-accent-ink text-white shadow-2xs'
                           : isSelected
                           ? 'bg-app-accent/20 text-app-ink'
-                          : isRedDay ? 'text-[#D9534F]' : isBlueDay ? 'text-[#3D7BD9]' : 'text-app-ink'
+                          : isRedDay ? 'text-[#AD3633]' : isBlueDay ? 'text-[#245CA8]' : 'text-app-ink'
                       }`}
                     >
                       {cell.dayNum}
                     </span>
                     {(holidays.length > 0 || (offRun && offRun.start === cell.dateStr)) && (
-                      <p data-holiday-name className="mt-0.5 min-w-0 overflow-hidden whitespace-nowrap text-clip text-[min(10px,2.6vw)] sm:text-[11px] tracking-[-0.05em] sm:tracking-normal font-semibold leading-tight text-[#D9534F]" title={holidays.map(h => h.name).join(', ') || `${offRun!.days}일 연휴`}>
+                      <p data-holiday-name className="mt-0.5 min-w-0 overflow-hidden whitespace-nowrap text-clip text-[min(10px,2.6vw)] sm:text-[11px] tracking-[-0.05em] sm:tracking-normal font-semibold leading-tight text-[#AD3633]" title={holidays.map(h => h.name).join(', ') || `${offRun!.days}일 연휴`}>
                         {holidays.length ? holidays[0].name.replace(/\(.*\)$/, '') : <><span className="sm:hidden">연휴</span><span className="hidden sm:inline">{offRun!.days}일 연휴</span></>}
                       </p>
                     )}
@@ -485,19 +485,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             onEditSchedule(s);
                           }}
                           data-week-color={cat?.color || '#DCA78F'}
-                          className={`${shared ? 'calendar-shared-schedule' : ''} p-1.5 rounded-lg text-center text-xs transition-all ${
+                          className={`calendar-week-chip ${shared ? 'calendar-shared-schedule' : ''} p-1.5 rounded-lg text-center text-xs transition-all ${
                             s.completed
-                              ? 'bg-stone-50 text-app-muted opacity-60'
+                              ? 'bg-stone-50 text-app-muted'
                               : 'text-app-ink hover:shadow-2xs'
                           }`}
                           style={{ '--shared-color': cat?.color || '#DCA78F', backgroundColor: shared || s.completed ? undefined : `${cat?.color || '#DCA78F'}22`, borderLeft: `3px solid ${cat?.color || '#DCA78F'}` } as React.CSSProperties}
                         >
                           {s.startTime && (
-                            <span className="text-[10px] font-semibold block mb-0.5" style={{ color: cat?.color || undefined }}>
+                            <span className="text-[10px] font-semibold block mb-0.5" style={{ color: 'var(--color-app-ink)' }}>
                               {s.startTime}
                             </span>
                           )}
-                          <p className={s.isImportant ? 'font-bold truncate' : 'font-medium truncate'}>{shared && <Users aria-label="공유 받은 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5" />}{s.isImportant && '★ '}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</p>
+                          <p className={'calendar-week-title '+(s.isImportant ? 'font-bold' : 'font-medium')}>{shared && <Users aria-label="공유 받은 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5" />}{s.isImportant && '★ '}{s.recurrenceRuleId && <Repeat aria-label="반복 일정" className="inline w-3 h-3 mr-0.5 -mt-0.5 opacity-70" />}{preview ? <span className="cal-pv" data-label={s.title} /> : s.title}</p>
                         </div>
                       );
                     })}
@@ -583,6 +583,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       </div>
       {headerExtra && <div className="flex justify-end px-1 sm:px-2">{headerExtra}</div>}
 
+      {!visibleSchedules.length&&<p className="px-2 text-xs text-app-muted">날짜를 누르거나 + 버튼으로 첫 일정을 등록하세요.</p>}
       {/* Main Container: Unified Calendar Surface */}
       <SwipePager preload gap={24} touchAction="pinch-zoom" pageKey={viewMode + selectedDate} previousKey={pageId(shiftCalendarPage(selectedDate, viewMode, -1))} currentKey={pageId(selectedDate)} nextKey={pageId(shiftCalendarPage(selectedDate, viewMode, 1))} previous={renderPage(shiftCalendarPage(selectedDate, viewMode, -1), true)} next={renderPage(shiftCalendarPage(selectedDate, viewMode, 1), true)} onPrevious={handlePrev} onNext={handleNext} data-calendar-swipe className="calendar-surface flex min-h-0 flex-1 flex-col overflow-hidden">
         {renderPage(selectedDate)}

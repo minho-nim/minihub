@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Schedule, CategoryItem } from '../../types';
-import { formatKoreanDate } from '../../utils/dateHelpers';
+import { Schedule, CategoryItem, RecurrenceRule, RecurrenceException } from '../../types';
+import { calendarSearch, searchRangeTooLarge } from '../../utils/calendarSearch';
+import { getTodayDateString, formatKoreanDate } from '../../utils/dateHelpers';
 import { useScheduleDialog } from '../../hooks/useScheduleDialog';
 import { DatePicker } from '../common/DatePicker';
 import { Search, X, Calendar, CalendarRange, Clock, Star } from 'lucide-react';
@@ -11,6 +12,7 @@ interface SearchModalProps {
   onClose: () => void;
   schedules: Schedule[];
   categories: CategoryItem[];
+  rules?: RecurrenceRule[]; exceptions?: RecurrenceException[];
   onSelectSchedule: (schedule: Schedule) => void;
 }
 
@@ -18,7 +20,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   isOpen, sessionKey = 0,
   onClose,
   schedules,
-  categories,
+  categories, rules = [], exceptions = [],
   onSelectSchedule,
 }) => {
   const [query, setQuery] = useState('');
@@ -36,28 +38,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
     }
   }, [isOpen]);
 
-  const catMap = useMemo(() => {
-    const map = new Map<string, string>();
-    categories.forEach((c) => map.set(c.id, c.name));
-    return map;
-  }, [categories]);
-
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if ((!q&&!hasRange)||invalidRange) return [];
-    return schedules
-      .filter((s) => {
-        if ((from&&s.date<from)||(to&&s.date>to)) return false;
-        if(!q)return true;
-        const titleMatch = s.title.toLowerCase().includes(q);
-        const memoMatch = s.memo ? s.memo.toLowerCase().includes(q) : false;
-        const catName = catMap.get(s.category) || '';
-        const catMatch = catName.toLowerCase().includes(q) || s.category.toLowerCase().includes(q);
-        return titleMatch || memoMatch || catMatch;
-      })
-      .sort((a, b) => b.date.localeCompare(a.date));
-  }, [schedules, query, catMap, from, to, hasRange, invalidRange]);
-
+  const catMap = useMemo(() => new Map(categories.map(c => [c.id,c.name])), [categories]);
+  const tooLarge = searchRangeTooLarge(from,to);
+  const results = useMemo(() => tooLarge ? [] : calendarSearch(schedules,rules,exceptions,categories,query,from,to,getTodayDateString()), [schedules,rules,exceptions,categories,query,from,to,tooLarge]);
+  const [limit,setLimit] = useState(100);
+  useEffect(() => setLimit(100),[query,from,to]);
   if (!isOpen) return null;
 
   return (
@@ -73,7 +58,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             aria-label="일정 검색어"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="일정 제목, 메모, 카테고리 검색..."
+            placeholder="일정 제목, 메모, 카테고리 검색…"
             className="w-full min-w-0 bg-transparent text-base sm:text-sm text-app-ink placeholder:text-app-muted/70 focus:outline-none"
           />
           {query && (
@@ -91,13 +76,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         <details className="shrink-0 px-3 py-1 border-b border-app-line text-xs text-app-muted"><summary className="min-h-8 cursor-pointer py-1.5"><span className="inline-flex items-center gap-1"><CalendarRange aria-hidden="true" className="h-3.5 w-3.5"/>기간 검색{hasRange?' · 적용 중':''}</span></summary><div className="grid gap-2 pb-2 sm:grid-cols-2"><DatePicker label="검색 시작일" value={from} onChange={setFrom}/><DatePicker label="검색 종료일" value={to} onChange={setTo}/></div>{hasRange&&<button type="button" onClick={()=>{setFrom('');setTo('');}} className="min-h-8 text-xs text-app-accent-ink">기간 초기화</button>}{invalidRange&&<p role="alert" className="pb-2 text-xs text-red-600">종료일은 시작일 이후로 선택해 주세요.</p>}</details>
         {/* Results List */}
         <div className="flex-1 px-3 py-2 overflow-y-auto space-y-1 min-h-0">
-          {!query.trim()&&!hasRange ? (
+          {tooLarge ? <p role="alert" className="text-xs text-red-600">한 번에 10년 이내로 기간을 좁혀 주세요.</p> : !query.trim()&&!hasRange ? (
             <div className="py-1.5 text-center text-xs text-app-muted">
-              검색어 또는 기간으로 일정을 찾아보세요.
+              검색어 또는 기간으로 일정을 찾아보세요. 반복 일정은 기간을 지정하면 해당 회차까지 찾아요.
             </div>
           ) : results.length === 0 ? (
             <div className="py-1.5 text-center text-xs text-app-muted">
-              조건에 맞는 일정이 없습니다.
+              조건에 맞는 일정이 없습니다.<button type="button" onClick={()=>{setQuery('');setFrom('');setTo('');inputRef.current?.focus();}} className="block mx-auto min-h-9 px-2 text-app-accent-ink">검색 조건 초기화</button>
             </div>
           ) : (
             <>
@@ -105,7 +90,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 <span>검색 결과</span>
                 <span>{results.length}건</span>
               </div>
-              {results.map((item) => (
+              {results.slice(0,limit).map((item) => (
                 <div
                   key={item.id}
                   role="button" tabIndex={0}
@@ -149,6 +134,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                   </div>
                 </div>
               ))}
+              {results.length>limit&&<button type="button" className="min-h-10 w-full text-app-accent-ink" onClick={()=>setLimit(n=>n+100)}>검색 결과 100개 더 보기</button>}
             </>
           )}
         </div>

@@ -1,3 +1,4 @@
+import {noteAction} from './helpers/noteAction';
 import { test, expect } from '@playwright/test';
 import { deflateSync } from 'node:zlib';
 
@@ -52,7 +53,7 @@ test('메모에 사진 넣기·다시 열어도 보임·백업에 포함·영구
   await page.locator('[data-note-id="p1"]').click();
   await expect.poll(() => page.locator('figure.note-photo img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1280);
   // 휴지통 → 영구 삭제하면 사진도 지운다
-  await page.getByRole('button', { name: '메모 휴지통으로' }).click();
+  await noteAction(page,'메모 휴지통으로');
   await expect(page.getByRole('status', { name: '메모 저장 상태' })).toHaveText('저장됨');
   const left = await page.evaluate(async () => { const path = '/src/db/indexedDB.ts', db = await import(path); const note = (await db.getAllNotes()).find((n: { id: string }) => n.id === 'p1'); await db.emptyNoteTrash([{ id: 'p1', updatedAt: note.updatedAt }]); return (await db.exportAllData()).notePhotos.length; });
   expect(left).toBe(0);

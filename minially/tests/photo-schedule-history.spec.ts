@@ -13,8 +13,8 @@ async function seed(page: Page, schedules: object[]) {
 }
 async function paste(page: Page, text: string) {
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
-  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await sheet.getByLabel('문자·메일 붙여넣기').fill(text);
   await sheet.getByRole('button', { name: '글에서 찾기' }).click();
   return sheet;
@@ -50,7 +50,7 @@ test('비슷하지만 다른 일정(교정 상담)은 예전 제목으로 바꾸
   await expect(row.getByLabel('카테고리')).toHaveValue('health');
   await expect(row).toContainText('다른 일정일 수 있어요');
   await expect(row.getByRole('button', { name: /예전처럼 ‘치과/ })).toHaveCount(0);
-  await sheet.getByRole('button', { name: '사진으로 일정 넣기 닫기' }).click();
+  await sheet.getByRole('button', { name: '글·사진으로 일정 넣기 닫기' }).click();
 
   sheet = await paste(page, '12월 8일 피아노 레슨');
   row = sheet.locator('[data-photo-event]').first();
@@ -68,14 +68,14 @@ test('같은 날 같은 일정이 이미 있으면 체크를 꺼 두고, 되돌�
   let row = sheet.locator('[data-photo-event]').first();
   await expect(row).toContainText('이미 있어요');
   await expect(row.getByRole('checkbox').first()).not.toBeChecked();
-  await sheet.getByRole('button', { name: '사진으로 일정 넣기 닫기' }).click();
+  await sheet.getByRole('button', { name: '글·사진으로 일정 넣기 닫기' }).click();
 
   sheet = await paste(page, '[밝은미소치과] 12월 22일 오후 2시 진료 예약되었습니다.');
   row = sheet.locator('[data-photo-event]').first();
   await expect(row.getByLabel('일정 제목')).toHaveValue('치과 정기 검진');
   await row.getByRole('button', { name: '원래대로' }).click();
   await expect(row.getByLabel('일정 제목')).toHaveValue('밝은미소치과 진료');
-  await sheet.getByRole('button', { name: '사진으로 일정 넣기 닫기' }).click();
+  await sheet.getByRole('button', { name: '글·사진으로 일정 넣기 닫기' }).click();
   await expect.poll(async () => page.evaluate(async () => ((await (await import('/src/db/indexedDB.ts' as string)).getAppSettings()).titleRejects ?? []).length)).toBe(1);
   sheet = await paste(page, '[밝은미소치과] 12월 29일 오후 2시 진료 예약되었습니다.');
   row = sheet.locator('[data-photo-event]').first();

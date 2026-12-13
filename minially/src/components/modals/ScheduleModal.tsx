@@ -394,7 +394,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
           <h3 className="text-base font-bold text-app-ink flex-1">
             {isEditing ? '일정 수정' : '새 일정'}
           </h3>
-          {!isEditing && onPhoto && <button type="button" data-photo-entry onClick={onPhoto} aria-label="사진으로 일정 넣기" className="mr-1 inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-app-accent bg-app-soft px-3.5 text-sm font-bold text-[#7E4560] cursor-pointer"><ScanText className="h-4 w-4" aria-hidden="true" />사진으로</button>}
+          {!isEditing && onPhoto && <button type="button" data-photo-entry onClick={onPhoto} aria-label="글·사진으로 일정 넣기" className="mr-1 inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-app-accent bg-app-soft px-3.5 text-sm font-bold text-[#7E4560] cursor-pointer"><ScanText className="h-4 w-4" aria-hidden="true" />글·사진으로</button>}
           <button
             type="button"
             onClick={requestClose}
