@@ -17,13 +17,15 @@ export function MoreMenu({ label, title, items, className = '', compact = false,
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{top:number;left:number}|null>(null);
   useScheduleDialog(open && asSheet, false, overlay, () => setOpen(false), () => setOpen(false));
   useLayoutEffect(() => {
-    if (!open) { setPos(null); return; }
+    if (!open) { setPos(null); anchor.current=null; return; }
     if (asSheet) return;
     const toggle = root.current?.querySelector<HTMLElement>('[data-more-toggle]');
     if (!toggle) return;
     const r = toggle.getBoundingClientRect();
+    anchor.current={top:r.top,left:r.left};
     const h = menu.current?.offsetHeight ?? items.length * 40 + 8;
     // 휴대폰 아래 탭 막대만큼은 비워 둔다
     const nav = document.querySelector<HTMLElement>('.mobile-bottom-nav');
@@ -36,7 +38,13 @@ export function MoreMenu({ label, title, items, className = '', compact = false,
     const away = (e: PointerEvent) => { const t = e.target as Node; if (!root.current?.contains(t) && !menu.current?.contains(t)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); root.current?.querySelector<HTMLButtonElement>('[data-more-toggle]')?.focus(); } };
     // 시트는 화면 전체를 덮으므로 스크롤·크기 바뀜(휴대폰 주소창)으로 닫지 않는다
-    const close = (e: Event) => { if (!asSheet && !menu.current?.contains(e.target as Node)) setOpen(false); };
+    const close = (e: Event) => {
+      if (asSheet || e.target instanceof Node && menu.current?.contains(e.target)) return;
+      // 메뉴를 열기 전 스크롤의 늦은 이벤트로 방금 연 메뉴를 닫지 않는다.
+      const current=root.current?.querySelector('[data-more-toggle]')?.getBoundingClientRect(), opened=anchor.current;
+      if (e.type==='scroll' && current && opened && Math.abs(current.top-opened.top)<1 && Math.abs(current.left-opened.left)<1) return;
+      setOpen(false);
+    };
     document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
     window.addEventListener('scroll', close, true); window.addEventListener('resize', close);
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
