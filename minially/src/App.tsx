@@ -805,7 +805,7 @@ export default function App() {
                 {settings.sharedViews.map(view => (
                   <button key={view.id} type="button" aria-pressed={view.visible} title={view.visible ? `${view.label} 일정 숨기기` : `${view.label} 일정 보기`}
                     onClick={() => void handleUpdateSettings({ ...settings, sharedViews: settings.sharedViews!.map(v => v.id === view.id ? { ...v, visible: !v.visible } : v) })}
-                    className={`inline-flex items-center gap-1 min-h-8 px-2.5 rounded-full border text-xs cursor-pointer transition-colors ${view.visible ? 'border-app-outline bg-white text-app-ink font-semibold' : 'border-app-line bg-transparent text-app-muted line-through'}`}>
+                    className={`inline-flex items-center gap-1 min-h-8 px-2.5 rounded-full border text-xs cursor-pointer transition-colors ${view.visible ? 'border-app-outline bg-white text-app-ink font-semibold' : 'border-app-line bg-transparent text-app-muted'}`}>
                     <span className="w-2.5 h-2.5 rounded-full" style={{ background: view.visible ? view.color : 'transparent', border: `1.5px solid ${view.color}` }} />{view.label}
                   </button>
                 ))}

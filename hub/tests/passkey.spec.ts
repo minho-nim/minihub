@@ -19,6 +19,7 @@ test('얼굴·지문 로그인: 이 기기 등록 → 로그아웃 → 얼굴·�
   await page.getByLabel('로그인 코드').fill(CODE_C);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('heading', { name: /님, 오늘도 반가워요/ })).toBeVisible();
+  await page.getByRole('button', { name: '설정 열기' }).click(); // 설정은 오른쪽 서랍
   const card = page.getByRole('region', { name: '로그인', exact: true });
   const group = card.getByRole('group', { name: '얼굴·지문 로그인' });
   await group.getByRole('button', { name: '이 기기 등록하기' }).click();
@@ -29,6 +30,7 @@ test('얼굴·지문 로그인: 이 기기 등록 → 로그아웃 → 얼굴·�
   await page.goto(base + '/');
   await page.getByRole('button', { name: '얼굴·지문으로 들어가기' }).click();
   await expect(page.getByRole('heading', { name: /님, 오늘도 반가워요/ })).toBeVisible();
+  await page.getByRole('button', { name: '설정 열기' }).click();
 
   await group.getByRole('button', { name: /지우기$/ }).click();
   await expect(group.getByRole('list', { name: '등록한 기기' })).toHaveCount(0);
@@ -42,6 +44,7 @@ test('설정 > 로그인: 아이디를 만들면 아이디로 들어올 수 있�
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
   await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await page.getByRole('button', { name: '설정 열기' }).click(); // 설정은 오른쪽 서랍
   const card = page.getByRole('region', { name: '로그인', exact: true });
   await card.getByLabel('새 아이디').fill('hub-c');
   await card.getByLabel('새 비밀번호', { exact: true }).fill('pass-1234');
@@ -55,5 +58,6 @@ test('설정 > 로그인: 아이디를 만들면 아이디로 들어올 수 있�
   await page.getByLabel('비밀번호', { exact: true }).fill('pass-1234');
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('heading', { name: /님, 오늘도 반가워요/ })).toBeVisible();
+  await page.getByRole('button', { name: '설정 열기' }).click();
   await page.getByRole('region', { name: '로그인', exact: true }).getByRole('button', { name: '아이디 로그인 끄기' }).click();
 });

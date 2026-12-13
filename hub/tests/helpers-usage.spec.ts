@@ -33,6 +33,7 @@ for (const width of [1400, 390]) test(`도우미 사용(3A+3B, ${width}px): 사�
   rec.run(space, 'd1', JSON.stringify({ id: 'd1', title: '치과', date: `${month}-12` }), now);
   db.close();
   await page.reload();
+  await page.getByRole('navigation', { name: '미니허브 메뉴' }).getByRole('link', { name: '비교' }).click(); // 도우미 사용은 '비교' 보기
   const sec = page.getByRole('region', { name: '도우미 사용' });
   const table = sec.getByRole('table');
   await expect(table.getByRole('row', { name: /답글 초안 미니로그 4 1/ })).toBeVisible();

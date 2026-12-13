@@ -18,6 +18,7 @@ test('계정: 통합 대시보드에서 두 사람의 블로그·SNS 아이디�
   db.close();
   await page.reload(); // 로그인하면서 이미 불러온 계정 목록이 있을 수 있어, 넣은 뒤 다시 불러온다(hub.spec과 같은 방식)
   await page.getByRole('button', { name: '두 사람 같이' }).click();
+  await page.getByRole('button', { name: '설정 열기' }).click(); // 설정은 오른쪽 서랍(2026-12-11 시안)
   const panel = page.locator('#accounts');
   await expect(panel).toContainText('비밀번호·키는 보이지 않아요'); // 설정 › 계정 비교로 옮김(2026-12-01)
   await expect(panel.getByRole('link', { name: '@d_daily.log' })).toHaveAttribute('href', 'https://www.instagram.com/d_daily.log/');

@@ -22,14 +22,18 @@ test('설정: 이름 바꾸기·화면 테마·처음 볼 대시보드, 잘못�
   await page.getByLabel('로그인 코드').fill(CODE_C);
   await page.getByRole('button', { name: '로그인' }).click();
   await expect(page.getByRole('heading', { name: 'C님, 오늘도 반가워요' })).toBeVisible();
+  await page.getByRole('button', { name: '설정 열기' }).click(); // 설정은 오른쪽 서랍
 
   await page.getByLabel('이름', { exact: true }).fill('토마토');
   await page.getByRole('button', { name: '이름 바꾸기' }).click();
   await expect(page.getByRole('status').filter({ hasText: '이름을 바꿨어요' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '토마토님, 오늘도 반가워요' })).toBeVisible();
-  await expect(page.locator('.user-row', { hasText: '토마토' })).toBeVisible(); // 통합 대시보드에도
+  await page.getByRole('button', { name: '설정 닫기' }).click();
+  await page.getByRole('navigation', { name: '미니허브 메뉴' }).getByRole('link', { name: '비교' }).click();
+  await expect(page.locator('.user-row', { hasText: '토마토' })).toBeVisible(); // 통합 대시보드(비교)에도
   await expect(page.locator('#monthly .compare thead')).toContainText('토마토');
   await page.reload();
+  await page.getByRole('navigation', { name: '미니허브 메뉴' }).getByRole('link', { name: '한눈에' }).click();
   await expect(page.getByRole('heading', { name: '토마토님, 오늘도 반가워요' })).toBeVisible();
 
   // 잘못된 이름: 꺾쇠·너무 김·빈칸
@@ -37,6 +41,7 @@ test('설정: 이름 바꾸기·화면 테마·처음 볼 대시보드, 잘못�
   expect(bad).toEqual([400, 400, 400]);
   expect(await page.evaluate(async () => (await fetch('/api/settings', { method: 'PUT', body: JSON.stringify({ theme: 'pink' }) })).status)).toBe(400);
 
+  await page.getByRole('button', { name: '설정 열기' }).click();
   // 화면 테마: 어둡게 → 기기 설정과 상관없이 어두운 색, 새로고침해도 유지
   await page.getByRole('button', { name: '어둡게' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -79,12 +84,12 @@ test('설정 API는 로그인 없이 쓸 수 없다', async ({ request }) => {
   expect((await request.put('/api/settings', { data: { name: 'x' } })).status()).toBe(401);
 });
 
-test("왼쪽 메뉴 'AI 사용량'은 내 AI 사용량 칸으로 가고, 처음 볼 대시보드 설정은 바꾸지 않는다", async ({ page }) => {
+test("한눈에 'AI 호출 자세히'는 내 AI 사용량 칸으로 가고, 처음 볼 대시보드 설정은 바꾸지 않는다", async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
   await page.getByRole('button', { name: '로그인' }).click();
   await expect(page.getByRole('button', { name: '두 사람 같이' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('navigation', { name: '미니허브 메뉴' }).getByRole('link', { name: 'AI 사용량' }).click();
+  await page.getByRole('button', { name: '자세히 ›' }).click();
   await expect(page.locator('#usage')).toBeInViewport();
   await expect(page.getByRole('button', { name: '나만', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.reload();

@@ -31,6 +31,29 @@ test('틀린 코드는 거절하고, 맞는 코드로 로그인·로그아웃한
   expect(errors).toEqual([]);
 });
 
+test('서버가 느려도 로그아웃 뒤 401 오류가 남지 않는다(로그아웃 중 새 요청 막기, 2026-12-12)', async ({ page }) => {
+  const bad: string[] = [];
+  page.on('response', r => { if (r.status() === 401) bad.push(new URL(r.url()).pathname); });
+  await page.addInitScript(() => localStorage.setItem('minilog.intro.off', '1'));
+  // CI가 느릴 때를 흉내: 로그인·확인 말고는 0.3초 늦게. 고치기 전에는 연결·알림·키워드·공고 4개가 401로 남았다
+  await page.route(/\/api\/(?!login|me$).*/, async r => { await new Promise(ok => setTimeout(ok, 300)); await r.continue().catch(() => {}); });
+  await page.goto('/');
+  await page.getByLabel('로그인 코드').fill(CODE_C.toLowerCase());
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page.getByText('사용자 C', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('사용자 C', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page.getByLabel('로그인 코드')).toBeVisible();
+  await page.waitForTimeout(1200);
+  expect(bad).toEqual([]);
+  // 다시 로그인하면 요청이 다시 열린다
+  await page.getByLabel('로그인 코드').fill(CODE_C.toLowerCase());
+  await page.getByRole('button', { name: '로그인' }).click();
+  await expect(page.getByText('사용자 C', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '새 원고' })).toBeVisible();
+});
+
 test('원고를 만들고 AI 초안·자동 저장·승인·삭제를 한다', async ({ page }) => {
   await login(page, CODE_C);
   await newDraft(page);

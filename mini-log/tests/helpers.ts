@@ -61,25 +61,31 @@ export async function acceptNextConfirm(page: Page) {
 /** 마지막으로 물은 확인 창 문장 */
 export const lastConfirm = (page: Page) => page.evaluate(() => localStorage.getItem('minilog.confirm.last') ?? '');
 
-/** ③(2026-12-05): 옆 메뉴는 오늘·내 글·캘린더·협찬 + 도구함(글감·문체·대시보드·월간보고·블로그). 도구함이 접혀 있으면 먼저 편다. K(2026-12-06): 메일은 협찬 안 탭 */
+/** 2026-12-11 시안 D2: 아래 메뉴는 오늘·글·협찬. 내 글·캘린더는 '글' 안 목록·달력, 메일은 '협찬' 안, 도구(글감·문체·대시보드·월간보고·블로그)는 위 막대 도구함 안 */
 const TOOLS = new Set(['글감', '문체', '대시보드', '월간보고', '블로그']);
+const IN_POSTS: Record<string, string> = { '내 글': '목록', 캘린더: '달력' };
 export async function goMenu(page: Page, name: string) {
-  const nav = page.getByRole('navigation', { name: '미니로그 메뉴' });
+  const dock = page.getByRole('navigation', { name: '미니로그 메뉴' });
   if (name === '메일') {
-    await nav.getByRole('button', { name: /^협찬/ }).click();
+    await dock.getByRole('button', { name: /^협찬/ }).click();
     await page.getByRole('navigation', { name: '협찬 메뉴' }).getByRole('button', { name: /^메일/ }).click();
     return;
   }
-  // 메뉴 이름 뒤에 숫자 배지 설명이 붙을 수 있어 앞부분으로 찾는다
-  const item = nav.getByRole('button', { name: new RegExp(`^${name}(\\s|$)`) });
-  if (TOOLS.has(name) && !(await item.isVisible())) {
-    const head = nav.getByRole('button', { name: '도구함 묶음' });
-    if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+  if (name === '설정') { await page.getByRole('button', { name: '설정', exact: true }).first().click(); return; }
+  if (IN_POSTS[name]) {
+    await dock.getByRole('button', { name: /^글(\s|$)/ }).click();
+    await page.getByRole('navigation', { name: '글 메뉴' }).getByRole('button', { name: IN_POSTS[name], exact: true }).click();
+    return;
   }
-  await item.click();
+  if (TOOLS.has(name)) {
+    await openTools(page);
+    await page.getByRole('navigation', { name: '도구함 메뉴' }).getByRole('button', { name: new RegExp(`^${name}(\\s|$)`) }).click();
+    return;
+  }
+  // 메뉴 이름 뒤에 숫자 배지 설명이 붙을 수 있어 앞부분으로 찾는다
+  await dock.getByRole('button', { name: new RegExp(`^${name}(\\s|$)`) }).click();
 }
-/** ③ 옆 메뉴 도구함을 편다(이미 열려 있으면 그대로) */
+/** 위 막대 도구함을 연다(도구 화면과 '도구함 메뉴' 탭이 나온다) */
 export async function openTools(page: Page) {
-  const head = page.getByRole('navigation', { name: '미니로그 메뉴' }).getByRole('button', { name: '도구함 묶음' });
-  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+  await page.locator('header.lg-top').getByRole('button', { name: /^도구함/ }).click();
 }

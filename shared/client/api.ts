@@ -8,12 +8,21 @@ export class ApiError extends Error {
 // 진행 중인 요청: 로그아웃할 때 한꺼번에 멈춘다(로그아웃 뒤에 돌아온 401이 오류로 남지 않게)
 const inflight = new Set<AbortController>();
 export function abortAll() { for (const c of inflight) c.abort(); inflight.clear(); }
+// 로그아웃 중에는 새 요청도 막는다(2026-12-12): 로그아웃 응답을 기다리는 사이 화면이 다시 그려지며 연 요청(연결·알림·키워드·공고)이
+// 세션이 지워진 뒤 도착해 401 오류로 남았다(CI 로그인 시험이 가끔 실패한 원인). 로그인 요청이 오면 다시 연다.
+let closing = false;
+const OPEN_WHILE_CLOSING = new Set(['/api/logout', '/api/me']);
+export function beginLogout() { closing = true; abortAll(); }
 
 /** 요청 결과 알림(막혔을 때 안내 팝업이 듣는다). 주소·결과만 보내고 보낸 내용(body)은 싣지 않는다 */
 export interface ApiOutcome { path: string; method: string; ok: boolean; status: number; message: string; code?: string }
 function announce(o: ApiOutcome) { try { window.dispatchEvent(new CustomEvent<ApiOutcome>('app:api', { detail: o })); } catch { /* 알림만 못 보냄 */ } }
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal; keepalive?: boolean } = {}): Promise<T> {
+  if (closing) {
+    if (path === '/api/login' || path.startsWith('/api/passkey/login')) closing = false;
+    else if (!OPEN_WHILE_CLOSING.has(path)) throw new DOMException('로그아웃 중이라 요청을 보내지 않았어요.', 'AbortError');
+  }
   let response: Response;
   const own = new AbortController();
   if (init.signal) { if (init.signal.aborted) own.abort(); else init.signal.addEventListener('abort', () => own.abort(), { once: true }); }

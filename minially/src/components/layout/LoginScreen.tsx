@@ -1,5 +1,6 @@
 import React from 'react';
 import { SyncPanel } from '../common/SyncPanel';
+import { startDemo } from '../../sync/demoMode';
 
 // 로그인 화면(아이디·얼굴·지문·코드). 로그인 전에는 앱을 쓸 수 없다. 로그인하면 코드가 이 기기에 저장되어 다음부터 자동 로그인.
 export const LoginScreen: React.FC = () => (
@@ -13,6 +14,14 @@ export const LoginScreen: React.FC = () => (
       <div className="bg-white rounded-2xl shadow-xl border border-app-line p-4" role="dialog" aria-label="연결 코드 입력">
         <SyncPanel variant="login" />
       </div>
+      {/* 웹에서만: 로그인 전 기기라 지울 내 데이터가 없다. 설치형 앱에서는 보이지 않는다. */}
+      {!window.miniallyDesktop && <div className="text-center space-y-1">
+        <button type="button" onClick={() => void startDemo()}
+          className="w-full min-h-11 py-2.5 text-sm font-bold rounded-xl border border-app-outline bg-white text-app-ink hover:bg-app-soft cursor-pointer">
+          코드 없이 체험하기
+        </button>
+        <p className="text-xs text-app-muted">예시 데이터로 열려요. 체험 기록은 이 기기에만 저장되고 서버에는 올라가지 않아요.</p>
+      </div>}
     </div>
   </div>
 );

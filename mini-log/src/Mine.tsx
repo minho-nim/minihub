@@ -40,11 +40,11 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
   const [extra, setExtra] = useState<Extra | null>(null);
   const [kind, setKind] = useState<Kind | 'all'>('all');
   const [q, setQ] = useState('');
-  const [view, setViewS] = useState<'table' | 'time' | 'perf'>(() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'time' || v === 'perf' ? v : 'table'; } catch { return 'table'; } });
+  const [view, setViewS] = useState<'board' | 'table' | 'time' | 'perf'>(() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'time' || v === 'perf' || v === 'board' ? v : 'table'; } catch { return 'table'; } });
   const [sel, setSel] = useState<string | null>(null);
   const [news, setNews] = useState(false);
   const types = usePostTypes();
-  const setView = (v: 'table' | 'time' | 'perf') => { setViewS(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* 기억 못 해도 됨 */ } };
+  const setView = (v: 'board' | 'table' | 'time' | 'perf') => { setViewS(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* 기억 못 해도 됨 */ } };
   // 열 때마다 원고 목록도 새로(다른 기기에서 만든 원고까지)
   useEffect(() => { onRefresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api<Extra>('/api/mine').then(setExtra).catch(() => setExtra({ posts: [], mails: [], shares: [] })); }, []);
@@ -101,6 +101,7 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
       <div className="mine-head">
         <h1 id="mine-title">내 글 <span className="muted small">{items.length}개</span></h1>
         <div className="seg" role="group" aria-label="보기">
+          <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>단계</button>
           <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}>표</button>
           <button type="button" aria-pressed={view === 'time'} onClick={() => setView('time')}>날짜별</button>
           <button type="button" aria-pressed={view === 'perf'} onClick={() => setView('perf')}>채널 성과</button>
@@ -123,6 +124,7 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
 
       {view === 'perf' && <PerfBoard rows={perfRows(drafts ?? [], (extra?.posts ?? []).map(p => ({ draft_id: p.draft_id ?? null, url: p.url, views: p.views, likes: p.likes ?? null, comments: p.comments ?? null })), extra?.shares ?? []).filter(r => !needle || r.title.toLowerCase().includes(needle))} onOpen={onOpenDraft} />}
 
+      {view === 'board' && <StageBoard drafts={(drafts ?? []).filter(d => !needle || `${d.title} ${d.body}`.toLowerCase().includes(needle))} now={now} onOpen={onOpenDraft} />}
       {view === 'table' && shown.length > 0 && (
         <table className="mine-table" aria-label="내 글">
           <thead><tr><th>종류</th><th>제목</th><th>글 종류·내용</th><th>상태</th><th>날짜</th><th>이어진 것·숫자</th></tr></thead>
@@ -219,6 +221,40 @@ function PerfBoard({ rows, onOpen }: { rows: ReturnType<typeof perfRows>; onOpen
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** 2026-12-11 시안 D2 '글': 원고를 단계 칸(쓰는 중 · 올릴 준비 · 게시됨 · 챙기기)으로. 게시한 지 7일 안 된 글은 답글·SNS를 챙길 '챙기기'로 */
+const FRESH_MS = 7 * 86400000;
+function StageBoard({ drafts, now, onOpen }: { drafts: MineDraft[]; now: number; onOpen: (id: string) => void }) {
+  const cols: { key: string; label: string; hint: string; list: MineDraft[] }[] = [
+    { key: 'draft', label: '쓰는 중', hint: '새 원고를 쓰면 여기로 와요', list: drafts.filter(d => d.status === 'draft') },
+    { key: 'approved', label: '올릴 준비', hint: '점검을 마친 원고가 여기로 와요', list: drafts.filter(d => d.status === 'approved') },
+    { key: 'published', label: '게시됨', hint: '게시한 글이 여기로 와요', list: drafts.filter(d => d.status === 'published' && now - (d.published_at ?? 0) >= FRESH_MS) },
+    { key: 'care', label: '챙기기', hint: '게시한 지 7일 안 된 글의 답글·SNS가 여기로 와요', list: drafts.filter(d => d.status === 'published' && now - (d.published_at ?? 0) < FRESH_MS) },
+  ];
+  const when = (d: MineDraft) => d.status === 'published' && d.published_at ? `${md(d.published_at)} 게시` : d.planned_on ? `${md(dayMs(d.planned_on))} 게시 예정` : `날짜 없음 · ${md(d.updated_at)} 고침`;
+  return (
+    <div className="stage-board" role="list" aria-label="단계별 원고">
+      {cols.map(c => (
+        <section key={c.key} className={`stage-col s-${c.key}`} role="listitem" aria-label={`${c.label} ${c.list.length}편`}>
+          <h2 className="stage-head">{c.label} <span className="muted small">{c.list.length}</span></h2>
+          {c.list.length === 0 ? <p className="muted small stage-empty">{c.hint}</p> : (
+            <ul className="stage-cards">
+              {/* shortcut: 칸마다 최근 12편만, 많아지면 '더 보기'를 붙일 때 고친다 */}
+              {[...c.list].sort((a, b) => (b.published_at ?? b.updated_at) - (a.published_at ?? a.updated_at)).slice(0, 12).map(d => (
+                <li key={d.id}>
+                  <button type="button" className="stage-card" onClick={() => onOpen(d.id)}>
+                    <b>{d.title.trim() || '제목 없는 원고'}</b>
+                    <span className="small muted">{when(d)}{d.photo_count ? ` · 사진 ${d.photo_count}` : ''}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
     </div>
   );
 }

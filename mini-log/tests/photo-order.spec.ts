@@ -40,6 +40,7 @@ test('사진 추천 순서 띠로 바꾸고, 손잡이를 끌어 옮기면 본�
 
   // 끌어서 옮기기: 사진 3(음식) 손잡이를 사진 1 위로
   const grip = page.getByRole('button', { name: '사진 3 끌어서 옮기기' });
+  await grip.evaluate(e => e.scrollIntoView({ block: 'center' })); // 시안 D2: 위 막대(고정)에 가리지 않게
   const g = (await grip.boundingBox())!, first = (await page.locator('.photos .photo').first().boundingBox())!;
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
   await page.mouse.down();

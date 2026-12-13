@@ -2,89 +2,76 @@ import { expect, test } from '@playwright/test';
 import { CODE_D } from '../playwright.config';
 import { login, newDraft } from './helpers';
 
-test('넓은 화면 메뉴(③): 오늘·내 글·캘린더·협찬 + 도구함, 도구는 메뉴에 고정·풀기, 분석은 화면 위 탭, 설정은 맨 아래', async ({ page }) => {
+test('넓은 화면 메뉴(2026-12-11 시안 D2): 위 막대(찾기·도구함·설정) + 아래 메뉴 오늘·글·협찬, 글 안 목록·달력, 협찬 안 메일, 도구함 안 탭', async ({ page }) => {
   await login(page, CODE_D);
-  const nav = page.getByRole('navigation', { name: '미니로그 메뉴' });
-  for (const name of ['내 글', '캘린더', '협찬']) await expect(nav.getByRole('button', { name, exact: true })).toBeVisible();
-  const tools = nav.getByRole('button', { name: '도구함 묶음' });
-  await expect(tools).toHaveAttribute('aria-expanded', 'false');
-  await expect(nav.getByRole('button', { name: '메일', exact: true })).toBeHidden();
-  await nav.getByRole('button', { name: '내 글', exact: true }).click();
+  const dock = page.getByRole('navigation', { name: '미니로그 메뉴' });
+  await expect(dock.getByRole('button', { name: /^(오늘|글|협찬)/ })).toHaveCount(3);
+  await expect(dock.getByRole('button', { name: '새 원고' })).toBeVisible();
+  await expect(page.locator('.side')).toHaveCount(0); // 옆 메뉴는 화면에서 뺌(코드는 SIDE_MENU로 남김)
+  await dock.getByRole('button', { name: /^글(\s|$)/ }).click();
   await expect(page).toHaveURL(/#mine$/);
-  await expect(nav.getByRole('button', { name: '내 글', exact: true })).toHaveAttribute('aria-current', 'true');
-  // 도구함을 펴면 글감·문체·대시보드·월간보고·블로그(K: 메일은 협찬 안 탭)
-  await tools.click();
-  await expect(tools).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('group', { name: '도구함' })).toHaveText(/도구함.*글감.*문체.*대시보드.*월간보고.*블로그/);
-  await page.screenshot({ path: 'test-results/nav-tools-open-1400.png' });
-  // 문체를 메뉴에 고정하면 도구함을 접어도 보이고, 새로고침해도 기억
-  await nav.getByRole('button', { name: '메뉴에 고정: 문체' }).click();
-  await tools.click();
-  await expect(tools).toHaveAttribute('aria-expanded', 'false');
-  await expect(nav.getByRole('button', { name: '문체', exact: true })).toBeVisible();
-  await expect(nav.getByRole('button', { name: '글감', exact: true })).toBeHidden();
-  await page.reload();
-  await expect(nav.getByRole('button', { name: '문체', exact: true })).toBeVisible();
-  await page.screenshot({ path: 'test-results/nav-tools-pinned-1400.png' });
-  // 고정 풀기는 도구함 안에서
-  await tools.click();
-  await nav.getByRole('button', { name: '고정 풀기: 문체' }).click();
-  await expect(nav.getByRole('group', { name: '도구함' }).getByRole('button', { name: '문체', exact: true })).toBeVisible();
-  // K: 메일은 협찬을 누르면 화면 위 탭으로(협찬 칸에 불이 남는다)
-  await nav.getByRole('button', { name: /^협찬/ }).click();
+  await expect(dock.getByRole('button', { name: /^글(\s|$)/ })).toHaveAttribute('aria-current', 'true');
+  const posts = page.getByRole('navigation', { name: '글 메뉴' });
+  await posts.getByRole('button', { name: '달력', exact: true }).click();
+  await expect(page).toHaveURL(/#calendar$/);
+  await expect(dock.getByRole('button', { name: /^글(\s|$)/ })).toHaveAttribute('aria-current', 'true');
+  // 협찬 안 메일(협찬 칸에 불이 남는다)
+  await dock.getByRole('button', { name: /^협찬/ }).click();
   const deal = page.getByRole('navigation', { name: '협찬 메뉴' });
   await deal.getByRole('button', { name: /^메일/ }).click();
   await expect(page).toHaveURL(/#mail$/);
-  await expect(nav.getByRole('button', { name: /^협찬/ })).toHaveAttribute('aria-current', 'true');
-  await deal.getByRole('button', { name: '협찬', exact: true }).click();
-  await expect(page).toHaveURL(/#campaigns$/);
-  // 분석 화면은 화면 위 탭으로 서로 오간다
-  await nav.getByRole('button', { name: '대시보드', exact: true }).click();
+  await expect(dock.getByRole('button', { name: /^협찬/ })).toHaveAttribute('aria-current', 'true');
+  // 도구함은 위 막대에서, 안에서 글감·문체·대시보드·월간보고·블로그를 오간다
+  const top = page.locator('header.lg-top');
+  await top.getByRole('button', { name: /^도구함/ }).click();
+  const tools = page.getByRole('navigation', { name: '도구함 메뉴' });
+  await expect(tools.getByRole('button', { name: /^(글감|문체|대시보드|월간보고|블로그)$/ })).toHaveText(['글감', '문체', '대시보드', '월간보고', '블로그']);
+  // 2026-12-12 '2가': ☆로 위 막대에 고정하면 칩으로 바로 가고, 새로고침해도 기억, 풀면 사라진다
+  await tools.getByRole('button', { name: '위 막대에 고정: 문체' }).click();
+  const pin = top.getByRole('button', { name: '★ 문체' });
+  await expect(pin).toBeVisible();
+  await page.reload();
+  await expect(pin).toBeVisible();
+  await page.goto(`${new URL(page.url()).origin}/#mine`);
+  await pin.click();
+  await expect(page).toHaveURL(/#style$/);
+  await tools.getByRole('button', { name: '고정 풀기: 문체' }).click();
+  await expect(pin).toHaveCount(0);
+  await tools.getByRole('button', { name: '대시보드', exact: true }).click();
   await expect(page).toHaveURL(/#dashboard$/);
-  const tabs = page.getByRole('navigation', { name: '분석 메뉴' });
-  await tabs.getByRole('button', { name: '블로그', exact: true }).click();
-  await expect(tabs.getByRole('button', { name: '블로그', exact: true })).toHaveAttribute('aria-current', 'true');
+  await tools.getByRole('button', { name: '블로그', exact: true }).click();
   await page.getByRole('group', { name: '블로그 화면 고르기' }).getByRole('button', { name: '블로그 구조' }).click();
   await expect(page).toHaveURL(/#structure$/);
   await expect(page.getByRole('heading', { name: '블로그 구조' })).toBeVisible();
-  await expect(tabs.getByRole('button', { name: '블로그', exact: true })).toHaveAttribute('aria-current', 'true'); // 구조도 '블로그' 칸에 불
   for (const w of [1400, 1280]) {
     await page.setViewportSize({ width: w, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: `test-results/nav-tools-${w}.png` });
+    await page.screenshot({ path: `test-results/nav-d2-${w}.png` });
   }
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await top.getByRole('button', { name: '설정', exact: true }).click();
   await expect(page).toHaveURL(/#settings$/);
-  await expect(page.locator('.m-tabs')).toBeHidden(); // 넓은 화면에는 아래 탭 없음
 });
 
-test('휴대폰 메뉴(③): 아래 탭 오늘·내 글·캘린더·협찬·도구함, 도구함 안 칩, 원고를 쓰는 동안은 아래 탭을 숨긴다', async ({ page }) => {
+test('휴대폰 메뉴(시안 D2): 아래 메뉴 오늘·글·협찬 + 새 원고 + 찾기, 원고를 쓰는 동안은 아래 메뉴를 숨긴다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, CODE_D);
-  const tabs = page.getByRole('navigation', { name: '미니로그 묶음' });
-  await expect(tabs.getByRole('button')).toHaveText(['오늘', '내 글', '캘린더', '협찬', '도구함']);
-  await expect(page.getByRole('navigation', { name: '미니로그 메뉴' })).toBeHidden();
-  await tabs.getByRole('button', { name: '협찬 묶음' }).click();
+  const dock = page.getByRole('navigation', { name: '미니로그 메뉴' });
+  await expect(dock).toBeVisible();
+  await expect(dock.getByRole('button', { name: /^(오늘|글|협찬)/ })).toHaveCount(3);
+  await dock.getByRole('button', { name: /^협찬/ }).click();
   await expect(page).toHaveURL(/#campaigns$/);
-  // K(2026-12-06): 메일은 협찬 안 칩
   await page.getByRole('navigation', { name: '협찬 메뉴' }).getByRole('button', { name: '메일', exact: true }).click();
   await expect(page).toHaveURL(/#mail$/);
-  await expect(tabs.getByRole('button', { name: '협찬 묶음' })).toHaveAttribute('aria-current', 'true');
-  await tabs.getByRole('button', { name: '도구함 묶음' }).click();
+  await page.locator('header.lg-top').getByRole('button', { name: /^도구함/ }).click();
   await expect(page).toHaveURL(/#ideas$/);
-  // 도구함 칩은 옆으로 넘기고, 설정 단추는 오른쪽에 붙어 있다
-  const chips = page.getByRole('navigation', { name: '도구함 메뉴' });
-  await expect(chips.getByRole('button', { name: '설정' })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  await tabs.getByRole('button', { name: '캘린더 묶음' }).click();
-  await expect(page).toHaveURL(/#calendar$/);
-  await page.getByRole('button', { name: '설정' }).click();
+  await page.locator('header.lg-top').getByRole('button', { name: '설정', exact: true }).click();
   await expect(page).toHaveURL(/#settings$/);
-  await tabs.getByRole('button', { name: '내 글 묶음' }).click();
+  await dock.getByRole('button', { name: /^글(\s|$)/ }).click();
   await expect(page).toHaveURL(/#mine$/);
   await newDraft(page);
   await expect(page.getByLabel('제목')).toBeVisible();
-  await expect(tabs).toBeHidden();
+  await expect(dock).toBeHidden();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over).toBeLessThanOrEqual(0);
 });
@@ -129,4 +116,57 @@ test('첫 안내 3단계: 원고가 없을 때 처음 한 번 창으로 뜨고, 
   await page.reload();
   await expect(page.getByRole('heading', { name: '사진과 경험으로 블로그 원고 만들기' })).toHaveCount(0); // R9: 위 '새 글 시작하기'와 겹치는 큰 카드는 뺌
   await expect(page.locator('.first-steps')).toHaveCount(0);
+});
+
+test('원고 서랍(2026-12-12 1가): 원고를 쓰다가 ☰ 원고로 다른 원고를 골라 넘어가고, 찾기·Esc가 된다', async ({ page }) => {
+  await login(page, CODE_D);
+  const first = await newDraft(page);
+  await page.getByLabel('제목').fill('서랍 시험 첫 원고');
+  await expect(page.getByText('저장됨')).toBeVisible();
+  await newDraft(page);
+  await page.getByLabel('제목').fill('서랍 시험 둘째 원고');
+  await expect(page.getByText('저장됨')).toBeVisible();
+  for (const w of [1400, 400]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.getByRole('button', { name: /☰ 원고/ }).click();
+    const dd = page.getByRole('dialog', { name: '원고' });
+    await expect(dd.getByRole('button', { name: /서랍 시험 둘째 원고/ })).toHaveAttribute('aria-current', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/draft-drawer-${w}.png`, animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(dd).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: /☰ 원고/ }).click();
+  const dd = page.getByRole('dialog', { name: '원고' });
+  await dd.getByLabel('원고 제목 찾기').fill('첫 원고');
+  await expect(dd.getByRole('button', { name: /서랍 시험 둘째 원고/ })).toHaveCount(0);
+  await dd.getByRole('button', { name: /서랍 시험 첫 원고/ }).click();
+  await expect(dd).toHaveCount(0);
+  await expect(page.getByLabel('제목')).toHaveValue('서랍 시험 첫 원고');
+  await expect(page).toHaveURL(new RegExp(first));
+});
+
+test('원고 서랍 폭 조절(2026-12-12 소유자 \'서랍에 폭 조절만\'): 화살표 키로 넓히면 다시 열어도 그 폭, 두 번 누르면 처음 폭', async ({ page }) => {
+  await login(page, CODE_D);
+  await newDraft(page);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.getByRole('button', { name: /☰ 원고/ }).click();
+  const dd = page.getByRole('dialog', { name: '원고' });
+  const bar = dd.getByRole('separator', { name: '서랍 폭 조절' });
+  await expect(bar).toHaveAttribute('aria-valuenow', '340');
+  await bar.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await expect(bar).toHaveAttribute('aria-valuenow', '440');
+  expect(Math.round((await dd.boundingBox())!.width)).toBe(440);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /☰ 원고/ }).click();
+  await expect(bar).toHaveAttribute('aria-valuenow', '440');
+  await bar.dblclick();
+  await expect(bar).toHaveAttribute('aria-valuenow', '340');
+  await page.screenshot({ path: 'test-results/draft-drawer-width-1400.png', animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 400, height: 900 });
+  await page.getByRole('button', { name: /☰ 원고/ }).click();
+  await expect(bar).toBeHidden(); // 휴대폰은 손잡이 없이 화면 86%
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

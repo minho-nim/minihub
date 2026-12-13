@@ -97,6 +97,8 @@ minially 프로젝트에도 아래 비밀값을 **minihub·mini-log와 같은 �
 - 쓰임: 사용자가 화면에서 넣은 네이버·Gmail 앱 비밀번호를 AES-GCM으로 암호화해 D1 `minilog_creds`에 저장합니다. 키가 없으면 화면 연결은 꺼진 채로 보이고, 지금처럼 `NAVER_MAIL_C·D`·`GMAIL_MAIL_C·D` 비밀값만 씁니다.
 - 둘 다 있으면 화면에서 넣은 연결이 먼저입니다(소유자 결정). 화면에서 '끊기'를 누르면 비밀값으로 돌아갑니다.
 - 키를 바꾸거나 지우면 저장된 연결이 풀리지 않으니, 사용자가 다시 연결해야 합니다.
+- **CRED_KEY를 나중에 넣을 때(2026-12-11 보안 리뷰 권장: 열쇠를 다른 비밀값과 나눠 두기).** 넣어도 연결이 끊기지 않습니다. 앱이 CRED_KEY로 안 풀리면 예전 키(`MAIL_CRON_TOKEN` → `USER_CODE_HASHES`)로 한 번 더 풀고, 메일 자동 받기(15분마다)가 돌 때 예전 키로 잠근 화면 연결·쿠팡·검색광고·네이버 API 키·알림 키를 CRED_KEY로 다시 잠급니다(`rekeySealed`). 순서: 이 코드가 배포된 뒤 CRED_KEY를 넣고 다시 배포 → 15분 안에 옮겨짐. 옮긴 뒤에도 `MAIL_CRON_TOKEN`은 그대로 두세요(자동 받기에 씀).
+- 값 만들기(Windows PowerShell): `$b=New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)` — 나온 한 줄을 Cloudflare 비밀값에만 붙여 넣고, 채팅·메모에 남기지 않습니다.
 
 ## 4-5. 미니어리 녹음 알림 (minially 프로젝트, 2026-12-05)
 녹음 알림을 켠 일정의 시작 시각에 휴대폰으로 '녹음 시작 · 일정 제목' 알림을 보냅니다. 무료 예약 서비스 **cron-job.org**가 1분마다 서버를 깨웁니다(GitHub Actions 예약은 몇 분씩 늦어 쓰지 않음).

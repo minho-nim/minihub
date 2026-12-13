@@ -24,6 +24,7 @@ test('월간 보고: C·D 합계, 사람별 비교(지난달 대비), 각자 요
   db.prepare("INSERT INTO minilog_campaigns (id, user, kind, brand, title, amount, status, paid_on, created_at, updated_at) VALUES ('mr1', 'D', 'ad', '광고 수익', '', 70000, 'paid', ?, ?, ?)").run(`${month}-01`, now, now);
   db.close();
   await page.reload();
+  await page.getByRole('navigation', { name: '미니허브 메뉴' }).getByRole('link', { name: '월간 보고' }).click();
 
   const monthly = page.locator('#monthly');
   await expect(monthly.getByRole('heading', { name: '월간 보고' })).toBeVisible();
@@ -96,6 +97,8 @@ test('월별 비교: 사람별 12개월·누적 합계가 각자 월간 보고�
     const { month: _m, ...last } = h.months.at(-1);
     expect(last).toEqual(reports[i].summary);
   }
+  await page.getByRole('navigation', { name: '미니허브 메뉴' }).getByRole('link', { name: '비교' }).click();
+  // 월별 비교(최근 12개월)는 '비교' 보기로 옮김(2026-12-11 시안)
   const box = page.getByRole('region', { name: /월별 비교/ });
   await box.scrollIntoViewIfNeeded();
   await expect(box.getByRole('img', { name: /사람별 월별 게시 글/ })).toBeVisible();

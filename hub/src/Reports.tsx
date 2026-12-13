@@ -5,7 +5,7 @@ import { api } from '../../shared/client/api';
 interface Report { id: string; app: string; kind: 'error' | 'feedback'; at: number; text: string; where: string; version: string }
 const APP_NAME: Record<string, string> = { minilog: '미니로그', hub: '미니허브', minially: '미니어리' };
 const KST = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-export const buildLabel = () => `${__APP_COMMIT__} · ${__APP_BUILT__}`;
+export const buildLabel = () => `v${__APP_RELEASE__} · 빌드 ${__APP_COMMIT__} · ${__APP_BUILT__}`;
 
 export function FeedbackBox() {
   const [text, setText] = useState('');
