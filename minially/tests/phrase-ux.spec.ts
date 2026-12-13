@@ -136,7 +136,7 @@ test('전체 앱: 제목만 저장·수정·검색·날짜 복사·이동·삭�
   // 11-04부터 PC 오른쪽 일정 목록 대신: 수정은 달력의 일정을 눌러서, 복사·이동은 날짜 팝업에서
   await page.locator('.calendar-view').getByText('전체 흐름 일정', { exact: true }).first().click();
   const edit = page.getByRole('dialog', { name: '일정 수정', exact: true }); await edit.getByLabel('일정 제목', { exact: true }).fill('전체 흐름 일정 수정'); await edit.getByRole('button', { name: '변경사항 저장', exact: true }).click(); await expect(edit).toHaveCount(0);
-  await page.getByRole('button', { name: '일정 검색', exact: true }).click(); await page.getByPlaceholder('일정 제목, 메모, 카테고리 검색...').fill('전체 흐름 일정 수정'); await expect(page.getByText('1건', { exact: true })).toBeVisible(); await page.getByRole('button', { name: '일정 검색 닫기', exact: true }).click();
+  await page.getByRole('button', { name: '일정 검색', exact: true }).click(); await page.getByRole('searchbox', {name:'일정 검색어',exact:true}).fill('전체 흐름 일정 수정'); await expect(page.getByText('1건', { exact: true })).toBeVisible(); await page.getByRole('button', { name: '일정 검색 닫기', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: '날짜별 일정', exact: true }); await page.locator(`[data-calendar-date="${initialDate}"]`).click({ position: { x: 5, y: 5 } });
   await sheet.getByRole('button', { name: '날짜 작업', exact: true }).click(); await sheet.getByRole('group', { name: '날짜 작업 메뉴' }).getByRole('button', { name: '일정 전체 복사', exact: true }).click(); await page.getByRole('dialog', { name: '일정 복사', exact: true }).getByRole('button', { name: '복사', exact: true }).click();
   await expect.poll(async () => (await data(page)).schedules.filter(s => s.title === '전체 흐름 일정 수정').length).toBe(2);
@@ -147,7 +147,7 @@ test('전체 앱: 제목만 저장·수정·검색·날짜 복사·이동·삭�
   await chooseDate(page, '대상 날짜', '2026-12-31'); await page.getByRole('button', { name: '이동', exact: true }).click();
   await expect.poll(async () => (await data(page)).schedules.find(s => s.title === '전체 흐름 일정 수정' && s.date === '2026-12-31')?.date).toBe('2026-12-31');
   expect((await data(page)).schedules.filter(s => s.title === '전체 흐름 일정 수정' && s.date === initialDate)).toHaveLength(0);
-  await page.reload({ waitUntil: 'domcontentloaded' }); await page.getByRole('button', { name: '일정 검색', exact: true }).click(); await page.getByPlaceholder('일정 제목, 메모, 카테고리 검색...').fill('전체 흐름 일정 수정'); await expect(page.getByText('2건', { exact: true })).toBeVisible();
+  await page.reload({ waitUntil: 'domcontentloaded' }); await page.getByRole('button', { name: '일정 검색', exact: true }).click(); await page.getByRole('searchbox', {name:'일정 검색어',exact:true}).fill('전체 흐름 일정 수정'); await expect(page.getByText('2건', { exact: true })).toBeVisible();
   await page.getByText('전체 흐름 일정 수정', { exact: true }).last().click(); const deleting = page.getByRole('dialog', { name: '일정 수정', exact: true }); await deleting.getByTitle('일정 삭제', { exact: true }).click(); await deleting.getByRole('group', { name: '일정 삭제 확인' }).getByRole('button', { name: '삭제', exact: true }).click(); await expect(deleting).toHaveCount(0);
   await expect.poll(async () => (await data(page)).schedules.filter(s => s.title === '전체 흐름 일정 수정').length).toBe(1);
 });

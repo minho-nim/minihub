@@ -17,6 +17,6 @@ test('공휴일 이름·일정 이름이 좁은 칸에 맞게 보인다', async 
   expect(await label.evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true); // 좁은 폰에서도 잘리지 않음
   // 일정 이름은 글자 수로 자르지 않고 칸 너비만큼(5글자 안팎)
   await expect(page.locator('[data-calendar-date="2026-08-02"] [data-calendar-title]').first()).toHaveText('낙성대 데이트');
-  await expect(page.locator('[data-calendar-date="2026-08-08"] [data-date-number]')).toHaveClass(/3D7BD9/); // 토요일 파랑
+  await expect(page.locator('[data-calendar-date="2026-08-08"] [data-date-number]')).toHaveClass(/245CA8/); // 토요일 파랑
 });
 });

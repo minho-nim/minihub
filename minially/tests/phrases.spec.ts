@@ -103,7 +103,7 @@ test('요청한 12단계: 프리셋 CRUD, 새로고침, 일정 연동, 백업과
   await page.getByRole('button', { name: '공유·백업', exact: true }).click(); // N1A
   await page.getByRole('button', { name: '백업/복원', exact: true }).click();
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: /JSON 백업 다운로드/ }).click();
+  await page.getByRole('button', { name: /백업 파일 다운로드/ }).click();
   const download = await downloadPromise;
   const fs = await import('node:fs/promises');
   const backup = await fs.readFile((await download.path())!, 'utf8');

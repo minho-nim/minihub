@@ -11,6 +11,7 @@ export const LoginScreen: React.FC = () => (
         <h1 className="text-xl font-bold text-app-ink">미니어리</h1>
         <p className="text-xs text-app-muted">아이디나 받은 코드로 로그인하세요.</p>
       </div>
+      <p className="text-xs text-app-muted text-center">처음이라면 아래 체험하기로 사용해 보세요. 아이디와 연결 코드는 기존에 연결한 기기의 설정에서 확인할 수 있어요.</p>
       <div className="bg-white rounded-2xl shadow-xl border border-app-line p-4" role="dialog" aria-label="연결 코드 입력">
         <SyncPanel variant="login" />
       </div>

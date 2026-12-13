@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useScheduleDialog } from '../../hooks/useScheduleDialog';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal, type LucideIcon } from 'lucide-react';
 
@@ -15,6 +16,8 @@ export function MoreMenu({ label, title, items, className = '', compact = false,
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
+  useScheduleDialog(open && asSheet, false, overlay, () => setOpen(false), () => setOpen(false));
   useLayoutEffect(() => {
     if (!open) { setPos(null); return; }
     if (asSheet) return;
@@ -50,8 +53,8 @@ export function MoreMenu({ label, title, items, className = '', compact = false,
   </button>; };
   return <div ref={root} className={'relative shrink-0 ' + className}>
     <button type="button" data-more-toggle aria-label={label} title={title || label} aria-haspopup="true" aria-expanded={open} onClick={toggle} className={(compact ? 'h-8 w-8' : 'min-h-9 min-w-9') + ' flex items-center justify-center rounded-lg text-app-muted hover:text-app-ink hover:bg-app-soft'}><MoreHorizontal className="w-4 h-4" aria-hidden="true" /></button>
-    {open && asSheet && createPortal(<div className="fixed inset-0 z-50 flex items-end bg-black/30" onPointerDown={e => { if (e.target === e.currentTarget) setOpen(false); }}>
-      <div ref={menu} role="dialog" aria-modal="true" aria-label={label + ' 메뉴'} className="w-full rounded-t-3xl bg-white px-3 pt-2 shadow-2xl" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom, 0px))' }}>
+    {open && asSheet && createPortal(<div ref={overlay} className="fixed inset-0 z-50 flex items-end bg-black/30" onPointerDown={e => { if (e.target === e.currentTarget) setOpen(false); }}>
+      <div ref={menu} role="dialog" aria-modal="true" aria-label={label + ' 메뉴'} className="w-full max-h-[calc(var(--modal-height,100dvh)-16px)] overflow-y-auto overscroll-contain rounded-t-3xl bg-white px-3 pt-2 shadow-2xl" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom, 0px))' }}>
         <div aria-hidden="true" className="mx-auto mb-2 h-1 w-10 rounded-full bg-app-line" />
         <p className="px-3 pb-2 text-sm font-semibold text-app-muted break-words line-clamp-2">{sheet}</p>
         <div className="space-y-1">{main.map(sheetButton)}</div>

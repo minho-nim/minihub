@@ -66,3 +66,9 @@ export async function recordSeriesHistory(type: ChangeHistoryEntry['type'], desc
   await applyScheduleHistory(entry);
   return { id: entry.id, message: description, entry };
 }
+
+/** 할 일의 연결 정보와 체크리스트를 유지하며 수정·실행 취소를 기록한다. */
+export async function recordTaskUpdate(before: Task, after: Task): Promise<UndoNotice> {
+ const entry: ChangeHistoryEntry = {id:crypto.randomUUID(),timestamp:Date.now(),type:'UPDATE',description:'할 일이 수정되었습니다',previousSchedules:[],newSchedules:[],previousTasks:[before],newTasks:[after]};
+ await applyScheduleHistory(entry); return {id:entry.id,message:entry.description,entry};
+}

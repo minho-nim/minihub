@@ -105,14 +105,25 @@ test.describe('아이폰', () => {
     expect(errors).toEqual([]);
   });
 
-  test('알림을 눌러 열면 녹음 단축어를 바로 실행한다(누를 게 많다는 소유자 요청)', async ({ page }) => {
+  test('알림에서 녹음 단축어 열기를 한 번 요청하고 재시도한다(OS 실행은 모의)', async ({ page }) => {
     const errors = watch(page);
     await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\//, r => r.abort());
+    // Linux Chromium에는 Shortcuts 앱이 없다. OS 전달 경계만 가짜로 받고 실제 URL 생성·UI를 확인한다.
+    await page.route('**/src/utils/recordAlarm.ts*', async route => {
+      const response = await route.fetch(), body = await response.text();
+      const handoff = /window\.location\.href\s*=\s*recordUrl\(\);/;
+      expect(body).toMatch(handoff);
+      await route.fulfill({response,body:body.replace(handoff, 'window.__recordRequests = [...(window.__recordRequests || []), recordUrl()];')});
+    });
     await page.goto('/?record=s1&t=' + encodeURIComponent('주간 회의'), { waitUntil: 'domcontentloaded' });
     const now = page.getByRole('dialog', { name: '녹음할 시간' });
     await expect(now).toContainText('주간 회의');
-    await expect(now).toContainText('녹음 단축어를 바로 열었어요');
+    await expect(now).toContainText('녹음 단축어 열기를 요청했어요');
     await expect(now.getByRole('button', { name: '녹음 시작' })).toBeVisible();
+    const url = 'shortcuts://run-shortcut?name=' + encodeURIComponent('미니어리 녹음 시작');
+    expect(await page.evaluate(() => (window as any).__recordRequests)).toEqual([url]);
+    await now.getByRole('button', {name:'녹음 시작',exact:true}).click();
+    expect(await page.evaluate(() => (window as any).__recordRequests)).toEqual([url,url]);
     expect(errors).toEqual([]);
   });
 

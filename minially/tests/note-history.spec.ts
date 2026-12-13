@@ -1,3 +1,4 @@
+import {noteAction} from './helpers/noteAction';
 import { test, expect } from '@playwright/test';
 
 // 메모 수정 기록: 고치기 전 내용이 남고(10분 안 연속 수정은 한 번), 골라서 되돌리면 지금 내용도 기록에 남는다. 영구 삭제하면 기록도 지운다.
@@ -41,7 +42,7 @@ test('편집기에서 수정 기록을 보고 이전 버전으로 되돌리면 �
   await page.getByRole('button', { name: '메모', exact: true }).filter({ visible: true }).click();
   await page.locator('[data-note-id="h3"]').click();
   await expect(page.locator('[contenteditable="true"]').first()).toContainText('지금 본문: 오후 3시');
-  await page.getByRole('button', { name: '메모 수정 기록' }).click();
+  await noteAction(page,'메모 수정 기록');
   const dialog = page.getByRole('dialog', { name: '메모 수정 기록' });
   await expect(dialog.getByRole('list', { name: '버전 목록' }).getByRole('button')).toHaveCount(1);
   await expect(dialog.getByLabel('선택한 버전 내용')).toContainText('예전 본문: 오후 2시');
@@ -54,7 +55,7 @@ test('편집기에서 수정 기록을 보고 이전 버전으로 되돌리면 �
   expect(saved.body).toBe('예전 본문: 오후 2시');
   expect(saved.versions[0]).toBe('restore:지금 본문: 오후 3시'); // 되돌리기 전 내용
   // 다시 열면 되돌리기 전 버전으로 돌아갈 수 있다
-  await page.getByRole('button', { name: '메모 수정 기록' }).click();
+  await noteAction(page,'메모 수정 기록');
   await expect(dialog.getByLabel('선택한 버전 내용')).toContainText('지금 본문: 오후 3시');
   await dialog.getByRole('button', { name: '수정 기록 닫기' }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

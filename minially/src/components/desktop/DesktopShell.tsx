@@ -26,7 +26,7 @@ export function DesktopShell({children}:{children:ReactNode}){
  const kind=state?.update.kind;
  const badge=kind==='preparing'?'저장 확인':kind==='installing'?'업데이트 중':kind==='ready'?'재시작 준비':kind==='downloading'?`${Math.round(state!.update.percent)}%`:kind==='available'?'새 버전':kind==='checking'?'확인 중':kind==='error'?'확인 필요':'';
  return <div style={{'--desktop-zoom':factor} as CSSProperties} className="desktop-shell" data-window-focused={state?.window?.focused!==false}>
-  <header aria-label="앱 창 제목 표시줄" className="desktop-titlebar">
+  <header data-window-chrome aria-label="앱 창 제목 표시줄" className="desktop-titlebar">
    <div role="group" aria-label="창 제어" className="desktop-window-controls">
     <button type="button" aria-label="창 닫기" title="창 닫기" onClick={()=>void control('close')} className="desktop-window-button desktop-window-close"><span><X size={9} strokeWidth={3}/></span></button>
     <button type="button" aria-label="창 최소화" title="최소화" onClick={()=>void control('minimize')} className="desktop-window-button desktop-window-minimize"><span><Minus size={9} strokeWidth={3}/></span></button>

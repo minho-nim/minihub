@@ -48,6 +48,7 @@ export const ReminderSetting: React.FC<{ settings: AppSettings; onChange: (next:
           </div>
         </div>
       )}
+      <p className="text-xs text-app-muted leading-5">미니어리가 실행 중일 때 이 기기에서 알려요. PC 앱은 창을 내려 둬도 돼요. 녹음 알림의 서버 알림은 별도로 설정해요.</p>
       {!supported && <p className="text-xs text-app-muted">아이폰은 홈 화면에 추가한 앱에서만 알림을 쓸 수 있어요.</p>}
       {note && <p role="status" className="text-xs text-red-600">{note}</p>}
     </div>
