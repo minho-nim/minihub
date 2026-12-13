@@ -514,7 +514,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         {/* 2026-12-12 '1가': 원고를 쓰는 동안 다른 원고로 넘어가는 서랍 */}
         {selected && <button type="button" className="btn small lg-drafts" aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰ 원고 <span className="muted">{drafts?.length ?? 0}</span></button>}
         {selected && phone
-          ? <button type="button" className="btn small primary lg-new" onClick={() => { void create(); }} disabled={creating} aria-busy={creating}><NavIcon name="plus" size={15} />새 원고</button>
+          ? <button type="button" className="btn small primary lg-new" onClick={() => { void create(); }} disabled={creating} aria-busy={creating}><NavIcon name="plus" size={15} /><span className="lg-new-t">새 원고</span></button>
           : <button type="button" className="top-search" onClick={openPalette}><NavIcon name="search" size={16} /><span>원고·화면 찾기, 바로 이동</span><kbd aria-hidden="true">Ctrl K</kbd></button>}
         <div className="side-foot lg-top-right">
           {!phone && !selected && <>
@@ -524,9 +524,11 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           {/* 2026-12-12 '2가': 도구함 탭에서 고정한 도구는 위 막대 칩으로 바로(넓은 화면) */}
           {pins.map(key => <button key={key} type="button" className="btn small lg-pin" aria-current={view === key && !selected} onClick={() => go(key)}>★ {VIEW_LABEL[key]}</button>)}
           <button type="button" className="btn ghost small lg-tools" aria-label="도구함" aria-current={group?.id === 'tools' && !selected} onClick={() => go(pins[0] ?? 'ideas')}><NavIcon name="tools" size={16} /><span>도구함</span></button>
-          <a className="btn ghost small lg-hub" href={APP_LINKS.hub}>hub</a>
-          <span className="small muted side-name">{me.name}</span>
+          {/* 2026-12-13: 설정은 도구함 옆으로(로그아웃과 떨어지게), 휴대폰도 hub로 가는 길을 둔다(원고를 쓰는 동안만 뺀다) */}
           <button type="button" className="lg-gear" aria-label="설정" title="설정" aria-current={view === 'settings'} onClick={() => go('settings')}><NavIcon name="settings" size={19} /></button>
+          {!(phone && selected) && <a className="btn ghost small lg-hub" href={APP_LINKS.hub}>hub</a>}
+          <span className="small muted side-name">{me.name}</span>
+          {/* 휴대폰은 위 막대에서 빼고 설정 맨 아래에서 로그아웃(잘못 누르기 쉬워서) */}
           <button className="btn ghost small lg-out" onClick={logout}>로그아웃</button>
         </div>
       </header>
@@ -575,7 +577,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         : view === 'mine' ? <MineView drafts={drafts} onRefresh={() => { if (Date.now() - lastRefresh.current > 30000) void refresh(); }} creating={creating} onCreate={() => { void create(); }} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onMail={() => setView('mail')}
             pickBar={pickBar} picking={picking} picked={picked} onPick={id => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; })} olderButton={olderButton}
             rhythm={drafts && drafts.length > 0 ? <WeekRhythm drafts={drafts} /> : null} />
-        : view === 'settings' ? <SettingsView name={me.name} onRenamed={onRenamed} onBack={() => setView('drafts')} onGo={go} />
+        : view === 'settings' ? <SettingsView name={me.name} onRenamed={onRenamed} onBack={() => setView('drafts')} onGo={go} onLogout={logout} />
         : view === 'dashboard' ? <DashboardView onBack={() => setView('drafts')} onOpen={id => { setSelectedId(id); setView('drafts'); }} onCampaigns={() => setView('campaigns')} />
         : view === 'campaigns' ? <CampaignsView drafts={drafts ?? []} onCompose={seed => { setMailSeed(seed); setView('mail'); }} onDraftsChanged={() => { void refresh(); }} onProposal={() => setView('proposal')} onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} shared={shared} />
         : selected
@@ -595,7 +597,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         </ErrorBoundary>
       </main>
       {drawer && <DraftDrawer drafts={drafts ?? []} current={selected?.id ?? null} onPick={id => { setSelectedId(id); setView('drafts'); }} onClose={() => setDrawer(false)} />}
-      {/* 2026-12-11 시안 D2: 아래 떠 있는 메뉴(오늘·글·협찬) + 새 원고 + 빠른 찾기. 휴대폰에서 원고를 쓰는 동안은 숨긴다 */}
+      {/* 2026-12-11 시안 D2: 아래 떠 있는 메뉴(오늘·글·협찬) + 새 원고. 휴대폰에서 원고를 쓰는 동안은 숨긴다(넓은 화면은 단계 막대를 메뉴 위로 올림, 2026-12-13). 찾기는 위 막대 하나로 */}
       {!(phone && view === 'drafts' && selected) && (
         <nav className="dock no-print" aria-label="미니로그 메뉴">
           <div className="dock-pill">
@@ -610,7 +612,6 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
             })}
           </div>
           <button type="button" className={`dock-new${fabAway ? ' away' : ''}`} aria-label="새 원고" title="새 원고" disabled={creating} aria-busy={creating} onClick={() => { void create(); }}><NavIcon name="plus" size={22} /></button>
-          <button type="button" className="dock-search" aria-label="빠른 찾기" title="빠른 찾기 (Ctrl K)" onClick={openPalette}><NavIcon name="search" size={19} /></button>
         </nav>
       )}
     </div>
@@ -824,7 +825,7 @@ function NameCard({ name, onRenamed }: { name: string; onRenamed: (name: string)
   );
 }
 
-function SettingsView({ name, onRenamed, onBack, onGo }: { name: string; onRenamed: (name: string) => void; onBack: () => void; onGo: (v: Exclude<View, 'proposal'>) => void }) {
+function SettingsView({ name, onRenamed, onBack, onGo, onLogout }: { name: string; onRenamed: (name: string) => void; onBack: () => void; onGo: (v: Exclude<View, 'proposal'>) => void; onLogout: () => void }) {
   // U1 설정 B: 묶음 7개를 접어 두고 제목 줄에 상태 한 줄. 연 묶음은 기억한다
   const { open, toggle } = useSettingsOpen();
   const [ver, setVer] = useState(0);
@@ -883,8 +884,11 @@ function SettingsView({ name, onRenamed, onBack, onGo }: { name: string; onRenam
           <DeleteAccountCard />
         </SettingsGroup>
       </div>
-      {/* Q6: 어느 판인지(문의할 때 같이 알려 주세요) */}
-      <p className="muted small app-version" style={{ margin: 0 }}>미니로그 {buildLabel()}</p>
+      {/* 2026-12-13: 휴대폰 위 막대에서 뺀 로그아웃은 여기서(넓은 화면은 위 막대에도 있음) */}
+      <div className="set-logout">
+        <p className="muted small app-version" style={{ margin: 0 }}>미니로그 {buildLabel()}</p>
+        <button type="button" className="btn ghost small" onClick={onLogout}>로그아웃</button>
+      </div>
     </article>
   );
 }

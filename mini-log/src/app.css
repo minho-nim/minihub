@@ -2344,3 +2344,19 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; } /* 위 막대·�
 .dd-item:hover { border-color: var(--app); }
 .dd-item:focus-visible, .dd-close:focus-visible, .gt-pin:focus-visible { outline: 2px solid var(--app); outline-offset: 2px; }
 @media (max-width: 839px) { .lg-pin { display: none; } .lg-drafts .muted { display: none; } }
+
+/* 2026-12-13 UIUX 손보기: 아래 메뉴가 맨 아래 글을 가리지 않게, 도구함 탭 ☆ 겹침, 협찬 기록 카드 넘침, 로그아웃은 설정 맨 아래 */
+.shell .main { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+.gt-pin-wrap { flex: none; }
+.step { grid-template-columns: minmax(0, 1fr); }
+.set-logout { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 839px) {
+  .lg-top-right .lg-out { display: none; }
+  .lg-top-right .lg-hub { display: inline-flex; padding: 0 8px; }
+}
+@media (max-width: 420px) {
+  .lg-top .lg-new { width: 40px; padding: 0; justify-content: center; }
+  .lg-new-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* 넓은 화면에서 원고를 쓰는 동안: 단계 막대(← 경험 / 다음)를 아래 메뉴 위로 올려 겹치지 않게 */
+@media (min-width: 840px) { .ed-wiz-foot { bottom: 84px; } }

@@ -5,6 +5,7 @@ import { BarList, Columns, Donut } from './Charts';
 import { AI_ERROR_LABEL, AI_TASK_LABEL } from '../../shared/client/aiLabels';
 import { api, ApiError, beginLogout, APP_LABELS, APP_LINKS, formatNumber, type UsageRow } from '../../shared/client/api';
 import { Tomong, Signature } from './Tomong';
+import { NavIcon } from './NavIcon';
 import { Monthly } from './Monthly';
 import { HistoryCompare } from './History';
 import { SettingsBoard } from './SettingsBoard';
@@ -601,6 +602,8 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
           {APPS.map(app => <a key={app.id} className={`app-chip ${app.id}`} href={app.href} aria-label={`${app.name} 바로 가기`} title={`${app.name} 열기`}><Tomong kind={app.kind} size={24} /></a>)}
           <button type="button" className="user-chip" aria-label="설정 열기" aria-expanded={drawer} onClick={() => goTo('settings')}>
             <span className="avatar" aria-hidden="true">{me.user}</span><span className="who-text">{me.name}</span>
+            {/* 2026-12-13: 동그라미만으로는 설정인 줄 몰라서 톱니를 붙인다 */}
+            <span className="chip-gear" aria-hidden="true"><NavIcon name="settings" size={16} /></span>
           </button>
         </div>
       </header>
@@ -677,6 +680,8 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
               );
             })}
           </div>
+          {/* 2026-12-13: '두 사람 같이' 보기에서도 내 AI 사용량으로 가는 길 */}
+          {scope === 'all' && <button type="button" className="btn ghost small apps-usage" onClick={() => goTo('usage')}>내 앱별 AI 사용량 자세히 →</button>}
         </section>
 
         {scope === 'me' && <section id="usage" className="card" aria-labelledby="usage-title">
