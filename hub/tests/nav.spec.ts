@@ -76,3 +76,13 @@ test('빠른 찾기(Ctrl K): 글자로 화면을 찾아 Enter로 가고, 보는 
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: '두 사람 같이' }).click(); // 다른 시험은 '두 사람 같이'를 본다
 });
+
+test('미니로그 한도 안내 주소(#today-usage): 나만 보기였어도 비교의 오늘 Gemini 사용 칸이 열리고, 기본 보기 설정은 그대로', async ({ page }) => {
+  await login(page);
+  await page.getByRole('button', { name: '나만', exact: true }).click();
+  await page.goto('/#today-usage');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /오늘 Gemini 사용/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '두 사람 같이' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('minihub.scope'))).toBe('me');
+});

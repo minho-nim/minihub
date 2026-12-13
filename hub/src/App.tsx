@@ -255,6 +255,8 @@ function OverviewTop({ data, error, month, onUsage, onCompare }: OverviewProps &
 /** 비교: C·D 나란히 + 사람별 표·도우미·오늘 Gemini·수익·앱별·모델별 */
 function OverviewCompare({ data, error, month }: OverviewProps) {
   const nameOf = useNameOf();
+  // 미니로그 'AI 한도' 안내에서 #today-usage로 오면 숫자가 온 뒤 '오늘 Gemini 사용' 칸으로 내려간다
+  useEffect(() => { if (data && window.location.hash === '#today-usage') window.setTimeout(() => document.getElementById('today-usage')?.scrollIntoView({ block: 'start' }), 50); }, [data]);
   if (!data) return <OverviewWait data={data} error={error} />;
   const { users, apps, byModelTask, errorCodes, total, tokens } = summarize(data, nameOf);
   return (
@@ -288,7 +290,7 @@ function OverviewCompare({ data, error, month }: OverviewProps) {
 
       {data.helpers && <Helpers months={data.helpers} users={data.users.map(u => u.user)} />}
 
-      <section className="card" aria-labelledby="today-title">
+      <section id="today-usage" className="card" aria-labelledby="today-title">
         <h2 id="today-title" className="section-title">오늘 Gemini 사용<span className="muted small"> · 0시부터</span></h2>
         <p className="muted small" style={{ marginTop: 0 }}>무료 등급은 모델마다 하루 한도가 있어요. 두 앱이 한 사람의 키를 같이 써요.</p>
         {(data.today ?? []).length === 0 ? <p className="muted small" style={{ margin: 0 }}>오늘은 아직 AI를 쓰지 않았어요.</p> : (
@@ -506,13 +508,14 @@ type View = 'overview' | 'compare' | 'monthly' | 'apps';
 // 2026-12-12 소유자 "아래 메뉴에 '앱 연결' 넣기": 찾기·설정 버튼으로만 가던 앱 연결을 4번째 칸으로
 const DOCK: { id: View; label: string }[] = [{ id: 'overview', label: '한눈에' }, { id: 'compare', label: '비교' }, { id: 'monthly', label: '월간 보고' }, { id: 'apps', label: '앱 연결' }];
 // 주소의 #칸 → 보기(옛 주소 #usage·#accounts 등도 그대로 열린다)
-const VIEW_OF: Record<string, View> = { overview: 'overview', compare: 'compare', monthly: 'monthly', apps: 'apps', usage: 'apps' };
+const VIEW_OF: Record<string, View> = { overview: 'overview', compare: 'compare', monthly: 'monthly', apps: 'apps', usage: 'apps', 'today-usage': 'compare' };
 const DRAWER_IDS = ['settings', 'ai-link', 'accounts', 'fonts'];
 
 function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (next: Partial<Pick<Me, 'name' | 'theme'>>) => void }) {
   const [busy, setBusy] = useState(false);
   const first = window.location.hash.slice(1);
-  const [scope, setScopeState] = useState<Scope>(savedScope);
+  // #today-usage(미니로그 한도 안내)는 '두 사람 같이'에만 있는 표라 잠깐 그 보기로 연다(기본 보기 설정은 그대로)
+  const [scope, setScopeState] = useState<Scope>(() => (first === 'today-usage' ? 'all' : savedScope()));
   const [view, setView] = useState<View>(() => VIEW_OF[first] ?? 'overview');
   const [drawer, setDrawer] = useState(() => DRAWER_IDS.includes(first));
   const overview = useOverview(scope === 'all');
@@ -560,6 +563,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
       if (DRAWER_IDS.includes(id)) { setDrawer(true); return; }
       setDrawer(false);
       if (id === 'usage') setScopeState('me');
+      if (id === 'today-usage') setScopeState('all');
       if (VIEW_OF[id]) setView(VIEW_OF[id]);
     };
     window.addEventListener('hashchange', onHash);
