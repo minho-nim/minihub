@@ -54,7 +54,7 @@ import {
 import { expandRecurringSchedules } from './utils/recurrenceEngine';
 import { addDaysStr, daysBetween, expandPeriods, isSpanCopy, periodDays, shiftPeriod, unspanId } from './utils/periodSchedules';
 import { baseIdOf, isOccurrence, planSeriesChange, type SeriesScope } from './utils/seriesEdit';
-import { recordHistory, recordOccurrenceHistory, recordSeriesHistory, recordTaskDeletion, revertHistoryEntry, UndoNotice } from './utils/undoManager';
+import { recordHistory, recordOccurrenceHistory, recordSeriesHistory, recordTaskDeletion, recordTaskUpdate, revertHistoryEntry, UndoNotice } from './utils/undoManager';
 import { NotesView } from './components/notes/NotesView';
 import { noteTitle } from './utils/notes';
 import { scheduleLinkedToTask } from './utils/calendarTasks';
@@ -65,6 +65,7 @@ import { TasksView } from './components/views/TasksView';
 import { ScheduleModal } from './components/modals/ScheduleModal';
 import { DateCopyModal } from './components/modals/DateCopyModal';
 import { ScheduleMoveModal } from './components/modals/ScheduleMoveModal';
+import { TaskEditorModal } from './components/modals/TaskEditorModal';
 import { SearchModal } from './components/modals/SearchModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { LoginScreen, devSkipLogin } from './components/layout/LoginScreen';
@@ -112,6 +113,7 @@ export default function App() {
   const [recurrenceRules, setRecurrenceRules] = useState<RecurrenceRule[]>([]);
   const [recurrenceExceptions, setRecurrenceExceptions] = useState<RecurrenceException[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [editingTask,setEditingTask]=useState<Task|null>(null);
   const [focusedTaskId, setFocusedTaskId] = useState<string>();
   const [openNoteId, setOpenNoteId] = useState<string>();
   const [notes, setNotes] = useState<Note[]>([]);
@@ -767,7 +769,7 @@ export default function App() {
         activeTab={activeTab}
         onTabChange={(tab) => {setOpenNoteId(undefined);setFocusedTaskId(undefined);setActiveTab(tab);}}
         onOpenSettingsModal={() => setSettingsModalOpen(true)}
-        onOpenSearchModal={openSearch}
+        onOpenSearchModal={()=>{if(activeTab==='notes')document.querySelector<HTMLButtonElement>('[data-shortcut="notes-search"]')?.click();else openSearch();}}
         onOpenShortcuts={() => setShortcutHelpOpen(true)}
       />
 
@@ -838,6 +840,7 @@ export default function App() {
         {/* 2. Tasks View */}
         {activeTab === 'tasks' && (
           <TasksView
+            onEditTask={task=>{if(!readOnly(task.id))setEditingTask(task);}}
             onOpenNote={openConnectedNote}
             focusedTaskId={focusedTaskId}
             scheduleTaskIds={tasks.filter(task=>schedules.some(schedule=>schedule.sourceTaskId===task.id || !!task.sourceNoteId && schedule.sourceNoteId===task.sourceNoteId && (schedule.sourceNoteExcerpt??'')===(task.sourceNoteExcerpt??'') && schedule.date===task.dueDate)).map(task=>task.id)}
@@ -940,18 +943,20 @@ export default function App() {
         onCopy={handleCopySingleSchedule}
       />
 
+      <TaskEditorModal isOpen={!!editingTask} initialTask={editingTask} categories={categories} onClose={()=>setEditingTask(null)} onSave={async task=>{const before=tasks.find(t=>t.id===task.id);if(!before||readOnly(task.id))throw new Error('수정할 할 일을 찾지 못했습니다.');setUndoNotice(await recordTaskUpdate(before,{...before,...task}));await reloadData();}}/>
       {/* Search Modal */}
       <SearchModal
         isOpen={searchModalOpen}
         sessionKey={searchSession}
         onClose={() => setSearchModalOpen(false)}
-        schedules={schedules}
-        categories={categories}
+        schedules={[...schedules,...shared.schedules]}
+        rules={[...recurrenceRules,...shared.rules]} exceptions={[...recurrenceExceptions,...shared.exceptions]}
+        categories={viewCategories}
         onSelectSchedule={handleSelectScheduleFromSearch}
       />
 
       <ShortcutHelp open={shortcutHelpOpen} onClose={() => setShortcutHelpOpen(false)} />
-      <SharedScheduleDetail schedule={sharedDetail} owner={sharedDetail ? sharedOwner(sharedDetail.id, shared.owners) : ''} color={sharedDetail ? shared.categories.find(c => c.id === sharedDetail.category)?.color : undefined} onClose={() => setSharedDetail(null)} />
+      <SharedScheduleDetail schedule={sharedDetail} owner={sharedDetail ? sharedOwner(sharedDetail.id, shared.owners) : ''} color={sharedDetail ? shared.categories.find(c => c.id === sharedDetail.category)?.color : undefined} onClose={() => {setSharedDetail(null);if(searchOrigin.current)handleCloseSchedule();}} />
 
       {/* Settings Modal (Presets CRUD, Categories, Calendar, Backup/Restore, PWA) */}
       <SettingsModal

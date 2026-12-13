@@ -35,7 +35,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="hidden md:flex items-center p-0.5 bg-app-soft rounded-xl border border-app-line">
           <button
             type="button"
-            onClick={() => onTabChange('calendar')} title="캘린더 (단축키 1)"
+            aria-current={activeTab==='calendar'?'page':undefined} onClick={() => onTabChange('calendar')} title="캘린더 (단축키 1)"
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'calendar'
                 ? 'bg-white text-app-ink shadow-2xs'
@@ -47,7 +47,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onTabChange('tasks')} title="할 일 (단축키 2)"
+            aria-current={activeTab==='tasks'?'page':undefined} onClick={() => onTabChange('tasks')} title="할 일 (단축키 2)"
             className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'tasks'
                 ? 'bg-white text-app-ink shadow-2xs'
@@ -57,7 +57,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <CheckSquare className="w-3.5 h-3.5 text-app-accent-ink" />
             <span>할 일</span>
           </button>
-          <button type="button" title="메모 (단축키 3)" onClick={() => onTabChange('notes')} className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'notes' ? 'bg-white text-app-ink shadow-2xs' : 'text-app-muted hover:text-app-ink'}`}><FileText className="w-3.5 h-3.5 text-app-accent-ink"/><span>메모</span></button>
+          <button type="button" title="메모 (단축키 3)" aria-current={activeTab==='notes'?'page':undefined} onClick={() => onTabChange('notes')} className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'notes' ? 'bg-white text-app-ink shadow-2xs' : 'text-app-muted hover:text-app-ink'}`}><FileText className="w-3.5 h-3.5 text-app-accent-ink"/><span>메모</span></button>
         </div>
 
         {/* Action icons: Search, PWA, Settings */}
@@ -67,8 +67,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onOpenSearchModal}
             className="w-11 h-11 md:w-9 md:h-9 flex items-center justify-center text-app-muted hover:text-app-ink hover:bg-app-soft rounded-xl transition-colors cursor-pointer"
-            title="일정 검색"
-            aria-label="일정 검색"
+            title={activeTab==='notes'?'메모 검색':'일정 검색'}
+            aria-label={activeTab==='notes'?'메모 검색':'일정 검색'}
           >
             <Search className="w-4 h-4" />
           </button>

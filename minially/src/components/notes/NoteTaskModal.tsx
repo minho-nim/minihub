@@ -3,6 +3,8 @@ import {createPortal} from 'react-dom';
 import {Plus,X} from 'lucide-react';
 import type {CategoryItem,ChecklistItem,Note,Task} from '../../types';
 import {DatePicker} from '../common/DatePicker';
+import {useDiscardGuard} from '../../hooks/useDiscardGuard';
+import {DiscardPrompt} from '../common/DiscardPrompt';
 import {useScheduleDialog} from '../../hooks/useScheduleDialog';
 
 export type NoteTaskOptions=Pick<Task,'priority'|'checklist'>;
@@ -12,13 +14,16 @@ const field='w-full min-w-0 mt-1 min-h-9 px-2 py-1.5 rounded-lg border border-ap
 export function NoteTaskModal({source,categories,onClose,onSave}:Props){
  const root=useRef<HTMLDivElement>(null),titleInput=useRef<HTMLInputElement>(null),saving=useRef(false);
  const [title,setTitle]=useState(''),[date,setDate]=useState(''),[category,setCategory]=useState(''),[priority,setPriority]=useState<Task['priority']>('medium'),[memo,setMemo]=useState(''),[checklist,setChecklist]=useState<ChecklistItem[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const close=()=>{if(saving.current)return false;onClose();};
+ const dirty=!!source&&(title!==source.note.title||date!==source.date||category!==source.categoryId||priority!=='medium'||memo!==source.note.body||checklist.length>0);
+ const guard=useDiscardGuard(dirty,busy);
+ const close=()=>{if(guard.confirming){guard.cancel();return false;}return guard.request(onClose);};
  useScheduleDialog(!!source,false,root,close,close);
  useEffect(()=>{if(!source)return;setTitle(source.note.title);setDate(source.date);setCategory(source.categoryId);setPriority('medium');setMemo(source.note.body);setChecklist([]);setError('');const frame=requestAnimationFrame(()=>titleInput.current?.focus({preventScroll:true}));return()=>cancelAnimationFrame(frame);},[source]);
  async function save(){if(!source||saving.current||!title.trim()||!date)return;saving.current=true;setBusy(true);setError('');try{await onSave({...source,note:{...source.note,title:title.trim(),body:memo},date,categoryId:category},{priority,checklist:checklist.filter(item=>item.text.trim()).map(item=>({...item,text:item.text.trim()}))});onClose();}catch(e){setError(e instanceof Error?e.message:'할 일을 등록하지 못했습니다. 다시 시도해 주세요.');}finally{saving.current=false;setBusy(false);}}
  if(!source)return null;
  return createPortal(<div ref={root} role="dialog" aria-modal="true" aria-label="메모에서 할 일 등록" className="app-modal fixed inset-x-0 top-0 h-[var(--modal-height,100dvh)] z-50 flex items-center justify-center p-4 bg-[rgba(52,40,35,0.30)]" onClick={event=>{if(event.target===event.currentTarget)close();}}><div className="w-full max-w-md max-h-[calc(var(--modal-height,100dvh)-32px)] rounded-2xl border border-app-line bg-white text-app-ink shadow-xl flex flex-col overflow-hidden">
   <header className="px-3 py-2 border-b border-app-line flex justify-between items-center"><h2 className="text-sm font-bold">할 일로 등록</h2><button type="button" aria-label="할 일 등록 닫기" disabled={busy} onClick={close} className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-app-soft"><X size={16}/></button></header>
+  {guard.confirming&&<DiscardPrompt onContinue={guard.cancel} onDiscard={guard.discard}/>}
   <form className="min-h-0 overflow-y-auto overscroll-contain p-3 space-y-3" onSubmit={event=>{event.preventDefault();void save();}}>
    <fieldset disabled={busy} className="space-y-3 min-w-0">
     <label className="block text-xs">제목<input ref={titleInput} aria-label="할 일 제목" required maxLength={500} value={title} onChange={event=>setTitle(event.target.value)} className={field}/></label>

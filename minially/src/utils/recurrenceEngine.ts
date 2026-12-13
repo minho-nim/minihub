@@ -1,3 +1,4 @@
+import { addDaysStr, periodDays } from './periodSchedules';
 import type { Schedule, RecurrenceRule, RecurrenceException } from '../types';
 
 export function parseDate(dateStr: string): Date {
@@ -82,6 +83,7 @@ export function expandRecurringSchedules(
             ...modified,
             id: instanceId,
             date: modified.date || curStr,
+            ...(periodDays(schedule)>1 && !Object.hasOwn(modified,'endDate') ? {endDate:addDaysStr(modified.date||curStr,periodDays(schedule)-1)} : {}),
             recurrenceRuleId: rule.id,
             isRecurringInstance: curStr !== schedule.date,
           });

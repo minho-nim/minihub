@@ -63,7 +63,7 @@ test('주간 보기도 월간처럼 공휴일 이름·빨간 날짜·연휴를 �
   await expect(cell('2026-02-17')).toHaveAttribute('data-holiday', '설날');
   await expect(cell('2026-02-17').locator('[data-holiday-name]')).toHaveText('설날');
   await expect(cell('2026-02-18').locator('[data-holiday-name]')).toHaveText('설 연휴');
-  await expect(cell('2026-02-17').locator('[data-date-number]')).toHaveCSS('color', 'rgb(217, 83, 79)');
+  await expect(cell('2026-02-17').locator('[data-date-number]')).toHaveCSS('color', 'rgb(173, 54, 51)');
   await expect(cell('2026-02-19')).not.toHaveAttribute('data-holiday');
   await expect(cell('2026-02-19').locator('[data-holiday-name]')).toHaveCount(0);
 });

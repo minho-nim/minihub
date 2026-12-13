@@ -149,14 +149,14 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
   const aiButton = <button type="button" className="min-h-11 rounded-xl border border-app-line bg-white px-4 text-sm font-semibold text-app-ink" onClick={askAi}><Sparkles className="mr-1 inline h-4 w-4 text-app-accent-ink" aria-hidden="true" />AI로 다시 읽기</button>;
   const aiNote = <p className="text-xs text-app-muted">AI로 읽으면 이 글이 구글 무료 AI(Gemini)로 가요. 무료 AI에 보낸 내용은 구글 서비스 개선에 쓰일 수 있어요.</p>;
 
-  return <div ref={root} role="dialog" aria-modal="true" aria-label="사진으로 일정 넣기" data-photo-schedule className="app-modal fixed inset-x-0 top-0 h-[var(--modal-height,100dvh)] z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[rgba(52,40,35,0.30)]" onClick={e => { if (e.target === e.currentTarget) close(); }}>
+  return <div ref={root} role="dialog" aria-modal="true" aria-label="글·사진으로 일정 넣기" data-photo-schedule className="app-modal fixed inset-x-0 top-0 h-[var(--modal-height,100dvh)] z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[rgba(52,40,35,0.30)]" onClick={e => { if (e.target === e.currentTarget) close(); }}>
     <div className="flex max-h-[92%] w-full max-w-lg flex-col rounded-t-2xl bg-white sm:rounded-2xl">
       <header className="flex shrink-0 items-center gap-2 border-b border-app-line px-4 py-3">
         <div className="min-w-0 flex-1">
           <h3 className="text-base font-bold text-app-ink">{phase === 'list' ? `찾은 일정 ${rows.length}개` : '사진·글로 일정 넣기'}</h3>
           {phase === 'list' && rows.length > 0 && <p className="text-xs text-app-muted">고친 뒤 체크한 것만 등록돼요</p>}
         </div>
-        <button type="button" aria-label="사진으로 일정 넣기 닫기" onClick={close} className="flex h-11 w-11 items-center justify-center rounded-lg text-app-muted hover:bg-app-soft"><X className="h-5 w-5" /></button>
+        <button type="button" aria-label="글·사진으로 일정 넣기 닫기" onClick={close} className="flex h-11 w-11 items-center justify-center rounded-lg text-app-muted hover:bg-app-soft"><X className="h-5 w-5" /></button>
       </header>
       <input ref={input} type="file" accept="image/*" multiple className="hidden" aria-label="일정이 적힌 사진" onChange={e => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) void read(fs); }} />
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">

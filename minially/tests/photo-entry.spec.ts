@@ -3,23 +3,23 @@ import { test, expect } from '@playwright/test';
 // 들어가는 곳 ①②③: 새 일정 머리줄, 날짜 시트 빠른 입력, 안드로이드 공유(서비스 워커가 둔 사진을 앱이 꺼냄)
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-test('새 일정 머리줄과 날짜 시트 빠른 입력에서 사진으로 일정 넣기를 열고, 로그인 전이면 쓸 수 없다고 알린다', async ({ page }) => {
+test('새 일정 머리줄과 날짜 시트 빠른 입력에서 글·사진으로 일정 넣기를 열고, 로그인 전이면 쓸 수 없다고 알린다', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
   const modal = page.getByRole('dialog', { name: '새 일정' });
-  await expect(modal.getByRole('button', { name: '사진으로 일정 넣기' })).toBeVisible();
-  await modal.getByRole('button', { name: '사진으로 일정 넣기' }).click();
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  await expect(modal.getByRole('button', { name: '글·사진으로 일정 넣기' })).toBeVisible();
+  await modal.getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await expect(sheet.getByRole('button', { name: '사진 고르기' })).toBeVisible();
   await expect(modal).toHaveCount(0);
   await sheet.getByLabel('일정이 적힌 사진').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from(await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 20; c.height = 10; const b = await new Promise<Blob>(r => c.toBlob(x => r(x!), 'image/png')); return [...new Uint8Array(await b.arrayBuffer())]; })) });
   await expect(sheet.getByRole('alert')).toContainText('동기화 코드로 로그인하면 쓸 수 있어요');
-  await sheet.getByRole('button', { name: '사진으로 일정 넣기 닫기' }).click();
+  await sheet.getByRole('button', { name: '글·사진으로 일정 넣기 닫기' }).click();
   await expect(sheet).toHaveCount(0);
 
   await page.locator('[data-calendar-date]').nth(24).click();
   await page.getByRole('dialog', { name: '날짜별 일정' }).getByRole('button', { name: '일정 등록하기', exact: true }).click();
-  const quick = page.getByRole('button', { name: '사진으로 일정 넣기' });
+  const quick = page.getByRole('button', { name: '글·사진으로 일정 넣기' });
   await expect(quick).toBeVisible();
   // 입력창이 올라오는 움직임(translateY)이 끝난 뒤에 잰다(움직이는 중에는 소수점 오차가 남)
   await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
@@ -37,7 +37,7 @@ test('공유로 받은 사진이 있으면 앱을 열 때 꺼내 바로 읽고, 
     await (await caches.open('minially-share')).put('shared-photo', new Response(blob, { headers: { 'content-type': 'image/png' } }));
   });
   await page.goto('/?share-photo=1');
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await expect(sheet.getByRole('alert')).toContainText('동기화 코드로 로그인하면 쓸 수 있어요'); // 사진을 꺼내 읽기를 시도함(로그인 전)
   expect(page.url()).not.toContain('share-photo');
   expect(await page.evaluate(async () => !!(await (await caches.open('minially-share')).match('shared-photo')))).toBe(false);
@@ -48,8 +48,8 @@ test('글로 넣기: 붙여넣은 문자를 이 기기 안에서 읽어 후보�
   page.on('request', r => { if (r.url().includes('/api/photo-schedule')) sent.push(r.url()); });
   await page.goto('/'); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
-  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await expect(sheet).toContainText('구글 무료 AI(Gemini)로 읽어요');
   await expect(sheet.getByRole('button', { name: '글에서 찾기' })).toBeDisabled();
   await sheet.getByLabel('문자·메일 붙여넣기').fill('[밝은미소치과] 홍길동님 12월 2일 오후 2시 30분 진료 예약되었습니다.\n12월 9일 오후 4시 재방문');
@@ -73,8 +73,8 @@ test('글로 넣기: 붙여넣은 문자를 이 기기 안에서 읽어 후보�
 test('글로 넣기: 못 찾으면 글 고치기·AI로 다시 읽기를 주고, AI는 누를 때만 쓴다(로그인 전이면 안내)', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
-  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await sheet.getByLabel('문자·메일 붙여넣기').fill('다들 고마워요');
   await sheet.getByRole('button', { name: '글에서 찾기' }).click();
   await expect(sheet).toContainText('글에서 일정을 못 찾았어요');
@@ -93,7 +93,7 @@ test('공유로 받은 글(문자·메일)이 있으면 앱을 열 때 꺼내 �
     await (await caches.open('minially-share')).put('shared-text', new Response('모레 오전 11시 은행 상담', { headers: { 'content-type': 'text/plain' } }));
   });
   await page.goto('/?share-photo=text');
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await expect(sheet.getByRole('heading', { name: '찾은 일정 1개' })).toBeVisible();
   await expect(sheet.locator('[data-photo-event]').getByLabel('일정 제목')).toHaveValue('은행 상담');
   expect(page.url()).not.toContain('share-photo');
@@ -109,8 +109,8 @@ test('글로 넣기: 내 예전 일정을 보고 카테고리를 정하고, 두 
   });
   await page.reload(); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
-  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await sheet.getByLabel('문자·메일 붙여넣기').fill('[밝은미소치과] 12월 2일 오후 2시 진료 예약되었습니다.');
   await sheet.getByRole('button', { name: '글에서 찾기' }).click();
   const row = sheet.locator('[data-photo-event]').first();
@@ -156,8 +156,8 @@ test('빠른 입력: 카테고리를 고르지 않았으면 예전 일정을 보
 test('글로 넣기: 12.3(목)~12.4(금) 같은 기간은 끝 날짜를 보여 주고, 기본은 기간 일정 하나로, \'날마다\'를 고르면 날마다 같은 일정으로 넣는다', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
-  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await sheet.getByLabel('문자·메일 붙여넣기').fill('현장 실사는 12.3(목)~12.4(금) 중 진행 가능하오니 참고 부탁드립니다.');
   await sheet.getByRole('button', { name: '글에서 찾기' }).click();
   const row = sheet.locator('[data-photo-event]').first();
@@ -177,7 +177,7 @@ test('글로 넣기: 12.3(목)~12.4(금) 같은 기간은 끝 날짜를 보여 �
   await page.evaluate(async () => { const p = '/src/db/indexedDB.ts'; const db = await import(p); for (const s of await db.getAllSchedules()) if (s.title === '현장 실사') await db.deleteSchedule(s.id); });
   await page.reload(); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
-  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
+  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
   await sheet.getByLabel('문자·메일 붙여넣기').fill('현장 실사는 12.3(목)~12.4(금) 중 진행 가능하오니 참고 부탁드립니다.');
   await sheet.getByRole('button', { name: '글에서 찾기' }).click();
   await row.getByRole('radiogroup', { name: '여러 날 일정 넣는 방법' }).getByRole('radio', { name: '날마다' }).click();
@@ -189,8 +189,8 @@ test('글로 넣기: 12.3(목)~12.4(금) 같은 기간은 끝 날짜를 보여 �
 test('글로 넣기: 원문에서 날짜·시간·제목으로 읽은 곳에 색을 칠하고, 색 글자를 누르면 그 칸을 고칠 수 있다', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: '일정 등록', exact: true }).waitFor();
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
-  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '사진으로 일정 넣기' }).click();
-  const sheet = page.getByRole('dialog', { name: '사진으로 일정 넣기' });
+  await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
+  const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
   await sheet.getByLabel('문자·메일 붙여넣기').fill('[밝은미소치과] 12월 9일 오후 3시 교정 상담 예약되었습니다.');
   await sheet.getByRole('button', { name: '글에서 찾기' }).click();
   const row = sheet.locator('[data-photo-event]').first();

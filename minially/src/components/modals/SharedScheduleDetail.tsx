@@ -1,22 +1,21 @@
 import React, { useEffect, useRef } from 'react';
 import { X, Users } from 'lucide-react';
+import { useScheduleDialog } from '../../hooks/useScheduleDialog';
 import type { Schedule } from '../../types';
 import { formatKoreanDate } from '../../utils/dateHelpers';
 
 // 공유 받은 일정 보기(읽기 전용)
 export const SharedScheduleDetail: React.FC<{ schedule: Schedule | null; owner: string; color?: string; onClose: () => void }> = ({ schedule, owner, color, onClose }) => {
-  const ref = useRef<HTMLButtonElement>(null);
+  const ref = useRef<HTMLButtonElement>(null), overlay = useRef<HTMLDivElement>(null);
+  useScheduleDialog(!!schedule, false, overlay, onClose, onClose);
   useEffect(() => {
     if (!schedule) return;
     ref.current?.focus();
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } };
-    document.addEventListener('keydown', esc, true);
-    return () => document.removeEventListener('keydown', esc, true);
   }, [schedule, onClose]);
   if (!schedule) return null;
   const time = schedule.startTime ? `${schedule.startTime}${schedule.endTime ? ` ~ ${schedule.endTime}` : ''}` : '시간 미지정';
   return (
-    <div role="dialog" aria-modal="true" aria-label="공유 받은 일정" className="app-modal fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[rgba(52,40,35,0.30)]" onClick={onClose}>
+    <div ref={overlay} role="dialog" aria-modal="true" aria-label="공유 받은 일정" className="app-modal fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[rgba(52,40,35,0.30)]" onClick={onClose}>
       <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-app-line p-4 space-y-3" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2">
           <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-app-muted"><span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} /><Users className="w-3.5 h-3.5" />{owner}의 일정</p>

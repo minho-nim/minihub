@@ -14,7 +14,7 @@ const primary = 'inline-flex items-center justify-center gap-1.5 px-3 py-2 text-
 
 export const SharePanel: React.FC<Props> = (props) => {
   // 공유는 서버를 쓰므로 체험 모드에서는 막는다.
-  if (isDemo()) return <div className={box}><p className="text-xs text-app-muted">체험 모드에서는 일정 공유(같이 보기)를 쓸 수 없어요. 코드로 로그인하면 쓸 수 있어요.</p></div>;
+  if (isDemo()) return <div className={box}><p className="text-xs text-app-muted">체험 모드에서는 일정 공유(같이 보기)를 쓸 수 없어요. 계정으로 로그인하면 쓸 수 있어요.</p></div>;
   return <SharePanelInner {...props} />;
 };
 
