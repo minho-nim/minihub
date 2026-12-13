@@ -439,3 +439,8 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
 /* 월별 비교 누적 표: 머리글이 한 글자씩 꺾이지 않게(좁으면 표만 옆으로 밀어 본다) */
 .compare-like th, .compare-like td { white-space: nowrap; }
 @media (max-width: 599px) { .compare-like { min-width: 480px; } }
+
+/* 2026-12-13: 설정 칩 톱니, 앱 연결 아래 내 AI 사용량 버튼 */
+.chip-gear { display: inline-grid; place-items: center; color: var(--muted); }
+@media (max-width: 839px) { .user-chip { padding: 3px 8px 3px 3px; gap: 6px; } }
+.apps-usage { margin-top: 12px; }
