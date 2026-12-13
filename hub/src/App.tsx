@@ -235,7 +235,7 @@ function OverviewTop({ data, error, month, onUsage, onCompare }: OverviewProps &
       <Highlights data={data} month={month} onCompare={onCompare} onUsage={onUsage} />
       <div className="kpis">
         {/* 앞에는 글·돈(하는 일), AI 숫자는 한 칸으로(토큰·오류는 작은 글씨) */}
-        <div className="card kpi"><span className="label">{month}월 게시 글</span><span className="value">{formatNumber(sum(users, u => u.published))}개</span><span className="hint">이번 주 {formatNumber(sum(users, u => u.week))}편 · {users.map(u => nameOf(u.user)).join('·')} 합계</span></div>
+        <div className="card kpi"><span className="label">{month}월 게시 글</span><span className="value">{formatNumber(sum(users, u => u.published))}개</span><span className="hint">이번 주 {formatNumber(sum(users, u => u.week))}편</span></div>
         <div className="card kpi"><span className="label">{month}월 받은 금액</span><span className="value">{won(sum(users, u => u.revenue))}</span><span className="hint">받을 금액 {won(sum(users, u => u.openTotal))}</span></div>
         <div className="card kpi"><span className="label">{month}월 전체 AI 호출<button type="button" className="kpi-more" onClick={onUsage}>자세히 ›</button></span><span className="value">{formatNumber(total.calls)}</span><span className={`hint${total.errors ? ' off' : ''}`}>토큰 {formatNumber(total.tokens)} · 오류 {formatNumber(total.errors)}</span></div>
         <div className={`card kpi${connected === users.length ? ' sig' : ''}`}><span className="label">Gemini 연결</span><span className="value">{connected}/{users.length}</span><span className="hint">{users.filter(u => !u.gemini_connected).map(u => `${nameOf(u.user)} 연결 안 됨`).join(', ') || '모두 연결됨'}</span></div>
@@ -244,7 +244,7 @@ function OverviewTop({ data, error, month, onUsage, onCompare }: OverviewProps &
       {/* 손볼 것: 연결 안 된 키·이번 달 오류를 맨 위에(없으면 한 줄로 괜찮다고) */}
       <div className={`card fixit${fixes.length ? '' : ' fine'}`} role="status" aria-label="손볼 것">
         <b>{fixes.length ? `손볼 것 ${fixes.length}개` : '손볼 것 없음'}</b>
-        {fixes.length ? <ul>{fixes.map(f => <li key={f.text}>{f.text}{f.href && <> · <a href={f.href}>{f.link}</a></>}</li>)}</ul> : <span className="muted small">두 사람 모두 연결돼 있고 이번 달 오류가 없어요.</span>}
+        {fixes.length ? <ul>{fixes.map(f => <li key={f.text}>{f.text}{f.href && <> · <a href={f.href}>{f.link}</a></>}</li>)}</ul> : <span className="muted small">연결·오류 모두 괜찮아요.</span>}
       </div>
 
     </>
@@ -260,11 +260,11 @@ function OverviewCompare({ data, error, month }: OverviewProps) {
     <>
       <PairCards users={users} month={month} />
       <section className="card" aria-labelledby="users-title">
-        <h2 id="users-title" className="section-title">{month}월 사용자별</h2>
+        <h2 id="users-title" className="section-title">{month}월 {users.length === 2 ? 'AI·자주 쓰는 글' : '사용자별'}</h2>
         {total.tokens > 0 && <Donut label="사용자별 토큰" sub="토큰" size={96} slices={users.map((u, i) => ({ label: nameOf(u.user), value: u.tokens, color: USER_COLORS[i % USER_COLORS.length] }))} />}
         {/* 한 줄 비교 표: 숫자가 줄바꿈되지 않게 사람마다 한 줄, 휴대폰에서는 사람마다 카드 */}
         <div className="table-wrap">
-          <table className="people" aria-label={`${month}월 사람별 숫자`}>
+          <table className={`people${users.length === 2 ? ' has-pair' : ''}`} aria-label={`${month}월 사람별 숫자`}>
             <thead><tr><th scope="col">사람</th><th scope="col">게시 글</th><th scope="col">이번 주</th><th scope="col">다른 곳 공유</th><th scope="col">받은 금액</th><th scope="col">AI 호출</th><th scope="col">토큰</th><th scope="col">오류</th><th scope="col">자주 쓰는 글</th></tr></thead>
             <tbody>
               {users.map(u => (
@@ -288,8 +288,8 @@ function OverviewCompare({ data, error, month }: OverviewProps) {
       {data.helpers && <Helpers months={data.helpers} users={data.users.map(u => u.user)} />}
 
       <section className="card" aria-labelledby="today-title">
-        <h2 id="today-title" className="section-title">오늘 Gemini 사용(한국 시간 0시부터)</h2>
-        <p className="muted small" style={{ marginTop: 0 }}>무료 등급은 모델마다 하루 호출 수 한도가 있어요. 미니로그 초안과 미니어리 사진 읽기가 같은 사람의 키를 나눠 써요. 정확한 한도는 Google AI Studio에서 확인하세요.</p>
+        <h2 id="today-title" className="section-title">오늘 Gemini 사용<span className="muted small"> · 0시부터</span></h2>
+        <p className="muted small" style={{ marginTop: 0 }}>무료 등급은 모델마다 하루 한도가 있어요. 두 앱이 한 사람의 키를 같이 써요.</p>
         {(data.today ?? []).length === 0 ? <p className="muted small" style={{ margin: 0 }}>오늘은 아직 AI를 쓰지 않았어요.</p> : (
           <div className="table-wrap">
             <table className="usage" aria-label="오늘 사람·모델별 Gemini 사용">
@@ -343,7 +343,7 @@ function OverviewCompare({ data, error, month }: OverviewProps) {
       <div className="settings">
         <section className="card" aria-labelledby="apps-usage-title">
           <h2 id="apps-usage-title" className="section-title">앱별</h2>
-          {apps.length === 0 ? <p className="muted small" style={{ margin: 0 }}>이번 달에는 아직 AI를 쓰지 않았어요.</p> : (
+          {apps.length === 0 ? <p className="muted small" style={{ margin: 0 }}>이번 달 AI 사용이 없어요.</p> : (
             <div className="bars">
               {apps.map(row => (
                 <div className={`bar-row ${row.app}`} key={row.app}>
@@ -417,7 +417,7 @@ function Highlights({ data, month, onCompare, onUsage }: { data: Overview; month
   cards.push({
     tag: `${month}월 AI`,
     title: topTask ? `'${topTask.label}'에 AI를 가장 많이 썼어요` : '이번 달은 아직 AI를 쓰지 않았어요',
-    body: <p className="muted small hl-text">{topTask ? `토큰 ${formatNumber(topTask.value)} · ${topTask.hint}` : '미니로그에서 원고를 만들면 여기에 쌓여요.'}</p>,
+    body: <p className="muted small hl-text">{topTask ? `토큰 ${formatNumber(topTask.value)} · ${topTask.hint}` : '원고를 만들면 여기에 쌓여요.'}</p>,
     action: <button type="button" className="btn small" onClick={onUsage}>AI 사용량 보기</button>,
   });
   const at = Math.min(front, cards.length - 1);
@@ -425,7 +425,7 @@ function Highlights({ data, month, onCompare, onUsage }: { data: Overview; month
   return (
     <section className="highlights" aria-labelledby="hl-title">
       <h2 id="hl-title" className="hl-head">{month}월에 눈에 띄는 것 {cards.length}가지</h2>
-      <p className="muted small hl-sub">숫자로 고른 순서예요. 뒤 카드를 누르면 앞으로 와요.</p>
+      <p className="muted small hl-sub">뒤 카드를 누르면 앞으로 와요</p>
       <ol className="hl-stack">
         {order.map((i, pos) => {
           const c = cards[i];
@@ -496,6 +496,8 @@ function byTask(rows: Map<string, { task: string; calls: number; tokens: number 
 const APPS = [
   { id: 'minially', kind: 'minially', word: 'ally', name: '미니어리', desc: '일정·할 일·메모', href: APP_LINKS.minially },
   { id: 'minilog', kind: 'minilog', word: 'log', name: '미니로그', desc: '사진으로 블로그 원고 만들기', href: APP_LINKS.minilog },
+  // 2026-12-13 소유자 "고칠 거 고치고": 운영 중인 미모티콘도 앱 연결에
+  { id: 'mimoticon', kind: 'mimoticon', word: 'moticon', lead: 'mi', name: '미모티콘', desc: '부품 골라 이모티콘 만들기', href: APP_LINKS.mimoticon },
 ] as const;
 
 // 보기(2026-12-11 시안): 아래 알약 메뉴 3개(한눈에·비교·월간 보고) + 앱·AI 사용량은 숫자 칸·빠른 찾기로, 설정은 오른쪽 서랍
@@ -610,7 +612,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
             <Tomong kind="hub" size={44} pose="wave" />
             <div>
               <h1 id="hello-title">{me.name === `사용자 ${me.user}` ? me.user : me.name}님, 오늘도 반가워요</h1>
-              <p className="hello-line"><span className="hand">{line}</span><span className="muted small"> · {today}</span></p>
+              <p className="hello-line">{line} · {today}</p>
             </div>
           </div>
 
@@ -647,7 +649,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
           </> : (
             <div className="card empty-usage">
               <Tomong kind="hub" size={48} />
-              <p className="muted small" style={{ margin: 0 }}>지금은 '나만' 보기예요. 두 사람을 나란히 보려면 위에서 '두 사람 같이'를 눌러 주세요.</p>
+              <p className="muted small" style={{ margin: 0 }}>'나만' 보기예요. 위에서 '두 사람 같이'를 누르면 나란히 보여요.</p>
             </div>
           )}
         </section>
@@ -663,14 +665,14 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
                 <article key={app.id} className={`card app-card ${app.id}`}>
                   <Tomong kind={app.kind} size={44} />
                   <div className="app-info">
-                    <h3><Signature kind={app.kind} word={app.word} size={17} tomong={0} /><span className="sr-only">{app.name}</span></h3>
-                    <p>{app.name} · {app.desc}</p>
+                    <h3><Signature kind={app.kind} word={app.word} lead={'lead' in app ? app.lead : undefined} size={17} tomong={0} /><span className="sr-only">{app.name}</span></h3>
+                    <p>{app.desc}</p>
                     <div className="app-stats">
                       <span>내 AI 호출 <strong>{formatNumber(row?.calls ?? 0)}</strong></span>
                       <span>내 토큰 <strong>{formatNumber((row?.input_tokens ?? 0) + (row?.output_tokens ?? 0))}</strong></span>
                     </div>
                   </div>
-                  <a className="btn primary" href={app.href} aria-label={`${app.name} 열기`}><span className="app-open-name">{app.name} </span>열기</a>
+                  <a className="btn primary" href={app.href} aria-label={`${app.name} 열기`}>열기</a>
                 </article>
               );
             })}
@@ -682,7 +684,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
           {me.usage.apps.length === 0 ? (
             <div className="empty-usage">
               <Tomong kind="hub" size={48} />
-              <p className="muted small" style={{ margin: 0 }}>이번 달에는 아직 AI를 쓰지 않았어요. 미니로그에서 원고를 만들면 여기에 쌓여요.</p>
+              <p className="muted small" style={{ margin: 0 }}>이번 달 AI 사용이 없어요. 원고를 만들면 여기에 쌓여요.</p>
             </div>
           ) : (
             <>

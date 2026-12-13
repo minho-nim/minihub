@@ -35,7 +35,7 @@ export function HistoryCompare() {
           <div className="seg" role="group" aria-label="비교할 숫자">
             {METRICS.map(m => <button key={m.key} type="button" aria-pressed={m.key === metric.key} onClick={() => setMetric(m)}>{m.label}</button>)}
           </div>
-          {!histories.some(h => h.months.some(m => Number(m[metric.key] ?? 0) > 0)) ? <p className="muted small" style={{ margin: 0 }}>최근 12개월 {metric.label} 기록이 아직 없어요. 각자 미니로그에서 블로그 글·수익을 기록하면 여기서 견줘 볼 수 있어요.</p> : <GroupedColumns label={`사람별 월별 ${metric.label}`} format={fmt} series={histories.map((h, i) => ({ name: nameOf(h.user), color: PERSON_COLORS[i % PERSON_COLORS.length] }))}
+          {!histories.some(h => h.months.some(m => Number(m[metric.key] ?? 0) > 0)) ? <p className="muted small" style={{ margin: 0 }}>12개월 {metric.label} 기록이 아직 없어요.</p> : <GroupedColumns label={`사람별 월별 ${metric.label}`} format={fmt} series={histories.map((h, i) => ({ name: nameOf(h.user), color: PERSON_COLORS[i % PERSON_COLORS.length] }))}
             items={months.map((m, n) => ({ label: shortMonth(m), values: histories.map(h => Number(h.months[n]?.[metric.key] ?? 0)) }))} />}
           <div className="table-wrap">
             <table className="compare-like">
@@ -50,7 +50,7 @@ export function HistoryCompare() {
               ))}</tbody>
             </table>
           </div>
-          <p className="muted small" style={{ margin: 0 }}>각자 미니로그 '월간보고'의 누적 합계·월별 내역과 같은 숫자예요.</p>
+          <p className="muted small" style={{ margin: 0 }}>미니로그 월간보고와 같은 숫자예요.</p>
         </>
       )}
     </section>

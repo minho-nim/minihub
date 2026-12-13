@@ -6,11 +6,11 @@ export function Tomong({ kind, size = 64, pose = 'idle', bounce = false }: { kin
 }
 
 /** 손글씨 서명 로고(A안): 토몽이 + mini + 앱 글자 */
-export function Signature({ kind, word, size = 16, tomong = 32 }: { kind: TomongKind; word: string; size?: number; tomong?: number }) {
+export function Signature({ kind, word, lead = 'mini', size = 16, tomong = 32 }: { kind: TomongKind; word: string; lead?: string; size?: number; tomong?: number }) {
   return (
-    <span className="signature" style={{ fontSize: size }} role="img" aria-label={`mini${word}`}>
+    <span className="signature" style={{ fontSize: size }} role="img" aria-label={`${lead}${word}`}>
       {tomong > 0 && <Tomong kind={kind} size={tomong} />}
-      <span className="mini" aria-hidden="true">mini</span>
+      <span className="mini" aria-hidden="true">{lead}</span>
       <span className="app" aria-hidden="true">{word}</span>
     </span>
   );

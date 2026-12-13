@@ -28,7 +28,7 @@ export function tone(now: number, before: number): 'good' | 'mid' | 'look' {
   return r > 0.1 ? 'good' : r < -0.1 ? 'look' : 'mid';
 }
 function Cell({ now, before, unit = '', max, color, neutral = false }: { now: number; before: number; unit?: string; max?: number; color?: string; neutral?: boolean }) {
-  return <td className={neutral ? undefined : `tone-${tone(now, before)}`}><b>{formatNumber(now)}{unit}</b>{max !== undefined && <span className="cell-bar" aria-hidden="true"><span style={{ width: `${max ? (now / max) * 100 : 0}%`, background: color }} /></span>}<span className={`diff ${diffKind(now, before)}`}>{diffText(now, before)}</span></td>;
+  return <td className={neutral ? undefined : `tone-${tone(now, before)}`}><b>{formatNumber(now)}{unit}</b>{max !== undefined && <span className="cell-bar" aria-hidden="true"><span style={{ width: `${max ? (now / max) * 100 : 0}%`, background: color }} /></span>}<span className={`diff ${diffKind(now, before)}`}>{now === before ? <><span aria-hidden="true">–</span><span className="sr-only">지난달과 같아요</span></> : diffText(now, before)}</span></td>;
 }
 const PERSON_COLORS = ['var(--sig)', '#7C8CE0', '#3FAE8B'];
 
@@ -109,7 +109,7 @@ export function Monthly({ compare = false }: { compare?: boolean }) {
                 </tbody>
               </table>
             </div>
-            <p className="tone-legend small" aria-label="칸 색 설명"><span><i className="tone-good" />지난달보다 10% 넘게 늚</span><span><i className="tone-mid" />비슷함</span><span><i className="tone-look" />10% 넘게 줄어 살펴보기</span><span className="muted">· AI 줄은 색 없음</span></p>
+            <p className="tone-legend small" aria-label="칸 색 설명"><span><i className="tone-good" />10%↑ 늘었어요</span><span><i className="tone-mid" />비슷해요</span><span><i className="tone-look" />10%↓ 살펴보기</span><span className="muted">– 지난달과 같음 · AI 줄은 색 없음</span></p>
           </div>
 
           <div className="person-grid">

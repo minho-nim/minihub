@@ -421,3 +421,21 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
 }
 @media (prefers-reduced-motion: no-preference) { .hl-card { animation: hl-in 0.2s ease-out; } }
 @keyframes hl-in { from { transform: translateY(6px); opacity: 0.6; } }
+
+/* 2026-12-13 소유자 "고칠 거 고치고 예쁘게": 겹치는 숫자 빼기·미모티콘·인사말·표 */
+/* 비교: 위 두 사람 카드에 있는 칸(게시·이번 주·공유·받은 돈·AI 호출)은 아래 표에서 숨긴다 */
+.people.has-pair :is(th, td):is([data-col="published"], [data-col="week"], [data-col="shares"], [data-col="revenue"], [data-col="calls"]),
+.people.has-pair thead th:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6)) { display: none; }
+@media (max-width: 839px) { .people.has-pair tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 미모티콘(레몬) */
+.app-card.mimoticon { --app: #A87800; background: #FFF3C4; }
+.app-chip.mimoticon { background: #FFF3C4; }
+.bar-row.mimoticon { --bar: #E0B21C; }
+/* 앱 연결: 넓은 화면에서 세 앱을 한 줄에 */
+.apps { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+/* 인사말: 손글씨 대신 보통 글씨, 넓은 화면에서는 아래 제목처럼 가운데 */
+.hello-line { font-size: 0.875rem; }
+@media (min-width: 840px) { .hello { justify-content: center; } }
+/* 월별 비교 누적 표: 머리글이 한 글자씩 꺾이지 않게(좁으면 표만 옆으로 밀어 본다) */
+.compare-like th, .compare-like td { white-space: nowrap; }
+@media (max-width: 599px) { .compare-like { min-width: 480px; } }
