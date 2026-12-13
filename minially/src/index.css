@@ -476,15 +476,6 @@ button[aria-busy='true'] { cursor: progress; }
 .notes-workspace[data-folder-color] .notes-editor { box-shadow: inset 0 3px 0 var(--note-dot); }
 
 /* UIUX: 작은 화면에서 제목·작업 영역을 읽고 누를 수 있게 한다. */
-@media (max-width: 599px) {
- [data-mobile-calendar-titles] .calendar-chip { height:32px; min-height:32px; display:flex; align-items:center; font-size:11px; line-height:14px; }
- [data-mobile-calendar-titles] .calendar-span-caption { flex-shrink:0; }
- [data-mobile-calendar-titles] [data-calendar-lane-empty] { height:32px; }
- [data-mobile-calendar-titles] .calendar-chip:not([data-span]) .calendar-span-caption { white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:14px; max-height:28px; }
- [data-mobile-calendar-titles] .lucide-repeat, .calendar-week-title .lucide-repeat { display:none; }
- .calendar-week-chip { padding:6px 2px; font-size:11px; }
- .calendar-week-title { white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; line-height:1.4; }
-}
 @media (max-height:500px) {
  [data-calendar-swipe] { touch-action:pan-y pinch-zoom !important; }
  [data-calendar-swipe] .swipe-pane { overflow-y:auto; overscroll-behavior:contain; }
