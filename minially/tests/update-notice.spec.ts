@@ -45,7 +45,7 @@ for(const width of [390,1400]) test(`업데이트 뒤 핵심 변경을 바로 �
   const summary=notice.getByRole('list',{name:'핵심 변경'});
   await expect(summary).toBeVisible();
   expect(await summary.getByRole('listitem').count()).toBeLessThanOrEqual(3);
-  await expect(summary.getByRole('listitem').first()).toHaveText("작은 화면에서도 달력 일정과 메모 도구를 더 편하게 볼 수 있어요.");
+  await expect(summary.getByRole('listitem').first()).toHaveText("달력 일정 제목을 한 줄로 되돌리고, 긴 제목은 말줄임으로 표시해요.");
   await expect(summary.getByRole('listitem').first()).toHaveCSS('font-size','14px');
   await expect(summary.getByRole('listitem').first()).toHaveCSS('line-height','24px');
   await expect(notice).not.toContainText('RELEASE-NOTES');
