@@ -275,7 +275,7 @@ export default function App() {
   const viewCategories = useMemo(() => shared.categories.length ? [...categories, ...shared.categories] : categories, [categories, shared.categories]);
   const viewTasks = useMemo(() => shared.tasks.length ? [...tasks, ...shared.tasks] : tasks, [tasks, shared.tasks]);
   const [sharedDetail, setSharedDetail] = useState<Schedule | null>(null);
-  useScheduleReminders(expandedSchedules, settings.reminder);
+  useScheduleReminders(expandedSchedules, settings.reminder, window.miniallyDesktop?.mode!=='edge');
   const readOnly = (id?: string) => { if (!isSharedId(id)) return false; setActionError('공유 받은 일정·할 일은 볼 수만 있어요.'); return true; };
 
   // Schedule Actions with Undo
@@ -981,7 +981,7 @@ export default function App() {
       />
 
       {/* Undo Toast Notification */}
-      <UpdateNotice raised={!!undoNotice} />
+      {window.miniallyDesktop?.mode!=='edge'&&<UpdateNotice raised={!!undoNotice} />}
       <UndoToast
         notice={undoNotice?.id===registrationUndoId || todaySchedulesOpen || categoryLibraryOpen || presetLibraryOpen || daySheetOpen || scheduleModalOpen || dateCopyModalOpen || moveModalOpen || searchModalOpen || settingsModalOpen || deleteTarget || taskDeleteTarget ? null : undoNotice}
         onUndo={handleUndo}
