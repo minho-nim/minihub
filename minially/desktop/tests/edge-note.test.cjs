@@ -8,7 +8,7 @@ test('자동 숨김·마우스 펼침·고정·저장 실패 보호·재실행 �
  const makeWindow=b=>{const win=Object.assign(new EventEmitter(),{destroyed:false,bounds:b,isDestroyed(){return this.destroyed;},setAlwaysOnTop(){},setBounds(value){this.bounds=value;},getBounds(){return this.bounds;},show(){},focus(){},destroy(){this.destroyed=true;this.emit('closed');}});created=win;return win;};
  const options={root,screen,makeWindow,guard:async()=>allow,onChange:()=>{},canQuit:()=>canQuit};let edge=await createEdgeNote(options);
  try{
- await assert.rejects(()=>edge.attach('', 'right'));await edge.attach('note-1');await delay(1150);assert.equal(edge.state().expanded,false);assert.equal(created.getBounds().width,28);
+ await assert.rejects(()=>edge.attach('', 'right'));await edge.attach('note-1');await delay(1150);assert.equal(edge.state().expanded,false);assert.equal(created.getBounds().width,32);
  cursor={x:1270,y:70};await delay(350);assert.equal(edge.state().expanded,true);assert.equal(created.getBounds().width,420);
  await edge.update({pinned:true,side:'left'});cursor={x:800,y:800};await delay(1100);assert.equal(edge.state().expanded,true);assert.equal(created.getBounds().x,0);
  await edge.update({pinned:false});allow=false;await delay(1100);assert.equal(edge.state().expanded,true);await assert.rejects(()=>edge.detach());assert.equal(created.destroyed,false);
@@ -19,3 +19,5 @@ test('자동 숨김·마우스 펼침·고정·저장 실패 보호·재실행 �
  allow=true;await edge.detach();assert.equal(edge.state(),null);assert.equal(created.destroyed,true);assert.equal(JSON.parse(await fs.readFile(path.join(root,'edge-note.json'),'utf8')),null);
  }finally{edge.dispose();await fs.rm(root,{recursive:true,force:true});}
 });
+
+test('Windows 최소 폭 32px 탭은 오른쪽 작업 영역 끝을 넘지 않는다',()=>{const area={x:1920,y:0,width:1280,height:900};const b=bounds(area,'right',false);assert.equal(b.width,32);assert.equal(b.x+b.width,area.x+area.width);});

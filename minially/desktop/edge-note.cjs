@@ -1,6 +1,6 @@
 const fs=require('node:fs/promises'),path=require('node:path');
 const validId=id=>typeof id==='string'&&id.length>0&&id.length<=200;
-function bounds(area,side,expanded){const width=Math.min(expanded?420:28,area.width),height=Math.min(expanded?640:112,area.height);return{x:side==='left'?area.x:area.x+area.width-width,y:area.y+Math.min(48,Math.max(0,area.height-height)),width,height};}
+function bounds(area,side,expanded){const width=Math.min(expanded?420:32,area.width),height=Math.min(expanded?640:112,area.height);return{x:side==='left'?area.x:area.x+area.width-width,y:area.y+Math.min(48,Math.max(0,area.height-height)),width,height};}
 const contains=(r,p)=>p.x>=r.x&&p.x<r.x+r.width&&p.y>=r.y&&p.y<r.y+r.height;
 async function createEdgeNote({root,screen,makeWindow,guard,onChange,canQuit=()=>false}){
  const file=path.join(root,'edge-note.json');let config=null,win=null,expanded=true,timer=null,animation=null,away=0,checking=false,epoch=0,queue=Promise.resolve(),mutations=Promise.resolve();
