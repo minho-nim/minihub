@@ -1,0 +1,24 @@
+const fs=require('node:fs/promises'),path=require('node:path');
+const validId=id=>typeof id==='string'&&id.length>0&&id.length<=200;
+function bounds(area,side,expanded){const width=Math.min(expanded?420:28,area.width),height=Math.min(expanded?640:112,area.height);return{x:side==='left'?area.x:area.x+area.width-width,y:area.y+Math.min(48,Math.max(0,area.height-height)),width,height};}
+const contains=(r,p)=>p.x>=r.x&&p.x<r.x+r.width&&p.y>=r.y&&p.y<r.y+r.height;
+async function createEdgeNote({root,screen,makeWindow,guard,onChange,canQuit=()=>false}){
+ const file=path.join(root,'edge-note.json');let config=null,win=null,expanded=true,timer=null,animation=null,away=0,checking=false,epoch=0,queue=Promise.resolve(),mutations=Promise.resolve();
+ try{const v=JSON.parse(await fs.readFile(file,'utf8'));if(v&&validId(v.noteId)&&['left','right'].includes(v.side)&&typeof v.pinned==='boolean')config=v;}catch{}
+ const schedule=fn=>{const task=mutations.catch(()=>{}).then(fn);mutations=task;return task;};
+ const state=()=>config?{...config,expanded}:null;
+ const publish=()=>onChange();
+ const persist=next=>{const task=queue.catch(()=>{}).then(async()=>{const tmp=file+'.tmp';try{await fs.writeFile(tmp,JSON.stringify(next),{mode:0o600});await fs.rename(tmp,file);}catch{await fs.unlink(tmp).catch(()=>{});throw new Error('메모 창 설정을 저장하지 못했습니다. 저장 공간을 확인해 주세요.');}config=next;publish();});queue=task;return task;};
+ const area=()=>screen.getAllDisplays().find(d=>d.id===config?.displayId)?.workArea??screen.getPrimaryDisplay().workArea;
+ function move(animate=true){if(!win||win.isDestroyed()||!config)return;clearInterval(animation);const target=bounds(area(),config.side,expanded);if(!animate){win.setBounds(target);return;}const start=win.getBounds(),began=Date.now();animation=setInterval(()=>{if(!win||win.isDestroyed()){clearInterval(animation);return;}const t=Math.min(1,(Date.now()-began)/180),f=1-(1-t)**3;win.setBounds(Object.fromEntries(Object.keys(target).map(k=>[k,Math.round(start[k]+(target[k]-start[k])*f)])));if(t===1){clearInterval(animation);animation=null;}},16);}
+ function expand(){if(!win||!config||expanded)return;epoch++;expanded=true;away=0;publish();move();}
+ async function collapse(){if(!win||!config||config.pinned||!expanded||checking)return;checking=true;const version=epoch,current=win;try{if(await guard(current,'auto-hide')&&version===epoch&&win===current&&config&&!config.pinned&&!contains(current.getBounds(),screen.getCursorScreenPoint())){expanded=false;current.blur?.();publish();move();}}catch{/* 저장·편집 확인 실패 시 펼친 상태를 유지한다. */}finally{checking=false;away=0;}}
+ function stop(){clearInterval(timer);clearInterval(animation);timer=animation=null;epoch++;}
+ function open(){if(!config)return;if(win&&!win.isDestroyed()){expand();win.show();win.focus();return;}expanded=true;win=makeWindow(bounds(area(),config.side,true));win.setAlwaysOnTop(true);win.on('closed',()=>{stop();win=null;publish();});win.on('close',event=>{if(config&&!canQuit()){event.preventDefault();void schedule(detach).catch(()=>{});}});win.on('focus',()=>{away=0;});timer=setInterval(()=>{if(!win||!config||animation)return;const inside=contains(win.getBounds(),screen.getCursorScreenPoint());if(inside){away=0;expand();}else if(expanded&&!config.pinned){if(!away)away=Date.now();if(Date.now()-away>700)void collapse();}},100);publish();}
+ async function attach(noteId,side='right'){if(!validId(noteId)||!['left','right'].includes(side))throw new Error('메모와 붙일 위치를 확인해 주세요.');if(win&&!await guard(win))throw new Error('메모 저장과 열린 편집창을 확인해 주세요.');epoch++;const display=screen.getDisplayNearestPoint(screen.getCursorScreenPoint());await persist({noteId,side,pinned:config?.pinned??false,displayId:display.id});expanded=true;open();move(false);publish();}
+ async function update(patch){if(!config||!patch||typeof patch!=='object'||Array.isArray(patch)||Object.keys(patch).some(k=>!['side','pinned'].includes(k))||('side'in patch&&!['left','right'].includes(patch.side))||('pinned'in patch&&typeof patch.pinned!=='boolean'))throw new Error('붙이기 설정을 확인해 주세요.');epoch++;await persist({...config,...patch});if(config.pinned)expanded=true;move();publish();}
+ async function detach(){if(win&&!await guard(win))throw new Error('메모 저장과 열린 편집창을 확인해 주세요.');await persist(null);stop();const previous=win;win=null;previous?.destroy();}
+ const reposition=()=>{epoch++;move(false);};screen.on('display-removed',reposition);screen.on('display-metrics-changed',reposition);
+ return{state,attach:(...args)=>schedule(()=>attach(...args)),update:patch=>schedule(()=>update(patch)),detach:()=>schedule(detach),expand,restore:open,isWindow:value=>value===win,dispose(){stop();screen.removeListener('display-removed',reposition);screen.removeListener('display-metrics-changed',reposition);}};
+}
+module.exports={createEdgeNote,bounds,contains,validId};

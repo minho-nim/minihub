@@ -488,3 +488,25 @@ button[aria-busy='true'] { cursor: progress; }
 }
 input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; }
 input::placeholder, textarea::placeholder { color:var(--color-app-muted); opacity:1; }
+
+/* 가장자리 메모는 같은 편집기를 작은 전용 창에서 사용한다. */
+.edge-note-shell { height: 100dvh; overflow: hidden; background: var(--color-app-canvas); color: var(--color-app-ink); border: 1px solid var(--color-app-line); border-radius: 12px; }
+.edge-note-expanded { height: 100%; display: flex; flex-direction: column; }
+.edge-note-expanded[hidden] { display: none; }
+.edge-note-header { display: flex; align-items: center; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--color-app-line); flex-shrink: 0; }
+.edge-note-tab { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; color: var(--color-app-accent-ink); font-size: 11px; cursor: pointer; background: var(--color-app-soft); }
+.edge-note-tab span { writing-mode: vertical-rl; }
+.edge-note-tab:focus-visible { outline: 2px solid var(--color-app-accent-ink); outline-offset: -3px; }
+.edge-note-content { flex: 1; min-height: 0; overflow: auto; }
+.edge-note-content [data-edge-notes] { height: 100%; min-height: 0; overflow: hidden; }
+.edge-note-content [data-edge-notes] .app-titlebar,
+.edge-note-content [data-edge-notes] > .mobile-bottom-nav { display: none; }
+.edge-note-content [data-edge-notes] > main { padding: 0; min-height: 0; }
+.edge-note-content [data-edge-notes] > main > div { height: 100%; }
+.edge-note-content [data-edge-notes] .notes-workspace { display: flex; height: 100%; min-height: 0; gap: 0; }
+.edge-note-content [data-edge-notes] .notes-folders,
+.edge-note-content [data-edge-notes] .notes-list,
+.edge-note-content [data-edge-notes] .note-pane-separator { display: none !important; }
+.edge-note-content [data-edge-notes] .notes-editor { display: flex; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; overflow: auto; }
+.edge-note-content [data-edge-notes] .notes-editor [data-note-editor] { overflow: auto; }
+.edge-note-content [data-edge-notes] button[aria-label="메모 목록으로"] { display: none; }
