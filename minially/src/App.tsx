@@ -100,7 +100,7 @@ export default function App() {
   const [loggedIn, setLoggedIn] = useState(() => syncEngine.connected || isDemo() || devSkipLogin());
   useEffect(() => syncEngine.subscribe(status => setLoggedIn(status.kind !== 'off' || isDemo() || devSkipLogin())), []);
   // 앱을 켜면 항상 캘린더부터 보여 준다.
-  const [activeTab, setActiveTab] = useState<ActiveNavTab>('calendar');
+  const [activeTab, setActiveTab] = useState<ActiveNavTab>(window.miniallyDesktop?.mode==='edge'?'notes':'calendar');
   const [notesVisited,setNotesVisited]=useState(false);
   useEffect(()=>{if(activeTab==='notes')setNotesVisited(true);},[activeTab]);
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
@@ -275,7 +275,7 @@ export default function App() {
   const viewCategories = useMemo(() => shared.categories.length ? [...categories, ...shared.categories] : categories, [categories, shared.categories]);
   const viewTasks = useMemo(() => shared.tasks.length ? [...tasks, ...shared.tasks] : tasks, [tasks, shared.tasks]);
   const [sharedDetail, setSharedDetail] = useState<Schedule | null>(null);
-  useScheduleReminders(expandedSchedules, settings.reminder);
+  useScheduleReminders(expandedSchedules, settings.reminder, window.miniallyDesktop?.mode!=='edge');
   const readOnly = (id?: string) => { if (!isSharedId(id)) return false; setActionError('공유 받은 일정·할 일은 볼 수만 있어요.'); return true; };
 
   // Schedule Actions with Undo
@@ -717,8 +717,10 @@ export default function App() {
   useKeyboardOutsideGuard();
   useEffect(()=>{
     const api=window.miniallyDesktop;if(!api)return;
+    if(api.mode==='edge')void api.getState().then(state=>{if(state.edge)setOpenNoteId(state.edge.noteId);}).catch(()=>setActionError('메모 창 정보를 불러오지 못했습니다.'));
+    const edgeOff=api.mode==='edge'?api.onState(state=>{if(state.edge)setOpenNoteId(state.edge.noteId);}):()=>{};
     const refresh=api.onRefresh(()=>{void reloadData();}),open=api.onOpenNote(id=>{setOpenNoteId(undefined);setActiveTab('notes');requestAnimationFrame(()=>setOpenNoteId(id));});
-    return()=>{refresh();open();};
+    return()=>{refresh();open();edgeOff();};
   },[]);
 
   // 작업 표시줄 빠른 메뉴(manifest shortcuts)로 열었을 때: ?action=new|search|today, ?tab=tasks
@@ -753,7 +755,7 @@ export default function App() {
   }
 
   return (
-    <div className={`${activeTab === 'calendar' ? 'h-dvh overflow-hidden' : activeTab==='notes'?'min-h-dvh md:h-dvh md:overflow-hidden':'min-h-dvh'} bg-app-canvas text-app-ink flex flex-col selection:bg-app-soft`}>
+    <div data-edge-notes={window.miniallyDesktop?.mode==='edge'&&activeTab==='notes'?true:undefined} className={`${activeTab === 'calendar' ? 'h-dvh overflow-hidden' : activeTab==='notes'?'min-h-dvh md:h-dvh md:overflow-hidden':'min-h-dvh'} bg-app-canvas text-app-ink flex flex-col selection:bg-app-soft`}>
       {/* Offline Alert Banner */}
       <OfflineIndicator />
       <ConfirmHost />
@@ -979,7 +981,7 @@ export default function App() {
       />
 
       {/* Undo Toast Notification */}
-      <UpdateNotice raised={!!undoNotice} />
+      {window.miniallyDesktop?.mode!=='edge'&&<UpdateNotice raised={!!undoNotice} />}
       <UndoToast
         notice={undoNotice?.id===registrationUndoId || todaySchedulesOpen || categoryLibraryOpen || presetLibraryOpen || daySheetOpen || scheduleModalOpen || dateCopyModalOpen || moveModalOpen || searchModalOpen || settingsModalOpen || deleteTarget || taskDeleteTarget ? null : undoNotice}
         onUndo={handleUndo}

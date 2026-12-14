@@ -28,13 +28,13 @@ async function show(title: string, body: string, tag: string) {
   new Notification(title, options);
 }
 
-export function useScheduleReminders(schedules: Schedule[], reminder: ReminderSettings | undefined) {
+export function useScheduleReminders(schedules: Schedule[], reminder: ReminderSettings | undefined, enabled = true) {
   const latest = useRef(schedules);
   latest.current = schedules;
 
   const individual=schedules.some(schedule=>typeof schedule.reminderMinutes==='number');
   useEffect(() => {
-    if ((!reminder?.enabled&&!individual) || !notificationSupported()) return;
+    if (!enabled || (!reminder?.enabled&&!individual) || !notificationSupported()) return;
     const check = () => {
       if (Notification.permission !== 'granted') return;
       const now = Date.now();
@@ -57,5 +57,5 @@ export function useScheduleReminders(schedules: Schedule[], reminder: ReminderSe
     check();
     const timer = setInterval(check, 30_000);
     return () => clearInterval(timer);
-  }, [reminder?.enabled, reminder?.minutesBefore,individual]);
+  }, [reminder?.enabled, reminder?.minutesBefore,individual,enabled]);
 }

@@ -47,6 +47,7 @@ jobs:
       - run: npm run test:desktop:unit
       - run: node tests-desktop/smoke.cjs
       - run: node tests-desktop/zoom.cjs
+      - run: node tests-desktop/edge-note.cjs
       - name: 테마 업데이트 창 만들기
         shell: pwsh
         run: ./scripts/build-update-window.ps1
