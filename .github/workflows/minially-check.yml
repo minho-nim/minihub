@@ -42,3 +42,26 @@ jobs:
         env:
           PLAYWRIGHT_CHANNEL: chromium
       - run: npm run build:pages
+
+  windows:
+    name: Windows 메모 창 검사
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: minially
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: minially/package-lock.json
+      - run: npm ci --ignore-scripts
+      # 배포 전에 실제 Windows의 창 최소 크기·저장·복원을 확인한다.
+      - run: node node_modules/electron/install.js
+      - run: npm run desktop:prepare
+      - run: npm run test:desktop:unit
+      - run: node tests-desktop/smoke.cjs
+      - run: node tests-desktop/edge-note.cjs

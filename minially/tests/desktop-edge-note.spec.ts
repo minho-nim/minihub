@@ -4,7 +4,7 @@ for(const width of [390,400,1400])test(`가장자리 메모 ${width}px: 같은 �
  await page.addInitScript(()=>{
   (window as any).edgeReminderCount=0;Object.defineProperty(window,'Notification',{configurable:true,value:class {static permission='granted';constructor(){(window as any).edgeReminderCount++;}}});
   const saved=localStorage.getItem('edge-note-test');let edge=saved?JSON.parse(saved):null;const listeners=new Set<(value:unknown)=>void>();
-  const state=()=>({edge,window:{focused:true,maximized:false},version:'1.34.13',platform:'win32',preferences:{zoomFactor:1,alwaysOnTop:false,startOnLogin:false,closeToTray:true,autoDownload:true},update:{kind:'unsupported',version:'1.34.13',percent:0},shortcut:'Control+Alt+M',shortcutAvailable:true,canStartOnLogin:true});
+  const state=()=>({edge,window:{focused:true,maximized:false},version:'1.34.14',platform:'win32',preferences:{zoomFactor:1,alwaysOnTop:false,startOnLogin:false,closeToTray:true,autoDownload:true},update:{kind:'unsupported',version:'1.34.14',percent:0},shortcut:'Control+Alt+M',shortcutAvailable:true,canStartOnLogin:true});
   const emit=()=>listeners.forEach(fn=>fn(state()));const off=()=>()=>{};
   (window as any).miniallyDesktop={mode:saved?'edge':'main',getState:async()=>state(),onState:(fn:(s:unknown)=>void)=>{listeners.add(fn);return()=>listeners.delete(fn);},onRefresh:off,onOpenNote:off,onPrepareClose:off,onQuickFocus:off,notifySaved:()=>{},zoom:async()=>state(),windowAction:async()=>{},checkUpdate:async()=>state().update,
    edgeAttach:async(noteId:string)=>{edge={noteId,side:'right',pinned:false,expanded:true};localStorage.setItem('edge-note-test',JSON.stringify(edge));emit();},
