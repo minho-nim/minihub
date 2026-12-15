@@ -206,10 +206,12 @@ let owned=[0],selected=0,points=0
 const profile=()=>machines[selected]
 const scale=()=>profile().size/.93
 const toys=[],racks=new Map()
+const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
+shadePlush(heads)
 function portrait(id){
  const room=new T.Scene(),cam=new T.OrthographicCamera(-1.12,1.12,1.19,-1.05,.1,20)
  lights(room);cam.position.z=4
- buildPlush(room,id,ball)
+ buildPlush(room,id)
  renderer.setSize(128,128,false);renderer.render(room,cam)
  return canvas.toDataURL('image/png')
 }
@@ -230,7 +232,7 @@ if(window.claw&&!window.claw.progress.initial&&(state||won.length))window.claw.p
 
 function addPlush(x,z,size,roll,yaw,index,row){
  const obj=group(machine),id=(index*5+row*2+selected)%styles.length
- buildPlush(obj,id,ball)
+ buildPlush(obj,id)
  obj.scale.setScalar(size);obj.rotation.order='YXZ'
  roll*=.58
  obj.rotation.set(-.10-.20*Math.abs(sin(index*1.3)),yaw*.67,roll)
@@ -333,8 +335,6 @@ function refresh(){
 refresh()
 // Batch round parts (including the moving toys) into two draw calls.
 // Per-fibre shading, seam and soft contact shadows between nearby plush heads.
-const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
-shadePlush(heads)
 const fabric=new T.MeshPhongMaterial({specular:0x17171a,shininess:8})
 fabric.onBeforeCompile=shader=>{
  shader.uniforms.heads={value:heads}
