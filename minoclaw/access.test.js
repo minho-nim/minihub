@@ -17,7 +17,7 @@ const {outputFiles} = await build({
 const {gate,login,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
-test('소유자만 입장하고 중복 기록과 계정 변경을 막는다',async t=>{
+test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
   const sql = new DatabaseSync(':memory:')
   t.after(()=>sql.close())
   const DB = {
@@ -42,12 +42,10 @@ test('소유자만 입장하고 중복 기록과 계정 변경을 막는다',asy
     return gate(ctx)
   }
   const asset=()=>request('game.js',()=>new Response('game'))
-  assert.equal((await asset()).status,503)
-  env.MINOCLAW_OWNER='C'
   assert.equal((await asset()).status,302)
-  assert.equal((await request('api/login',login,{code:other})).status,403)
+  assert.equal((await request('api/login',login,{code:'444444444444'})).status,401)
   const ctx={env,request:new Request('https://example.test/')}
-  assert.equal((await sessionFinish('minoclaw')(DB,ctx,'D')).status,403)
+  assert.equal((await sessionFinish('minoclaw')(DB,ctx,'D')).status,200)
   const response=await request('api/login',login,{code})
   assert.equal(response.status,200)
   cookie=response.headers.get('set-cookie').split(';')[0]
@@ -59,7 +57,18 @@ test('소유자만 입장하고 중복 기록과 계정 변경을 막는다',asy
   for(let i=0;i<2;i++) assert.equal((await request('api/activity',record,event)).status,200)
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM minoclaw_activity').get().n,1)
   assert.equal((await request('api/activity',record,{...event,forUser:'D'})).status,403)
-  env.MINOCLAW_OWNER='D'
-  assert.equal((await asset()).status,403)
-  assert.equal((await request('api/login',login,credentials)).status,403)
+  const second=await request('api/login',login,{code:other})
+  assert.equal(second.status,200)
+  cookie=second.headers.get('set-cookie').split(';')[0]
+  assert.equal((await asset()).status,200)
+  assert.equal((await request('api/activity',record,event)).status,403)
+  assert.equal((await request('api/activity',record,{...event,forUser:'D'})).status,200)
+  const rows=sql.prepare('SELECT user FROM minoclaw_activity ORDER BY user').all()
+  assert.deepEqual(rows.map(row=>row.user),['C','D'])
+  const secondId={id:'tester2',password:crypto.randomUUID()}
+  assert.equal((await request('api/login-id',loginIdHandler('minoclaw'),secondId,'PUT')).status,200)
+  for(const [body,user] of [[credentials,'C'],[secondId,'D']]){
+    const result=await request('api/login',login,body)
+    assert.equal((await result.json()).user,user)
+  }
 })

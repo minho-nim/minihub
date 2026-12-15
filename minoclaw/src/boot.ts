@@ -34,6 +34,15 @@ function account(panel: HTMLElement) {
 
 async function boot() {
   const { user } = await api<{user: string}>('/api/me');
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    try {
+      const current = await api<{user: string}>('/api/me');
+      if (current.user !== user) leave();
+    } catch (e) {
+      if (e instanceof ApiError && [401, 403].includes(e.status)) leave();
+    }
+  });
   async function record(kind: string) {
     const body = { id: crypto.randomUUID(), kind, forUser: user };
     for (let attempt = 0; attempt < 2; attempt++) {

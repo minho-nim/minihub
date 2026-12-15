@@ -69,7 +69,7 @@ export const sessionWho = (app: AppName): WhoAmI => async ctx => {
   const auth = await requireSession(ctx, app);
   return auth instanceof Response ? auth : { user: auth.session.user, db: auth.db };
 };
-export const sessionFinish = (app: AppName): FinishLogin => (db, ctx, user) => startSession(db, ctx.request, user, app, ctx.env);
+export const sessionFinish = (app: AppName): FinishLogin => (db, ctx, user) => startSession(db, ctx.request, user, app);
 
 /** 앱 하나의 얼굴·지문 로그인 API 묶음 */
 export function passkeyApi({ app, rpName, lib, who, finish }: PasskeyApp) {
