@@ -1,0 +1,1 @@
+{"compilerOptions":{"allowJs":true,"checkJs":true,"noEmit":true,"module":"NodeNext","target":"ESNext","skipLibCheck":true,"resolveJsonModule":true},"files":["app.js","assets.d.ts"]}

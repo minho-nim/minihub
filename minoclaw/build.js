@@ -1,0 +1,20 @@
+import {mkdirSync} from 'node:fs'
+mkdirSync('dist',{recursive:true})
+import { build } from 'esbuild'
+await import("./export-list.js")
+import {copyFileSync as copy} from 'node:fs'
+import {createRequire} from 'node:module'
+const req=createRequire(import.meta.url)
+await build({loader:{'.png':'dataurl'},entryPoints:['app.js'],outfile:'dist/game.js',bundle:true,minify:true})
+copy('version.json','dist/version.json')
+copy('index.html','dist/index.html')
+for(const lang of ['korean']) copy(req.resolve('@fontsource/noto-sans-kr/files/noto-sans-kr-'+lang+'-600-normal.woff2'),'dist/'+lang+'.woff2')
+copy(req.resolve('@fontsource/noto-sans-kr/package.json').replace('package.json','LICENSE'),'dist/font-license.txt')
+copy(req.resolve('three').replace(/build[/\\]three.cjs$/,'LICENSE'),'dist/three-license.txt')
+import {readFileSync,writeFileSync} from 'node:fs'
+copy('POKEAPI-LICENSE.txt','dist/pokeapi-license.txt')
+const read=name=>readFileSync('dist/'+name,'utf8')
+const html=read('index.html')
+ .replace('url(korean.woff2)','url(data:font/woff2;base64,'+readFileSync('dist/korean.woff2').toString('base64')+')')
+ .replace('<script src="game.js"></script>',()=>'<script>'+read('game.js').replaceAll('</script','<\\/script')+'</script>')
+writeFileSync('dist/MinoClaw.html',html+'\n<!--'+(read('three-license.txt')+read('font-license.txt')+read('pokeapi-license.txt')).replaceAll('--','—')+'-->')

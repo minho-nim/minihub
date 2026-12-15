@@ -1,0 +1,19 @@
+{
+  "name": "minoclaw",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test game.test.js",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "@fontsource/noto-sans-kr": "5.3.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  },
+  "version": "0.10.0"
+}
