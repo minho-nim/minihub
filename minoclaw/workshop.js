@@ -1,6 +1,5 @@
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
-import demoPhoto from './assets/bouquet.png'
 import {dress} from './props.js'
 import {search} from './catalog.js'
 import * as T from 'three'
@@ -147,15 +146,11 @@ export function studio({show,designs,insert}){
  function home(){
   cleanup()
   show(`<div class="work"><h2>스캔</h2>
-  <p>모자와 리본까지 모두 보이도록 찍어 주세요.<br>원본은 전송하지 않아요. 선택한 부분은 이 브라우저에 저장돼요.</p>
+  <p>모자와 리본까지 모두 보이도록 찍어 주세요.<br>원본은 전송하지 않아요. 사진은 이 기기에만 남아요. 뽑은 인형의 이름과 수량은 계정에 저장돼요.</p>
   <div class="tools"><button id="shoot">카메라 촬영</button><button id="pick">사진 선택</button></div>
-  <div class="tools"><button id="demo">꽃다발 인형으로 소품 체험</button></div>
+
   <input type="file" hidden id="files" accept="image/*"><input type="file" hidden id="camera" capture="environment" accept="image/*">
   <p id="notice" role="status"></p><div id="library"></div></div>`,'닫기')
-  $('demo').onclick=async()=>{
-   const im=await image(demoPhoto)
-   if(!closed)edit(im,true)
-  }
   for(const [button,file] of [['shoot','camera'],['pick','files']]){
    const input=$(file);if(!(input instanceof HTMLInputElement))continue
    $(button).onclick=()=>input.click()
@@ -174,17 +169,17 @@ export function studio({show,designs,insert}){
    $('library').prepend(row)
   })
  }
- function edit(im,demo=false){
+ function edit(im){
   const factor=Math.min(1,1280/Math.max(im.width,im.height))
   const w=Math.round(im.width*factor),h=Math.round(im.height*factor)
   const src=surface(w,h),mask=surface(w,h),trim=surface(w,h),overlay=surface(w,h)
   ctx(src).drawImage(im,0,0,w,h)
-  let mode='lasso',history=[],points=[],title='',amount=.072,volume=1
+  let mode=window.claw?'smart':'lasso',history=[],points=[],title='',amount=.072,volume=1
   function editor(){
    cleanup()
    show(`<div class="work"><h2>인형과 장식 선택</h2>
     <p id="tip"></p><canvas id="cut"></canvas>
-    <div class="tools" id="modes"><button data-mode="lasso">둘러싸기</button><button data-mode="add">추가</button><button data-mode="trim">장식</button><button data-mode="puff">볼륨</button><button data-mode="erase">지우기</button></div>
+    <div class="tools" id="modes">${window.claw?'<button data-mode="smart">AI 선택</button>':''}<button data-mode="lasso">둘러싸기</button><button data-mode="add">추가</button><button data-mode="trim">장식</button><button data-mode="puff">볼륨</button><button data-mode="erase">지우기</button></div>
     <label>붓 크기 <input type="range" id="width" min="2" max="46" value="17"></label>
     <div class="tools"><button id="undo">되돌리기</button><button id="other">다른 사진</button></div>
     <div class="tools"><button id="dressBtn">소품 얹기</button><button id="make">미리보기</button></div></div>`,'닫기')
@@ -203,7 +198,7 @@ export function studio({show,designs,insert}){
    function select(tool){
     mode=tool
     for(const b of $('modes').children)if(b instanceof HTMLElement)b.classList.toggle('on',b.dataset.mode===tool)
-    $('tip').textContent={lasso:'인형 외곽을 따라 그리세요. 손을 떼면 안쪽이 선택돼요.',add:'빠진 귀나 끈을 칠해 선택에 더하세요.',puff:'코나 발을 누르거나 칠하면 둥글게 부풀어요.',trim:'리본이나 꽃을 칠하면 금색으로 표시되고 도톰해져요.',erase:'다른 인형이나 배경이 들어온 부분을 지우세요.'}[tool]
+    $('tip').textContent={smart:'인형 가운데를 톡 눌러 주세요. 처음에만 약 6MB를 받아 기기에서 처리해요.',lasso:'인형 외곽을 따라 그리세요. 손을 떼면 안쪽이 선택돼요.',add:'빠진 귀나 끈을 칠해 선택에 더하세요.',puff:'코나 발을 누르거나 칠하면 둥글게 부풀어요.',trim:'리본이나 꽃을 칠하면 금색으로 표시되고 도톰해져요.',erase:'다른 인형이나 배경이 들어온 부분을 지우세요.'}[tool]
    }
    $('modes').onclick=e=>{if(e.target instanceof HTMLElement&&e.target.dataset.mode)select(e.target.dataset.mode)}
    $('undo').onclick=()=>{const pair=history.pop();if(!pair)return;m.putImageData(pair[0],0,0);t.putImageData(pair[1],0,0);redraw()}
@@ -224,7 +219,26 @@ export function studio({show,designs,insert}){
     redraw()
    }
    let pointer=null
-   cut.onpointerdown=e=>{
+   cut.onpointerdown=async e=>{
+    if(mode==='smart'){
+     const rect=cut.getBoundingClientRect()
+     const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height
+     const panel=/** @type {HTMLElement} */(cut.closest('.work'))
+     panel.inert=true
+     $('tip').textContent='인형을 찾고 있어요…'
+     try{
+      const auto=await window.claw.segment(src,x,y)
+      if(closed||!cut.isConnected)return
+      if(history.length>=5)history.shift()
+      history.push([m.getImageData(0,0,w,h),t.getImageData(0,0,w,h)])
+      m.clearRect(0,0,w,h);t.clearRect(0,0,w,h)
+      m.drawImage(auto,0,0,w,h);redraw()
+      $('tip').textContent='파란 부분이 선택됐어요. 다시 누르거나 추가·장식·지우기로 다듬으세요.'
+     }catch{
+      if(cut.isConnected){select('lasso');$('tip').textContent='자동 선택에 실패했어요. 인형을 둘러싸거나 AI 선택을 다시 눌러 주세요.'}
+     }finally{panel.inert=false}
+     return
+    }
     if(pointer!==null)return
     pointer=e.pointerId;cut.setPointerCapture(pointer)
     if(history.length>=5)history.shift()
@@ -312,11 +326,7 @@ export function studio({show,designs,insert}){
     insert(designs.length,inflate(photo,raised,amount,volume),d)
    }
   }
-  if(demo){
-   title='꽃다발 인형'
-   ctx(mask).drawImage(src,0,0)
-   dress({show,photo:src,trim,back:home,finish:preview,initial:2})
-  }else editor()
+  editor()
  }
  home()
 }

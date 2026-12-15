@@ -16,3 +16,21 @@ test('작품별 이름과 별칭 검색',()=>{
  assert.equal(search('#0025')[0].name,'피카츄')
  assert.equal(search('딸기토끼').length,0)
 })
+
+import {slipRate,separate} from './dynamics.js'
+test('봉제 경품 우선 검색, 제외 이름 확인',()=>{
+ assert.equal(search('라부부').length,0)
+ assert.equal(search('','짱구는 못말려')[0].name,'흰둥이')
+ assert.ok(search('').slice(0,6).some(t=>t.series==='디지몬'))
+})
+test('무게와 흔들림이 커지면 치우쳐 잡은 인형이 미끄러진다',()=>{
+ assert.equal(slipRate(.1,.1,1,.02,.07),0)
+ assert.ok(slipRate(.9,.7,1.2,.22,1)>slipRate(.9,.7,.9,.01,.05))
+})
+test('충돌한 인형은 질량에 따라 속도가 달라지며 운동량을 보존한다',()=>{
+ const a={x:0,y:0,z:0,mass:1,size:1,vx:1,vz:0,spin:0}
+ const b={...a,x:1,mass:2,vx:0}
+ separate(a,b)
+ assert.ok(a.vx<b.vx&&b.vx>0&&b.x-a.x>1)
+ assert.ok(Math.abs(a.vx+2*b.vx-1)<1e-8)
+})
