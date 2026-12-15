@@ -137,7 +137,7 @@ minially 프로젝트에도 아래 비밀값을 **minihub·mini-log와 같은 �
 2. 기존 미니허브 D1을 `DB`로 연결합니다. 운영 환경에만 허브와 같은 `USER_CODE_HASHES` 비밀값을 넣습니다. C와 D의 해시가 모두 들어 있는 값을 사용합니다. 별도의 소유자 변수는 필요 없습니다. 미리보기에는 운영 DB와 비밀값을 연결하지 마세요.
 3. Pages Functions가 모든 경로에서 실행되도록 유지하고 사용량 한도 초과 시 차단(Fail closed)을 선택합니다. 정적 파일만 올리면 보호되지 않습니다. 다시 배포한 뒤 로그아웃 상태로 `/game.js`가 로그인 화면으로 이동하는지 확인합니다.
 4. 새 주소에서 각자 허브 아이디·비밀번호 또는 본인의 긴 코드로 로그인합니다. 패스키는 게임 방법에서 이 주소에 따로 등록합니다. 코인을 넣고 허브의 앱 연결 화면을 새로 열어 내 횟수를 확인합니다.
-5. 검증 후 `minoclaw/pages/index.html`의 기존 Sites 목적지를 새 주소로 교체합니다. 허브는 이 GitHub Pages 연결 주소를 그대로 사용합니다. 집계는 새 버전에서 전송에 성공한 기록부터 시작합니다.
+5. 미노클로 운영 주소는 https://minoclaw.pages.dev/ 입니다. GitHub Pages의 기존 링크는 같은 주소로 이동합니다.
 
 ## 5. USER_CODE_HASHES 만들기
 minihub가 배포되면 `https://minihub.pages.dev/code-hash.html`을 엽니다.
