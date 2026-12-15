@@ -1,3 +1,5 @@
+import {progress} from './progress';
+import {segment} from './segment';
 import { api, ApiError } from '../../shared/client/api';
 import { passkeyRegister, passkeySupported, deviceName } from './passkey';
 
@@ -12,7 +14,7 @@ async function logout() {
   channel.postMessage('logout');
   leave();
 }
-function account(panel: HTMLElement) {
+function account(panel: HTMLElement, status:HTMLElement) {
   const message = document.createElement('p');
   function add(label: string, action: () => Promise<void>) {
     const button = document.createElement('button');
@@ -30,6 +32,7 @@ function account(panel: HTMLElement) {
   });
   add('로그아웃', logout);
   panel.append(message);
+  panel.append(status);
 }
 
 async function boot() {
@@ -53,7 +56,8 @@ async function boot() {
     }
     console.warn('미니허브에 이번 기록을 보내지 못했어요.');
   }
-  Object.assign(window, { claw: { user, record, account } });
+  const sync=await progress(user,leave);
+  Object.assign(window, { claw: { user, record, account:(panel:HTMLElement)=>account(panel,sync.status), segment, progress:sync } });
   const script = document.createElement('script');
   script.src = '/game.js';
   script.onerror = leave;

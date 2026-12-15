@@ -6,6 +6,7 @@ import { build } from 'esbuild'
 // 실제 서버 함수를 같은 메모리 DB에서 실행한다.
 const {outputFiles} = await build({
   stdin:{resolveDir:process.cwd(),contents:`
+    export { onRequest as progress } from './functions/api/progress'
     export { onRequest as gate } from './functions/_middleware'
     export { onRequest as login } from './functions/api/login'
     export { onRequestPost as record } from './functions/api/activity'
@@ -14,7 +15,7 @@ const {outputFiles} = await build({
   `},
   platform:'node',format:'esm',bundle:true,write:false
 })
-const {gate,login,record,loginIdHandler,sha256Hex,sessionFinish} =
+const {progress,gate,login,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
@@ -57,12 +58,27 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   for(let i=0;i<2;i++) assert.equal((await request('api/activity',record,event)).status,200)
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM minoclaw_activity').get().n,1)
   assert.equal((await request('api/activity',record,{...event,forUser:'D'})).status,403)
+  const state={points:40,selected:1,owned:[0,1],collection:[['기념 인형',2]],skins:[0],lighting:0}
+  const put=(body)=>request('api/progress',progress,body,'PUT')
+  const save={state,revision:0,forUser:'C'}
+  assert.equal((await put({...save,forUser:'D'})).status,403)
+  assert.equal((await put({...save,state:{...state,points:-1}})).status,400)
+  assert.equal((await put({...save,state:{...state,selected:2}})).status,400)
+  assert.equal((await put({...save,state:{...state,collection:[['<img>',1]]}})).status,400)
+  assert.equal((await put({...save,state:{...state,photo:'local only'}})).status,200)
+  assert.equal((await put(save)).status,409)
+  assert.deepEqual((await (await request('api/progress',progress)).json()).state,state)
+  assert.equal((await put({...save,revision:1})).status,200)
+  assert.equal((await put({...save,revision:1})).status,409)
   const second=await request('api/login',login,{code:other})
   assert.equal(second.status,200)
   cookie=second.headers.get('set-cookie').split(';')[0]
   assert.equal((await asset()).status,200)
   assert.equal((await request('api/activity',record,event)).status,403)
   assert.equal((await request('api/activity',record,{...event,forUser:'D'})).status,200)
+  assert.equal((await put(save)).status,403)
+  assert.equal((await (await request('api/progress',progress)).json()).state,null)
+  assert.equal((await put({...save,forUser:'D'})).status,200)
   const rows=sql.prepare('SELECT user FROM minoclaw_activity ORDER BY user').all()
   assert.deepEqual(rows.map(row=>row.user),['C','D'])
   const secondId={id:'tester2',password:crypto.randomUUID()}

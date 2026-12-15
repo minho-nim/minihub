@@ -20,6 +20,8 @@ const html=read('index.html')
  .replace('<script src="game.js"></script>',()=>'<script>'+read('game.js').replaceAll('</script','<\\/script')+'</script>')
 writeFileSync('dist/MinoClaw.html',html+'\n<!--'+(read('three-license.txt')+read('font-license.txt')+read('pokeapi-license.txt')).replaceAll('--','—')+'-->')
 } else {
+  const {cpSync}=await import('node:fs')
+  cpSync('node_modules/@mediapipe/tasks-vision/wasm','dist/wasm',{recursive:true})
   const { rmSync } = await import('node:fs')
   rmSync('dist/MinoClaw.html',{force:true})
   await build({entryPoints:['src/signin.ts','src/boot.ts'],outdir:'dist',bundle:true,minify:true})

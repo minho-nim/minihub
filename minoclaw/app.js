@@ -1,6 +1,8 @@
+import {separate,slipRate} from './dynamics.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
-import {examples} from './samples.js'
+import {shadePlush} from './tailoring.js'
+import {styles,buildPlush} from './plush.js'
 import {openCatalog} from './catalog.js'
 import {studio as openStudio,loadDesigns} from './workshop.js'
 
@@ -50,11 +52,24 @@ function lights(p){
 }
 lights(scene)
 const machine=group(scene)
-shadow(scene,0,-.03,0,11,8,.65);shadow(scene,0,0,0,9,6,.86)
-for(let x of [-2.85,2.85])for(let z of [-1.65,1.65])cyl(machine,graphite,x,.17,z,.35,.32)
-box(machine,trim,0,.46,0,6.9,.45,4.6,.18)
-box(machine,enamel,0,1.16,0,6.94,1.56,4.62,.065)
-box(machine,alloy,0,.65,2.29,6.46,.11,.12)
+// Overall cabinet envelope 0.98 m × 0.66 m × 1.80 m (7.12 units wide).
+shadow(scene,0,-4.5,0,11,8,.65);shadow(scene,0,-4.49,0,9,6,.86)
+for(let x of [-2.85,2.85])for(let z of [-1.65,1.65]){
+ cyl(machine,graphite,x,-4.30,z,.275,.35)
+ cyl(machine,chrome,x,-4.13,z,.29,.12)
+}
+box(machine,trim,0,-3.99,0,6.9,.45,4.6,.11)
+box(machine,enamel,0,-1.04,0,6.94,5.59,4.62,.08)
+box(machine,graphite,0,-1.57,2.31,6.58,4.09,.052,.03)
+box(machine,0x344258,0,-1.57,2.353,6.48,4,.043,.025)
+for(const i of [-1,1]){
+ box(machine,blue,i*3.31,-1.50,2.345,.056,4.22,.04,.01)
+ box(machine,led,i*3.31,-1.50,2.37,.02,4.2,.015,0)
+ box(machine,chrome,i*3.475,-1.04,0,.014,5.27,4.36,0)
+ box(machine,0x253144,i*3.49,-1.04,0,.02,5.04,4.19,0)
+ for(let j=0;j<10;j++)box(machine,graphite,i*3.51,-3.32+j*.085,0,.02,.04,2.48,0)
+}
+for(let i=0;i<3;i++)box(machine,i===1?led:blue,1.55+i*.43,-2.4,2.39,.249,1.19,.03,.01).rotation.z=-.41
 box(machine,white,0,1.83,0,7.08,.38,4.74,.06)
 const floor=2.05
 box(machine,0xacc7d8,0,1.98,0,6.6,.13,4.35)
@@ -115,11 +130,18 @@ function sign(txt,x,y,z,w,h,color){
  plane(machine,map,x,y,z,w,h)
 }
 sign('MINOCLAW',0,8.01,2.46,4.4,.67,'#edfcff')
-sign('PRIZE',-2.23,1.04,2.473,1.69,.28,'#f2f9ff')
-// Prize hatch, coin slot and physical controls
-box(machine,white,-2.07,1.09,2.31,2.12,.89,.25,.14)
-box(machine,dark,-2.07,1.09,2.408,1.88,.69,.1,.09)
-box(machine,0x152035,-2.07,1.26,2.45,1.71,.27,.025)
+sign('PRIZE',-1.31,-1.16,2.58,2.05,.35,'#ecfaff')
+box(machine,chrome,-1.31,-1.61,2.39,3.34,2.07,.17,.105)
+box(machine,graphite,-1.31,-1.61,2.49,3.17,1.93,.14,.09)
+box(machine,0x0c1525,-1.31,-1.61,2.56,2.87,1.64,.022,.01)
+box(machine,0x28374c,-1.31,-1.94,2.575,2.82,.92,.02,.008)
+bar(machine,chrome,[-2.68,-1.45,2.59],[.07,-1.45,2.59],.036)
+box(machine,led,-1.31,-.82,2.58,2.84,.042,.026,.01)
+box(machine,trim,1.98,-.34,2.41,1.52,1.31,.12,.06)
+box(machine,chrome,1.98,-.34,2.49,1.3,1.11,.075,.035)
+box(machine,graphite,1.98,-.31,2.54,.94,.49,.11,.05)
+box(machine,led,1.98,-.22,2.608,.74,.048,.01,0)
+for(const x of [-3,3])for(const y of [-3.37,.22])cyl(machine,chrome,x,y,2.4,.04,.06).rotation.x=pi/2
 for(let i=0;i<5;i++)box(machine,trim,1.37+i*.215,1,2.32,.106,.44,.05).rotation.z=-.28
 box(machine,trim,2.86,1.15,2.32,.56,.91,.06)
 box(machine,chrome,2.86,1.26,2.36,.39,.55,.05)
@@ -146,7 +168,7 @@ for(let i of [-1,1]){
 box(machine,white,hole.x+i*.83,2.16,hole.z,.084,.23,1.64)
 box(machine,white,hole.x,2.16,hole.z+i*.78,1.69,.23,.084)
 }
-const glass=new T.MeshPhongMaterial({color:0xc3d6eb,transparent:true,opacity:.015,depthWrite:false,side:T.DoubleSide})
+const glass=new T.MeshPhongMaterial({color:0xc3d6eb,transparent:true,opacity:.028,depthWrite:false,side:T.DoubleSide})
 for(let i of [-1,1])box(machine,glass,i*3.31,4.71,0,.012,5.34,4.2,0)
 box(machine,glass,0,4.71,2.14,6.5,5.34,.01,0)
 for(let x of [-2.91,-2.62,2.92])box(machine,new T.MeshBasicMaterial({color:white,transparent:true,opacity:.13,depthWrite:false}),x,x<0?6.46:3.08,2.16,x==-2.91?.16:.055,1.43,.01,0).rotation.z=-.39
@@ -157,14 +179,11 @@ const reflectedLights=texture(512,512,(ctx,w,h)=>{
  ctx.lineWidth=b;ctx.strokeStyle=color;ctx.strokeRect(x,y,l,a)
  }
 })
-plane(machine,reflectedLights,0,4.74,2.155,6.4,5.35,.085)
+plane(machine,reflectedLights,0,4.74,2.155,6.4,5.35,.119)
 // Keep the original scan IDs. Positions 0–8 are retired.
 const types=new Array(9)
-const capTop=new T.SphereGeometry(.77,32,16,0,2*pi,0,pi/2)
-const seam=new T.TorusGeometry(.762,.027,8,36)
-const plastic=color=>new T.MeshPhongMaterial({color,specular:0x888888,shininess:54})
-const caps=[0xe85047,0x42aab5,0xffb427,0x557cca,0xec879d].map(plastic)
-const ivory=plastic(0xfff5df)
+const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
+const colors=[0,0x9257ff,0xff5573,0x08e9a7]
 const machines=[
  {name:'봉제인형',hint:'기본 3발 집게',cost:0,size:.93,speed:1.75,rows:[5,5,4],accent:0x148fff},
  {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,rows:[7,7,7,5],accent:0xd582ff},
@@ -173,49 +192,57 @@ const machines=[
 ]
 const rewards=new Array(9)
 const scanStart=types.length,designs=loadDesigns()
+styles.forEach(([name,fur],i)=>{types[i]=[name,fur,'봉제인형'];rewards[i]=[10,10,15,10,15,15][i]})
 function register(d){
- const safeName=d.name.replace(/[<>&"']/g,'').slice(0,40)||'사진 인형'
+ const baseName=d.name.replace(/[<>&"'\x00-\x1f]/g,'').slice(0,40)||'사진 인형'
+ let safeName=baseName,copy=1
+ while(types.some(t=>t?.[0]===safeName))safeName=baseName+' '+(++copy)
  types.push([safeName,white,'커스텀 · '+(['일반','고급','희귀','에픽','전설'][d.rank]||'일반')])
  rewards.push(10)
 }
 designs.forEach(register)
-let won=[],owned=[0],selected=0,points=0
-try{
- const save=JSON.parse(localStorage[storageKey('minoArcade')]||'null')
- won=(save?.won||JSON.parse(localStorage[storageKey('minoclaw')]||'[]')).filter(i=>types[i])
- if(save){owned=save.owned;selected=save.selected;points=save.points}
- else points=JSON.parse(localStorage[storageKey('minoclaw')]||'[]').reduce((n,i)=>n+([10,10,15,20,30,50,20,30,15][i]||rewards[i]||0),0)
-}catch{}
+function safeRead(s){try{return JSON.parse(s)}catch{return null}}
+let owned=[0],selected=0,points=0
 const profile=()=>machines[selected]
 const scale=()=>profile().size/.93
 const toys=[],racks=new Map()
-const icons=types.map((_,id)=>designs[id-scanStart].src)
-let samples=[]
-function dressPrize(t){
- if(!samples.length||t.id!==-1||t.index%4===0)return
- t.obj.clear()
- const plush=samples[(t.index+Math.floor(t.index/4))%2].clone()
- plush.scale.setScalar(1.08)
- t.obj.add(plush);t.id=-2
- t.roll*=.55;t.obj.rotation.z=t.roll;t.obj.rotation.y*=.65
+function portrait(id){
+ const room=new T.Scene(),cam=new T.OrthographicCamera(-1.12,1.12,1.19,-1.05,.1,20)
+ lights(room);cam.position.z=4
+ buildPlush(room,id,ball)
+ renderer.setSize(128,128,false);renderer.render(room,cam)
+ return canvas.toDataURL('image/png')
 }
-function addCapsule(x,z,size,roll,yaw,index,row){
- const obj=group(machine),id=-1
- mesh(obj,capTop,caps[index%caps.length])
- mesh(obj,capTop,ivory).rotation.x=pi
- mesh(obj,seam,trim).rotation.x=pi/2
+const icons=types.map((_,id)=>id<scanStart?portrait(id):designs[id-scanStart].src)
+const state=window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
+const won=state?.won||safeRead(localStorage[storageKey('minoclaw')]||'[]')||[]
+let lighting=state?.lighting??0,skins=state?.skins??[0]
+const collection=new Map(state?.collection||[])
+if(state){
+ points=state.points;owned=state.owned;selected=state.selected
+}
+if(!state?.collection)for(const i of won){
+ if(!state)points+=[10,10,15,20,30,50,20,30,15][i]||rewards[i]||0
+ if(i>=scanStart&&types[i])collection.set(types[i][0],(collection.get(types[i][0])||0)+1)
+}
+const snapshot=()=>({points,owned,selected,lighting,skins,collection:[...collection]})
+if(window.claw&&!window.claw.progress.initial&&(state||won.length))window.claw.progress.save(snapshot())
+
+function addPlush(x,z,size,roll,yaw,index,row){
+ const obj=group(machine),id=(index*5+row*2+selected)%styles.length
+ buildPlush(obj,id,ball)
  obj.scale.setScalar(size);obj.rotation.order='YXZ'
- obj.rotation.set(-.14-.34*Math.abs(sin(index*1.3)),yaw,roll)
- const rest=floor+size*(.83+(row===0?.35:.04)+.16*cos(index*3.4))
- toys.push({obj,id,index,size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
- dressPrize(toys.at(-1))
+ roll*=.58
+ obj.rotation.set(-.10-.20*Math.abs(sin(index*1.3)),yaw*.67,roll)
+ const rest=floor+size*(.86+(row===0?.36:.02)+.09*cos(index*3.4))
+ toys.push({obj,id,index,spin:0,mass:Number(styles[id][3])*(size/profile().size)**2,size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
 }
 function fill(){
  let idx=0
  const {size,rows}=profile()
  rows.forEach((count,row)=>{
  const front=row===rows.length-1
- let min=front?-1.41+size*.7:-3.19+size*.72,max=3.19-size*.72
+ let min=front?-1.41+size*.76:-3.12+size*.83,max=3.12-size*.83
  for(let k=0;k<count;k++){
  const center=row===1&&k===Math.floor(count/2)
  let x=center?0:min+(max-min)*k/(count-1)
@@ -225,22 +252,12 @@ function fill(){
 
  if(z>.34&&x< -1.48)continue
  const roll=center?-.18:idx===10?.23:idx===12?-.67:cos(idx*3.73)*(idx%4===0?1.43:.71)
- addCapsule(x,z+.054*cos(idx),size*(.99+.055*sin(idx)),roll,idx===10?-.06:idx===11?-.33:.54*sin(idx+2)-.13,idx,row)
+ addPlush(x,z+.054*cos(idx),size*(.99+.055*sin(idx)),roll,idx===10?-.06:idx===11?-.33:.54*sin(idx+2)-.13,idx,row)
  idx++
  }
  })
 }
 fill()
-examples().then(models=>{
- samples=models
- for(const group of [toys,...racks.values()])group.forEach(dressPrize)
- dirty=true
-}).catch(()=>toast('소품 예시를 불러오지 못했어요.'))
-for(let i=0;i<63;i++){
- let x=sin(i*34)*3,z=cos(i*13)*1.87
- if(x< -1.35&&z>.23)continue
- ball(machine,[alloy,0xffdf75,0xabf8fb,white,0xd0adff][i%5],x,2.15,z,.145+.06*cos(i))
-}
 const rail=group(machine,0,7,0)
 for(let z of [-.18,.18])bar(rail,chrome,[-3,0,z],[3,0,z],.075)
 const cart=group(rail)
@@ -290,22 +307,34 @@ const guide=group(machine)
 for(let i=0;i<7;i++)ball(guide,0x69faff,0,4.05+i*.11,0,.028)
 const mark=mesh(machine,new T.RingGeometry(.43,.47,48),new T.MeshBasicMaterial({color:0x80fff5,side:T.DoubleSide}),0,2.07,0);mark.rotation.x=-pi/2
 function saveGame(){
- try{localStorage[storageKey('minoArcade')]=JSON.stringify({won,owned,points,selected});return true}
+ const data=snapshot()
+ window.claw?.progress.save(data)
+ try{localStorage[storageKey('minoArcade')]=JSON.stringify(data);return true}
  catch{toast('저장 공간을 확인해 주세요');return false}
 }
 function refresh(){
  $('model').textContent=profile().name+' 기계'
  $('points').textContent=points+' P'
- blue.color.setHex(profile().accent)
- claw.scale.setScalar(scale())
-
- $('count').textContent=won.length+'개'
- $('slots').innerHTML=Array.from({length:4},(_,i)=>'<span class="slot">'+(won.at(-1-i)!=null?'<img src="'+icons[won.at(-1-i)]+'" alt="'+types[won.at(-1-i)][0]+'">':'?')+'</span>').join('')
+ blue.color.setHex(colors[lighting]||profile().accent)
+ $('count').textContent=[...collection.values()].reduce((n,v)=>n+v,0)+'개'
+ const slots=$('slots')
+ slots.replaceChildren()
+ const names=[...collection.keys()].slice(-4)
+ for(let k=0;k<4;k++){
+  const slot=document.createElement('span'),name=names[k]
+  slot.className='slot'
+  const i=types.findIndex(t=>t?.[0]===name)
+  if(name&&icons[i]){
+   const img=new Image();img.src=icons[i];img.alt=name;slot.append(img)
+  }else slot.textContent=name?.slice(0,1)||'?'
+  slots.append(slot)
+ }
 }
 refresh()
 // Batch round parts (including the moving toys) into two draw calls.
 // Per-fibre shading, seam and soft contact shadows between nearby plush heads.
 const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
+shadePlush(heads)
 const fabric=new T.MeshPhongMaterial({specular:0x17171a,shininess:8})
 fabric.onBeforeCompile=shader=>{
  shader.uniforms.heads={value:heads}
@@ -363,23 +392,23 @@ function batchBalls(){
  for(const b of batches){b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true}
 }
 let focus=0,inside=false
-let yaw=-.217,pitch=.189,zoom=1,dirty=true
+let yaw=-.115,pitch=.066,zoom=1,dirty=true
 let quality=1,slow=0
 function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1150/Math.max(w,h))*quality)
  renderer.setSize(w,h,false)
- let height=Math.max(10.85,9.05*h/w)
+ let height=Math.max(14.60,8.4*h/w)
  camera.top=height/2;camera.bottom=-height/2;camera.right=height*w/h/2;camera.left=-camera.right
  dirty=true
 }
 new ResizeObserver(resize).observe(canvas);resize()
 function frame(){
- const y=4.02+focus*.32
+ const y=1.78+focus*2.56
  const follow=focus*clamp(g.x*.86,-2,2)
  const depth=focus*g.z*.82
  camera.position.set(follow+24*sin(yaw)*cos(pitch),y+24*sin(pitch),depth+24*cos(yaw)*cos(pitch))
- camera.lookAt(follow,y,depth);camera.zoom=zoom*(1+focus*(Math.min(camera.top*2/5.32,camera.right*2/3.72)-1));camera.updateProjectionMatrix()
+ camera.lookAt(follow,y,depth);camera.zoom=zoom*(1+focus*(Math.min(camera.top*2/5.72,camera.right*2/4.35)-1));camera.updateProjectionMatrix()
  batchBalls();renderer.render(scene,camera);dirty=false
 }
 const g={phase:'idle',t:0,time:40,x:0,z:0,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
@@ -409,6 +438,7 @@ function toast(s){clearTimeout(notice);$('toast').textContent=s;$('toast').hidde
 const keys=new Set(),touch=new Map(),dirs=[[0,-1],[-1,0],[1,0],[0,1]],buttons=[...document.querySelectorAll('.pad button')].filter(b=>b instanceof HTMLButtonElement)
 function stop(){keys.clear();touch.clear();buttons.forEach(b=>b.classList.remove('down'));g.vx=g.vz=0;stick.rotation.set(0,0,0)}
 function change(phase,msg){
+ if(['close','raise','release','idle'].includes(phase)){tone(132,.055);tone(71,.09,.036)}
  g.phase=phase;g.t=0
  $('studio').disabled=$('machines').disabled=phase!=='idle'
  $('focus').hidden=phase==='idle'
@@ -425,7 +455,7 @@ function insert(){
  enableSound();tone(910);tone(1450,.28,.1)
  $('toast').hidden=true
  inside=true;zoom=1;$('focus').textContent='전체 보기'
- g.time=40;g.scored=false
+ g.time=40;g.scored=false;last=performance.now();acc=0
  change('aim','조준 중')
 }
 function drop(){
@@ -457,13 +487,9 @@ $('studio').onclick=()=>{
   const spot=existing||toys.reduce((a,b)=>front(a)<front(b)?a:b)
   g.x=clamp(spot.x,-2.53,2.53);g.z=clamp(spot.z,-1.4,1.4)
   spot.rest=spot.y=floor+spot.size*.96
-  if(spot.id>=scanStart){
-   spot.obj.geometry.dispose()
-   spot.obj.material[0].map.dispose()
-   spot.obj.material.forEach(m=>m.dispose())
-  }
+  disposePrize(spot)
   machine.remove(spot.obj)
-  spot.obj=model;spot.id=id;spot.roll=0
+  spot.obj=model;spot.id=id;spot.roll=0;spot.mass=1;spot.spin=0
   model.rotation.set(-.17,-.22,0)
   model.scale.setScalar(spot.size);machine.add(model)
   $('modal').close();$('reset').click();refresh()
@@ -475,12 +501,23 @@ $('machines').onclick=()=>{
  show('<h2>기계 선택</h2><p>보유 포인트 <b class="wallet">'+points+' P</b></p><div class="shop">'+machines.map((m,i)=>{
  const own=owned.includes(i)
  return '<button data-i="'+i+'" class="'+(i===selected?'active':'')+'" '+(i===selected||(!own&&m.cost>points)?'disabled':'')+'><span>'+m.name+'<small>'+m.hint+'</small></span><em>'+(i===selected?'사용 중':own?'선택':m.cost+' P 구매')+'</em></button>'
- }).join('')+'</div><p>캡슐과 인형은 하나에 10 P예요. 구매한 기계는 자유롭게 바꿀 수 있어요.</p>','닫기')
+ }).join('')+'</div><p>인형마다 10~15 P, 첫 수집은 10 P를 더 받아요.</p><h3>기계 조명</h3><div class="shop">'+themes.map(([name,cost],i)=>'<button data-light="'+i+'" '+(lighting===i||(!skins.includes(i)&&points<Number(cost))?'disabled':'')+'><span>'+name+'</span><em>'+(lighting===i?'사용 중':skins.includes(i)?'선택':cost+' P 구매')+'</em></button>').join('')+'<button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>다시 채우면 배치한 사진 인형은 스캔에서 다시 넣을 수 있어요.</p>','닫기')
 }
 $('content').onclick=e=>{
  if(!(e.target instanceof Element))return
  if(e.target.id==='dexLink'){
   openCatalog($('content'),$('book').onclick);$('modal').scrollTop=0;return
+ }
+ const light=e.target.closest('[data-light]')
+ if(g.phase==='idle'&&light instanceof HTMLButtonElement&&!light.disabled){
+  const i=Number(light.dataset.light),cost=Number(themes[i][1])
+  if(!skins.includes(i)){if(points<cost)return;skins.push(i);points-=cost}
+  lighting=i;refresh();saveGame();dirty=true;$('machines').click();return
+ }
+ if(e.target.id==='restock'&&g.phase==='idle'&&points>=10){
+  points-=10
+  for(const t of toys.splice(0)){machine.remove(t.obj,t.shadow);disposePrize(t)}
+  fill();refresh();saveGame();$('modal').close();return
  }
  const btn=e.target.closest('[data-i]')
  if(!(btn instanceof HTMLButtonElement)||btn.disabled||g.phase!=='idle')return
@@ -499,11 +536,23 @@ $('content').onclick=e=>{
  refresh();saveGame();$('modal').close();$('reset').click()
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
-$('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>방향 버튼, 3D 조이스틱 또는<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>소품 예시 인형과 캡슐은 뽑으면 10 P를 받아요. 스캔으로 넣은 인형을 뽑으면 도감에도 기록돼요. 포인트를 모으면 대기 화면에서 기계 이름을 눌러 다른 기계를 살 수 있어요.</p>','확인');window.claw?.account($('content'))}
-$('book').onclick=$('tray').onclick=()=>show('<h2>인형 도감 · '+new Set(won).size+' / '+designs.length+'</h2><button id="dexLink">인기 캐릭터 목록　›</button>'+(designs.length?'':'<p>스캔에서 사진을 고르면<br>내 인형을 기계에 넣을 수 있어요.</p>')+'<div id="grid">'+types.map(([name,_,rank],i)=>{
- const n=won.filter(x=>x===i).length
- return '<div><img style="'+(n?'':'filter:grayscale(.75);opacity:.58')+'" src="'+icons[i]+'">'+name+'<small>'+rank+' · '+n+'개</small></div>'
-}).join('')+'</div><p>뽑은 인형은 이 브라우저에 저장돼요.</p>','닫기')
+$('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>방향 버튼, 3D 조이스틱 또는<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 기계와 조명을 구매하거나 인형을 다시 채울 수 있어요.</p>','확인');window.claw?.account($('content'))}
+$('book').onclick=$('tray').onclick=()=>{
+ const entries=new Map()
+ types.forEach(([name,_,rank],i)=>entries.set(name,{rank,src:icons[i]}))
+ for(const name of collection.keys())if(!entries.has(name))entries.set(name,{rank:'다른 기기에서 수집',src:''})
+ show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="dexLink">캐릭터 이름 찾기　›</button><div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 스캔 사진은 이 기기에만 남아요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
+ for(const [name,{rank,src}] of entries){
+  const n=collection.get(name)||0
+  const card=document.createElement('div'),detail=document.createElement('small')
+  if(src){
+   const img=document.createElement('img');img.src=src;img.alt=''
+   if(!n)img.style.filter='grayscale(.85) opacity(.55)'
+   card.append(img)
+  }
+  detail.textContent=(name.split(' · ')[1]||rank)+' · '+n+'개';card.append(name.split(' · ')[0],detail);$('grid').append(card)
+ }
+}
 function blur(){stop();viewTouches.clear();if(g.phase==='aim'&&!g.paused)$('pause').click()}
 window.onblur=blur;document.onvisibilitychange=()=>{if(document.hidden)blur()}
 const keyMap={ArrowUp:0,ArrowLeft:1,ArrowRight:2,ArrowDown:3,KeyW:0,KeyA:1,KeyD:2,KeyS:3}
@@ -518,7 +567,7 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>keys.delete(keyMap[e.code])
 buttons.forEach((b,i)=>{
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(g.phase==='aim'){touch.set(e.pointerId,dirs[i]);g.vx+=dirs[i][0]*.37;g.vz+=dirs[i][1]*.37;}else if(g.phase==='idle')toast('코인을 넣고 시작하세요')}
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(g.phase==='aim'){touch.set(e.pointerId,dirs[i]);}else if(g.phase==='idle')toast('코인을 넣고 시작하세요')}
  b.onlostpointercapture=e=>touch.delete(e.pointerId)
 })
 const viewTouches=new Map(),ray=new T.Raycaster()
@@ -536,7 +585,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  const a=viewTouches.get(e.pointerId);if(!a)return
  const x=e.clientX,y=e.clientY,dx=x-a.x,dy=y-a.y
- if(a.stick){touch.set(e.pointerId,[dx/24,dy/24]);return}
+ if(a.stick){const v=Math.hypot(dx,dy);touch.set(e.pointerId,v<4?[0,0]:[dx/Math.max(28,v),dy/Math.max(28,v)]);return}
  if(viewTouches.size===2){
  const d=pinch();Object.assign(a,{x,y});zoom=clamp(zoom*pinch()/Math.max(1,d),.75,2.35)
  }else{
@@ -546,7 +595,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onlostpointercapture=e=>{viewTouches.delete(e.pointerId);touch.delete(e.pointerId)}
 canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.75,2.35);dirty=true}
-$('reset').onclick=()=>{yaw=-.27;pitch=.212;zoom=1;dirty=true}
+$('reset').onclick=()=>{yaw=-.115;pitch=.066;zoom=1;dirty=true}
 if(navigator.maxTouchPoints)$('zoom').textContent='두 손가락으로 확대'
 // Fixed steps keep grip timing and impacts independent of rendering speed.
 function aim(dt){
@@ -558,28 +607,37 @@ function aim(dt){
  let vx=g.vx,vz=g.vz
  g.vx+=(a*profile().speed-vx)*dt*12;g.vz+=(b*profile().speed-vz)*dt*12
  g.x=clamp(g.x+g.vx*dt,-2.53,2.53);g.z=clamp(g.z+g.vz*dt,-1.4,1.4)
+ if(Math.abs(g.x)===2.53&&g.vx*g.x>0)g.vx=0
+ if(Math.abs(g.z)===1.4&&g.vz*g.z>0)g.vz=0
  g.wx-=(g.vx-vx)*.55;g.wz-=(g.vz-vz)*.55
  const before=Math.ceil(g.time)
  g.time=Math.max(0,g.time-dt)
  if(g.time<=5&&before!==Math.ceil(g.time))tone(850)
- if(!g.time)drop()
+ if(g.time<1e-7){g.time=0;drop()}
 }
 function moveTo(x,z,dt){
- const dist=Math.hypot(x-g.x,z-g.z),step=Math.min(1,2.7*dt/Math.max(.001,dist))
- g.x+=(x-g.x)*step;g.z+=(z-g.z)*step
- return dist<.01
+ const dx=x-g.x,dz=z-g.z,dist=Math.hypot(dx,dz)
+ const speed=Math.min(2.65,Math.sqrt(11*dist),g.t*7)/Math.max(.001,dist)
+ const vx=dx*speed,vz=dz*speed
+ g.wx-=(vx-g.vx)*.34;g.wz-=(vz-g.vz)*.34
+ g.x+=vx*dt;g.z+=vz*dt;g.vx=vx;g.vz=vz
+ if(dist>.013)return false
+ g.x=x;g.z=z;g.vx=g.vz=0;return true
 }
-function collect(toy){
- toys.splice(toys.indexOf(toy),1);machine.remove(toy.obj,toy.shadow)
+function disposePrize(toy){
  if(toy.id>=scanStart){
   toy.obj.geometry.dispose()
   toy.obj.material[0].map.dispose()
   toy.obj.material.forEach(m=>m.dispose())
  }
- const reward=toy.id<0?10:rewards[toy.id]
+}
+function collect(toy){
+ toys.splice(toys.indexOf(toy),1);machine.remove(toy.obj,toy.shadow);disposePrize(toy)
+ const name=types[toy.id][0],prior=collection.get(name)||0,reward=rewards[toy.id]+(prior?0:10)
+ collection.set(name,prior+1)
  window.claw?.record('win')
- points+=reward;if(toy.id>=scanStart)won.push(toy.id);g.scored=true;refresh()
- toast((toy.id===-2?'소품 인형':toy.id<0?'캡슐':types[toy.id][0])+' 획득  +'+reward+' P')
+ points+=reward;g.scored=true;refresh()
+ toast(name+(prior?' 획득':' 첫 수집')+'  +'+reward+' P')
  saveGame()
  ;[523,659,784,1046].forEach((f,i)=>tone(f,.4,i*.11))
 }
@@ -587,8 +645,8 @@ function physics(dt){
  const ax=g.x+g.sx,az=g.z+g.sz
  for(const toy of toys.slice()){
  if(toy===g.held){
- toy.x=ax+g.offsetX;toy.z=az+g.offsetZ;toy.y=g.y-1.09*scale()
- toy.obj.rotation.z=toy.roll+g.offsetX+g.sx
+ toy.x=ax+g.offsetX;toy.z=az+g.offsetZ;toy.y=g.y-(1.09+g.slip*.44)*scale()
+ toy.obj.rotation.z=toy.roll+g.offsetX+g.sx+g.slip*.34
  continue
  }
  if(g.phase==='lower'&&g.y<floor+2.29*scale()){
@@ -602,12 +660,11 @@ function physics(dt){
  if(inHole){if(toy.y<floor-.27)collect(toy);continue}
  if(toy.y<toy.rest){toy.y=toy.rest;toy.vy=toy.vy<-.6?-toy.vy*.21:0}
  toy.obj.rotation.z+=(toy.roll-toy.obj.rotation.z)*dt*7
- for(let other of toys){
- if(other===toy||other===g.held||Math.abs(other.y-toy.y)>.65)continue
- const x=toy.x-other.x,z=toy.z-other.z,d=Math.hypot(x,z)
- let shift=((toy.size+other.size)*.62-d)*dt*7
- if(d>.001&&shift>0){toy.x+=x/d*shift;toy.z+=z/d*shift}
+ toy.roll=clamp(toy.roll+toy.spin*dt,-1.15,1.15);toy.spin*=Math.exp(-dt*4.4)
  }
+ for(let i=0;i<toys.length;i++)for(let j=i+1;j<toys.length;j++){
+  const a=toys[i],b=toys[j]
+  if(a!==g.held&&b!==g.held)separate(a,b)
  }
 }
 function grab(){
@@ -615,7 +672,7 @@ function grab(){
  let best=Infinity,target
  for(const toy of toys){
  let dx=toy.x-x,dz=toy.z-z,d=Math.hypot(dx,dz)
- if(d<best){target=toy;best=d}
+ if(d<best&&toy.y>=floor){target=toy;best=d}
  if(d>.53*scale()&&d<1.02*scale()){toy.vx+=dx*.86;toy.vz+=dz*.86}
  }
  if(target){
@@ -628,7 +685,7 @@ function grab(){
  const imbalance=Math.max(...reach)-Math.min(...reach)
  if(imbalance>.94||best>target.size*.58)return
  g.held=target;g.offsetX=(target.x-x)*.57;g.offsetZ=(target.z-z)*.57
- g.grip=imbalance*.59+Math.hypot(g.sx,g.sz)*.35
+ g.grip=imbalance;g.slip=0
  }
 }
 function tick(dt){
@@ -636,6 +693,13 @@ function tick(dt){
  if(g.phase==='aim')aim(dt)
  for(const [s,v] of [['sx','wx'],['sz','wz']]){
  g[v]-=(37*g[s]+3.1*g[v])*dt;g[s]+=g[v]*dt
+ }
+ if(g.held&&(g.phase==='carry'||g.phase==='raise')){
+  const t=g.held
+  g.slip+=dt*slipRate(g.grip,t.roll,t.mass,Math.hypot(g.sx,g.sz),Math.hypot(g.wx,g.wz))
+  if(g.slip>.42){
+   t.vx=g.wx*.38+g.offsetX;t.vz=g.wz*.38+g.offsetZ;t.spin=g.offsetX*5;g.held=null
+  }
  }
  switch(g.phase){
  case 'lower':
@@ -651,7 +715,6 @@ function tick(dt){
  if(g.y===6.03){change('carry','배출구로 이동 중');g.wx=.62}
  break
  case 'carry':
- if(g.held&&g.grip>.417&&g.t>.12){g.held.vx=-.56;g.held.vz=.16;g.held.roll=clamp(g.held.roll+g.offsetX,-.65,.65);g.held=null}
  if(moveTo(hole.x,hole.z,dt))change('release','집게 여는 중')
  break
  case 'release':
@@ -689,7 +752,7 @@ function draw(){
 }
 let last=performance.now(),acc=0
 function loop(now){
- let dt=Math.max(0,(now-last)/1000);last=now
+ let dt=Math.max(0,(now-last)/1000);last=Math.max(now,last)
  if(!g.paused&&g.phase!=='idle'&&dt>.076&&quality>.76&&++slow>9){
  quality=.76;resize()
  }
@@ -703,7 +766,7 @@ function loop(now){
  const speed=Math.hypot(g.vx,g.vz)
  let active=!mute&&!g.paused&&(speed>.05||['lower','raise','carry','return'].includes(g.phase))
  volume.gain.setTargetAtTime(active?.032:0,ac.currentTime,.035)
- motor.frequency.value=98+speed*23+(g.phase==='raise'?45:0)
+ motor.frequency.setTargetAtTime(81+speed*31+(g.phase==='raise'?(g.held?34:54):g.phase==='lower'?28:0)+2*sin(39*g.t),ac.currentTime,.045)
  }
  if(!g.paused&&focus!==Number(inside)){
  focus+=(Number(inside)-focus)*(1-Math.exp(-dt*6))
