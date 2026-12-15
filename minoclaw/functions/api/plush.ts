@@ -1,0 +1,41 @@
+import { json, readJson } from '../../../shared/server/d1';
+import { AiError, callGemini, geminiKey, IMAGE_MODEL } from '../../../shared/server/ai';
+import type { Context } from '../_middleware';
+
+function png(value: unknown, size:number) {
+  if(typeof value!=='string'||value.length>size*size*6+2048||!value.startsWith('iVBORw0KGgoAAAANSUhEUg')||value.length%4)return;
+  try {
+    const bytes=atob(value);
+    const view=new DataView(Uint8Array.from(bytes.slice(0,24),c=>c.charCodeAt(0)).buffer);
+    if(view.getUint32(16)===size&&view.getUint32(20)===size)return {mimeType:'image/png',data:value};
+  } catch { return; }
+}
+
+export async function onRequest({request,env,data}:Context){
+  const user=data.session.user;
+  const ready=!!geminiKey(env,user);
+  if(request.method==='GET')return json({user,ready});
+  if(request.method!=='POST')return json({error:'지원하지 않는 요청이에요.'},405);
+  if(request.headers.get('origin')!==new URL(request.url).origin||
+    request.headers.get('content-type')?.split(';')[0]!=='application/json')return json({error:'요청 출처를 확인해 주세요.'},403);
+  const size=Number(request.headers.get('content-length'));
+  if(!size||size>1900000)return json({error:'사진 크기를 확인해 주세요.'},413);
+  const body=await readJson(request);
+  if(body?.forUser!==user)return json({error:'계정이 바뀌었어요. 새로고침해 주세요.'},403);
+  if(!ready)return json({error:'이 계정의 Gemini 키가 미노클로에 등록되지 않았어요.'},409);
+  const subject=png(body.subject,512),style=png(body.style,384);
+  if(!subject||!style)return json({error:'선택한 인형을 다시 확인해 주세요.'},400);
+  try{
+    const model=env.GEMINI_IMAGE_MODEL;
+    const result=await callGemini({env,db:env.DB!,user,app:'minoclaw',task:'scan-plush',
+      model:typeof model==='string'&&model.trim()?model.trim():IMAGE_MODEL,imageOut:true,
+      images:[subject,style],prompt:`첫 사진에 있는 인형 하나를 전신 봉제인형 제품 사진으로 표현해 줘.
+첫 사진의 얼굴 자수, 표정, 색, 귀 길이, 머리와 몸의 비율, 들고 있는 소품과 옷, 장식의 수와 부착 위치 및 앞뒤 겹침을 유지해. 좌우 반전 금지.
+두 번째 사진에서는 짧고 부드러운 벨벳 털결과 봉제선, 솜의 볼륨, 확산광만 참고해. 캐릭터의 생김새나 장식을 섞지 마.
+정사각형 중앙, 눈높이 정면, 귀 끝부터 발까지 화면의 84%에 맞춰 모든 소품 주위에 여백을 남겨. 대비되는 단색 배경. 바닥 그림자나 글자, 기계, 집게, 사람 손, 다른 인형 없이 한 장만 출력해.`});
+    return json({image:result.image});
+  }catch(error){
+    if(error instanceof AiError)return json({error:error.message},error.status);
+    return json({error:'이미지를 만들지 못했어요. 원래 스캔을 사용할 수 있어요.'},502);
+  }
+}
