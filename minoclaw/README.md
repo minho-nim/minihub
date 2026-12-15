@@ -2,7 +2,7 @@
 
 [미니허브에서 미노클로 열기](https://minho-nim.github.io/minihub/minoclaw/) · [0.10.0 게임 직접 열기](https://minoclaw.lmh000603.chatgpt.site/) · [버전별 변경 내용](CHANGELOG.md) · [기획서](docs/game-design.md)
 
-Cloudflare Pages 버전은 [설정 안내](../docs/SETUP_CLOUDFLARE.md#minoclaw)를 따릅니다. 기존 Sites 버전의 저장 기록은 새 주소로 자동 이전되지 않습니다. 사진과 도감은 같은 기기·브라우저·주소에서만 유지되며 로그아웃해도 기기에 남습니다. 공용 기기에서는 사용에 주의하세요.
+Cloudflare Pages 버전은 [설정 안내](../docs/SETUP_CLOUDFLARE.md#minoclaw)를 따릅니다. 기존 Sites 버전의 저장 기록은 새 주소로 자동 이전되지 않습니다. 사진과 도감은 같은 기기·브라우저·주소에서만 유지되며 로그아웃해도 기기에 남습니다. C와 D의 저장 공간은 계정별로 나뉩니다. 같은 브라우저에서는 게임 방법 → 로그아웃 후 다음 사람이 로그인하세요. 기기 저장소에 접근할 수 있는 사람은 두 계정의 사진을 볼 수 있으므로 사진 보호가 필요하면 별도 브라우저 프로필을 쓰세요.
 
 소스 변경 후에는 Node.js 24에서 다음 명령을 실행합니다.
 

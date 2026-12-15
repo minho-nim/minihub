@@ -180,7 +180,7 @@ export function loginHandler(app: AppName) {
     // 개인 아이디 + 비밀번호
     if (typeof body?.id === 'string') {
       const user = await checkLoginId(db, request, body);
-      return user instanceof Response ? user : startSession(db, request, user, app, env);
+      return user instanceof Response ? user : startSession(db, request, user, app);
     }
     const code = typeof body?.code === 'string' ? body.code.slice(0, 100) : '';
     const user = await userForCode(code, env);
@@ -188,13 +188,12 @@ export function loginHandler(app: AppName) {
       await recordFailure(db, request);
       return json({ error: '코드가 맞지 않습니다.' }, 401);
     }
-    return startSession(db, request, user, app, env);
+    return startSession(db, request, user, app);
   };
 }
 
 /** 로그인 성공: 서버 세션(토큰 해시만 저장)과 HttpOnly 쿠키 */
-export async function startSession(db: D1Database, request: Request, user: UserName, app: AppName, env?: HubEnv) {
-  if (app === 'minoclaw' && user !== env?.MINOCLAW_OWNER) return json({ error: '소유자만 플레이할 수 있어요.' }, 403);
+export async function startSession(db: D1Database, request: Request, user: UserName, app: AppName) {
   const token = randomToken();
   const now = Date.now();
   await db.batch([

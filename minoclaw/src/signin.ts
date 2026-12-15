@@ -22,6 +22,10 @@ async function login(passkey: boolean) {
     if (passkey) {
       if (!await passkeyLogin()) { message.value = ''; return; }
     } else await api('/api/login', { body: Object.fromEntries(new FormData(form)) });
+    // 다른 탭에 남은 이전 계정의 게임 화면을 닫는다.
+    const channel = new BroadcastChannel('minoclaw-session');
+    channel.postMessage('login');
+    channel.close();
     location.replace('/');
   } catch (e) {
     message.value = e instanceof Error ? e.message : '로그인하지 못했어요.';
