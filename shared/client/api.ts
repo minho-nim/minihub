@@ -59,7 +59,7 @@ export const APP_LINKS = {
   minially: 'https://minially.pages.dev',
   minilog: 'https://mini-log.pages.dev', // minilog.pages.dev는 이미 다른 사람이 써서 mini-log로 만듦
   mimoticon: 'https://mimoticon.pages.dev',
-  minoclaw: 'https://minho-nim.github.io/minihub/minoclaw/',
+  minoclaw: 'https://minoclaw.pages.dev/',
 } as const;
 
 export interface UsageRow { app: string; calls: number; errors: number; input_tokens: number; output_tokens: number }
