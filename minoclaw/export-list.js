@@ -1,0 +1,10 @@
+import {catalog,series} from './catalog.js'
+import {readFileSync,writeFileSync} from 'node:fs'
+const groups=series.map(s=>[s,'도감 검색 · 스캔 이름 추천',catalog.filter(r=>r.series===s).map((r,i)=>[r.types?r.id:i+1,r.name,r.types?r.en+' · '+r.types:r.en||''])])
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;')
+writeFileSync('dist/Characters.html',`<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>미노클로 캐릭터 목록</title>
+<style>body{background:#171a1c;color:#faf9f3;font:16px system-ui;margin:auto;max-width:620px;padding:0 16px 60px}header{position:sticky;top:0;background:#171a1c;padding:16px 0}input{padding:12px;width:100%;box-sizing:border-box;font:inherit;border:0;border-radius:5px}h1{font-size:22px;margin:0 0 14px}h2{font-size:19px;color:#ffc34d;margin:18px 0 6px}p{color:#bcc5c9;font-size:14px;margin:0 0 12px}li{display:grid;grid-template-columns:44px 1fr 45%;border-top:1px solid #383e41;padding:11px 0;align-items:center}small{color:#bcc5c9;font-size:13px}small:last-child{text-align:right}ul{padding:0;margin:0 0 32px}</style>
+<header><h1>미노클로 캐릭터 목록</h1><input type="search" placeholder="작품, 이름, 포켓몬 번호, 타입 검색" aria-label="캐릭터 검색"></header>
+${groups.map(([group,desc,rows])=>`<section><h2>${group} <span>${rows.length}</span>종</h2><p>${desc}</p><ul>${rows.map(([i,name,detail])=>`<li><small>${i}</small><b>${esc(name)}</b><small>${esc(detail)}</small></li>`).join('')}</ul></section>`).join('')}
+<p hidden>일치하는 이름이 없어요.</p>
+<script>const norm=s=>s.toLowerCase().replaceAll(' ','');document.querySelector('input').oninput=e=>{let total=0;const q=norm(e.target.value);for(const section of document.querySelectorAll('section')){let n=0;for(const li of section.querySelectorAll('li')){li.style.display=norm(section.querySelector("h2").firstChild.textContent+li.textContent).includes(q)?'':'none';if(!li.style.display)n++}section.hidden=!n;section.querySelector('span').textContent=n;total+=n}document.querySelector('body>p').hidden=total>0}</script></html>`)
