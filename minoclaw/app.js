@@ -1,4 +1,4 @@
-import {separate,slipRate,angles,armPath,contact,gripFor,gravity,metre} from './dynamics.js'
+import {separate,slipRate,angles,armPath,contact,gripFor,gravity,metre,drive,powerRatio,normalForce,referenceKg,compressionLimit} from './dynamics.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -238,7 +238,7 @@ function addPlush(x,z,size,roll,yaw,index,row){
  roll*=.58
  obj.rotation.set(-.10-.20*Math.abs(sin(index*1.3)),yaw*.67,roll)
  const rest=floor+size*(.9-.09*Math.abs(sin(roll)))
- toys.push({obj,id,index,spin:0,mass:Number(styles[id][3])*(size/profile().size)**2,size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
+ toys.push({obj,id,index,spin:0,mass:Number(styles[id][3])*(size/.93)**2,size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
 }
 function fill(){
  let idx=0
@@ -497,7 +497,7 @@ $('studio').onclick=()=>{
   spot.rest=spot.y=floor+spot.size*.96
   disposePrize(spot)
   machine.remove(spot.obj)
-  spot.obj=model;spot.id=id;spot.roll=0;spot.mass=model.userData.mass;spot.center=model.userData.center;spot.spin=0
+  spot.obj=model;spot.id=id;spot.roll=0;spot.mass=model.userData.mass*(spot.size/.93)**2;spot.center=model.userData.center;spot.spin=0
   model.rotation.set(-.17,-.22,0)
   model.scale.setScalar(spot.size);machine.add(model)
   $('modal').close();$('reset').click();refresh()
@@ -660,7 +660,7 @@ function collect(toy){
  ;[523,659,784,1046].forEach((f,i)=>tone(f,.4,i*.11))
 }
 const origin=()=>({x:g.x+g.sx,y:g.y,z:g.z+g.sz})
-let jaws=[-.095,-.095,-.095],hits=[],liftSpeed=0,sliding=0
+let jaws=[-.095,-.095,-.095],hits=[],liftSpeed=0,sliding=0,gripTime=0,slidingGrip=0
 function engage(dt){
  const p=origin(),s=scale()
  hits=jaws.map((angle,i)=>{
@@ -669,12 +669,18 @@ function engage(dt){
   let hit=contact(i,wanted,p,s,toys)
   jaws[i]=wanted
   if(!hit)return null
-  const {t,nx,ny,nz,depth}=hit
-  if(closing&&depth>.087*t.size){
-   jaws[i]=angle
-   hit=contact(i,angle,p,s,toys)||hit
+  if(closing&&hit.depth>compressionLimit*hit.t.size){
+   // Stop at the spring travel limit even when the motor crosses it mid-step.
+   let lo=angle,hi=wanted
+   for(let k=0;k<5;k++){
+    const mid=(lo+hi)/2,probe=contact(i,mid,p,s,toys)
+    if(probe&&probe.depth>=compressionLimit*probe.t.size){hi=mid;hit=probe}
+    else lo=mid
+   }
+   jaws[i]=hi
   }
-  const dv=Math.min(1.45,20*depth/t.size)*dt/(metre*.15*t.mass)
+  const {t,nx,ny,nz,depth}=hit
+  const dv=normalForce(depth/t.size,s)*dt/(metre*referenceKg*t.mass)
   t.vx+=nx*dv*.48*s;t.vz+=nz*dv*.48*s;t.vy+=Math.min(0,ny)*dv
   t.squeeze=Math.max(t.squeeze||0,Math.min(.16,depth/t.size))
   return hit
@@ -684,12 +690,12 @@ function grab(){
  const p=origin()
  let best=0
  for(const t of toys){
-  const force=gripFor(t,hits,p.x,p.z)
+  const force=gripFor(t,hits,p.x,p.z,false,scale())
   if(force<=best)continue
-  best=force;g.held=t
+  best=force;g.held=t;slidingGrip=gripFor(t,hits,p.x,p.z,true,scale())
   g.offsetX=t.x-p.x;g.offsetZ=t.z-p.z;g.offsetY=t.y-p.y
  }
- g.grip=best;g.slip=sliding=liftSpeed=0
+ g.grip=best;g.slip=sliding=liftSpeed=gripTime=0
 }
 function releaseToy(){
  const t=g.held
@@ -766,10 +772,12 @@ function tick(dt){
  else liftSpeed=0
  if(g.held&&(g.phase==='carry'||g.phase==='raise')){
   const lateral=omega2*metre*Math.hypot(g.sx,g.sz)
-  // After lifting, the motor changes from pull-in to lower holding current.
-  const holding=g.phase==='carry'?1-.35*Math.min(1,g.t/.22):1
-  const accel=slipRate(g.grip*holding*(1-.45*g.slip/g.held.size),g.held.mass,(liftSpeed-lastLift)*metre/dt,lateral)
-  sliding=accel?sliding+dt*accel:Math.max(0,sliding-dt*gravity*.35)
+  gripTime+=dt
+  const support=powerRatio(gripTime)*(1-.45*g.slip/g.held.size)
+  const moving=sliding>0
+  const capacity=moving?slidingGrip:g.grip
+  const accel=slipRate(capacity*support,g.held.mass,(liftSpeed-lastLift)*metre/dt,lateral,moving)
+  sliding=Math.max(0,sliding+dt*accel)
   g.slip+=dt*sliding
   if(g.slip>.32*g.held.size)releaseToy()
  }
@@ -786,8 +794,8 @@ function tick(dt){
  break
  }
  case 'close':
- g.close=Math.min(1,g.t*2.6)
- if(g.close===1){grab();change('raise','들어 올리는 중')}
+ g.close=Math.min(1,g.t/drive.dig)
+ if(g.close===1){engage(dt);grab();change('raise','들어 올리는 중')}
  break
  case 'raise':
  g.y=Math.min(6.03,g.y+liftSpeed*dt)
