@@ -1,3 +1,4 @@
+import {library} from './library.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {dress} from './props.js'
@@ -41,6 +42,7 @@ export function inflate(photo,trim,amount,volume=1,n=112){
  fc.filter='blur('+Math.round(n*.095)+'px)';fc.drawImage(photo,0,0,n,n)
  const colour=fc.getImageData(0,0,n,n).data
  const pos=[],uv=[],shade=[],indices=[],ids=new Int32Array(count*2).fill(-1)
+ let bulk=0,momentX=0,momentY=0
  const step=1.81/n
  for(let side=0;side<2;side++){
   for(let i=0;i<count;i++){
@@ -51,6 +53,10 @@ export function inflate(photo,trim,amount,volume=1,n=112){
    ids[i+side*count]=pos.length/3
    // Keep the photographed front shallow. Most volume sits behind the print.
    const puff=d*volume
+   if(!side){
+    const weight=1.71*puff+amount*lift[i]
+    bulk+=weight;momentX+=(u-.5)*1.81*weight;momentY+=(.5-v)*1.81*weight
+   }
    pos.push((u-.5)*1.81,(.5-v)*1.81,side?-1.14*puff:.57*puff+(border[i]?0:amount*lift[i]))
    const shadow=Math.max(0,(lift[i-n-1]||0)-lift[i])*amount*3.8
    const occlusion=1-shadow-.11*Math.exp(-d*14)
@@ -122,7 +128,10 @@ export function inflate(photo,trim,amount,volume=1,n=112){
   `)
  }
  const material=[cloth,rear]
- return new T.Mesh(geo,material)
+ const model=new T.Mesh(geo,material)
+ model.userData.mass=T.MathUtils.clamp(.55+bulk*step*step*.64,.62,1.65)
+ model.userData.center=[momentX/Math.max(.001,bulk),momentY/Math.max(.001,bulk)]
+ return model
 }
 function dispose(model){
  if(!model)return
@@ -139,18 +148,18 @@ export async function rebuild(d){
  const [src,mask]=await Promise.all([image(d.src),image(d.mask)])
  return inflate(src,mask,d.amount,d.volume)
 }
-export function studio({show,designs,plushStyle,insert}){
+export function studio({show,designs,plushStyle,insert,restore}){
  const modal=$('modal'),panel=$('content')
  let cleanup=()=>{},closed=false
  modal.addEventListener('close',()=>{closed=true;cleanup()},{once:true})
  function home(){
   cleanup()
-  show(`<div class="work"><h2>스캔</h2>
-  <p>모자와 리본까지 모두 보이도록 찍어 주세요.<br>기본 스캔은 기기에서 처리해요. Gemini로 만들 때만 선택한 부분을 전송해요. 뽑은 인형의 이름과 수량은 계정에 저장돼요.</p>
-  <div class="tools"><button id="shoot">카메라 촬영</button><button id="pick">사진 선택</button></div>
+  show(`<div class="work"><h2>인형 스캔</h2>
+  <p>모자와 리본까지 모두 보이도록 찍어 주세요.<br>기본 스캔은 기기에서 처리해요. 인형을 만들거나 계정에 저장할 때 선택한 부분을 전송해요. 뽑은 인형의 이름과 수량은 계정에 저장돼요.</p>
+  <div class="tools"><button id="shoot">사진 찍기</button><button id="pick">앨범에서 선택</button></div>
 
   <input type="file" hidden id="files" accept="image/*"><input type="file" hidden id="camera" capture="environment" accept="image/*">
-  <p id="notice" role="status"></p><div id="library"></div></div>`,'닫기')
+  <p id="notice" role="status"></p><h3>내 인형</h3><div id="library"></div></div>`,'닫기')
   for(const [button,file] of [['shoot','camera'],['pick','files']]){
    const input=$(file);if(!(input instanceof HTMLInputElement))continue
    $(button).onclick=()=>input.click()
@@ -162,12 +171,10 @@ export function studio({show,designs,plushStyle,insert}){
     finally{URL.revokeObjectURL(url)}
    }
   }
-  designs.forEach((d,i)=>{
-   const row=document.createElement('button'),im=new Image()
-   im.src=d.src;row.append(im,document.createTextNode(d.name+' · 다시 넣기'))
-   row.onclick=async()=>{row.disabled=true;try{const obj=await rebuild(d);if(!closed)insert(i,obj)}catch{row.disabled=false}}
-   $('library').prepend(row)
-  })
+  library($('library'),designs,async i=>{
+   const obj=await rebuild(designs[i])
+   if(!closed)insert(i,obj)
+  },{style:plushStyle,add:restore})
  }
  function edit(im,original=null,initialTitle=''){
   const factor=Math.min(1,1280/Math.max(im.width,im.height))
@@ -177,7 +184,7 @@ export function studio({show,designs,plushStyle,insert}){
   let mode=window.claw?'smart':'lasso',history=[],points=[],title=initialTitle,amount=.072,volume=1
   function editor(){
    cleanup()
-   show(`<div class="work"><h2>인형과 장식 선택</h2>
+   show(`<div class="work"><h2>인형 선택</h2>
     <p id="tip"></p><canvas id="cut"></canvas>
     <div class="tools" id="modes">${window.claw?'<button data-mode="smart">AI 선택</button>':''}<button data-mode="lasso">둘러싸기</button><button data-mode="add">추가</button><button data-mode="trim">장식</button><button data-mode="puff">볼륨</button><button data-mode="erase">지우기</button></div>
     <label>붓 크기 <input type="range" id="width" min="2" max="46" value="17"></label>
@@ -283,7 +290,7 @@ export function studio({show,designs,plushStyle,insert}){
   }
   function preview(photo,raised){
    let obj=inflate(photo,raised,amount,volume)
-   show(`<div class="work"><h2>인형 미리보기</h2>
+   show(`<div class="work"><h2>미리보기</h2>
    <canvas id="turn"></canvas><p>좌우로 드래그해 돌려 보세요.<br>뒷면은 사진의 색을 바탕으로 추정해요.</p>
    <label>인형 두께 <input id="volume" type="range" min="50" max="135"></label>
    <label>장식·볼륨 <input id="depth" type="range" min="0" max="150"></label>
@@ -334,12 +341,12 @@ export function studio({show,designs,plushStyle,insert}){
    }else if(plushStyle){
     const generate=document.createElement('button')
     generate.id='generate'
-    generate.textContent='Gemini로 전신 만들기'
+    generate.textContent='인형 만들기'
     $('revise').parentElement.before(generate)
     generate.onclick=async()=>{
      title=$('toyname').value
      cleanup()
-     show(`<div class="work"><h2>전신 인형 만들기</h2>
+     show(`<div class="work"><h2>인형 만들기</h2>
       <div id="sample"></div><p>사진에서 선택한 부분과 게임의 원단 참고 이미지를 Google Gemini에 보내요. 계정의 API 사용료가 발생할 수 있어요.</p>
       <p role="status" id="genStatus">계정 설정을 확인하고 있어요.</p>
       <div class="tools"><button id="backScan">원래 스캔</button><button class="on" id="sendScan" disabled>보내고 만들기</button></div></div>`,'닫기')
