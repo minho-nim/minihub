@@ -13,9 +13,16 @@ function commitSha() {
 }
 const APP_VERSION = commitSha();
 const APP_RELEASE = JSON.parse(readFileSync(new URL('./desktop/package.json',import.meta.url),'utf8')).version as string;
-const versionFile = (): Plugin => ({
-  name: 'minially-version-file',
+const versionFile = (mode: string): Plugin => ({
+  name: 'minially-pages-files',
   generateBundle() {
+    // GitHub Pages에만 소유자 전용 미노클로로 가는 정적 입구를 넣는다.
+    if (mode === 'github-pages') {
+      this.emitFile({
+        type: 'asset', fileName: 'minoclaw/index.html',
+        source: readFileSync(new URL('../minoclaw/pages/index.html', import.meta.url), 'utf8'),
+      });
+    }
     this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ commit: APP_VERSION, version: APP_RELEASE, builtAt: new Date().toISOString() }) });
   },
 });
@@ -27,7 +34,7 @@ export default defineConfig(({ mode }) => {
     base,
     define: { __APP_VERSION__: JSON.stringify(APP_VERSION), __APP_RELEASE__: JSON.stringify(APP_RELEASE) },
     plugins: [
-      versionFile(),
+      versionFile(mode),
       react(),
       tailwindcss(),
       ...(mode === 'desktop' ? [{name:'minially-desktop-html',transformIndexHtml:(html:string)=>html.replace(/<link[^>]+(?:fonts\.googleapis\.com|fonts\.gstatic\.com)[^>]*>/g,'')}] : [VitePWA({
@@ -81,7 +88,7 @@ export default defineConfig(({ mode }) => {
           globIgnores: ['**/portfolio/index.html'],
           // 포트폴리오 페이지(/portfolio)는 앱 화면으로 가로채지 않는다. 체험 주소 /demo 는 앱이 연다.
           // 쉼표로 붙은 주소(/portfolio,...)는 저장된 앱 화면을 내지 않고 서버로 보내 MinLab으로 바로 넘어가게 한다.
-          navigateFallbackDenylist: [/\/api\//, /^\/portfolio\/?(index\.html)?$/, /^\/portfolio(,|%2C)/i],
+          navigateFallbackDenylist: [/^\/minihub\/minoclaw(?:[/?]|$)/, /\/api\//, /^\/portfolio\/?(index\.html)?$/, /^\/portfolio(,|%2C)/i],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
