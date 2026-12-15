@@ -6,6 +6,7 @@ import { build } from 'esbuild'
 // 실제 서버 함수를 같은 메모리 DB에서 실행한다.
 const {outputFiles} = await build({
   stdin:{resolveDir:process.cwd(),contents:`
+    export { onRequest as plush } from './functions/api/plush'
     export { onRequest as progress } from './functions/api/progress'
     export { onRequest as gate } from './functions/_middleware'
     export { onRequest as login } from './functions/api/login'
@@ -15,7 +16,7 @@ const {outputFiles} = await build({
   `},
   platform:'node',format:'esm',bundle:true,write:false
 })
-const {progress,gate,login,record,loginIdHandler,sha256Hex,sessionFinish} =
+const {plush,progress,gate,login,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
@@ -87,4 +88,38 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
     const result=await request('api/login',login,body)
     assert.equal((await result.json()).user,user)
   }
+})
+
+test('전신 만들기는 세션에 해당하는 키만 쓰고 이미지 두 장을 전송한다',async t=>{
+  const env={GEMINI_KEY_C:'test-c',DB:{prepare:()=>({bind:()=>({run:async()=>{}})})}}
+  const url='https://example.test/api/plush'
+  function run(user,body,origin='https://example.test'){
+    const text=JSON.stringify(body)
+    return plush({env,data:{session:{user}},request:new Request(url,{method:body?'POST':'GET',
+      headers:{origin,'content-type':'application/json','content-length':String(text?.length||0)},body:text})})
+  }
+  assert.deepEqual(await (await run('D')).json(),{user:'D',ready:false})
+  assert.equal((await run('D',{forUser:'D'})).status,409)
+  assert.equal((await run('C',{forUser:'D'})).status,403)
+  assert.equal((await run('C',{forUser:'C'},'https://other.test')).status,403)
+  assert.equal((await run('C',{forUser:'C'})).status,400)
+  env.GEMINI_KEY_D='test-d'
+  const keys=[]
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    keys.push(init.headers['x-goog-api-key'])
+    const body=JSON.parse(init.body)
+    assert.equal(body.contents[0].parts.length,3)
+    assert.ok(body.generationConfig.responseModalities.includes('IMAGE'))
+    return Response.json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:'sample'}}]}}]})
+  })
+  const png=size=>{
+    const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAAAAAAA','base64')
+    bytes.writeUInt32BE(size,16);bytes.writeUInt32BE(size,20)
+    return bytes.toString('base64')
+  }
+  for(const user of ['C','D']){
+    const result=await run(user,{forUser:user,subject:png(512),style:png(384)})
+    assert.deepEqual(await result.json(),{image:{mimeType:'image/png',data:'sample'}})
+  }
+  assert.deepEqual(keys,['test-c','test-d'])
 })

@@ -139,14 +139,14 @@ export async function rebuild(d){
  const [src,mask]=await Promise.all([image(d.src),image(d.mask)])
  return inflate(src,mask,d.amount,d.volume)
 }
-export function studio({show,designs,insert}){
+export function studio({show,designs,plushStyle,insert}){
  const modal=$('modal'),panel=$('content')
  let cleanup=()=>{},closed=false
  modal.addEventListener('close',()=>{closed=true;cleanup()},{once:true})
  function home(){
   cleanup()
   show(`<div class="work"><h2>스캔</h2>
-  <p>모자와 리본까지 모두 보이도록 찍어 주세요.<br>원본은 전송하지 않아요. 사진은 이 기기에만 남아요. 뽑은 인형의 이름과 수량은 계정에 저장돼요.</p>
+  <p>모자와 리본까지 모두 보이도록 찍어 주세요.<br>기본 스캔은 기기에서 처리해요. Gemini로 만들 때만 선택한 부분을 전송해요. 뽑은 인형의 이름과 수량은 계정에 저장돼요.</p>
   <div class="tools"><button id="shoot">카메라 촬영</button><button id="pick">사진 선택</button></div>
 
   <input type="file" hidden id="files" accept="image/*"><input type="file" hidden id="camera" capture="environment" accept="image/*">
@@ -169,12 +169,12 @@ export function studio({show,designs,insert}){
    $('library').prepend(row)
   })
  }
- function edit(im){
+ function edit(im,original=null,initialTitle=''){
   const factor=Math.min(1,1280/Math.max(im.width,im.height))
   const w=Math.round(im.width*factor),h=Math.round(im.height*factor)
   const src=surface(w,h),mask=surface(w,h),trim=surface(w,h),overlay=surface(w,h)
   ctx(src).drawImage(im,0,0,w,h)
-  let mode=window.claw?'smart':'lasso',history=[],points=[],title='',amount=.072,volume=1
+  let mode=window.claw?'smart':'lasso',history=[],points=[],title=initialTitle,amount=.072,volume=1
   function editor(){
    cleanup()
    show(`<div class="work"><h2>인형과 장식 선택</h2>
@@ -252,6 +252,14 @@ export function studio({show,designs,insert}){
     points=[];pointer=null;redraw()
    }
    select(mode);redraw()
+   if(original){
+    const back=document.createElement('button')
+    back.textContent='원래 스캔으로 돌아가기'
+    back.onclick=original
+    cut.parentElement.querySelector('h2').textContent='생성한 인형 확인'
+    cut.parentElement.append(back)
+    $('tip').textContent='생성한 인형을 눌러 선택한 뒤 미리보기에서 확인하세요.'
+   }
    $('dressBtn').onclick=$('make').onclick=e=>{
     const data=m.getImageData(0,0,w,h).data
     let x0=w,y0=h,x1=0,y1=0
@@ -318,6 +326,49 @@ export function studio({show,designs,insert}){
    }
    $('toyname').oninput=suggest;suggest()
    $('revise').onclick=()=>{title=$('toyname').value;editor()}
+   if(original){
+    const back=document.createElement('button')
+    back.textContent='원래 스캔으로 돌아가기'
+    back.onclick=original
+    $('revise').parentElement.before(back)
+   }else if(plushStyle){
+    const generate=document.createElement('button')
+    generate.id='generate'
+    generate.textContent='Gemini로 전신 만들기'
+    $('revise').parentElement.before(generate)
+    generate.onclick=async()=>{
+     title=$('toyname').value
+     cleanup()
+     show(`<div class="work"><h2>전신 인형 만들기</h2>
+      <div id="sample"></div><p>사진에서 선택한 부분과 게임의 원단 참고 이미지를 Google Gemini에 보내요. 계정의 API 사용료가 발생할 수 있어요.</p>
+      <p role="status" id="genStatus">계정 설정을 확인하고 있어요.</p>
+      <div class="tools"><button id="backScan">원래 스캔</button><button class="on" id="sendScan" disabled>보내고 만들기</button></div></div>`,'닫기')
+     $('sample').append(photo)
+     const status=$('genStatus'),send=/** @type {HTMLButtonElement} */($('sendScan'))
+     const back=()=>preview(photo,raised)
+     $('backScan').onclick=back
+     try{
+      const res=await fetch('/api/plush'),config=await res.json()
+      if(!res.ok||config.user!==window.claw.user)throw Error()
+      status.textContent=config.ready?'현재 계정의 키가 등록돼 있어요.':'이 계정의 Gemini 키가 미노클로에 등록되지 않았어요.'
+      send.disabled=!config.ready
+     }catch{status.textContent='계정 정보를 확인할 수 없어요. 새로고침해 주세요.'}
+     send.onclick=async()=>{
+      if(send.disabled)return
+      send.disabled=true
+      status.textContent='인형을 만드는 중이에요. 창을 닫아도 사용료가 발생할 수 있어요.'
+      try{
+       const res=await fetch('/api/plush',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({forUser:window.claw.user,subject:photo.toDataURL().split(',')[1],style:plushStyle.split(',')[1]})})
+       const result=await res.json()
+       if(!res.ok){status.textContent=result.error||'생성하지 못했어요.';return}
+       const im=await image('data:'+result.image.mimeType+';base64,'+result.image.data)
+       if(!closed&&send.isConnected)edit(im,back,title)
+      }catch{status.textContent='생성 결과를 열지 못했어요. 다시 시도하기 전에 사용량을 확인해 주세요.'}
+      finally{send.disabled=false}
+     }
+    }
+   }
    $('place').onclick=()=>{
     const name=$('toyname').value.trim()||'사진 인형 '+(designs.length+1)
     const d={name,amount,volume,src:photo.toDataURL('image/webp',.92),mask:raised.toDataURL(),rank:Math.floor(Math.random()*5)}

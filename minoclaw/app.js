@@ -208,13 +208,14 @@ const scale=()=>profile().size/.93
 const toys=[],racks=new Map()
 const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
 shadePlush(heads)
-function portrait(id){
+function portrait(id,size=128){
  const room=new T.Scene(),cam=new T.OrthographicCamera(-1.12,1.12,1.19,-1.05,.1,20)
  lights(room);cam.position.z=4
  buildPlush(room,id)
- renderer.setSize(128,128,false);renderer.render(room,cam)
+ renderer.setSize(size,size,false);renderer.render(room,cam)
  return canvas.toDataURL('image/png')
 }
+const plushStyle=window.claw?portrait(0,384):null
 const icons=types.map((_,id)=>id<scanStart?portrait(id):designs[id-scanStart].src)
 const state=window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
 const won=state?.won||safeRead(localStorage[storageKey('minoclaw')]||'[]')||[]
@@ -479,7 +480,7 @@ $('modal').onclose=()=>{g.paused=false;dirty=true}
 $('close').onclick=()=>$('modal').close()
 $('studio').onclick=()=>{
  if(g.phase!=='idle')return
- openStudio({show,designs,insert:(index,model,d)=>{
+ openStudio({show,designs,plushStyle,insert:(index,model,d)=>{
   if(d){window.claw?.record('scan');designs.push(d);register(d);icons.push(d.src)}
   const id=scanStart+index
   const existing=toys.find(t=>t.id===id)
