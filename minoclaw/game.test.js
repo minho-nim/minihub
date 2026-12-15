@@ -54,3 +54,34 @@ test('위에서 떨어진 인형은 아래 인형에 충격을 전달한다',()=
  assert.ok(a.y>1&&b.vy<0&&a.vy>b.vy)
  assert.ok(Math.abs(a.vy+b.vy+2)<1e-8)
 })
+
+import {drive,powerRatio,normalForce,peakN,jaw,cloth,referenceKg} from './dynamics.js'
+test('파고들기 0.5초, 상승 1초 뒤부터 10ms마다 한 단계씩 유지력으로 전환한다',()=>{
+ assert.equal(drive.dig,.5)
+ assert.equal(powerRatio(1),1)
+ assert.equal(powerRatio(1.01),69/70)
+ assert.equal(powerRatio(1.10),60/70)
+ assert.equal(powerRatio(1.2),50/70)
+ assert.equal(powerRatio(4),50/70)
+})
+test('세 발로 옆면을 누르는 기준 하중과 정지·운동 마찰을 구별한다',()=>{
+ const t={x:0,z:0,roll:0,size:1}
+ const hits=[0,1,2].map(i=>({t,depth:.1,nx:Math.sin(i*2*Math.PI/3),ny:0,nz:Math.cos(i*2*Math.PI/3)}))
+ assert.equal(normalForce(0),0)
+ assert.equal(normalForce(.2),peakN)
+ assert.equal(normalForce(.2,.5),peakN*.25)
+ const hold=gripFor(t,hits,0,0),moving=gripFor(t,hits,0,0,true)
+ assert.ok(Math.abs(hold-referenceKg*9.81)<1e-8)
+ assert.ok(Math.abs(moving/hold-jaw.kinetic/jaw.static)<1e-8)
+ assert.ok(slipRate(hold*powerRatio(1.2),1,0,0)>0)
+ assert.ok(slipRate(2,1,0,0,true)<0)
+})
+test('인형끼리는 접선 방향으로만 마찰 충격을 전달한다',()=>{
+ for(const speed of [.4,2]){
+  const a={x:0,y:0,z:0,mass:1,size:1,vx:1,vy:0,vz:speed,spin:0}
+  const b={...a,x:1,vx:0,vz:0}
+  separate(a,b)
+  assert.ok(Math.abs(a.vz+b.vz-speed)<1e-8)
+  assert.ok(Math.abs((a.vz-b.vz)-Math.max(0,speed-1.08*cloth.kinetic))<1e-8)
+ }
+})
