@@ -1,7 +1,7 @@
 # Cloudflare 설정 안내 (소유자가 직접)
 
-미니허브 저장소는 앱마다 Cloudflare Pages 프로젝트를 따로 씁니다. 셋 다 같은 GitHub 저장소를 보고 **Root directory만 다릅니다.**
-세 프로젝트는 **같은 D1 데이터베이스**를 `DB`라는 이름으로 연결합니다(미니어리 표와 이름이 겹치지 않게 만들어 둠).
+미니허브 저장소는 앱마다 Cloudflare Pages 프로젝트를 따로 씁니다. 같은 GitHub 저장소를 보고 **Root directory만 다릅니다.**
+각 프로젝트는 **같은 D1 데이터베이스**를 `DB`라는 이름으로 연결합니다(미니어리 표와 이름이 겹치지 않게 만들어 둠).
 
 ## 1. 기존 minially 프로젝트 (완료)
 | 칸 | 값 |
@@ -129,6 +129,15 @@ minially 프로젝트에도 아래 비밀값을 **minihub·mini-log와 같은 �
 - Secret: `USER_CODE_HASHES` = minihub와 같은 값. AI를 쓰지 않아 Gemini 키는 넣지 않습니다.
 - 넣은 뒤 Deployments → **Retry deployment**. 확인: `https://mimoticon.pages.dev/api/me` → `{"user":null}`.
 - 얼굴·지문 로그인은 주소마다 따로라, 미모티콘 설정 › 로그인에서 기기를 한 번 더 등록합니다.
+
+<a id="minoclaw"></a>
+## 4-7. 미노클로 (소유자 전용)
+
+1. Pages에서 GitHub `minho-nim/minihub`를 연결합니다. 운영 브랜치는 `main`, 루트는 `minoclaw`, 빌드는 `npm run build`, 출력 폴더는 `dist`, `NODE_VERSION`은 `24`입니다.
+2. 기존 미니허브 D1을 `DB`로 연결합니다. 운영 환경에만 허브와 같은 `USER_CODE_HASHES` 비밀값을 넣고 `MINOCLAW_OWNER`에 내 계정 문자 하나(C 또는 D)를 지정합니다. 설정이 없으면 게임은 열리지 않습니다. 미리보기에는 운영 DB와 비밀값을 연결하지 마세요.
+3. Pages Functions가 모든 경로에서 실행되도록 유지하고 사용량 한도 초과 시 차단(Fail closed)을 선택합니다. 정적 파일만 올리면 보호되지 않습니다. 다시 배포한 뒤 로그아웃 상태로 `/game.js`가 로그인 화면으로 이동하는지 확인합니다.
+4. 새 주소에서 허브 아이디·비밀번호 또는 긴 코드로 로그인합니다. 패스키는 게임 방법에서 이 주소에 따로 등록합니다. 코인을 넣고 허브의 앱 연결 화면을 새로 열어 내 횟수를 확인합니다.
+5. 검증 후 `minoclaw/pages/index.html`의 기존 Sites 목적지를 새 주소로 교체합니다. 허브는 이 GitHub Pages 연결 주소를 그대로 사용합니다. 집계는 새 버전에서 전송에 성공한 기록부터 시작합니다.
 
 ## 5. USER_CODE_HASHES 만들기
 minihub가 배포되면 `https://minihub.pages.dev/code-hash.html`을 엽니다.

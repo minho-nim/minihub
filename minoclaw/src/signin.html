@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>미노클로 로그인</title>
+<link rel="stylesheet" href="/signin.css">
+<main>
+  <svg width="82" height="110" viewBox="0 0 82 110" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round">
+    <path d="M41 0v40M28 42h26v21H28zM28 54L8 72l10 26 10-6M54 54l20 18-10 26-10-6M41 63v15"/>
+    <circle cx="41" cy="93" r="12" fill="#ffc064" stroke="none"/>
+  </svg>
+  <h1>Mino<span>Claw</span></h1>
+  <p>미니허브 계정으로 로그인하세요.</p>
+  <form>
+    <fieldset>
+      <label>아이디<input name="id" autocomplete="username" required autocapitalize="none"></label>
+      <label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
+    </fieldset>
+    <fieldset hidden disabled>
+      <label>미니허브 긴 코드<input name="code" type="password" autocomplete="off" required></label>
+    </fieldset>
+    <button type="submit">로그인</button>
+  </form>
+  <button id="key" hidden>패스키로 로그인</button>
+  <button id="toggle">긴 코드로 로그인</button>
+  <output role="alert"></output>
+</main>
+<script src="/signin.js"></script>
+</html>

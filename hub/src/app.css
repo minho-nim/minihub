@@ -430,6 +430,7 @@ table.usage td.off { color: var(--danger); font-weight: 700; }
 /* 미모티콘(레몬) */
 .app-card.mimoticon { --app: #A87800; background: #FFF3C4; }
 .app-chip.mimoticon { background: #FFF3C4; }
+.app-card.minoclaw, .app-chip.minoclaw { --app: #196896; background: #D7EFFF; }
 .bar-row.mimoticon { --bar: #E0B21C; }
 /* 앱 연결: 넓은 화면에서 세 앱을 한 줄에 */
 .apps { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }

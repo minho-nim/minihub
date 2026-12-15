@@ -2,10 +2,7 @@
 
 [미니허브에서 미노클로 열기](https://minho-nim.github.io/minihub/minoclaw/) · [0.10.0 게임 직접 열기](https://minoclaw.lmh000603.chatgpt.site/) · [버전별 변경 내용](CHANGELOG.md) · [기획서](docs/game-design.md)
 
-기본 플레이 버전입니다. dist 폴더의 index.html을 WebGL 2 지원 브라우저에서 열면 됩니다.
-도감 저장은 같은 주소와 브라우저에서 유지됩니다. 파일로 직접 열었을 때 저장이 제한되면 dist 폴더에서 아래 명령으로 실행하고 http://localhost:3000 에 접속하세요.
-
-    python3 -m http.server 3000
+Cloudflare Pages 버전은 [설정 안내](../docs/SETUP_CLOUDFLARE.md#minoclaw)를 따릅니다. 기존 Sites 버전의 저장 기록은 새 주소로 자동 이전되지 않습니다. 사진과 도감은 같은 기기·브라우저·주소에서만 유지되며 로그아웃해도 기기에 남습니다. 공용 기기에서는 사용에 주의하세요.
 
 소스 변경 후에는 Node.js 24에서 다음 명령을 실행합니다.
 
@@ -13,6 +10,8 @@
     npm run typecheck
     npm test
     npm run build
+
+개인 기기에서만 쓸 단독 실행판은 `npm run build:offline`으로 만들어 `dist/MinoClaw.html`을 엽니다. 이 파일은 로그인과 허브 집계가 없으므로 배포하지 마세요.
 
 ## 조작
 - 코인 넣기 또는 스페이스로 40초 조준을 시작합니다.

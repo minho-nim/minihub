@@ -16,6 +16,7 @@ import { applyTheme, type Theme } from '../../shared/client/theme';
 import { passkeyLogin, passkeySupported } from './passkey';
 
 interface Me {
+  minoclaw?: { play: number; win: number; scan: number };
   user: 'C' | 'D';
   name: string;
   theme: Theme;
@@ -501,6 +502,7 @@ const APPS = [
   { id: 'minilog', kind: 'minilog', word: 'log', name: '미니로그', desc: '사진으로 블로그 원고 만들기', href: APP_LINKS.minilog },
   // 2026-12-13 소유자 "고칠 거 고치고": 운영 중인 미모티콘도 앱 연결에
   { id: 'mimoticon', kind: 'mimoticon', word: 'moticon', lead: 'mi', name: '미모티콘', desc: '부품 골라 이모티콘 만들기', href: APP_LINKS.mimoticon },
+  { id: 'minoclaw', kind: 'minoclaw', word: 'claw', lead: 'mino', name: '미노클로', desc: '40초 인형뽑기', href: APP_LINKS.minoclaw },
 ] as const;
 
 // 보기(2026-12-11 시안): 아래 알약 메뉴 3개(한눈에·비교·월간 보고) + 앱·AI 사용량은 숫자 칸·빠른 찾기로, 설정은 오른쪽 서랍
@@ -674,10 +676,16 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
                   <div className="app-info">
                     <h3><Signature kind={app.kind} word={app.word} lead={'lead' in app ? app.lead : undefined} size={17} tomong={0} /><span className="sr-only">{app.name}</span></h3>
                     <p>{app.desc}</p>
-                    <div className="app-stats">
+                    {app.id === 'minoclaw' ? (
+                      <div className="app-stats">
+                        <span>이번 달 플레이 <strong>{me.minoclaw?.play ?? 0}</strong></span>
+                        <span>획득 <strong>{me.minoclaw?.win ?? 0}</strong></span>
+                        <span>스캔 <strong>{me.minoclaw?.scan ?? 0}</strong></span>
+                      </div>
+                    ) : <div className="app-stats">
                       <span>내 AI 호출 <strong>{formatNumber(row?.calls ?? 0)}</strong></span>
                       <span>내 토큰 <strong>{formatNumber((row?.input_tokens ?? 0) + (row?.output_tokens ?? 0))}</strong></span>
-                    </div>
+                    </div>}
                   </div>
                   <a className="btn primary" href={app.href} aria-label={`${app.name} 열기`}>열기</a>
                 </article>

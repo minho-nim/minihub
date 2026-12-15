@@ -12,10 +12,17 @@ export const onRequestGet = async ({ request, env }: HubContext) => {
   const session = await sessionFor(request, env.DB, 'hub');
   if (!session) return json({ user: null });
   const since = monthStart();
+  const minoclaw = await env.DB.prepare(`
+    SELECT COUNT(CASE WHEN kind = 'play' THEN 1 END) AS play,
+           COUNT(CASE WHEN kind = 'win' THEN 1 END) AS win,
+           COUNT(CASE WHEN kind = 'scan' THEN 1 END) AS scan
+    FROM minoclaw_activity WHERE user = ? AND created_at >= ?
+  `).bind(session.user, since).first();
   const all = await profiles(env.DB);
   const cookie = await renewCookie(request, env.DB);
   return json({
     user: session.user,
+    minoclaw,
     name: all[session.user].name,
     theme: all[session.user].theme,
     names: Object.fromEntries(Object.entries(all).map(([u, p]) => [u, p.name])),

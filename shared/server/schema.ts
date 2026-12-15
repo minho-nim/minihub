@@ -16,6 +16,8 @@ async function ensureColumn(db: D1Database, table: string, column: string, type:
 
 // 표·색인 만들기(CREATE ... IF NOT EXISTS). 문장을 바꾸면 SCHEMA_VERSION이 저절로 바뀌어 다음 요청 때 다시 확인한다.
 const TABLES = [
+  "CREATE TABLE IF NOT EXISTS minoclaw_activity (user TEXT NOT NULL, event_id TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(user, event_id))",
+  "CREATE INDEX IF NOT EXISTS minoclaw_month ON minoclaw_activity(user, created_at, kind)",
   // 서버 세션: 토큰 원문 대신 해시만 저장. app은 세션을 만든 앱(다른 앱에서는 못 씀).
   'CREATE TABLE IF NOT EXISTS hub_sessions (token_hash TEXT PRIMARY KEY, user TEXT NOT NULL, app TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS hub_sessions_user ON hub_sessions (user)',

@@ -1,3 +1,4 @@
+import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import demoPhoto from './assets/bouquet.png'
 import {dress} from './props.js'
@@ -131,7 +132,7 @@ function dispose(model){
 const validURL=v=>typeof v==='string'&&/^data:image\/(png|webp);base64,[a-zA-Z0-9+/=]+$/.test(v)
 export function loadDesigns(){
  try{
- const list=JSON.parse(localStorage.minoStudio||'[]')
+ const list=JSON.parse(localStorage[storageKey('minoStudio')]||'[]')
  return list.filter(d=>validURL(d.src)&&validURL(d.mask)&&typeof d.name==='string'&&Number.isFinite(d.amount))
  }catch{return []}
 }
@@ -306,7 +307,7 @@ export function studio({show,designs,insert}){
    $('place').onclick=()=>{
     const name=$('toyname').value.trim()||'사진 인형 '+(designs.length+1)
     const d={name,amount,volume,src:photo.toDataURL('image/webp',.92),mask:raised.toDataURL(),rank:Math.floor(Math.random()*5)}
-    try{localStorage.minoStudio=JSON.stringify([...designs,d])}
+    try{localStorage[storageKey('minoStudio')]=JSON.stringify([...designs,d])}
     catch{$('issue').textContent='브라우저에 저장할 공간이 부족해요.';return}
     insert(designs.length,inflate(photo,raised,amount,volume),d)
    }
