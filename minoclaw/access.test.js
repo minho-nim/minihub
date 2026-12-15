@@ -6,6 +6,7 @@ import { build } from 'esbuild'
 // 실제 서버 함수를 같은 메모리 DB에서 실행한다.
 const {outputFiles} = await build({
   stdin:{resolveDir:process.cwd(),contents:`
+    export { onRequest as studio } from './functions/api/studio'
     export { onRequest as plush } from './functions/api/plush'
     export { onRequest as progress } from './functions/api/progress'
     export { onRequest as gate } from './functions/_middleware'
@@ -16,7 +17,7 @@ const {outputFiles} = await build({
   `},
   platform:'node',format:'esm',bundle:true,write:false
 })
-const {plush,progress,gate,login,record,loginIdHandler,sha256Hex,sessionFinish} =
+const {studio,plush,progress,gate,login,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
@@ -39,7 +40,7 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   let cookie=''
   function request(path,handler,body,method=body?'POST':'GET'){
     const ctx={env,data:{},request:new Request('https://example.test/'+path,{
-      method,headers:{cookie,'content-type':'application/json'},body:JSON.stringify(body)
+      method,headers:{cookie,origin:'https://example.test','content-type':'application/json','content-length':String(JSON.stringify(body)?.length||0)},body:JSON.stringify(body)
     }),next:()=>handler(ctx)}
     return gate(ctx)
   }
@@ -71,10 +72,18 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   assert.deepEqual((await (await request('api/progress',progress)).json()).state,state)
   assert.equal((await put({...save,revision:1})).status,200)
   assert.equal((await put({...save,revision:1})).status,409)
+  const path='api/studio?user=C&id='+crypto.randomUUID()
+  const design={name:'인형',amount:.071,rank:1,volume:1,src:'data:image/webp;base64,YQ==',mask:'data:image/png;base64,Yg=='}
+  assert.equal((await request(path,studio,{...design,mask:'https://example.test'},'PUT')).status,400)
+  assert.equal((await request(path,studio,design,'PUT')).status,200)
+  assert.equal((await (await request(path,studio)).json()).src,design.src)
   const second=await request('api/login',login,{code:other})
   assert.equal(second.status,200)
   cookie=second.headers.get('set-cookie').split(';')[0]
   assert.equal((await asset()).status,200)
+  assert.equal((await request(path,studio)).status,403)
+  assert.equal((await request(path,studio,undefined,'DELETE')).status,403)
+  assert.equal((await request(path.replace('user=C','user=D'),studio)).status,404)
   assert.equal((await request('api/activity',record,event)).status,403)
   assert.equal((await request('api/activity',record,{...event,forUser:'D'})).status,200)
   assert.equal((await put(save)).status,403)

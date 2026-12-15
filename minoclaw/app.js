@@ -1,4 +1,4 @@
-import {separate,slipRate} from './dynamics.js'
+import {separate,slipRate,angles,armPath,contact,gripFor,gravity,metre} from './dynamics.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -237,7 +237,7 @@ function addPlush(x,z,size,roll,yaw,index,row){
  obj.scale.setScalar(size);obj.rotation.order='YXZ'
  roll*=.58
  obj.rotation.set(-.10-.20*Math.abs(sin(index*1.3)),yaw*.67,roll)
- const rest=floor+size*(.86+(row===0?.36:.02)+.09*cos(index*3.4))
+ const rest=floor+size*(.9-.09*Math.abs(sin(roll)))
  toys.push({obj,id,index,spin:0,mass:Number(styles[id][3])*(size/profile().size)**2,size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
 }
 function fill(){
@@ -259,8 +259,12 @@ function fill(){
  idx++
  }
  })
+ if(idx<31){
+  addPlush(3.16-.55*size,-2.06+.52*size,size*.95,.58,-.26,idx,0)
+  toys.at(-1).y+=1.22*size
+ }
+ settle()
 }
-fill()
 const rail=group(machine,0,7,0)
 for(let z of [-.18,.18])bar(rail,chrome,[-3,0,z],[3,0,z],.075)
 const cart=group(rail)
@@ -295,9 +299,9 @@ cyl(claw,chrome,0,.34,0,.22,.16)
 for(let i=0;i<8;i++)ball(claw,graphite,.47*sin(i*.785),-.11,.47*cos(i*.785),.035)
 const fingers=[]
 for(let i=0;i<3;i++){
- let pivot=group(claw,0,-.3,0);pivot.rotation.y=pi/2+i*2*pi/3+.25
+ let pivot=group(claw,0,-.3,0);pivot.rotation.y=angles[i]
  const arm=group(pivot,0,0,.27)
- const curve=new T.CatmullRomCurve3([[0,0,0],[0,-.25,.32],[0,-.55,.47],[0,-.92,.45],[0,-1.21,.275],[0,-1.32,.105]].map(v=>new T.Vector3(...v)))
+ const curve=new T.CatmullRomCurve3(armPath.map(([r,y])=>new T.Vector3(0,y,r)))
  const strip=new T.Shape()
  strip.moveTo(-.07,-.024);strip.lineTo(.07,-.024);strip.lineTo(.07,.024);strip.lineTo(-.07,.024);strip.closePath()
  mesh(arm,new T.ExtrudeGeometry(strip,{steps:22,bevelEnabled:false,extrudePath:curve}),chrome)
@@ -405,11 +409,12 @@ function resize(){
 }
 new ResizeObserver(resize).observe(canvas);resize()
 function frame(){
- const y=1.78+focus*2.56
+ const mobile=canvas.clientWidth<760&&canvas.clientHeight>canvas.clientWidth
+ const y=1.78+focus*(mobile?2.4:2.56)
  const follow=focus*clamp(g.x*.86,-2,2)
  const depth=focus*g.z*.82
  camera.position.set(follow+24*sin(yaw)*cos(pitch),y+24*sin(pitch),depth+24*cos(yaw)*cos(pitch))
- camera.lookAt(follow,y,depth);camera.zoom=zoom*(1+focus*(Math.min(camera.top*2/5.72,camera.right*2/4.35)-1));camera.updateProjectionMatrix()
+ camera.lookAt(follow,y,depth);camera.zoom=zoom*(1+focus*(Math.min(camera.top*2/(mobile?5.22:5.72),camera.right*2/(mobile?3.91:4.35))-1));camera.updateProjectionMatrix()
  batchBalls();renderer.render(scene,camera);dirty=false
 }
 const g={phase:'idle',t:0,time:40,x:0,z:0,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
@@ -436,8 +441,9 @@ function soundIcon(){
 soundIcon()
 $('sound').onclick=()=>{enableSound();mute=!mute;soundIcon();tone(550)}
 function toast(s){clearTimeout(notice);$('toast').textContent=s;$('toast').hidden=false;notice=setTimeout(()=>$('toast').hidden=true,1800)}
-const keys=new Set(),touch=new Map(),dirs=[[0,-1],[-1,0],[1,0],[0,1]],buttons=[...document.querySelectorAll('.pad button')].filter(b=>b instanceof HTMLButtonElement)
-function stop(){keys.clear();touch.clear();buttons.forEach(b=>b.classList.remove('down'));g.vx=g.vz=0;stick.rotation.set(0,0,0)}
+const keys=new Set(),touch=new Map(),dirs=[[0,-1],[-1,0],[1,0],[0,1]]
+const pad=/** @type {HTMLElement} */(document.querySelector('.pad')),knob=pad.querySelector('i')
+function stop(){knob.style.transform='';keys.clear();touch.clear();g.vx=g.vz=0;stick.rotation.set(0,0,0)}
 function change(phase,msg){
  if(['close','raise','release','idle'].includes(phase)){tone(132,.055);tone(71,.09,.036)}
  g.phase=phase;g.t=0
@@ -480,8 +486,9 @@ $('modal').onclose=()=>{g.paused=false;dirty=true}
 $('close').onclick=()=>$('modal').close()
 $('studio').onclick=()=>{
  if(g.phase!=='idle')return
- openStudio({show,designs,plushStyle,insert:(index,model,d)=>{
-  if(d){window.claw?.record('scan');designs.push(d);register(d);icons.push(d.src)}
+ const restore=d=>{designs.push(d);register(d);icons.push(d.src)}
+ openStudio({show,designs,plushStyle,restore,insert:(index,model,d)=>{
+  if(d){window.claw?.record('scan');restore(d)}
   const id=scanStart+index
   const existing=toys.find(t=>t.id===id)
   const front=t=>Math.hypot(t.x,t.z-1.5)+(t.id>=scanStart?3:0)
@@ -490,7 +497,7 @@ $('studio').onclick=()=>{
   spot.rest=spot.y=floor+spot.size*.96
   disposePrize(spot)
   machine.remove(spot.obj)
-  spot.obj=model;spot.id=id;spot.roll=0;spot.mass=1;spot.spin=0
+  spot.obj=model;spot.id=id;spot.roll=0;spot.mass=model.userData.mass;spot.center=model.userData.center;spot.spin=0
   model.rotation.set(-.17,-.22,0)
   model.scale.setScalar(spot.size);machine.add(model)
   $('modal').close();$('reset').click();refresh()
@@ -502,7 +509,7 @@ $('machines').onclick=()=>{
  show('<h2>기계 선택</h2><p>보유 포인트 <b class="wallet">'+points+' P</b></p><div class="shop">'+machines.map((m,i)=>{
  const own=owned.includes(i)
  return '<button data-i="'+i+'" class="'+(i===selected?'active':'')+'" '+(i===selected||(!own&&m.cost>points)?'disabled':'')+'><span>'+m.name+'<small>'+m.hint+'</small></span><em>'+(i===selected?'사용 중':own?'선택':m.cost+' P 구매')+'</em></button>'
- }).join('')+'</div><p>인형마다 10~15 P, 첫 수집은 10 P를 더 받아요.</p><h3>기계 조명</h3><div class="shop">'+themes.map(([name,cost],i)=>'<button data-light="'+i+'" '+(lighting===i||(!skins.includes(i)&&points<Number(cost))?'disabled':'')+'><span>'+name+'</span><em>'+(lighting===i?'사용 중':skins.includes(i)?'선택':cost+' P 구매')+'</em></button>').join('')+'<button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>다시 채우면 배치한 사진 인형은 스캔에서 다시 넣을 수 있어요.</p>','닫기')
+ }).join('')+'</div><p>인형마다 10~15 P, 첫 수집은 10 P를 더 받아요.</p><h3>기계 조명</h3><div class="shop">'+themes.map(([name,cost],i)=>'<button data-light="'+i+'" '+(lighting===i||(!skins.includes(i)&&points<Number(cost))?'disabled':'')+'><span>'+name+'</span><em>'+(lighting===i?'사용 중':skins.includes(i)?'선택':cost+' P 구매')+'</em></button>').join('')+'<button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>다시 채우면 배치한 사진 인형은 인형 스캔에서 다시 넣을 수 있어요.</p>','닫기')
 }
 $('content').onclick=e=>{
  if(!(e.target instanceof Element))return
@@ -537,12 +544,12 @@ $('content').onclick=e=>{
  refresh();saveGame();$('modal').close();$('reset').click()
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
-$('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>방향 버튼, 3D 조이스틱 또는<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 기계와 조명을 구매하거나 인형을 다시 채울 수 있어요.</p>','확인');window.claw?.account($('content'))}
+$('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 기계와 조명을 구매하거나 인형을 다시 채울 수 있어요.</p>','확인');window.claw?.account($('content'))}
 $('book').onclick=$('tray').onclick=()=>{
  const entries=new Map()
  types.forEach(([name,_,rank],i)=>entries.set(name,{rank,src:icons[i]}))
  for(const name of collection.keys())if(!entries.has(name))entries.set(name,{rank:'다른 기기에서 수집',src:''})
- show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="dexLink">캐릭터 이름 찾기　›</button><div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 스캔 사진은 이 기기에만 남아요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
+ show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="dexLink">캐릭터 이름 찾기　›</button><div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
  for(const [name,{rank,src}] of entries){
   const n=collection.get(name)||0
   const card=document.createElement('div'),detail=document.createElement('small')
@@ -567,10 +574,20 @@ window.onkeydown=e=>{
  if(e.code==='Escape'&&g.phase==='aim')$('pause').click()
 }
 window.onkeyup=e=>keys.delete(keyMap[e.code])
-buttons.forEach((b,i)=>{
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(g.phase==='aim'){touch.set(e.pointerId,dirs[i]);}else if(g.phase==='idle')toast('코인을 넣고 시작하세요')}
- b.onlostpointercapture=e=>touch.delete(e.pointerId)
+let pointer=null
+function steer(e){
+ if(pointer!==e.pointerId||g.phase!=='aim'||g.paused)return
+ const rect=pad.getBoundingClientRect(),x=e.clientX-rect.left-rect.width/2,z=e.clientY-rect.top-rect.height/2
+ const r=Math.hypot(x,z),mag=clamp((r/rect.width-.055)/.25,0,1)/Math.max(1,r)
+ touch.set(pointer,[x*mag,z*mag])
+}
+pad.addEventListener('pointerdown',e=>{
+ if(pointer!==null)return
+ if(g.phase!=='aim')return toast('코인을 넣고 시작하세요.')
+ pointer=e.pointerId;pad.setPointerCapture(pointer);steer(e)
 })
+pad.addEventListener('pointermove',steer)
+pad.addEventListener('lostpointercapture',e=>{if(e.pointerId===pointer){touch.delete(pointer);pointer=null}})
 const viewTouches=new Map(),ray=new T.Raycaster()
 function pinch(){const [a,b]=[...viewTouches.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 canvas.onpointerdown=e=>{
@@ -603,7 +620,7 @@ function aim(dt){
  let a=0,b=0
  for(let [x,z] of [...touch.values(),...[...keys].map(i=>dirs[i])]){a+=x;b+=z}
  let len=Math.max(1,Math.hypot(a,b));a/=len;b/=len
- buttons.forEach((btn,i)=>btn.classList.toggle('down',dirs[i][0]*a+dirs[i][1]*b>.1))
+ knob.style.transform='translate('+a*30+'px,'+b*30+'px)'
  stick.rotation.z=-a*.42;stick.rotation.x=b*.42
  let vx=g.vx,vz=g.vz
  g.vx+=(a*profile().speed-vx)*dt*12;g.vz+=(b*profile().speed-vz)*dt*12
@@ -642,85 +659,146 @@ function collect(toy){
  saveGame()
  ;[523,659,784,1046].forEach((f,i)=>tone(f,.4,i*.11))
 }
-function physics(dt){
- const ax=g.x+g.sx,az=g.z+g.sz
- for(const toy of toys.slice()){
- if(toy===g.held){
- toy.x=ax+g.offsetX;toy.z=az+g.offsetZ;toy.y=g.y-(1.09+g.slip*.44)*scale()
- toy.obj.rotation.z=toy.roll+g.offsetX+g.sx+g.slip*.34
- continue
- }
- if(g.phase==='lower'&&g.y<floor+2.29*scale()){
- const dx=toy.x-ax,dz=toy.z-az,d=Math.hypot(dx,dz)
- if(d>.62*scale()&&d<.98*scale()){toy.vx+=dx*dt*2;toy.vz+=dz*dt*2}
- }
- toy.x+=toy.vx*dt;toy.z+=toy.vz*dt;toy.vx*=1-5*dt;toy.vz*=1-5*dt
- toy.x=clamp(toy.x,-2.68,2.68);toy.z=clamp(toy.z,-1.57,1.57)
- const inHole=Math.abs(toy.x-hole.x)<.68&&Math.abs(toy.z-hole.z)<.68
- toy.vy-=11*dt;toy.y+=toy.vy*dt
- if(inHole){if(toy.y<floor-.27)collect(toy);continue}
- if(toy.y<toy.rest){toy.y=toy.rest;toy.vy=toy.vy<-.6?-toy.vy*.21:0}
- toy.obj.rotation.z+=(toy.roll-toy.obj.rotation.z)*dt*7
- toy.roll=clamp(toy.roll+toy.spin*dt,-1.15,1.15);toy.spin*=Math.exp(-dt*4.4)
- }
- for(let i=0;i<toys.length;i++)for(let j=i+1;j<toys.length;j++){
-  const a=toys[i],b=toys[j]
-  if(a!==g.held&&b!==g.held)separate(a,b)
- }
+const origin=()=>({x:g.x+g.sx,y:g.y,z:g.z+g.sz})
+let jaws=[-.095,-.095,-.095],hits=[],liftSpeed=0,sliding=0
+function engage(dt){
+ const p=origin(),s=scale()
+ hits=jaws.map((angle,i)=>{
+  const closing=g.phase==='close'
+  const wanted=closing?Math.min(.24,angle+dt*1.4):-.095
+  let hit=contact(i,wanted,p,s,toys)
+  jaws[i]=wanted
+  if(!hit)return null
+  const {t,nx,ny,nz,depth}=hit
+  if(closing&&depth>.087*t.size){
+   jaws[i]=angle
+   hit=contact(i,angle,p,s,toys)||hit
+  }
+  const dv=Math.min(1.45,20*depth/t.size)*dt/(metre*.15*t.mass)
+  t.vx+=nx*dv*.48*s;t.vz+=nz*dv*.48*s;t.vy+=Math.min(0,ny)*dv
+  t.squeeze=Math.max(t.squeeze||0,Math.min(.16,depth/t.size))
+  return hit
+ })
 }
 function grab(){
- const x=g.x+g.sx,z=g.z+g.sz
- let best=Infinity,target
- for(const toy of toys){
- let dx=toy.x-x,dz=toy.z-z,d=Math.hypot(dx,dz)
- if(d<best&&toy.y>=floor){target=toy;best=d}
- if(d>.53*scale()&&d<1.02*scale()){toy.vx+=dx*.86;toy.vz+=dz*.86}
+ const p=origin()
+ let best=0
+ for(const t of toys){
+  const force=gripFor(t,hits,p.x,p.z)
+  if(force<=best)continue
+  best=force;g.held=t
+  g.offsetX=t.x-p.x;g.offsetZ=t.z-p.z;g.offsetY=t.y-p.y
  }
- if(target){
- // Estimate how far the three fingers reach around the head.
- const dx=target.x-x,dz=target.z-z
- const reach=fingers.map(arm=>{
- const a=arm.parent.rotation.y
- return (dx*sin(a)+dz*cos(a))/target.size
- })
- const imbalance=Math.max(...reach)-Math.min(...reach)
- if(imbalance>.94||best>target.size*.58)return
- g.held=target;g.offsetX=(target.x-x)*.57;g.offsetZ=(target.z-z)*.57
- g.grip=imbalance;g.slip=0
+ g.grip=best;g.slip=sliding=liftSpeed=0
+}
+function releaseToy(){
+ const t=g.held
+ if(!t)return
+ t.vx=g.vx+g.wx;t.vz=g.vz+g.wz;t.vy=liftSpeed-sliding
+ t.spin+=g.offsetX*4+g.wx;g.held=null
+}
+function physics(dt){
+ const p=origin()
+ if(g.phase==='lower'||g.phase==='close')engage(dt)
+ for(const t of toys.slice()){
+  if(t===g.held){
+   t.x=p.x+g.offsetX;t.z=p.z+g.offsetZ;t.y=Math.max(t.rest,p.y+g.offsetY-g.slip)
+   t.obj.rotation.z=t.roll+g.offsetX+g.sx+g.slip*.34
+   t.squeeze=clamp(g.grip*.032,.035,.145)
+   continue
+  }
+  const drag=Math.exp(-dt*(t.y<=t.rest+.02?14:.24))
+  t.x+=t.vx*dt;t.z+=t.vz*dt;t.vx*=drag;t.vz*=drag
+  t.vy-=gravity*dt;t.y+=t.vy*dt
+  t.obj.rotation.z+=(t.roll-t.obj.rotation.z)*dt*7
+  t.roll=clamp(t.roll+t.spin*dt,-1.15,1.15);t.spin*=Math.exp(-dt*4.4)
+  t.squeeze=(t.squeeze||0)*Math.exp(-dt*10)
+  if(t.chute&&t.y<floor-.27)collect(t)
+ }
+ for(let pass=0;pass<3;pass++){
+  for(let i=0;i<toys.length;i++)for(let j=i+1;j<toys.length;j++){
+   const a=toys[i],b=toys[j]
+   if(a.chute||b.chute)continue
+   if(a!==g.held&&b!==g.held)separate(a,b)
+   else if(g.phase==='raise'){
+    const other=a===g.held?b:a,h=g.held
+    const dx=other.x-h.x,dz=other.z-h.z,dy=other.y-h.y
+    const d=Math.hypot(dx,dy,dz),overlap=.62*(other.size+h.size)-d
+    if(d>.001&&overlap>0){
+     const impulse=overlap*.18/d
+     other.x+=dx*impulse;other.z+=dz*impulse
+     other.vy+=Math.max(0,dy)*impulse*liftSpeed
+     other.squeeze=Math.max(other.squeeze||0,Math.min(.1,overlap))
+     sliding+=Math.max(0,dy/d)*overlap*dt*8
+    }
+   }
+  }
+  for(const t of toys){
+   if(t===g.held)continue
+   const edge=3.16-.57*t.size,side=2.06-.54*t.size
+   t.x=clamp(t.x,-edge,edge);t.z=clamp(t.z,-side,side)
+   if(t.x< -1.48&&t.z>.35&&t.y<2.92+.66*t.size){
+    if(t.chute||t.y>t.rest+.12&&t.vy< -1&&Math.hypot(t.x-hole.x,t.z-hole.z)<.72)t.chute=true
+    else if(-1.48-t.x<t.z-.35)t.x=-1.48
+    else t.z=.35
+   }
+   if(t.chute){t.x=clamp(t.x,-2.75,-1.85);t.z=clamp(t.z,.73,1.55);continue}
+   if(t.y<t.rest){
+    t.squeeze=Math.max(t.squeeze,Math.min(.15,-t.vy*.006))
+    t.y=t.rest;t.vy=t.vy< -2?-t.vy*.12:0
+   }
+  }
  }
 }
+function settle(){
+ for(let i=0;i<85;i++)physics(.01)
+}
+fill()
 function tick(dt){
  g.t+=dt
  if(g.phase==='aim')aim(dt)
+ const omega2=gravity/(6.66-g.y+1.04*scale())
  for(const [s,v] of [['sx','wx'],['sz','wz']]){
- g[v]-=(37*g[s]+3.1*g[v])*dt;g[s]+=g[v]*dt
+ g[v]-=(omega2*g[s]+3.1*g[v])*dt;g[s]+=g[v]*dt
  }
+ const lastLift=liftSpeed
+ if(g.phase==='raise')liftSpeed=Math.min(2.43,liftSpeed+14*dt,Math.sqrt(28*Math.max(0,6.03-g.y)))
+ else liftSpeed=0
  if(g.held&&(g.phase==='carry'||g.phase==='raise')){
-  const t=g.held
-  g.slip+=dt*slipRate(g.grip,t.roll,t.mass,Math.hypot(g.sx,g.sz),Math.hypot(g.wx,g.wz))
-  if(g.slip>.42){
-   t.vx=g.wx*.38+g.offsetX;t.vz=g.wz*.38+g.offsetZ;t.spin=g.offsetX*5;g.held=null
-  }
+  const lateral=omega2*metre*Math.hypot(g.sx,g.sz)
+  // After lifting, the motor changes from pull-in to lower holding current.
+  const holding=g.phase==='carry'?1-.35*Math.min(1,g.t/.22):1
+  const accel=slipRate(g.grip*holding*(1-.45*g.slip/g.held.size),g.held.mass,(liftSpeed-lastLift)*metre/dt,lateral)
+  sliding=accel?sliding+dt*accel:Math.max(0,sliding-dt*gravity*.35)
+  g.slip+=dt*sliding
+  if(g.slip>.32*g.held.size)releaseToy()
  }
  switch(g.phase){
- case 'lower':
- g.y=Math.max((floor+1.88*scale()),g.y-2.65*dt)
- if(g.y<=(floor+1.88*scale())){tone(155);change('close','집는 중')}
+ case 'lower':{
+ const p=origin(),s=scale()
+ let stopY=floor+1.83*s
+ for(const t of toys){
+  const r=Math.hypot(t.x-p.x,t.z-p.z)
+  if(r<.82*t.size)stopY=Math.max(stopY,t.y+1.14*s-.22*r*r/t.size)
+ }
+ g.y-=2.65*dt
+ if(g.y<=stopY){tone(155);change('close','집는 중')}
  break
+ }
  case 'close':
  g.close=Math.min(1,g.t*2.6)
  if(g.close===1){grab();change('raise','들어 올리는 중')}
  break
  case 'raise':
- g.y=Math.min(6.03,g.y+2.43*dt)
- if(g.y===6.03){change('carry','배출구로 이동 중');g.wx=.62}
+ g.y=Math.min(6.03,g.y+liftSpeed*dt)
+ if(g.y>=6.029){g.y=6.03;change('carry','배출구로 이동 중')}
  break
  case 'carry':
  if(moveTo(hole.x,hole.z,dt))change('release','집게 여는 중')
  break
  case 'release':
- g.close=Math.max(0,1-g.t*3)
- if(g.t>.16&&g.held){g.held.vx=0;g.held.vz=0;g.held=null}
+ g.close=Math.max(0,1-g.t*3);jaws=jaws.map(a=>Math.max(-.095,a-dt*.95))
+ if(g.t>.1)releaseToy()
  if(g.t>1.1){if(!g.scored){tone(330);tone(247,.21,.15);toast('아쉬워요! 다시 도전해 보세요')}change('return','집게 복귀 중')}
  break
  case 'return':
@@ -738,12 +816,14 @@ function draw(){
  spring.rotation.z=g.sx/h;spring.rotation.x=-g.sz/h
  cable.position.set(g.x+g.sx/2,6.66-h/2,g.z+g.sz/2);cable.scale.y=h+.1
  cable.rotation.z=g.sx/h;cable.rotation.x=-g.sz/h
- fingers.forEach(a=>a.rotation.x=-.095+g.close*(g.held?.27:.415))
+ claw.scale.setScalar(scale());fingers.forEach((a,i)=>a.rotation.x=jaws[i])
  push.position.y=g.phase==='lower'&&g.t<.26?.29:.4
  token.visible=g.phase==='idle'||(g.phase==='aim'&&g.t<.22)
  token.position.y=g.phase==='idle'?.33:.33-g.t*1.47
  guide.visible=mark.visible=g.phase==='aim';guide.position.set(g.x+g.sx,1.61*(1-scale()),g.z+g.sz);mark.position.set(g.x,2.088,g.z)
  for(let toy of toys){
+ const c=toy.squeeze||0,k=toy.size
+ toy.obj.scale.set(k*(1-c),k*(1+c*.58),k*(1-c*.48))
  toy.obj.position.set(toy.x,toy.y,toy.z)
  toy.shadow.position.set(toy.x,2.064,toy.z);toy.shadow.material.opacity=clamp(.93-(toy.y-toy.rest)*.34,.12,.93)
  }

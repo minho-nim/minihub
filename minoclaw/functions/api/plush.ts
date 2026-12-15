@@ -27,9 +27,9 @@ export async function onRequest({request,env,data}:Context){
   if(!subject||!style)return json({error:'선택한 인형을 다시 확인해 주세요.'},400);
   try{
     const model=env.GEMINI_IMAGE_MODEL;
-    const result=await callGemini({env,db:env.DB!,user,app:'minoclaw',task:'scan-plush',
+    const result=await callGemini({env,db:env.DB!,user,app:'minoclaw',task:body.views===true?'scan-views':'scan-plush',
       model:typeof model==='string'&&model.trim()?model.trim():IMAGE_MODEL,imageOut:true,
-      images:[subject,style],prompt:`첫 사진에 있는 인형 하나를 전신 봉제인형 제품 사진으로 표현해 줘.
+      images:[subject,style],prompt:body.views===true?`첫 사진에서 선택한 봉제인형 하나를 같은 높이로 왼쪽 옆면, 뒷면, 오른쪽 옆면 순서로 가로 한 줄에 나란히 보여 주는 참고 사진 한 장을 만들어 줘. 세 구역의 크기는 같게, 단색 배경에 귀 끝과 발이 다 보이도록 간격을 둬. 첫 인형의 얼굴, 원단 색, 소품 위치와 좌우 비대칭을 유지해. 둘째 사진은 짧은 털과 조명만 참고해. 글자, 손, 추가 소품을 넣지 마.`:`첫 사진에 있는 인형 하나를 전신 봉제인형 제품 사진으로 표현해 줘.
 첫 사진의 얼굴 자수, 표정, 색, 귀 길이, 머리와 몸의 비율, 들고 있는 소품과 옷, 장식의 수와 부착 위치 및 앞뒤 겹침을 유지해. 좌우 반전 금지.
 두 번째 사진에서는 짧고 부드러운 벨벳 털결과 봉제선, 솜의 볼륨, 확산광만 참고해. 캐릭터의 생김새나 장식을 섞지 마.
 정사각형 중앙, 눈높이 정면, 귀 끝부터 발까지 화면의 84%에 맞춰 모든 소품 주위에 여백을 남겨. 대비되는 단색 배경. 바닥 그림자나 글자, 기계, 집게, 사람 손, 다른 인형 없이 한 장만 출력해.`});

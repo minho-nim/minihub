@@ -24,8 +24,8 @@ test('봉제 경품 우선 검색, 제외 이름 확인',()=>{
  assert.ok(search('').slice(0,6).some(t=>t.series==='디지몬'))
 })
 test('무게와 흔들림이 커지면 치우쳐 잡은 인형이 미끄러진다',()=>{
- assert.equal(slipRate(.1,.1,1,.02,.07),0)
- assert.ok(slipRate(.9,.7,1.2,.22,1)>slipRate(.9,.7,.9,.01,.05))
+ assert.equal(slipRate(2,1,0,0),0)
+ assert.ok(slipRate(1.5,1.2,2,3)>slipRate(1.5,.9,0,.05))
 })
 test('충돌한 인형은 질량에 따라 속도가 달라지며 운동량을 보존한다',()=>{
  const a={x:0,y:0,z:0,mass:1,size:1,vx:1,vz:0,spin:0}
@@ -33,4 +33,24 @@ test('충돌한 인형은 질량에 따라 속도가 달라지며 운동량을 �
  separate(a,b)
  assert.ok(a.vx<b.vx&&b.vx>0&&b.x-a.x>1)
  assert.ok(Math.abs(a.vx+2*b.vx-1)<1e-8)
+})
+
+import {contact,gripFor,gravity,metre} from './dynamics.js'
+test('같은 세 발이 아래에서 감싸야 지지력이 커지고 한 발로는 들어 올리지 못한다',()=>{
+ const t={x:0,z:0,y:0,roll:0,size:.93}
+ const p={x:0,y:1.12,z:0}
+ const hits=[0,1,2].map(i=>contact(i,.13,p,1,[t]))
+ assert.ok(hits.every(h=>h?.t===t))
+ assert.ok(gripFor(t,hits,0,0)>1.5)
+ assert.equal(gripFor(t,[hits[0]],0,0),0)
+ assert.ok(gripFor(t,hits,.4,0)<gripFor(t,hits,0,0))
+ assert.equal(contact(0,0,{...p,x:2},1,[t]),null)
+ assert.ok(Math.abs(gravity*metre-9.81)<1e-8)
+})
+test('위에서 떨어진 인형은 아래 인형에 충격을 전달한다',()=>{
+ const a={x:0,y:1,z:0,mass:1,size:1,vx:0,vy:-2,vz:0,spin:0}
+ const b={...a,y:0,vy:0}
+ separate(a,b)
+ assert.ok(a.y>1&&b.vy<0&&a.vy>b.vy)
+ assert.ok(Math.abs(a.vy+b.vy+2)<1e-8)
 })
