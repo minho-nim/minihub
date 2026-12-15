@@ -1,6 +1,6 @@
 # 미노클로 · MinoClaw
 
-[0.10.0 게임 실행](https://minoclaw.lmh000603.chatgpt.site/) · [버전별 변경 내용](CHANGELOG.md) · [기획서](docs/game-design.md)
+[미니허브에서 미노클로 열기](https://minho-nim.github.io/minihub/minoclaw/) · [0.10.0 게임 직접 열기](https://minoclaw.lmh000603.chatgpt.site/) · [버전별 변경 내용](CHANGELOG.md) · [기획서](docs/game-design.md)
 
 기본 플레이 버전입니다. dist 폴더의 index.html을 WebGL 2 지원 브라우저에서 열면 됩니다.
 도감 저장은 같은 주소와 브라우저에서 유지됩니다. 파일로 직접 열었을 때 저장이 제한되면 dist 폴더에서 아래 명령으로 실행하고 http://localhost:3000 에 접속하세요.
@@ -49,3 +49,7 @@
 ## 소품 체험
 스캔에서 꽃다발 인형으로 소품 체험을 선택하거나 사진에서 인형을 둘러싼 뒤 소품 얹기를 누른다. 하트·꽃다발·파란 모자·꽃목걸이 중 하나를 고르고 위치와 크기를 맞춘다. 앞발 칠하기로 가려진 부분을 드러낸다. 소품은 사진과 합쳐져 저장된다. 볼륨 붓은 코와 발처럼 둥근 부분에 사용한다.
 기계에는 실사풍으로 생성한 꽃다발 강아지와 하트 고양이가 예시로 나온다. 예시를 뽑으면 10P를 지급한다. 직접 저장한 인형만 도감에 포함한다. 120종은 이름 검색용이다.
+
+## GitHub Pages 주소
+
+미니허브 Pages 빌드가 `pages/index.html`을 `/minihub/minoclaw/`에 배치한다. 연결 페이지만 공개되며 실제 게임 접근 권한은 Sites에서 관리한다. 게임 주소가 바뀌면 연결 페이지의 자동 이동 주소와 링크를 함께 바꾼다.
