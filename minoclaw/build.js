@@ -13,8 +13,18 @@ copy(req.resolve('@fontsource/noto-sans-kr/package.json').replace('package.json'
 copy(req.resolve('three').replace(/build[/\\]three.cjs$/,'LICENSE'),'dist/three-license.txt')
 import {readFileSync,writeFileSync} from 'node:fs'
 copy('POKEAPI-LICENSE.txt','dist/pokeapi-license.txt')
+if (process.argv.includes("--offline")) {
 const read=name=>readFileSync('dist/'+name,'utf8')
 const html=read('index.html')
  .replace('url(korean.woff2)','url(data:font/woff2;base64,'+readFileSync('dist/korean.woff2').toString('base64')+')')
  .replace('<script src="game.js"></script>',()=>'<script>'+read('game.js').replaceAll('</script','<\\/script')+'</script>')
 writeFileSync('dist/MinoClaw.html',html+'\n<!--'+(read('three-license.txt')+read('font-license.txt')+read('pokeapi-license.txt')).replaceAll('--','—')+'-->')
+} else {
+  const { rmSync } = await import('node:fs')
+  rmSync('dist/MinoClaw.html',{force:true})
+  await build({entryPoints:['src/signin.ts','src/boot.ts'],outdir:'dist',bundle:true,minify:true})
+  for (const file of ['signin.html','signin.css']) copy('src/'+file,'dist/'+file)
+  writeFileSync('dist/index.html',readFileSync('index.html','utf8')
+    .replace('<body>', '<body hidden>').replace('src="game.js"', 'src="/boot.js"'))
+  writeFileSync('dist/_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]}))
+}

@@ -4,16 +4,20 @@
   "type": "module",
   "scripts": {
     "build": "node build.js",
-    "test": "node --test game.test.js",
-    "typecheck": "tsc"
+    "test": "node --test game.test.js access.test.js",
+    "typecheck": "tsc && tsc -p tsconfig.web.json",
+    "build:offline": "node build.js --offline"
   },
   "dependencies": {
-    "three": "0.187.0",
-    "@fontsource/noto-sans-kr": "5.3.2"
+    "@fontsource/noto-sans-kr": "5.3.2",
+    "@simplewebauthn/browser": "14.0.0",
+    "@simplewebauthn/server": "14.1.0",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "wrangler": "4.159.0"
   },
-  "version": "0.10.0"
+  "version": "0.11.0"
 }

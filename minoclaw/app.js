@@ -1,3 +1,4 @@
+import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {examples} from './samples.js'
 import {openCatalog} from './catalog.js'
@@ -180,10 +181,10 @@ function register(d){
 designs.forEach(register)
 let won=[],owned=[0],selected=0,points=0
 try{
- const save=JSON.parse(localStorage.minoArcade||'null')
- won=(save?.won||JSON.parse(localStorage.minoclaw||'[]')).filter(i=>types[i])
+ const save=JSON.parse(localStorage[storageKey('minoArcade')]||'null')
+ won=(save?.won||JSON.parse(localStorage[storageKey('minoclaw')]||'[]')).filter(i=>types[i])
  if(save){owned=save.owned;selected=save.selected;points=save.points}
- else points=JSON.parse(localStorage.minoclaw||'[]').reduce((n,i)=>n+([10,10,15,20,30,50,20,30,15][i]||rewards[i]||0),0)
+ else points=JSON.parse(localStorage[storageKey('minoclaw')]||'[]').reduce((n,i)=>n+([10,10,15,20,30,50,20,30,15][i]||rewards[i]||0),0)
 }catch{}
 const profile=()=>machines[selected]
 const scale=()=>profile().size/.93
@@ -289,7 +290,7 @@ const guide=group(machine)
 for(let i=0;i<7;i++)ball(guide,0x69faff,0,4.05+i*.11,0,.028)
 const mark=mesh(machine,new T.RingGeometry(.43,.47,48),new T.MeshBasicMaterial({color:0x80fff5,side:T.DoubleSide}),0,2.07,0);mark.rotation.x=-pi/2
 function saveGame(){
- try{localStorage.minoArcade=JSON.stringify({won,owned,points,selected});return true}
+ try{localStorage[storageKey('minoArcade')]=JSON.stringify({won,owned,points,selected});return true}
  catch{toast('저장 공간을 확인해 주세요');return false}
 }
 function refresh(){
@@ -420,6 +421,7 @@ function change(phase,msg){
 }
 function insert(){
  if(g.phase!=='idle'||g.paused)return
+ window.claw?.record('play')
  enableSound();tone(910);tone(1450,.28,.1)
  $('toast').hidden=true
  inside=true;zoom=1;$('focus').textContent='전체 보기'
@@ -448,7 +450,7 @@ $('close').onclick=()=>$('modal').close()
 $('studio').onclick=()=>{
  if(g.phase!=='idle')return
  openStudio({show,designs,insert:(index,model,d)=>{
-  if(d){designs.push(d);register(d);icons.push(d.src)}
+  if(d){window.claw?.record('scan');designs.push(d);register(d);icons.push(d.src)}
   const id=scanStart+index
   const existing=toys.find(t=>t.id===id)
   const front=t=>Math.hypot(t.x,t.z-1.5)+(t.id>=scanStart?3:0)
@@ -497,7 +499,7 @@ $('content').onclick=e=>{
  refresh();saveGame();$('modal').close();$('reset').click()
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
-$('help').onclick=()=>show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>방향 버튼, 3D 조이스틱 또는<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>소품 예시 인형과 캡슐은 뽑으면 10 P를 받아요. 스캔으로 넣은 인형을 뽑으면 도감에도 기록돼요. 포인트를 모으면 대기 화면에서 기계 이름을 눌러 다른 기계를 살 수 있어요.</p>','확인')
+$('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>방향 버튼, 3D 조이스틱 또는<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>소품 예시 인형과 캡슐은 뽑으면 10 P를 받아요. 스캔으로 넣은 인형을 뽑으면 도감에도 기록돼요. 포인트를 모으면 대기 화면에서 기계 이름을 눌러 다른 기계를 살 수 있어요.</p>','확인');window.claw?.account($('content'))}
 $('book').onclick=$('tray').onclick=()=>show('<h2>인형 도감 · '+new Set(won).size+' / '+designs.length+'</h2><button id="dexLink">인기 캐릭터 목록　›</button>'+(designs.length?'':'<p>스캔에서 사진을 고르면<br>내 인형을 기계에 넣을 수 있어요.</p>')+'<div id="grid">'+types.map(([name,_,rank],i)=>{
  const n=won.filter(x=>x===i).length
  return '<div><img style="'+(n?'':'filter:grayscale(.75);opacity:.58')+'" src="'+icons[i]+'">'+name+'<small>'+rank+' · '+n+'개</small></div>'
@@ -575,6 +577,7 @@ function collect(toy){
   toy.obj.material.forEach(m=>m.dispose())
  }
  const reward=toy.id<0?10:rewards[toy.id]
+ window.claw?.record('win')
  points+=reward;if(toy.id>=scanStart)won.push(toy.id);g.scored=true;refresh()
  toast((toy.id===-2?'소품 인형':toy.id<0?'캡슐':types[toy.id][0])+' 획득  +'+reward+' P')
  saveGame()
