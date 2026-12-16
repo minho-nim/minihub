@@ -1,3 +1,4 @@
+import {gallery} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
@@ -834,11 +835,13 @@ $('content').onclick=e=>{
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
 $('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 기계와 조명을 구매하거나 인형을 다시 채울 수 있어요.</p>','확인');window.claw?.account($('content'))}
-$('book').onclick=$('tray').onclick=()=>{
+$('tray').onclick=()=>gallery(show,trial,collection,new Map(types.map(([name],i)=>[name,icons[i]])))
+$('book').onclick=()=>{
  const entries=new Map()
  types.forEach(([name,_,rank],i)=>entries.set(name,{rank,src:icons[i]}))
  for(const name of collection.keys())if(!entries.has(name))entries.set(name,{rank:'보관 인형',src:''})
- show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="dexLink">캐릭터 이름 찾기　›</button><div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':trial?'체험 기록은 새로고침하거나 체험을 끝내면 사라져요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
+ show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="displayLink">수집 전시실　›</button><button id="dexLink">캐릭터 이름 찾기　›</button><div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':trial?'체험 기록은 새로고침하거나 체험을 끝내면 사라져요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
+ $('displayLink').onclick=()=>$('tray').click()
  for(const [name,{rank,src}] of entries){
   const n=collection.get(name)||0
   const card=document.createElement('div'),detail=document.createElement('small')

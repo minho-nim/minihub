@@ -70,7 +70,9 @@ export function rigToy(t){
  for(const p of parts)center.addScaledVector(p.rest,p.m/weight)
  if(t.center)center.set(t.center[0],t.center[1],center.z)
  const inertia=parts.reduce((s,p)=>s+p.m*(p.rest.distanceToSquared(center)+.4*p.r*p.r)/weight,0)
- t.rig={parts,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ // Keep the central pair and substantial outer panels. Loose trim can fold.
+ const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105))
+ t.rig={parts,panels,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
 export function pose(t){
@@ -149,7 +151,7 @@ export function armContact(t,points,scale,deepest=false){
   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=dx*dx+dy*dy+dz*dz
   for(const p of parts){
    const x=t.x+p.world.x-a[0],y=t.y+p.world.y-a[1],z=t.z+p.world.z-a[2]
-   const u=clamp((x*dx+y*dy+z*dz)/len,0,1)
+   const u=len?clamp((x*dx+y*dy+z*dz)/len,0,1):0
    const rx=x-dx*u,ry=y-dy*u,rz=z-dz*u
    const r=p.r*t.size+tip,d2=rx*rx+ry*ry+rz*rz
    if(d2>=r*r)continue
@@ -167,6 +169,8 @@ export function armContact(t,points,scale,deepest=false){
    if(j<points.length-1&&(!brace||depth>brace.depth))brace=hit
   }
  }
+ // A shallow brush against a raised print should slide past the tip.
+ if(under?.p.kind==='trim'&&(under.ny<.42||under.depth<.024*scale))under=null
  if(under&&under.p.kind!=='body'&&under.p.kind!=='core'&&brace&&under.p!==brace.p&&brace.y>under.y+.075*scale&&under.depth>.012*scale){
   under.hook=true
   // A neck cradle shares the load with the outer contact.
@@ -277,8 +281,19 @@ export function separateCores(a,b){
  const range=a.size+b.size
  const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
  if(dx*dx+dy*dy+dz*dz>range*range)return
- for(let i=0;i<2;i++)for(let j=0;j<2;j++){
-  const p=a.rig.parts[i],q=b.rig.parts[j]
+ let deepest=0,outer
+ for(let i=0;i<a.rig.panels.length;i++)for(let j=0;j<b.rig.panels.length;j++){
+  const p=a.rig.panels[i],q=b.rig.panels[j]
+  // Neighbouring scan samples overlap. Resolve only the deepest outer
+  // contact once per pair so a dense silhouette cannot fling the toy.
+  if(i>=2||j>=2){
+   const x=dx+p.world.x-q.world.x,y=dy+p.world.y-q.world.y,z=dz+p.world.z-q.world.z
+   const limit=.86*(p.r*a.size+q.r*b.size)
+   const d2=x*x+y*y+z*z
+   if(limit<=deepest||d2>=(limit-deepest)**2)continue
+   deepest=limit-Math.sqrt(d2);outer={p,q,x,y,z}
+   continue
+  }
   if(!p||!q)continue
   const x=a.x-b.x+p.world.x-q.world.x,y=a.y-b.y+p.world.y-q.world.y,z=a.z-b.z+p.world.z-q.world.z
   const d=Math.hypot(x,y,z),limit=.96*(p.r*a.size+q.r*b.size)
@@ -292,4 +307,16 @@ export function separateCores(a,b){
   a.y+=share*gap*ny;b.y-=(1-share)*gap*ny
   a.z+=share*gap*nz;b.z-=(1-share)*gap*nz
  }
+ if(!outer)return
+ const {p,q,x,y,z}=outer
+ const length=Math.hypot(x,y,z)||1
+ const force=Math.min(1.2,deepest*6/range)
+ press({t:a,p,nx:x/length,ny:y/length,nz:z/length},force)
+ press({t:b,p:q,nx:-x/length,ny:-y/length,nz:-z/length},force)
+ const lateral=Math.hypot(x,z)
+ if(lateral<.001)return
+ const shift=Math.min(.025*range,.35*deepest)/length
+ const share=b.mass/(a.mass+b.mass)
+ a.x+=share*shift*x;b.x-=(1-share)*shift*x
+ a.z+=share*shift*z;b.z-=(1-share)*shift*z
 }

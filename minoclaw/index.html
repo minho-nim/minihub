@@ -212,6 +212,22 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
  header:has(#logout) :is(#studio,#book,#logout){font-size:12px;padding:0 3px}
  header:has(#logout) :is(#sound,#help){min-width:30px;padding:0 4px}
 }
+#sample{display:flex;gap:8px;font-size:12px;text-align:center}
+#sample>div{flex:1;min-width:0}
+#sample canvas,#sample img{width:100%;display:block;background:#131a20;margin-bottom:6px}
+#displayLink,#toBook{background:#174865;color:#c4edff;margin:4px 0}
+#toBook{width:68px;height:36px}
+#shelves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px;background:#14191c;border:2px solid #59636a;border-radius:6px}
+#shelves button{display:block;touch-action:pan-y;height:clamp(90px,16dvh,145px);margin:0;padding:6px 2px;border-radius:0;background:radial-gradient(ellipse at top,#455865,#192127 78%);border-bottom:6px ridge #92a4ac;box-shadow:inset 0 3px 4px #9bdfff88;color:#b5c6d1;font-size:12px}
+#shelves [aria-pressed=true]{box-shadow:inset 0 0 0 2px #7bdafa,inset 0 3px 22px #6acfff77;color:white}
+#shelves img{width:100%;height:calc(100% - 20px);object-fit:contain;filter:drop-shadow(0 5px 4px #0009)}
+#shelves span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reserve{display:flex;gap:6px;overflow:auto;padding-bottom:10px}
+#reserve button{display:block;touch-action:pan-x pan-y;margin:0;flex:0 0 calc((100% - 12px)/3);min-width:0;height:auto;min-height:70px;font-size:12px;overflow-wrap:anywhere}
+#display #emptySlot{height:38px;margin:0 0 10px}
+#reserve img{display:block;height:46px;margin:auto}
+#guide{overflow-wrap:anywhere;font-size:14px}
+#saved{color:#abbac5}
 </style></head>
 <body>
 <svg style="position:absolute;width:0;height:0"><defs><symbol id="clawIcon" viewBox="0 0 32 32"><path d="M16 2v6m-5 5L4 21l6 7m11-15 7 8-6 7M16 15v9l3 3"/><rect x="10" y="7" width="12" height="9" rx="4" fill="currentColor"/></symbol></defs></svg>
