@@ -2,7 +2,8 @@ import {supported} from './pile.js'
 import {armContact,latches,padding} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
 // See docs/grip-calibration.md for measured proxies and model assumptions.
-export const metre=.98/6.7, gravity=9.81/metre
+import {metre,gravity} from "./cabinet.js"
+export {metre,gravity}
 export const referenceKg=.15
 // Cromptons X-Factor, manual p. 11. These are controller units, not newtons.
 export const drive=Object.freeze({dig:4/8,pickup:8/8,strong:70,retain:50,step:2*.005})
@@ -350,17 +351,36 @@ export function windCable(g,motor,load,dt){
 export function haulSupport(distance,remaining,rise,carry,slip,pair){
  const reach=Math.min(1,distance/6.4)
  const travel=Math.max(0,distance-remaining)
- const fade=Math.min(1,travel/(.38+.29*distance))
+ const fade=Math.min(1,travel/(.32+.29*distance))
  const pickup=1.54*(1-.25*slip)
- const retain=pickupSupport(arcadePower(rise,carry),slip,pair,1)+.06+.17*reach
+ const retain=.64*pickupSupport(arcadePower(rise,carry),slip,pair,1)+.035+.11*reach
  return pickup+(retain-pickup)*fade*fade*(3-2*fade)
 }
 
-// A single obstructed tip can displace a loose neighbour for a short
-// time. Never drive through a blocked surface or keep pushing indefinitely.
+// Probe both sides of each descending finger. Keeping only its deepest
+// hit would let one side of a narrow gap mask the opposite cushion.
+export function probeDescent(origin,scale,jaws,toys,dt){
+ let blocked=false
+ for(let i=0;i<jaws.length;i++){
+  const points=armPath.map((_,j)=>{
+   const [x,y,z]=fingerPoint(i,jaws[i],j,origin.turn,origin)
+   return [origin.x+x*scale,origin.y+y*scale,origin.z+z*scale]
+  })
+  for(const t of toys){
+   if(t.chute||!t.rig||Math.abs(t.x-origin.x)>1.55*t.size+scale||Math.abs(t.z-origin.z)>1.55*t.size+scale)continue
+   const hit=armContact(t,points,scale,true)
+   if(!hit||hit.ny>=-.12)continue
+   if(hit.excess>0)blocked=true
+   // Glancing pressure starts before the padding bottoms out.
+   easeBlock(hit,dt*Math.min(1,hit.depth/(.09*t.size)))
+  }
+ }
+ return blocked
+}
+
 export function easeBlock(hit,dt){
  const t=hit.t,side=Math.hypot(hit.nx,hit.nz)
- const force=Math.min(.18,side)*dt*45/(t.mass+(t.burden||0))
+ const force=Math.min(.32,side)*dt*56/((t.mass+(t.burden||0))*(t.friction??1))
  t.vx+=hit.nx*force;t.vz+=hit.nz*force
  t.spin-=hit.nx*force*.6/t.size
  t.squeeze=Math.max(t.squeeze||0,Math.min(.11,hit.depth/t.size))

@@ -1,4 +1,4 @@
-import {lipX,lipZ,wallX,wallZ} from './cabinet.js'
+import {gravity,hole,lipX,lipZ,wallX,wallZ} from './cabinet.js'
 
 // Project the centre of mass onto the line between two supports.
 // The moment about either support determines its neighbour's share.
@@ -104,13 +104,25 @@ export function pileLoads(toys,held,partner=null){
   if(!b){
    // The last contact is a pivot only while the fabric is still touching.
    const pivot=top.lastBearing
+   if(pivot)top.falling=true
    if(pivot&&!pivot.chute&&levels.includes(pivot)){
     const x=top.x-pivot.x,z=top.z-pivot.z,y=top.y-pivot.y
     const r=Math.min(top.size,pivot.size)
     const lever=x+top.balanceX,depth=z+top.balanceZ
     if(y>.7*r&&y<1.3*Math.sqrt(top.size*pivot.size)&&Math.hypot(x,z)<.85*r&&Math.hypot(lever,depth)>.44*r){
-     if(Math.abs(depth)>.44*r)top.pitchSpeed=(top.pitchSpeed||0)+Math.sign(depth)*Math.min(1.8,3*(Math.abs(depth)/r-.44))
-     if(Math.abs(lever)>.44*r)top.spin-=Math.sign(lever)*Math.min(1.8,3*(Math.abs(lever)/r-.44))
+     // The displaced centre of mass accelerates about the last
+     // support edge. Apply the impulse once, including diagonal falls.
+     const arm=Math.hypot(lever,depth)
+     const nx=lever/arm,nz=depth/arm
+     const speed=Math.min(2,Math.sqrt(2*gravity*(arm-.44*r))*.42)
+     const share=(pivot.mass+pivot.burden)/(pivot.mass+pivot.burden+top.mass+top.burden)
+     const dv=speed*share
+     top.vx+=nx*dv;top.vz+=nz*dv
+     if(pivot!==held&&pivot!==partner){
+      pivot.vx-=nx*(speed-dv);pivot.vz-=nz*(speed-dv)
+     }
+     top.pitchSpeed=(top.pitchSpeed||0)+nz*dv/(.64*r)
+     top.spin-=nx*dv/(.64*r)
     }
    }
    continue
@@ -220,6 +232,29 @@ export function rim(t){
  }
 }
 
+// After entry the inside faces constrain only the pads below the rim.
+// A wider plush compresses against both faces instead of bouncing between them.
+export function guideChute(t){
+ let left=hole.x-.45,right=hole.x+.45,back=hole.z-.41,front=hole.z+.41
+ for(const p of t.rig.parts){
+  if(p.r<.065)continue
+  const up=Math.max(0,t.y+p.world.y-2.92)
+  const radius=.96*t.size*p.r+.016
+  if(up>=radius)continue
+  const reach=Math.sqrt(radius*radius-up*up)
+  left=Math.max(left,hole.x-.82+reach-p.world.x)
+  right=Math.min(right,lipX-reach-p.world.x)
+  back=Math.max(back,lipZ+reach-p.world.z)
+  front=Math.min(front,-lipZ+2*hole.z-reach-p.world.z)
+ }
+ const x=left>right?(left+right)/2:Math.max(left,Math.min(right,t.x))
+ const z=back>front?(back+front)/2:Math.max(back,Math.min(front,t.z))
+ if((x-t.x)*t.vx<0)t.vx=0
+ if((z-t.z)*t.vz<0)t.vz=0
+ t.squeeze=Math.max(t.squeeze||0,Math.min(.15,Math.max(left-right,back-front)/t.size))
+ t.x=x;t.z=z
+}
+
 export function layout(toys){
  return toys.filter(t=>!t.chute).map(t=>({
   id:t.id,index:t.index,size:t.size,x:t.x,y:t.y,z:t.z,
@@ -236,11 +271,13 @@ export function validLayout(rows,size,count){
 // Keep the padded head and body outside the two vertical faces. A toy
 // descending from above can still balance on the rim or enter the chute.
 export function clearChuteWall(t){
- if(t.chute||!t.rig||t.x>lipX+1.2*t.size||t.z<lipZ-1.2*t.size)return
+ if(t.chute||!t.rig||t.x>lipX+1.65*t.size||t.z<lipZ-1.65*t.size)return
  const ledge=2.92+.66*t.size
- if(t.y>=ledge-.12*t.size||t.previousY>=ledge)return
+ // Only allow entry over the lip from above. A pad outside the
+ // opening can hang below the centre even when the centre clears it.
+ if(t.x<=lipX&&t.z>=lipZ&&(t.y>=ledge-.12*t.size||t.previousY>=ledge))return
  for(const p of t.rig.parts){
-  if(p.r<.13)continue
+  if(p.r<.065)continue
   const dx=t.x+p.world.x-lipX,dz=lipZ-t.z-p.world.z
   const up=Math.max(0,t.y+p.world.y-2.92)
   const radius=p.r*t.size*.96+.016
@@ -256,6 +293,24 @@ export function clearChuteWall(t){
   const inbound=Math.min(0,t.vx*nx+t.vz*nz)
   t.vx-=nx*inbound;t.vz-=nz*inbound
  }
+}
+
+// Bound the rotated pads on each side independently. The glass is
+// rigid, while loose trim smaller than a fingertip may fold flat.
+export function containPads(t){
+ if(t.chute)return
+ const s=t.size
+ if(Math.abs(t.x)<wallX-1.65*s&&Math.abs(t.z)<wallZ-1.65*s)return
+ const sx=Math.sign(t.x),sz=Math.sign(t.z)
+ let w=.57*s,d=.54*s
+ for(const p of t.rig.parts){
+  if(p.r<.065)continue
+  const r=.96*p.r*s
+  w=Math.max(w,sx*p.world.x+r)
+  d=Math.max(d,sz*p.world.z+r)
+ }
+ glass(t,'x',wallX-w)
+ glass(t,'z',wallZ-d)
 }
 
 // At the glass the plush compresses and loses energy. A tangential

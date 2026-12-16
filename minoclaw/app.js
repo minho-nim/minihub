@@ -4,8 +4,8 @@ import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {jawDrive,motors,windCable,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,easeBlock,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
-import {glass as hitGlass,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
+import {jawDrive,motors,windCable,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,probeDescent,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
+import {guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -1092,7 +1092,6 @@ function releaseToy(t){
 }
 function physics(dt){
  const p=origin()
- for(const t of toys)pose(t)
  if(g.phase==='lower'||g.phase==='close')engage(dt)
  for(const t of toys.slice()){
   const hold=grips.get(t)
@@ -1115,6 +1114,12 @@ function physics(dt){
    pivot.copy(r.pivot).applyQuaternion(t.obj.quaternion)
    t.x=p.x+hold.x+r.start.x-pivot.x;t.z=p.z+hold.z+r.start.z-pivot.z
    t.y=Math.max(t.rest,p.y+hold.y+r.start.y-pivot.y-hold.slip)
+   // A caught limb can snag on the acrylic while the cable rises.
+   // Resolve the wall before deriving velocity from the constrained pose.
+   t.previousY=oldY
+   pose(t)
+   clearChuteWall(t)
+   containPads(t)
    t.vx=(t.x-oldX)/dt;t.vy=(t.y-oldY)/dt;t.vz=(t.z-oldZ)/dt
    t.falling=false
    flex(t,dt,true)
@@ -1138,6 +1143,7 @@ function physics(dt){
   if(t.y<=t.rest+.01)t.spin*=Math.exp(-dt*5)
   else t.spin*=Math.exp(-dt*.4)
   t.squeeze=(t.squeeze||0)*Math.exp(-dt*10/t.friction)
+  pose(t)
   if(t.chute&&t.y<floor-.27)collect(t)
  }
  pileLoads(toys,g.held,grips.size===2?[...grips.keys()][1]:null)
@@ -1175,13 +1181,12 @@ function physics(dt){
    if(grips.has(t))continue
    if(t.bearing)t.falling=false
    clearChuteWall(t)
-   const edge=wallX-.57*t.size,side=wallZ-.54*t.size
-   hitGlass(t,'x',edge);hitGlass(t,'z',side)
+   containPads(t)
    if(organizing&&t.x<lipX&&t.z>lipZ&&t.y<2.92+.66*t.size&&!t.chute){
     if(lipX-t.x<t.z-lipZ)t.x=lipX+.002
     else t.z=lipZ-.002
    }else rim(t)
-   if(t.chute){t.x=clamp(t.x,hole.x-.45,hole.x+.45);t.z=clamp(t.z,hole.z-.41,hole.z+.41);continue}
+   if(t.chute){guideChute(t);continue}
    if(t.y<t.rest){
     if(t.falling&&t.vy< -2)landingRoll(t,0,0,-t.vy)
     t.falling=false
@@ -1207,7 +1212,7 @@ function tick(dt){
  windCable(g,motor,suspended,dt)
  if(g.phase==='aim')aim(dt)
  const omega2=swingStep(g,dt,scale(),bounds[selected])
- if(g.phase==='raise'&&!g.held)jaws=jaws.map(a=>Math.max(opening(),a-dt*2))
+ if((g.phase==='raise'||g.phase==='carry')&&!g.held)jaws=jaws.map(a=>Math.max(opening(),a-dt*(g.phase==='carry'?5:2)))
  const lastLift=liftSpeed
  if(g.phase==='raise'){
   // A jammed upper link loads the winch until the obstruction yields.
@@ -1260,25 +1265,22 @@ function tick(dt){
  case 'lower':{
  const p=origin(),s=scale()
  let stopY=floor+1.68*s
+ // Only the narrow hub imposes a central stop. The fingers find
+ // their own depth around the actual rotated panels, including gaps.
  for(const t of toys){
-  const r=Math.hypot(t.x-p.x,t.z-p.z)
-  if(r<.82*t.size)stopY=Math.max(stopY,t.y+1.14*s-.22*r*r/t.size)
- }
- const travelY=2.65*dt,next=Math.min(g.y,Math.max(stopY,g.y-travelY))
- let obstruction=null,blocked=0
- // Probe the next 10 ms before moving the motor onto a blocked tip.
- for(let i=0;i<3;i++){
-  const h=contact(i,jaws[i],{...p,y:next},s,toys,true)
-  if(h&&h.ny<-.65&&(h.excess??h.depth-compressionLimit*h.t.size)>0){obstruction=h;blocked++}
- }
- if(blocked&&stopY<g.y){
-  g.blocked+=dt
-  if(blocked===1&&g.blocked<.21){
-   easeBlock(obstruction,dt)
-   break
+  if(t.chute||Math.hypot(t.x-p.x,t.z-p.z)>1.4*t.size)continue
+  for(const pad of t.rig.panels){
+   const r=pad.r*t.size
+   const d=Math.max(0,Math.hypot(t.x+pad.world.x-p.x,t.z+pad.world.z-p.z)-.22*s)
+   if(d<r)stopY=Math.max(stopY,t.y+pad.world.y+Math.sqrt(r*r-d*d)+.27*s-.06*t.size)
   }
-  stopY=g.y
  }
+ const next=Math.min(g.y,Math.max(stopY,g.y-2.65*dt))
+ if(next<g.y&&probeDescent({...p,y:p.y+next-g.y},s,jaws,toys,dt)){
+  g.blocked+=dt
+  if(g.blocked<.24)break
+  stopY=g.y
+ }else g.blocked=0
  g.y=Math.min(g.y,Math.max(stopY,next))
  if(g.y<=stopY){tone(155);change('close','집는 중')}
  break

@@ -6,7 +6,7 @@ export function pattern(id){
  const dog=id>=16&&id<=21
  const strawberry=id===18||id===21
  const lop=id===26
- const fur=id===7?0xfff9ea:id===8?0x196daf:id===9?0xff853d:dog?0xfffcf4:id===15?0xe29b56:id===23?0xffefbd:lop?0x926c58:milk
+ const fur=id===7?0xfff9ea:id===8?0x125d99:id===9?0xf77c23:dog?0xfffcf4:id===15?0xd39251:id===23?0xffefbd:lop?0x795544:milk
  const suit=strawberry?(id===18?0xe5243c:0xff96ae):hood?0xffdf99:id===22?blue:id===23?0x293958:id===25?0x28232b:fur
  // width, height, depth, centre height
  const [head,body]=id===7?[[.474,.431,.444,.3],[.371,.399,.337,-.341]]:
@@ -39,14 +39,14 @@ export function pattern(id){
   if(id===7||id===8||id===9){
    const green=0xb4d37c
    if(id===7){
-    piece(fur,s*.611,-.017,.012,.167,.711,.162,s*.325,'paw','ear')
-    piece(green,s*.808,-.637,.013,.18,.256,.17,s*.325,'paw','earTip')
-    for(let j=0;j<2;j++)piece(green,s*(.642+j*.06),-.117-j*.17,.16,.124,.047,.038,s*.33)
-    for(let j=-1;j<=1;j++)piece(green,s*(.861+j*.077),-.788+j*.022,.036,.061,.109,.108,s*.35)
+    piece(fur,s*.595,-.012,.012,.169,.728,.202,s*.28,'flop','ear')
+    piece(green,s*.77,-.639,.013,.196,.219,.211,s*.32,'flop','earTip')
+    for(let j=0;j<2;j++)piece(green,s*(.595+(.112+j*.203)*Math.tan(.28)),-.129-j*.203,.012,.169,.728,.202,s*.28,'earPatch'+(s*j+s))
+    for(let j=-1;j<=1;j++)piece(green,s*(.826+j*.012),-.782+j*j*.028,.013+j*.131,.118,.135,.096,s*.35)
    }
    if(id===8){
     pads.push(['ear',s*.329,.669,-.056,.128],['earTip',s*.467,.832,-.146,.078])
-    for(let j=0;j<2;j++)piece(fur,s*(.447+.023*j),.177+j*.126,-.027,.062,.123,.071,-s*.786,'cat')
+    for(let j=0;j<2;j++)piece(fur,s*(.444+.021*j),.171+j*.126,-.027,.068,.134,.079,-s*.786,'cat')
    }
    const x=id===7?.389:.437
    piece(fur,s*x,id===9?-.092:-.176,.023,.109,id===7?.224:.28,.111,s*.773,'paw','arm')
@@ -92,10 +92,11 @@ export function pattern(id){
 
   }else{
    const a=s*(lop?.286:.452)
-   piece(fur,s*(lop?.576:.757),lop?-.018:.27,-.016,lop?.191:.25,lop?.731:.635,.238,a,'paw','ear')
+   piece(fur,s*(lop?.598:.786),lop?-.013:.23,-.016,lop?.188:.252,lop?.748:.677,.238,a,lop?'flop':'paw','ear')
    if(lop){
-    piece(0xeea6aa,s*.813,-.655,-.035,.213,.261,.229,a,'paw','earTip')
-    for(let j=0;j<2;j++)piece(0xf1abb8,s*(.716+.055*j),-.094-j*.225,.177,.105,.061,.039,a)
+    piece(0xeea6aa,s*.801,-.65,-.02,.204,.214,.231,a,'flop','earTip')
+    for(let j=0;j<2;j++)piece(0xf1abb8,s*(.598+(.077+j*.202)*Math.tan(.286)),-.09-j*.202,-.016,.188,.748,.238,a,'earPatch'+(s*j+s))
+    for(let j=-1;j<=1;j++)piece(0xeea6aa,s*.845,-.799+j*j*.025,-.02+j*.145,.124,.139,.102,a)
     piece(0xf5a6ad,s*.493,-.321,.083,.088,.078,.094,a)
    }
    piece(id===25?suit:fur,s*.389,-.223,.057,.096,.199,.118,s*.83,'paw','arm')
@@ -109,9 +110,9 @@ export function pattern(id){
  }else if(id===8||id===9){
   const flame=id===9
   if(!flame){
-   piece(milk,0,.107,.349,.394,.167,.174,0,'muzzle')
-   piece(milk,0,.249,.502,.052,.082,.06,0,'cat')
-   pads.push(['snout',0,.13,.404,.134])
+   piece(milk,0,.087,.359,.399,.163,.203,0,'muzzle')
+   piece(milk,0,.23,.532,.05,.083,.074,0,'cat')
+   pads.push(['snout',0,.11,.42,.148])
   }
   const end=flame?-.948:-.937
   pads.push(['tail',0,-.517,-.418,.149],['tail',0,-.61,-.683,.118],['tail',flame?.074:0,-.413,end,.092])
@@ -214,7 +215,8 @@ export function embroider(id,c,ellipse,line){
     ellipse(x+s*8,y,46,50,white)
     stitch(s>0?'M388 285l16 7':'M124 285l-16 7',7)
    }
-   ellipse(x,y,id===22?39:31,id===22?54:id===15?54:35,id===22?'#443644':'#271c23')
+   if(id===26)stitch(s>0?'M319 226l8 -9':'M193 226l-8 -9',3)
+   ellipse(x,y,id===22?39:id===26?28:31,id===22?54:id===15?54:35,id===22?'#443644':'#271c23')
    ellipse(x-7,y-18,10,14,white)
    if(id===22)ellipse(x+8,y+11,5,6,'#f6e1c9')
   }
@@ -225,7 +227,8 @@ export function embroider(id,c,ellipse,line){
  else if(id===24||id===25)stitch('M229 293Q219 311 238 311L256 304L274 311Q293 311 283 293',5,'#4ca9c8')
  else{
   ellipse(256,307,id===26?13:7,id===26?7:4,ink)
-  stitch('M213 332Q221 347 256 335Q291 347 299 332',4)
+  if(id===26)stitch('M225 338Q231 350 256 329Q281 350 287 338',3)
+  else stitch('M213 332Q221 347 256 335Q291 347 299 332',4)
  }
  line('#79543233',2,()=>{c.moveTo(768,0);c.lineTo(768,512)})
 }
@@ -241,6 +244,7 @@ export function balance(id){
  load(0,head[3],.025,head[0],head[1],head[2],.72)
  load(0,body[3],0,body[0],body[1],body[2],id===22||id===23?1.24:1.12)
  for(const p of pieces){
+  if(p.shape.startsWith('earPatch'))continue
   const density=p.kind==='foot'?1.18:p.kind==='tail'?.88:
    p.kind==='ear'||p.kind==='earTip'?.47:p.kind==='arm'?.86:
    p.shape==='muzzle'?.5:.27
