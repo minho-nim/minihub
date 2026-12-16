@@ -1263,3 +1263,58 @@ test('아크릴 위에서 고무가 눕거나 서면 각각 두께와 끝단 길
  assert.equal(jawHeight(a,[0,0,1],0,p,true),.055)
  assert.equal(jawHeight(a,[0,1,0],0,p,true),.025)
 })
+
+import {clawStep,guardStep,rimAngle} from './dynamics.js'
+test('아크릴 옆면에 걸린 한 발만 멈추고, 위로 빼면 다시 닫힌다',()=>{
+ const g={x:lipX-.05,y:3.67,z:lipZ-.5,sx:0,sz:0,turn:0}
+ const p=headPose(g,1)
+ const start=-.26,want=-.16
+ const stopped=rimAngle(2,start,want,p,1)
+ assert.ok(stopped>=start&&stopped<want)
+ assert.equal(rimAngle(0,start,want,p,1),want)
+ assert.equal(rimAngle(2,stopped,want,{...p,y:5},1),want)
+})
+
+test('모서리 옆에서 내리고 닫을 때 턱 위로 튀지 않고, 다시 들어 올릴 수 있다',()=>{
+ // One side of the chute, both sides of the corner, and the front rail.
+ for(const [machine,x,z,turn] of [[0,-.05,-.5,.2],[0,.5,.7,0],[0,.3,.7,0],[1,0,.2,0],[2,-.8,.4,0],[2,.3,.5,0],[3,.2,.8,.16]]){
+  const s=[.93,.69,1.18,.55][machine]/.93,b=travel(s)
+  const g={x:Math.max(-b.x,lipX+x),z:Math.min(b.z,lipZ+z),y:6.03,turn,twist:0,phase:'lower',
+   t:0,sx:0,sz:0,wx:0,wz:0,leanX:0,leanZ:0,blocked:0}
+  const open=machine?-.21:openJaw,jaws=Array(3).fill(open)
+  for(let k=0;k<400&&g.phase!=='done';k++){
+   const y=g.y,from=clawStep(g,s,jaws)
+   g.t+=.01
+   windCable(g,motors[machine],0,.01)
+   if(g.phase!=='lower'){
+    const unwind=Math.exp(g.phase==='close'?-.02:-.06)
+    g.leanX*=unwind;g.leanZ*=unwind
+   }
+   swingStep(g,.01,s,b)
+   guardStep(g,s,jaws,from,2.05)
+   if(g.phase==='lower'){
+    if(seatClaw(g,s,jaws,[],2.05,2.05+.38*s,.01)){
+     assert.ok(g.t<2)
+     g.phase='close';g.t=0
+    }
+    assert.ok(g.y<=y+.00001)
+   }else{
+    const start=clawStep(g,s,jaws),p=headPose(g,s)
+    for(let i=0;i<3;i++){
+     const next=g.phase==='close'?Math.min(.185,jaws[i]+.0112):Math.max(open,jaws[i]-.02)
+     jaws[i]=rimAngle(i,jaws[i],next,p,s)
+    }
+    if(g.phase==='raise')g.y+=.02
+    guardStep(g,s,jaws,start,2.05)
+    if(g.phase==='close'&&g.t>=.5)g.phase='raise'
+    if(g.y>=6)g.phase='done'
+   }
+   assert.ok(Math.abs(g.y-y)<.05)
+   const check={...g}
+   guardJaws(check,s,jaws,null,2.05)
+   assert.ok(check.y-g.y<.001)
+  }
+  assert.equal(g.phase,'done')
+  assert.deepEqual(jaws,[open,open,open])
+ }
+})

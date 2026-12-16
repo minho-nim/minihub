@@ -1,29 +1,19 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.0",
+  "version": "0.29.1",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "고무 집게",
-      "detail": "먼 인형은 들어 올리면서 배출구 쪽으로 당겨요.",
-      "trial": true
-    },
-    {
-      "title": "말랑한 인형",
-      "detail": "눌린 솜이 천천히 펴지고 긴 귀는 부딪히면 휘어요.",
-      "trial": true
-    },
-    {
-      "title": "다시보기",
-      "detail": "성공한 GIF에 몇 회 만에 뽑았는지 표시해요.",
+      "title": "아크릴 옆 집게",
+      "detail": "옆면에 걸린 발만 멈추게 해서 집게가 덜 떨려요.",
       "trial": true
     }
   ],
   "simulation": {
     "attempts": 4000,
-    "wins": 755,
+    "wins": 827,
     "machines": 4
   }
 }

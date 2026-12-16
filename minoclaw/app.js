@@ -9,7 +9,7 @@ import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {brushEars,separateCores,fabricContact,rigToy,pose,placePlush,capturePose,applyPose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {carryPreload,jawDrive,motors,windCable,distanceAssist,guardJaws,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
+import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -1172,7 +1172,7 @@ function engage(dt){
   // Independent motor travel slows as each loaded pad approaches stall.
   const resistance=prior?.limitN?prior.squeezeN/prior.limitN:0
   const wanted=closing?Math.min(.185,angle+dt*(caught?.16:1.12)*(1-.46*resistance)):opening()
-  jaws[i]=limitJaw(i,wanted,p,s,toys,angle)
+  jaws[i]=rimAngle(i,angle,limitJaw(i,wanted,p,s,toys,angle),p,s)
   const hit=contact(i,jaws[i],p,s,toys)
   if(!hit)return null
   pressRim(hit.t,hit,dt)
@@ -1401,6 +1401,7 @@ function tick(dt){
   offsetInertia+=mass*((h.x+t.balanceX)**2+(h.z+t.balanceZ)**2)
  }
  const motor=motors[selected]
+ const from=clawStep(g,scale(),jaws)
  windCable(g,motor,suspended,dt,offsetInertia)
  if(g.phase==='aim')aim(dt)
  if(g.phase!=='lower'){
@@ -1408,8 +1409,12 @@ function tick(dt){
   g.leanX*=unwind;g.leanZ*=unwind
  }
  const omega2=swingStep(g,dt,scale(),bounds[selected],grips)
- if((g.phase==='raise'||g.phase==='carry')&&!g.held)jaws=jaws.map(a=>Math.max(opening(),a-dt*(g.phase==='carry'?5:2)))
- if(g.phase!=='aim')guardJaws(g,scale(),jaws)
+ if(g.phase!=='aim')guardStep(g,scale(),jaws,from,floor)
+ let motorStart=clawStep(g,scale(),jaws)
+ if((g.phase==='raise'||g.phase==='carry')&&!g.held){
+  const p=origin(),s=scale()
+  jaws=jaws.map((a,i)=>rimAngle(i,a,Math.max(opening(),a-dt*(g.phase==='carry'?5:2)),p,s))
+ }
  const lastLift=liftSpeed
  if(g.phase==='raise'){
   // A jammed upper link loads the winch until the obstruction yields.
@@ -1434,7 +1439,7 @@ function tick(dt){
   jaws=jaws.map((angle,i)=>{
    const joint=hits[i]?.joint
    const follow=joint&&grips.get(hits[i].t)?.joint===joint
-   return limitJaw(i,Math.min(.185,angle+dt*(follow?.84:.48+.25*reach)),p,s,carried,angle)
+   return rimAngle(i,angle,limitJaw(i,Math.min(.185,angle+dt*(follow?.84:.48+.25*reach)),p,s,carried,angle),p,s)
   })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
@@ -1474,6 +1479,7 @@ function tick(dt){
   }
  }
  if(seatClaw(g,s,jaws,toys,floor,stopY,dt)){tone(155);change('close','집는 중')}
+ motorStart=clawStep(g,s,jaws)
  break
  }
  case 'close':
@@ -1507,7 +1513,7 @@ function tick(dt){
  break
  }
  physics(dt)
- guardJaws(g,scale(),jaws,null,floor)
+ guardStep(g,scale(),jaws,motorStart,floor)
  if(g.phase==='idle')saveBoard()
  for(let i=0;i<3;i++){
   const h=hits[i]
