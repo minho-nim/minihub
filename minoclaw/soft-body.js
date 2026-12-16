@@ -6,19 +6,19 @@ function part(kind,x,y,z,r,m,k){
  return {kind,rest:new Vector3(x,y,z),r,m,k,delta:new Vector3(),v:new Vector3(),world:new Vector3(),load:new Vector3()}
 }
 export function patternFor(id){
- const bunny=id%3===2&&id!==8,cat=id%3===1||id===8
+ const bunny=id%3===2&&id!==8,cat=id%3===1
  const parts=[part('head',0,.214,0,.654,.55,1),part('body',0,-.38,0,.455,.29,.86)]
  for(const side of [-1,1]){
   if(id===7){
    parts.push(part('ear',side*.55,.601,.052,.167,.016,.55),
     part('ear',side*.698,.266,.052,.15,.012,.41))
-  }else parts.push(part('ear',side*(bunny?.225:.435),bunny?.79:.694,-.035,bunny?.151:cat?.185:.16,.019,.62))
+  }else if(id===8)parts.push(part('ear',side*.49,.625,-.04,.18,.019,.62))
+  else parts.push(part('ear',side*(bunny?.225:.435),bunny?.79:.694,-.035,bunny?.151:cat?.185:.16,.019,.62))
   if(bunny)parts.push(part('ear',side*.28,1.085,-.025,.144,.014,.47))
-  parts.push(part('arm',side*(id===8?.298:.421),-.409,id===8?.551:.249,.16,.025,.69),
+  parts.push(part('arm',side*.421,-.409,.249,.16,.025,.69),
    part('foot',side*.238,-.719,.203,.183,.032,.78))
  }
- if(id===8)parts.push(part('heart',0,-.435,.521,.239,.063,.62))
- else if(id%2){
+ if(id%2){
   for(const s of [-1,1])parts.push(part('bow',s*.135,-.31,.445,.118,.012,.48))
  }else{
   for(let i=0;i<12;i++){
