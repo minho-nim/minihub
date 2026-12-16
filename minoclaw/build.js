@@ -52,5 +52,7 @@ writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('t
   for (const file of ['signin.html','signin.css']) copy('src/'+file,'dist/'+file)
   writeFileSync('dist/index.html',readFileSync('index.html','utf8')
     .replace('<body>', '<body hidden>').replace('src="game.js"', 'src="/boot.js"'))
+  const preview=readFileSync('src/preview.html','utf8')
+  writeFileSync('dist/preview.html',preview.replace('preview.jpg','data:image/jpeg;base64,'+readFileSync('src/preview.jpg','base64')))
   writeFileSync('dist/_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]}))
 }

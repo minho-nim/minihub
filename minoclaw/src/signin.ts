@@ -26,7 +26,7 @@ async function login(passkey: boolean) {
     const channel = new BroadcastChannel('minoclaw-session');
     channel.postMessage('login');
     channel.close();
-    location.replace('/');
+    location.replace(new URLSearchParams(location.search).get('view') === 'preview' ? '/preview' : '/');
   } catch (e) {
     message.value = e instanceof Error ? e.message : '로그인하지 못했어요.';
   } finally { buttons.forEach(b => b.disabled = false); }
