@@ -459,18 +459,20 @@ export function sew(parent,id){
  }
  parent.add(face,torso)
 }
-export function shadePlush(centers,jawShadows,jawSpan){
+export function shadePlush(centers,jawShadows,jawSpan,treadSpan){
  for(const material of new Set([...faces,...torsos,details].filter(Boolean))){
   material.onBeforeCompile=shader=>{
    shader.uniforms.centers={value:centers}
    shader.uniforms.jaws={value:jawShadows}
    shader.uniforms.jawSpan={value:jawSpan}
-   shader.vertexShader='uniform vec4 centers[32],jaws[3];uniform vec3 jawSpan[3];varying float occlusion;varying vec3 thread;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   shader.uniforms.treadSpan={value:treadSpan}
+   shader.vertexShader='uniform vec4 centers[32],jaws[3],treadSpan[3];uniform vec3 jawSpan[3];varying float occlusion;varying vec3 thread;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     thread=position;
     vec3 p=(modelMatrix*vec4(position,1.)).xyz;
     vec3 n=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
     occlusion=1.;
+    vec3 dent=vec3(0.);
     for(int i=0;i<32;i++){
      if(centers[i].w<=0.)break;
      vec3 delta=centers[i].xyz-p;
@@ -483,6 +485,9 @@ export function shadePlush(centers,jawShadows,jawSpan){
      float overhead=max(0.,delta.y/max(d,.001));
      occlusion*=1.-.78*f*(1.-smoothstep(-.04,.56,gap));
      occlusion*=1.-.36*overhead*f*(1.-smoothstep(.0,.86,gap));
+     // Round off the contact patch where the nap meets another cushion.
+     float press=f*(1.-smoothstep(-.06,.045,gap/centers[i].w));
+     dent-=delta/max(.001,d)*(.038*centers[i].w*press);
     }
     // Penumbra around each moving jaw, wider near the hinge.
     for(int i=0;i<3;i++){
@@ -492,7 +497,19 @@ export function shadePlush(centers,jawShadows,jawSpan){
      float d=length(delta)/jaws[i].w;
      float facing=max(0.,dot(normalize(delta+vec3(.00001)),n));
      occlusion*=1.-(.22+.42*facing)*(1.-smoothstep(.025,.255+.085*along,d));
+     // Only the final rubber segment bears a groove. The mesh and
+     // embroidery move together. The broader strain is in modelMatrix.
+     if(treadSpan[i].w>.001){
+      vec3 pad=treadSpan[i].xyz;
+      float t=clamp(-dot(toTip,pad)/max(.0001,dot(pad,pad)),0.,1.);
+      vec3 contact=toTip+t*pad;
+      float radius=length(contact);
+      float load=treadSpan[i].w*(1.-smoothstep(.055,.23,radius/jaws[i].w));
+      dent-=contact/max(.045*jaws[i].w,radius)*(.042*jaws[i].w*load);
+      occlusion*=1.-.16*load;
+     }
     }
+    if(dot(dent,dent)>1e-9)transformed+=inverse(mat3(modelMatrix))*dent;
    `)
    shader.fragmentShader='varying float occlusion;varying vec3 thread;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     float grazing=1.-abs(dot(normal,normalize(vViewPosition)));

@@ -1,3 +1,4 @@
+import {stuffing,compress,radiusAlong} from './stuffing.js'
 import {keepsakes} from './keepsakes.js'
 // Positions and radii use the same local coordinates as the sewn panels.
 // Mass fractions, stiffness, stretch and nap are gameplay estimates.
@@ -149,6 +150,7 @@ export function rigToy(t){
  const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105)||p.kind==='shell'||(p.kind==='tail'||p.kind==='earTip')&&p.r>=.14)
  // Feet support a seated plush. Soft ears and bows bend under a stack.
  const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
+ t.fill=stuffing()
  t.rig={parts,panels,supports,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
@@ -157,20 +159,25 @@ export function pose(t){
  q.copy(t.obj.quaternion)
  down.set(0,-1,0).applyQuaternion(q)
  com.copy(center).applyQuaternion(q).multiplyScalar(t.size)
- let weight=0
+ let weight=0,ceiling=-Infinity
  for(const p of parts){
   p.world.copy(p.rest).add(p.delta).applyQuaternion(q).multiplyScalar(t.size)
+  if(t.fill)p.world.multiply(t.fill)
+  ceiling=Math.max(ceiling,p.world.y+p.r*t.size*1.11)
   weight+=p.m
  }
+ t.rig.ceiling=ceiling
  if(t.rig.awake&&weight>0){
   tmp.set(0,0,0)
   for(const p of parts)tmp.addScaledVector(p.delta,p.m/weight)
   com.addScaledVector(tmp.applyQuaternion(q),t.size)
  }
+ if(t.fill)com.multiply(t.fill)
 }
 const tmp=new Vector3(),tmpJoint=new Vector3(),inv=new Quaternion()
 export function impact(t,speed){
  if(speed<2)return
+ compress(t,0,1,0,Math.min(.19,speed*.023))
  const {parts,q}=t.rig
  const up=tmp.set(0,1,0).applyQuaternion(inv.copy(q).invert())
  for(const p of parts){
@@ -183,6 +190,7 @@ export function impact(t,speed){
 export function press(h,force){
  const {t,p}=h
  if(!p)return
+ compress(t,h.nx,h.ny,h.nz,force*.077)
  tmp.set(h.nx,h.ny,h.nz).applyQuaternion(inv.copy(t.rig.q).invert())
  p.load.addScaledVector(tmp,force)
  t.rig.awake=true
@@ -240,20 +248,35 @@ export function latches(t,hits){
 }
 // Thin seams run out of stuffing sooner than the torso.
 export const padding=p=>p?Math.min(.087,p.r*.42):.087
+/**
+ * @typedef {{t:any, p:any, x:number, y:number, z:number, nx:number, ny:number, nz:number,
+ * depth:number, segment:number, hook:boolean, rubber?:boolean, excess?:number,
+ * squeezeN?:number, limitN?:number, joint?:string, seat?:number, wrap?:number,
+ * upper?:JawHit, upperOnly?:boolean}} JawHit
+ */
+/** @returns {JawHit|null} */
 export function armContact(t,points,scale,deepest=false){
- const {parts}=t.rig,tip=.036*scale
+ const {parts,ceiling}=t.rig
+ const top=t.y+ceiling
  let best=null,under=null,brace=null,upper=null,limb=null
  for(let j=1;j<points.length;j++){
   const a=points[j-1],b=points[j]
+  const rubber=j===5,tip=(rubber?.067:.036)*scale
+  if(Math.min(a[1],b[1])>top+tip)continue
   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=dx*dx+dy*dy+dz*dz
   for(const p of parts){
    const x=t.x+p.world.x-a[0],y=t.y+p.world.y-a[1],z=t.z+p.world.z-a[2]
    const u=len?clamp((x*dx+y*dy+z*dz)/len,0,1):0
    const rx=x-dx*u,ry=y-dy*u,rz=z-dz*u
-   const r=p.r*t.size+tip,d2=rx*rx+ry*ry+rz*rz
-   if(d2>=r*r)continue
-   const d=Math.max(1e-8,Math.sqrt(d2)),depth=r-d
-   const hit={t,p,depth,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
+   const r=p.r*t.size,d2=rx*rx+ry*ry+rz*rz
+   if(d2>=(1.11*r+tip)**2)continue
+   const d=Math.max(1e-8,Math.sqrt(d2))
+   // The outer rubber yields first. Once flattened, the metal core
+   // limits further travel against the thickest part of the fabric.
+   const overlap=r*(d===1e-8?1:radiusAlong(t,rx/d,ry/d,rz/d))+tip-d
+   const depth=rubber?Math.max(overlap*.44,overlap-.031*scale):overlap
+   if(depth<=0)continue
+   const hit={t,p,depth,rubber,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
    if(deepest){
     hit.excess=depth-padding(p)*t.size
     if(!best||hit.excess>best.excess)best=hit
@@ -449,8 +472,14 @@ export function separateCores(a,b){
   }
   if(!p||!q)continue
   const x=a.x-b.x+p.world.x-q.world.x,y=a.y-b.y+p.world.y-q.world.y,z=a.z-b.z+p.world.z-q.world.z
-  const d=Math.hypot(x,y,z),limit=.96*(p.r*a.size+q.r*b.size)
+  const d2=x*x+y*y+z*z,r=p.r*a.size+q.r*b.size
+  if(d2>=(1.07*r)**2)continue
+  const d=Math.sqrt(d2),l=d||1
+  const limit=.96*(p.r*a.size*radiusAlong(a,x/l,y/l,z/l)+q.r*b.size*radiusAlong(b,x/l,y/l,z/l))
   if(d>=limit)continue
+  const strain=(limit-d)/r
+  compress(a,x/l,y/l,z/l,strain)
+  compress(b,x/l,y/l,z/l,strain)
   const share=b.mass/(a.mass+b.mass),gap=(limit-d)*.65
   // Do not force either body below the deck.
   const grounded=a.y<=a.rest+.01&&b.y<=b.rest+.01
@@ -472,4 +501,43 @@ export function separateCores(a,b){
  const share=b.mass/(a.mass+b.mass)
  a.x+=share*shift*x;b.x-=(1-share)*shift*x
  a.z+=share*shift*z;b.z-=(1-share)*shift*z
+}
+
+// World-aligned compression must follow gravity even for a sideways plush.
+// Scale the rotated basis, keeping the centre of the toy in place.
+export function placePlush(t){
+ const {obj,fill}=t
+ obj.matrixAutoUpdate=false
+ obj.position.set(t.x,t.y,t.z)
+ obj.scale.setScalar(t.size)
+ obj.updateMatrix()
+ const e=obj.matrix.elements
+ for(let i=0;i<12;i+=4){
+  e[i]*=fill.x;e[i+1]*=fill.y;e[i+2]*=fill.z
+ }
+}
+
+// Replay includes the turn, bulk compression and local seam deflections.
+// Keep the live state in full precision when temporarily showing an old pose.
+/** @returns {[any,number,number,number,number,number,number,number,number,number,Float32Array|Float64Array|null]} */
+export function capturePose(t,live=false){
+ const r=t.obj.rotation,{x,y,z}=t.fill
+ let offsets=null
+ if(t.rig.awake){
+  offsets=new (live?Float64Array:Float32Array)(t.rig.parts.length*3)
+  for(let i=0;i<t.rig.parts.length;i++)t.rig.parts[i].delta.toArray(offsets,i*3)
+ }
+ return [t,t.x,t.y,t.z,r.x,r.y,r.z,x,y,z,offsets]
+}
+export function applyPose([t,x,y,z,pitch,yaw,roll,sx,sy,sz,offsets]){
+ Object.assign(t,{x,y,z})
+ t.obj.rotation.set(pitch,yaw,roll)
+ Object.assign(t.fill,{x:sx,y:sy,z:sz})
+ t.rig.awake=!!offsets
+ for(let i=0;i<t.rig.parts.length;i++){
+  const d=t.rig.parts[i].delta
+  if(offsets)d.fromArray(offsets,i*3)
+  else d.set(0,0,0)
+ }
+ pose(t)
 }

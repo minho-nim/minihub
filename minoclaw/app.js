@@ -1,3 +1,4 @@
+import {compress,relax} from './stuffing.js'
 import {startStick,direction} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
 import release from './version.json' with {type:'json'}
@@ -5,7 +6,7 @@ import {prizeName,rotation,restoreIds,trialIds} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
-import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
+import {separateCores,fabricContact,rigToy,pose,placePlush,capturePose,applyPose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
 import {jawDrive,motors,windCable,distanceAssist,guardJaws,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
@@ -338,7 +339,8 @@ const toys=[],racks=new Map()
 const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
 const jawTips=angles.map(()=>new T.Vector4(0,-20,0,1))
 const jawSpans=angles.map(()=>new T.Vector3())
-shadePlush(heads,jawTips,jawSpans)
+const treadSpans=angles.map(()=>new T.Vector4())
+shadePlush(heads,jawTips,jawSpans,treadSpans)
 const icons=types.map((_,id)=>id<scanStart?(stock[id].model?stock[id].src:portraits[stock[id].patternId]):designs[id-scanStart].src)
 const plushStyle=window.claw?icons[0]:null
 const state=trial?null:window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
@@ -393,6 +395,7 @@ function loadBoard(){
   const t=toys.at(-1)
   t.obj.rotation.set(row.pitch,row.yaw,row.roll)
   t.y=row.y;t.roll=row.roll
+  if(row.bulk)[t.fill.x,t.fill.y,t.fill.z]=row.bulk
   pose(t);t.rest=floor+deckHeight(t)
  }
  saved.delete(selected)
@@ -434,9 +437,9 @@ function fill(){
    // middle and front loose so a pull can open a gap in the pile.
    if(selected===3||z<-.85){
     const base=toys.slice(0,rows[0]).reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b)
-    const lean=selected===3?0:.32
-    t.x=base.x+lean*(x-base.x)+.06*k*sin(idx)
-    t.z=base.z+lean*(z-base.z)+.09*k
+    const lean=selected===3?.12:.23
+    t.x=base.x+lean*(x-base.x)+.22*k*sin(idx*1.6+cycle*.35)
+    t.z=base.z+lean*(z-base.z)+k*(.11+.18*cos(idx*2.3+cycle*.81))
    }
    // Drop each toy onto the first surface below it, including toys
    // straddling two neighbours. Let gravity settle it into the gaps.
@@ -531,7 +534,13 @@ for(let i=0;i<6;i++){
  const a=i*pi/3
  cyl(claw,steel,.284*sin(a),-.044,.284*cos(a),.038,.051).rotation.set(pi/2,a,0,'YXZ')
 }
-const fingers=[]
+// Moulded slip-on grips share one ridged surface across the three arms.
+const elastomer=new T.MeshPhongMaterial({color:0xf6503e,specular:0x36201c,shininess:9})
+const tread=mergeGeometries([
+ new RoundedBoxGeometry(.184,.109,.252,2,.037),
+ ...[-.081,-.027,.027,.081].map(z=>new RoundedBoxGeometry(.16,.021,.026,1,.009).translate(0,.055,z))
+])
+const fingers=[],pads=[]
 for(let i=0;i<3;i++){
  let pivot=group(claw,0,-.3,0);pivot.rotation.y=angles[i]
  const arm=group(pivot,0,0,.27)
@@ -543,7 +552,10 @@ for(let i=0;i<3;i++){
  mesh(arm,new T.ExtrudeGeometry(strip,{steps:52,bevelEnabled:false,extrudePath:curve}),chrome)
  bar(arm,steel,[0,.195,.02],[0,-.26,.31],.028)
  cyl(arm,chrome,0,-.26,.31,.044,.168).rotation.z=pi/2
- bar(arm,graphite,[0,-1.29,.151],[0,-1.33,.088],.035)
+ const grip=group(arm,0,-1.265,.19)
+ grip.rotation.x=-Math.atan2(.11,.17)
+ box(grip,graphite,0,0,.115,.186,.113,.046,.018)
+ pads.push(mesh(grip,tread,elastomer))
  fingers.push(arm)
 }
 const guide=group(machine)
@@ -623,6 +635,8 @@ function batchBalls(){
  for(let i=0;i<3;i++){
   const [x,y,z]=fingerPoint(i,jaws[i],armPath.length-1,g.turn,headPoseNow)
   const [u,v,w]=fingerPoint(i,jaws[i],2,g.turn,headPoseNow)
+  const [a,b,c]=fingerPoint(i,jaws[i],armPath.length-2,g.turn,headPoseNow)
+  treadSpans[i].set((a-x)*k,(b-y)*k,(c-z)*k,padForce[i])
   jawTips[i].set(p.x+x*k,p.y+y*k,p.z+z*k,k)
   jawSpans[i].set(u-x,v-y,w-z).multiplyScalar(k)
  }
@@ -630,7 +644,7 @@ function batchBalls(){
  const t=toys[i]
  if(t){
   const head=t.rig.parts[0]?.world
-  heads[i].set(t.x+(head?.x??0),t.y+(head?.y??0),t.z+(head?.z??0),.62*t.size)
+  heads[i].set(t.x+(head?.x??0),t.y+(head?.y??0),t.z+(head?.z??0),(t.rig.parts[0]?.r??.62)*t.size)
  }
  else heads[i].set(0,-20,0,0)
  }
@@ -754,8 +768,8 @@ function clearReplay(){
 }
 function recordFrame(){
  if(frames.length>=600)return
- frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,tipPitch:g.tipPitch,tipBank:g.tipBank,leanX:g.leanX,leanZ:g.leanZ,jaws:[...jaws],
-  poses:toys.map(t=>[t,t.x,t.y,t.z,t.obj.rotation.x,t.obj.rotation.z,t.squeeze||0])})
+ frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,tipPitch:g.tipPitch,tipBank:g.tipBank,leanX:g.leanX,leanZ:g.leanZ,jaws:[...jaws],padForce:[...padForce],
+  poses:toys.map(t=>capturePose(t))})
 }
 function playback(active){
  playing=active
@@ -782,24 +796,23 @@ function playFrame(dt){
  if(!f)return playback(false)
  const caption=capture?'GIF 만드는 중 '+Math.round(100*gifIndex/frames.length)+'%':loss&&elapsed>=lossTime&&elapsed<lossTime+.85?loss:'0.5배 재생 중'
  if($('coin').textContent!==caption)$('coin').textContent=caption
- const live={...g},anglesNow=jaws,original=toys.splice(0)
+ const live={...g},anglesNow=jaws,forceNow=padForce,original=toys.splice(0)
  const restore=[]
- const {poses,jaws:recorded,...position}=f
- Object.assign(g,position);jaws=recorded
+ const {poses,jaws:recorded,padForce:forces,...position}=f
+ Object.assign(g,position);jaws=recorded;padForce=forces
  for(const t of retired)machine.remove(t.obj,t.shadow)
  for(const t of original)if(!poses.some(row=>row[0]===t))machine.remove(t.obj,t.shadow)
- for(const [t,x,y,z,pitch,roll,squeeze] of poses){
+ for(const row of poses){
+  const t=row[0]
   if(!t.obj.parent)machine.add(t.obj,t.shadow)
   toys.push(t)
-  restore.push([t,t.x,t.y,t.z,t.obj.rotation.x,t.obj.rotation.z,t.squeeze])
-  Object.assign(t,{x,y,z,squeeze});t.obj.rotation.x=pitch;t.obj.rotation.z=roll;pose(t)
+  restore.push(capturePose(t,true))
+  applyPose(row)
  }
  draw()
- for(const [t,x,y,z,pitch,roll,squeeze] of restore){
-  Object.assign(t,{x,y,z,squeeze});t.obj.rotation.x=pitch;t.obj.rotation.z=roll;pose(t)
- }
+ for(const row of restore)applyPose(row)
  for(const t of original)if(!t.obj.parent)machine.add(t.obj,t.shadow)
- toys.splice(0,toys.length,...original);Object.assign(g,live);jaws=anglesNow
+ toys.splice(0,toys.length,...original);Object.assign(g,live);jaws=anglesNow;padForce=forceNow
  if(capture){
   try{
    const last=gifIndex===frames.length-1
@@ -997,7 +1010,7 @@ function versionInfo(){
   <h3>이번에 달라진 점</h3>
   <dl>${notes.map(({title,detail})=>`<dt>${title}</dt><dd>${detail}</dd>`).join('')}</dl>
   ${trial?'':`<details><summary>뽑기 시뮬레이션 결과</summary>
-   <p>기계 ${machines}종에서 총 ${attempts}회 중 ${wins}회 성공했어요. 실제 결과는 인형 배치와 조준에 따라 달라져요. 실기기 프레임은 아직 확인하지 못했어요.</p>
+   <p>기계 ${machines}종에서 총 ${attempts}회 중 ${wins}회 성공했어요. 정해진 위치를 조준했을 때 한 개 이상 배출구 바닥까지 떨어진 비율은 ${(100*wins/attempts).toFixed(1)}%예요. 실제 결과는 인형 배치와 조준에 따라 달라져요.</p>
   </details>`}
   <p>서울 날씨 제공 · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo</a></p>
   <button id="backToHelp">게임 방법으로 돌아가기</button>
@@ -1138,6 +1151,7 @@ function collect(toy){
 const origin=()=>headPose(g,scale())
 /** @returns {number} */
 const opening=()=>selected===0?openJaw:-.21
+let padForce=[0,0,0]
 let jaws=angles.map(opening),hits=[],liftSpeed=0,liftStart=0
 const grips=new Map()
 function engage(dt){
@@ -1149,7 +1163,9 @@ function engage(dt){
   // entire ankle before the other fingers have closed.
   const prior=hits[i]
   const caught=closing&&prior?.joint&&prior.seat>.38
-  const wanted=closing?Math.min(.185,angle+dt*(caught?.16:1.12)):opening()
+  // Independent motor travel slows as each loaded pad approaches stall.
+  const resistance=prior?.limitN?prior.squeezeN/prior.limitN:0
+  const wanted=closing?Math.min(.185,angle+dt*(caught?.16:1.12)*(1-.46*resistance)):opening()
   jaws[i]=limitJaw(i,wanted,p,s,toys,angle)
   const hit=contact(i,jaws[i],p,s,toys)
   if(!hit)return null
@@ -1234,6 +1250,7 @@ function physics(dt){
  if(g.phase==='lower'||g.phase==='close')engage(dt)
  for(const t of toys.slice()){
   const hold=grips.get(t)
+  relax(t,dt,hold)
   if(hold){
    const oldX=t.x,oldY=t.y,oldZ=t.z
    const r=t.rig
@@ -1314,6 +1331,8 @@ function physics(dt){
     const dx=other.x-h.x,dz=other.z-h.z,dy=other.y-h.y
     const d=Math.hypot(dx,dy,dz),overlap=.62*(other.size+h.size)-d
     if(d>.001&&overlap>0){
+     compress(h,dx/d,dy/d,dz/d,overlap/h.size)
+     compress(other,dx/d,dy/d,dz/d,overlap/other.size)
      const impulse=overlap*.18/d
      other.x+=dx*impulse;other.z+=dz*impulse
      if(!pass){
@@ -1329,7 +1348,12 @@ function physics(dt){
      }
      other.vy+=Math.max(0,dy)*impulse*liftSpeed
      other.squeeze=Math.max(other.squeeze||0,Math.min(.1,overlap))
-     if(other.bearing!==h)grips.get(h).speed+=Math.max(0,dy/d)*overlap*dt*8
+     if(other.bearing!==h){
+      // A wedged toy must also overcome friction on its sides. The
+      // reaction vanishes when the neighbouring cloth stops touching.
+      const shear=Math.max(0,h.vy-other.vy)*Math.max(0,1-(dy/d)**2)
+      grips.get(h).speed+=(Math.max(0,dy/d)*8+shear*other.friction*2)*overlap*dt
+     }
     }
    }
   }
@@ -1363,10 +1387,14 @@ function settle(){
 loadBoard()
 function tick(dt){
  g.t+=dt
- let suspended=0
- for(const t of grips.keys())suspended+=t.mass+(t.burden||0)
+ let suspended=0,offsetInertia=0
+ for(const [t,h] of grips){
+  const mass=t.mass+(t.burden||0)
+  suspended+=mass
+  offsetInertia+=mass*((h.x+t.balanceX)**2+(h.z+t.balanceZ)**2)
+ }
  const motor=motors[selected]
- windCable(g,motor,suspended,dt)
+ windCable(g,motor,suspended,dt,offsetInertia)
  if(g.phase==='aim')aim(dt)
  if(g.phase!=='lower'){
   const unwind=Math.exp(-dt*(g.phase==='close'?2:6))
@@ -1398,7 +1426,7 @@ function tick(dt){
   jaws=jaws.map((angle,i)=>{
    const joint=hits[i]?.joint
    const follow=joint&&grips.get(hits[i].t)?.joint===joint
-   return limitJaw(i,Math.min(.185,angle+dt*(follow?.84:.22)),p,s,carried,angle)
+   return limitJaw(i,Math.min(.185,angle+dt*(follow?.84:.48)),p,s,carried,angle)
   })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
@@ -1412,7 +1440,7 @@ function tick(dt){
    const other=carried.find(b=>b!==t&&grips.has(b))
    const moving=hold.speed>0
    hold.force=gripFor(t,hits,p.x,p.z,moving,s,other)
-   const support=profile().power*(1+hold.assist*(carry<0?.18:.44))*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
+   const support=motor.retention*profile().power*(1+hold.assist*(carry<0?.18:.44))*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
    const eccentric=Math.hypot(hold.x+t.balanceX,hold.z+t.balanceZ)
    const spinLoad=metre*g.twist*g.twist*eccentric
    const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),Math.hypot(lateral,spinLoad),moving)
@@ -1466,6 +1494,12 @@ function tick(dt){
  physics(dt)
  guardJaws(g,scale(),jaws,null,floor)
  if(g.phase==='idle')saveBoard()
+ for(let i=0;i<3;i++){
+  const h=hits[i]
+  const loaded=h?.rubber&&(g.phase==='lower'||g.phase==='close'||grips.has(h.t))
+  const stress=loaded?Math.min(1,h.squeezeN/h.limitN):0
+  padForce[i]+=(stress-padForce[i])*(1-Math.exp(-dt/.04))
+ }
  if(g.phase!=='idle'&&g.phase!=='aim'&&++sample%2===0)recordFrame()
 }
 function draw(){
@@ -1474,7 +1508,10 @@ function draw(){
  const shake=(g.phase==='release'||g.phase==='carry')?.017*Math.exp(-18*g.t)*sin(95*g.t):0
  rail.position.z=g.z+shake;cart.position.x=g.x+shake;claw.position.set(g.x+g.sx,g.y,g.z+g.sz)
  suspend(scale())
- claw.scale.setScalar(scale());fingers.forEach((a,i)=>a.rotation.x=jaws[i])
+ claw.scale.setScalar(scale());fingers.forEach((a,i)=>{
+  a.rotation.x=jaws[i]
+  pads[i].scale.set(1+.09*padForce[i],1-.32*padForce[i],1)
+ })
  push.position.y=g.phase==='lower'&&g.t<.26?.29:.4
  token.visible=g.phase==='idle'||(g.phase==='aim'&&g.t<.22)
  token.position.y=g.phase==='idle'?.33:.33-g.t*1.47
@@ -1489,9 +1526,9 @@ function draw(){
   }
  }
  deform(toy)
- const c=(toy.squeeze||0)*.52,k=toy.size
- toy.obj.scale.set(k*(1-c),k*(1+c*.58),k*(1-c*.48))
- toy.obj.position.set(toy.x,toy.y,toy.z)
+ placePlush(toy)
+ toy.drawnFill??=new T.Vector3()
+ toy.drawnFill.copy(toy.fill)
  toy.shadow.position.set(toy.x,2.064,toy.z);toy.shadow.material.opacity=toy.y<floor?0:clamp(.93-(toy.y-toy.rest)*.34,.12,.93)
  }
  updateClock()
@@ -1517,7 +1554,7 @@ function aimMoved(){
   }else if(t.rig.skins)return true
   if(!t.drawnQ||Math.abs(o.position.x-t.x)>.0015||
      Math.abs(o.position.y-t.y)>.0015||Math.abs(o.position.z-t.z)>.0015||
-     Math.abs(o.scale.y-t.size*(1+.58*.52*(t.squeeze||0)))>.0015||
+     !t.drawnFill||t.drawnFill.distanceToSquared(t.fill)>.00000225||
      1-Math.abs(o.quaternion.dot(t.drawnQ))>2e-7)return true
  }
  return false

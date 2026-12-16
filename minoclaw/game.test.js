@@ -1091,3 +1091,119 @@ test('회전하는 받침과 깊게 겹친 인형은 천이 움직이는 쪽으�
  assert.ok(supported(t,a,0,.9,0))
  assert.ok(t.y>3.9&&t.y<=3.946)
 })
+
+import {compress,relax,radiusAlong} from './stuffing.js'
+import {placePlush,capturePose,applyPose,impact,armContact} from './soft-body.js'
+test('옆으로 누운 인형도 하중 방향으로 낮아지고 어깨가 넓어지며 밑층이 더 눌린다',()=>{
+ const light=plush(1,Math.PI/2),base=plush(1,Math.PI/2)
+ const height=deckHeight(base)
+ base.burden=base.mass*1.5
+ for(const t of [light,base]){
+  t.rest=t.y
+  for(let i=0;i<50;i++)relax(t,.01,false)
+  pose(t)
+  assert.ok(t.fill.y<1&&t.fill.x>1&&t.fill.z>1)
+ }
+ assert.ok(base.fill.y<light.fill.y&&deckHeight(base)<height*.93)
+ assert.ok(stackHeight(light,base)<stackHeight(light,light))
+ assert.ok(radiusAlong(base,1,0,0)>radiusAlong(base,0,1,0))
+})
+test('고무와 인형의 접촉을 여러 번 풀어도 같은 압력은 한 번만 적용되고 놓으면 서서히 복원된다',()=>{
+ const a=plush(0,0),b=plush(0,0)
+ for(let i=0;i<15;i++){
+  for(let pass=0;pass<3;pass++)compress(a,1,0,0,.14)
+  compress(b,-1,0,0,.14)
+  relax(a,.01,true);relax(b,.01,true)
+ }
+ assert.deepEqual(a.fill,b.fill)
+ const low=a.fill.x
+ assert.ok(low<.9&&a.fill.y>1)
+ relax(a,.01,true)
+ assert.ok(a.fill.x>low&&a.fill.x<.94)
+ for(let i=0;i<200;i++)relax(a,.01,true)
+ assert.ok(Math.abs(a.fill.x-1)<.0002&&Math.abs(a.fill.y-1)<.0002)
+})
+test('같은 충격에서 성긴 솜이 더 눌리며 강한 착지일수록 더 많이 변형된다',()=>{
+ function drop(speed,density){
+  const t=plush(0,0)
+  t.rig.density=density
+  impact(t,speed)
+  relax(t,.01,false)
+  return t.fill.y
+ }
+ assert.ok(drop(7,.75)<drop(7,1.3))
+ assert.ok(drop(7,1)<drop(3,1))
+ assert.equal(drop(1,1),1)
+})
+test('뒤집힌 인형의 봉제 위치와 충돌 부위가 눌림 후에도 맞고 중심이 이동하지 않는다',()=>{
+ const t=plush(9,2.3)
+ Object.assign(t,{x:-1,y:3,z:.8})
+ t.obj.rotation.set(-1.12,.3,2.3,'YXZ')
+ Object.assign(t.fill,{x:1.034,y:.86,z:1.042})
+ pose(t);placePlush(t)
+ const pos=new Vector3(t.x,t.y,t.z)
+ for(const p of t.rig.parts){
+  const point=p.rest.clone().add(p.delta).applyMatrix4(t.obj.matrix)
+  assert.ok(point.distanceTo(p.world.clone().add(pos))<1e-12)
+ }
+})
+test('다시보기에서 옆으로 돌아간 각도와 눌린 귀를 그린 뒤 원래 모양으로 돌아온다',()=>{
+ const t=plush(7,.3),p=t.rig.parts[2],original=capturePose(t,true)
+ t.obj.rotation.y=-1.26;t.fill.x=.91;t.fill.y=1.02
+ t.rig.awake=true;p.delta.set(.012,.023,-.041)
+ const frame=capturePose(t)
+ applyPose(original)
+ assert.equal(t.fill.x,1);assert.equal(p.delta.length(),0)
+ applyPose(frame)
+ assert.equal(t.obj.rotation.y,-1.26);assert.equal(t.fill.x,.91)
+ assert.ok(Math.abs(p.delta.z+.041)<1e-7)
+ applyPose(original)
+ assert.deepEqual(capturePose(t,true),original)
+})
+test('고무 끝은 금속보다 먼저 닿고 눌린 뒤에는 금속 안쪽까지 들어가지 않는다',()=>{
+ const t=plush(0,0),p=t.rig.parts[0]
+ t.rig.parts=[p]
+ const x=p.world.x,y=p.world.y,z=p.world.z
+ const touch=gap=>{
+  const path=Array.from({length:6},(_,i)=>[x+(5-i)*.3+p.r*t.size+gap,y,z])
+  return armContact(t,path,1,true)
+ }
+ assert.equal(touch(.07),null)
+ const edge=touch(.05)
+ assert.ok(edge.rubber&&edge.depth>0&&edge.excess<0)
+ assert.ok(touch(-.07).excess>0)
+})
+test('같은 누름에서 고무 끝은 금속보다 마찰이 크고, 미끄러지면 지지력이 줄어든다',()=>{
+ const t=plush(0,0)
+ const pair=rubber=>[-1,1].map(nx=>({t,nx,ny:0,nz:0,rubber,squeezeN:1}))
+ const force=(material,slip)=>gripFor(t,pair(material),0,0,slip)
+ assert.ok(force(true,false)>force(true,true)&&force(true,true)>force(false,false))
+ assert.equal(gripFor(t,pair(true).slice(0,1),0,0),0)
+})
+test('무게가 같은 인형을 한쪽으로 치우쳐 매달면 와이어가 천천히 풀린다',()=>{
+ const cable=offset=>{
+  const g={y:5.4,turn:.45,twist:0}
+  windCable(g,motors[0],1,.01,offset)
+  return g.turn
+ }
+ assert.ok(cable(.65)>cable(0)&&cable(.65)<.45)
+})
+test('이전 배치와 눌린 배치를 모두 읽고, 저장한 솜의 변형 범위를 검사한다',()=>{
+ const t={...plush(0,.6),index:1,y:3}
+ Object.assign(t.fill,{x:1.03,y:.89,z:1.04})
+ const rows=layout([t])
+ assert.deepEqual(rows[0].bulk,[1.03,.89,1.04])
+ assert.ok(validLayout(rows,.93,1))
+ for(const value of [[1,-2,1],[1,1,1.3],[1,1,null],{},null,[1,1]]){
+  assert.equal(validLayout([{...rows[0],bulk:value}],.93,1),false)
+ }
+ delete rows[0].bulk
+ assert.ok(validLayout(rows,.93,1))
+})
+test('위층 인형은 좁은 머리 위에 똑바로 서지 않고 옆구리나 등으로 기댄다',()=>{
+ for(let i=0;i<20;i++){
+  const t=plush(0,0)
+  scatter(t,i*3,i,true,false)
+  assert.ok(Math.abs(t.obj.rotation.x)>.59)
+ }
+})

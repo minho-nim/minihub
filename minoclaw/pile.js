@@ -1,3 +1,4 @@
+import {compress} from './stuffing.js'
 import {gravity,hole,lipX,lipZ,wallX,wallZ} from './cabinet.js'
 
 // The same rotated pads determine what touches the floor and the next
@@ -6,7 +7,7 @@ export function deckHeight(t){
  const pads=t.rig.supports
  if(!pads.length)return t.size*(.9-.09*Math.abs(Math.sin(t.roll)))
  let height=0
- for(const p of pads)height=Math.max(height,p.r*t.size*.96-p.world.y)
+ for(const p of pads)height=Math.max(height,p.r*t.size*.96*(t.fill?.y??1)-p.world.y)
  return height
 }
 
@@ -16,8 +17,10 @@ export function scatter(t,index,cycle,upper,front){
  const phase=index*2.37+cycle*.83
  const side=Math.sin(phase+.81)
  const lying=front||upper&&index%3!==0||index%4===1
- const pitch=lying?-.89-.47*Math.cos(phase):-.2-.18*Math.sin(phase)
- const roll=lying?side*1.45:side*(upper?.78:.44)
+ // Prizes tipped in from above settle on a broad flank. Avoid a
+ // vertical two-foot stance balanced on one tiny patch of a round head.
+ const pitch=lying?-.89-.47*Math.cos(phase):upper?-.84+.24*Math.cos(phase):-.2-.18*Math.sin(phase)
+ const roll=lying?side*1.45:side*(upper?1.14:.44)
  t.obj.rotation.set(pitch,1.43*Math.sin(phase*1.31),roll)
  t.roll=roll
  t.x+=.22*t.size*side
@@ -29,17 +32,24 @@ export function scatter(t,index,cycle,upper,front){
 // more than the torso. Scanned silhouettes retain the bulk estimate.
 export function stackHeight(top,base,sloped=false){
  const dx=top.x-base.x,dz=top.z-base.z
+ const ta=top.fill?.y??1,ba=base.fill?.y??1
+ // Solve in the common deformed footprint. A squashed cushion gets
+ // shallower, but gains support area across its shoulders.
+ const sx=2/((top.fill?.x??1)+(base.fill?.x??1))
+ const sz=2/((top.fill?.z??1)+(base.fill?.z??1))
  const radius=.635*(top.size+base.size)
- let height=sloped?Math.sqrt(Math.max(0,radius*radius-dx*dx-dz*dz)):1.27*Math.sqrt(top.size*base.size)
+ let height=sloped?Math.sqrt(Math.max(0,radius*radius-(dx*sx)**2-(dz*sz)**2)):1.27*Math.sqrt(top.size*base.size*ta*ba)
+ if(sloped)height*=Math.sqrt(ta*ba)
  const up=top.rig?.supports,down=base.rig?.supports
  if(!up?.length||!down?.length)return height
  for(const p of up)for(const q of down){
   const span=(p.r*top.size+q.r*base.size)*(p.kind==='foot'||q.kind==='foot'?.84:.93)
   const y=q.world.y-p.world.y
-  if(y+span<=height)continue
+  const verticalScale=(ta+ba)*.5
+  if(y+span*verticalScale<=height)continue
   const x=dx+p.world.x-q.world.x,z=dz+p.world.z-q.world.z
-  const vertical=span*span-x*x-z*z
-  if(vertical>0)height=Math.max(height,y+Math.sqrt(vertical))
+  const vertical=span*span-(x*sx)**2-(z*sz)**2
+  if(vertical>0)height=Math.max(height,y+verticalScale*Math.sqrt(vertical))
  }
  return height
 }
@@ -112,6 +122,8 @@ export function cushionLanding(top,base){
  top.spin*=.35
  top.pitchSpeed=(top.pitchSpeed||0)*.35
  top.falling=false
+ compress(base,0,1,0,down*.022*transfer)
+ compress(top,0,1,0,down*.022*(1-transfer))
  base.squeeze=Math.max(base.squeeze||0,Math.min(.12,down*.01))
  return true
 }
@@ -297,6 +309,8 @@ export function guideChute(t){
  const z=back>front?(back+front)/2:Math.max(back,Math.min(front,t.z))
  if((x-t.x)*t.vx<0)t.vx=0
  if((z-t.z)*t.vz<0)t.vz=0
+ compress(t,1,0,0,(left-right)/t.size)
+ compress(t,0,0,1,(back-front)/t.size)
  t.squeeze=Math.max(t.squeeze||0,Math.min(.15,Math.max(left-right,back-front)/t.size))
  t.x=x;t.z=z
 }
@@ -304,12 +318,15 @@ export function guideChute(t){
 export function layout(toys){
  return toys.filter(t=>!t.chute).map(t=>({
   id:t.id,index:t.index,size:t.size,x:t.x,y:t.y,z:t.z,
-  roll:t.obj.rotation.z,yaw:t.obj.rotation.y,pitch:t.obj.rotation.x
+  roll:t.obj.rotation.z,yaw:t.obj.rotation.y,pitch:t.obj.rotation.x,
+  bulk:t.fill?[t.fill.x,t.fill.y,t.fill.z]:undefined
  }))
 }
 export function validLayout(rows,size,count){
  return Array.isArray(rows)&&rows.length>0&&rows.length<=31&&rows.every(t=>t&&
   [t.x,t.y,t.z,t.size,t.pitch,t.roll,t.yaw].every(Number.isFinite)&&
+  (t.bulk===undefined||Array.isArray(t.bulk)&&t.bulk.length===3&&
+    t.bulk.every(s=>Number.isFinite(s)&&s>=.81&&s<=1.11))&&
   Number.isInteger(t.id)&&t.id>=0&&t.id<count&&Number.isInteger(t.index)&&
   Math.abs(t.x)<wallX&&Math.abs(t.z)<wallZ&&t.y>=2&&t.y<7&&
   (Math.abs(t.size-size)<.1*size||size===.93&&t.size===.62))
@@ -352,8 +369,8 @@ export function containPads(t){
  for(const p of t.rig.parts){
   if(p.r<.065)continue
   const r=.96*p.r*s
-  w=Math.max(w,sx*p.world.x+r)
-  d=Math.max(d,sz*p.world.z+r)
+  w=Math.max(w,sx*p.world.x+r*(t.fill?.x??1))
+  d=Math.max(d,sz*p.world.z+r*(t.fill?.z??1))
  }
  glass(t,'x',wallX-w)
  glass(t,'z',wallZ-d)
@@ -364,6 +381,7 @@ export function containPads(t){
 export function glass(t,axis,limit){
  const side=Math.sign(t[axis])
  if(Math.abs(t[axis])<=limit)return
+ compress(t,axis==='x'?1:0,0,axis==='z'?1:0,(Math.abs(t[axis])-limit)/t.size)
  t[axis]=side*limit
  const v='v'+axis,speed=t[v]*side
  if(speed<=0)return

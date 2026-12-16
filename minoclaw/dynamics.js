@@ -1,3 +1,4 @@
+import {compress,radiusAlong} from './stuffing.js'
 import {supported} from './pile.js'
 import {armContact,latches,padding} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
@@ -13,6 +14,8 @@ export function powerRatio(seconds){
 }
 // Polyester jersey on a friction tester; micro-polyester on itself.
 export const cloth=Object.freeze({static:.74,kinetic:.66})
+// Game estimates for dry elastomer on short-pile fabric.
+export const rubberPad=Object.freeze({static:.94,kinetic:.76})
 export const jaw=Object.freeze({static:.27,kinetic:.24})
 // Estimate the peak normal force for a symmetric, friction-only 150 g grasp.
 // The rated drive is reached at 8.7% indentation of the size parameter.
@@ -34,9 +37,12 @@ export function fingerPoint(index,angle,part,turn=0,pose=null){
 export function separate(a,b){
  const x=a.x-b.x,z=a.z-b.z,y=a.y-b.y
  if(supported(a,b,x,y,z))return
- const d=Math.hypot(x,y,z),limit=.635*(a.size+b.size)
- if(d>=limit)return
+ const d2=x*x+y*y+z*z
+ if(d2>=(.71*(a.size+b.size))**2)return
+ const d=Math.sqrt(d2)
  const nx=d?x/d:1,ny=d?y/d:0,nz=d?z/d:0
+ const limit=.635*(a.size*radiusAlong(a,nx,ny,nz)+b.size*radiusAlong(b,nx,ny,nz))
+ if(d>=limit)return
  const push=(limit-d)*.48,ratio=b.mass/(a.mass+b.mass)
  const vx=a.vx-b.vx,vy=(a.vy??0)-(b.vy??0),vz=a.vz-b.vz
  const speed=vx*nx+vy*ny+vz*nz
@@ -53,15 +59,18 @@ export function separate(a,b){
  const tangent=Math.hypot(vx-speed*nx,vy-speed*ny,vz-speed*nz)
  const nap=Math.sqrt((a.friction??1)*(b.friction??1))
  const friction=tangent<=cloth.static*nap*impulse?1:cloth.kinetic*nap*impulse/tangent
- for(const [k,n] of Object.entries({x:nx,y:ny,z:nz})){
+ function resolve(k,n){
   const v='v'+k
   const dv=n*impulse-((a[v]??0)-(b[v]??0)-n*speed)*friction
   a[k]+=n*ratio*push;b[k]-=n*(1-ratio)*push
   a[v]=(a[v]??0)+dv*ratio;b[v]=(b[v]??0)-dv*(1-ratio)
  }
+ resolve('x',nx);resolve('y',ny);resolve('z',nz)
  const spin=((a.vx-b.vx)*nz-(a.vz-b.vz)*nx)*.032
  a.spin+=spin;b.spin-=spin
- const strain=Math.min(.085,(limit-d)/limit)
+ const strain=Math.min(.16,(limit-d)/limit+Math.max(0,-speed)*.012)
+ compress(a,nx,ny,nz,strain)
+ compress(b,nx,ny,nz,strain)
  a.squeeze=Math.max(a.squeeze||0,strain);b.squeeze=Math.max(b.squeeze||0,strain)
 }
 function armPoints(arm,angle,origin,scale){
@@ -73,6 +82,7 @@ function armPoints(arm,angle,origin,scale){
 
 // Each arm has its own travel limit. Test the curved jaw against the padded
 // head and body. The deepest contact limits the motor, including bystanders.
+/** @returns {import('./soft-body.js').JawHit|null} */
 export function contact(arm,angle,origin,scale,toys,deepest=false){
  let best=null,upper=null,depth=0
  const points=armPoints(arm,angle,origin,scale)
@@ -113,7 +123,6 @@ export function braced(t,other,hits){
 export function gripFor(t,hits,x,z,sliding=false,scale=1,other=null){
  let capacity=0,count=0,balanceX=0,balanceZ=0
  const pair=braced(t,other,hits)
- const mu=sliding?jaw.kinetic:jaw.static
  for(const h of hits){
   if(!h||h.upperOnly||h.t!==t)continue
   count++
@@ -124,6 +133,8 @@ export function gripFor(t,hits,x,z,sliding=false,scale=1,other=null){
   const joint=h.joint?normalForce(.087*h.seat,scale):0
   const force=Math.min(h.limitN??Infinity,Math.max(seat,h.squeezeN??pressure(h,scale),attachment,joint))
   // Fabric pile resists motion against its local nap more than with it.
+  const surface=h.rubber?rubberPad:jaw
+  const mu=sliding?surface.kinetic:surface.static
   const drag=mu*(h.p?.kind==='bow'?.86:h.p?.kind==='collar'?.92:1)*(t.friction??1)*(1+.08*(t.rig?.down.y||0))
   // Upward normal support plus the vertical component of Coulomb friction.
   capacity+=force*(h.ny+drag*Math.sqrt(Math.max(0,1-h.ny*h.ny)))
@@ -183,6 +194,7 @@ export function limitJaw(i,angle,origin,scale,toys,previous=angle){
 // slides along the floor instead of being forced down through it.
 export function separateJaw(hit){
  const {t,nx,ny,nz}=hit
+ compress(t,nx,ny,nz,hit.depth/t.size)
  const gap=hit.excess??hit.depth-compressionLimit*t.size
  if(gap<=0)return
  const horizontal=nx*nx+nz*nz
@@ -380,10 +392,10 @@ export function turnHeld(t,lever,count,pair,hinge,g,scale,dt){
 // Relative drive estimates for the four gear sets. The linkage resists
 // closing most at the tip, where the moment arm is longest.
 export const motors=[
- {response:.045,torque:1,winch:1,inertia:1},
- {response:.032,torque:1.07,winch:1.05,inertia:.84},
- {response:.071,torque:1.12,winch:.92,inertia:1.38},
- {response:.019,torque:1.12,winch:.91,inertia:.73}
+ {retention:1.24,response:.045,torque:1,winch:1,inertia:1},
+ {retention:.97,response:.032,torque:1.07,winch:1.05,inertia:.84},
+ {retention:1.32,response:.071,torque:1.12,winch:.92,inertia:1.38},
+ {retention:.85,response:.019,torque:1.12,winch:.91,inertia:.73}
 ]
 export function jawDrive(motor,prior,hit,dt,scale){
  if(!hit||hit.upperOnly)return
@@ -396,9 +408,9 @@ export function jawDrive(motor,prior,hit,dt,scale){
  hit.squeezeN=Math.min(limit,target+(old-target)*Math.exp(-dt/motor.response))
  hit.limitN=limit
 }
-export function windCable(g,motor,load,dt){
+export function windCable(g,motor,load,dt,offsetInertia=0){
  const length=Math.max(.64,6.66-g.y)
- const inertia=motor.inertia+.31*load
+ const inertia=motor.inertia+.31*load+offsetInertia
  const spring=7.2/Math.sqrt(length)
  const drag=1.7+.24*load
  g.twist-=(spring*g.turn+drag*g.twist)*dt/inertia
@@ -519,7 +531,7 @@ export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity){
     const a=points[i-1],b=points[i]
     if(Math.abs(b[0]+dx)>outerX)dx=Math.sign(b[0])*outerX-b[0]
     if(Math.abs(b[2]+dz)>outerZ)dz=Math.sign(b[2])*outerZ-b[2]
-    height=Math.max(height,deck+.072*scale-b[1])
+    height=Math.max(height,deck+.085*scale-b[1])
     if(Math.min(a[1],b[1])>2.94+pad)continue
     if(Math.max(a[2],b[2])>=frontRail-pad)
      height=Math.max(height,railClearance(a,b,-wallX,wallX,frontRail-pad,frontRail+pad,2.742+pad))
