@@ -256,7 +256,7 @@ const makeSkin=(kind,belly=false)=>{
  return {map:texture,bumpMap,bumpScale:.54}
 }
 
-function panel(head,cut=''){
+function panel(head,cut='',profile=-1){
  const cols=cabinet?(head?26:18):56,rows=cabinet?(head?18:12):36
  const geo=new T.SphereGeometry(1,cols,rows)
  const pos=geo.attributes.position
@@ -267,6 +267,15 @@ function panel(head,cut=''){
    const r=Math.hypot(x,z)||1
    const fold=1-.026*Math.exp(-((z/r)**2)*100)
    pos.setXYZ(i,x/r*w*fold,level,z/r*d*(z>0?1:.96)+forward)
+   continue
+  }
+  if(profile>=0){
+   // Broader neck seam and lower cheeks. Keep the polar UVs of the embroidery.
+   const n=y<0?(profile===27?2.64:2.6):(profile===27?2.39:2.16)
+   const r=Math.hypot(x,z)||1
+   const section=Math.pow(Math.max(0,1-Math.pow(Math.abs(y),n)),1/n)
+   const fold=1-.014*Math.exp(-((z/r)**2)*105)
+   pos.setXYZ(i,x/r*section*fold*(1-.039*y),y,z/r*section*(1-.02*y))
    continue
   }
   // Slight puckering along the joined panels, strongest near the side seam.
@@ -290,7 +299,8 @@ function panel(head,cut=''){
  for(let i=0;i<pos.count;i++){
   const x=Math.abs(pos.getX(i)),y=pos.getY(i),z=pos.getZ(i)
   const contact=(cx,cy,cz,r)=>Math.exp(-((x-cx)**2+(y-cy)**2+(z-cz)**2)/r)
-  const shade=head?1-.24*contact(.64,.72,0,.066)-.18*contact(.48,-.86,.41,.09):
+  const cotton=cut==='plushChest'||cut==='cuddleBody'||cut==='roundBelly'||cut==='pearBody'
+  const shade=cotton?1-.1*contact(.76,.07,.62,.15)-.08*contact(.5,-.7,.56,.12)-.07*Math.max(0,y):head?1-.24*contact(.64,.72,0,.066)-.18*contact(.48,-.86,.41,.09):
     1-.52*contact(.78,-.08,.67,.19)-.55*contact(.49,-.69,.56,.16)-.36*contact(.04,.19,1,.21)-.38*Math.max(0,y)
   colors.push(shade,shade**1.08,shade**1.15)
  }
@@ -320,11 +330,14 @@ export function sewExtra(parent,id){
   faces[key].onBeforeCompile=faces[0].onBeforeCompile
  }
  fabrics[kind]=fabrics[key];faces[kind]=faces[key]
- const face=new T.Mesh(id>=16&&id<=21?puppy:head,faces[kind])
+ const updated=referenceIds.includes(id)
+ const profile=id===27?'wideJaw':'roundJaw'
+ if(updated&&!torsoPanels.has(profile))torsoPanels.set(profile,panel(true,'',id))
+ const face=new T.Mesh(updated?torsoPanels.get(profile):id>=16&&id<=21?puppy:head,faces[kind])
  face.scale.set(...h.slice(0,3));face.position.set(0,h[3],headZ)
- const jacket=id===28||id===29||id===22||id===23||id===7||id===8||id===9||id===26
+ const jacket=id<=2||id===28||id===29||id===22||id===23||id===7||id===8||id===9||id===26
  if(jacket&&!torsos[kind]){
-  torsos[kind]=new T.MeshPhongMaterial({...makeSkin(kind,true),vertexColors:true,shininess:4,specular:0x131112})
+  torsos[kind]=id===1&&torsos[24]?torsos[24]:new T.MeshPhongMaterial({...makeSkin(kind,true),vertexColors:true,shininess:4,specular:0x131112})
   torsos[kind].onBeforeCompile=faces[0].onBeforeCompile
  }
  if(!torsoPanels.has(torsoCut))torsoPanels.set(torsoCut,panel(false,torsoCut))
@@ -387,6 +400,19 @@ export function sewExtra(parent,id){
    const part=stuffed(parent,p.color,p.x,p.y,p.z,p.w,p.h,p.d,p.shape)
    part.rotation.z=p.angle
    if(p.shape==='claw')part.rotation.x=-.79
+   if(p.shape==='sleevedPaw'||p.shape==='rabbitEar'){
+    // Use one unbroken surface from shoulder through cuff to paw.
+    part.geometry=part.geometry.clone()
+    const {position,color}=part.geometry.attributes
+    const trim=new T.Color(p.shape==='rabbitEar'?0xf4ab9e:id===14?0xb599db:0xfa9cba)
+    for(let i=0;i<position.count;i++){
+     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+     const accent=p.shape==='rabbitEar'?z>0&&x*x/.35+(y-.05)**2/.62<1:y>=.02
+     const tint=accent?trim:part.userData.tint
+     color.setXYZ(i,color.getX(i)*tint.r,color.getY(i)*tint.g,color.getZ(i)*tint.b)
+    }
+    part.userData.tint.setHex(0xffffff)
+   }
    if(p.shape==='cuff'&&!cabinet){
     for(let j=0;j<22;j++){
      const angle=2*pi*j/22
@@ -492,7 +518,8 @@ const details=new T.MeshPhongMaterial({vertexColors:true,shininess:4,specular:0x
 // Local occlusion is baked once per pattern. A socket is darkest where
 // another stuffed piece presses against it and fades towards the cut edge.
 const panels=new Map()
-function shadeJoins(objects){
+function shadeJoins(objects,id){
+ const ref=referenceIds.includes(id)
  const pads=objects.filter(o=>!o.userData.temporary&&!o.userData.patch&&o.scale.x>.077).map(o=>({
   mesh:o,inverse:o.matrix.clone().invert(),radius:Math.min(o.scale.x,o.scale.y,o.scale.z)
  }))
@@ -538,15 +565,16 @@ function shadeJoins(objects){
     const d=local.lengthSq()
     if(d>4)continue
     const gap=Math.max(0,Math.sqrt(d)-1)*pad.radius
-    light*=1-.43*Math.exp(-gap*17)
+    light*=1-(ref?.29:.43)*Math.exp(-gap*(ref?26:17))
    }
-   const gain=Math.max(.29,light)
+   const gain=Math.max(ref?.47:.29,light)
    color.setXYZ(i,color.getX(i)*gain,color.getY(i)*gain,color.getZ(i)*gain)
   }
  }
 }
 const patterns=new Map(), decor=new Map(), fibers=new Map()
 function pattern(part,side=1){
+ if(part==='rabbitEar')part='roundEar'
  const key=side<0?part+'Left':part
  if(patterns.has(key))return patterns.get(key)
  const n=part==='pleats'?(cabinet?48:96):part==='foxEar'?(cabinet?20:56):part==='ruff'?(cabinet?24:48):part==='plume'?(cabinet?16:48):Object.hasOwn(sections,part)?(cabinet?14:32):part==='star'||part==='heart'||part==='patch'||part==='muzzle'?(cabinet?20:60):part==='bead'?(cabinet?6:12):(cabinet?12:32)
@@ -578,7 +606,7 @@ function pattern(part,side=1){
   if(part==='joker'||part==='pointEar'||part==='bolt'){
    const r=Math.hypot(x,z)||1
    const square=v=>Math.sign(v)*Math.pow(Math.abs(v),.46)
-   const w=part==='joker'?1-Math.abs(y):part==='bolt'?Math.min(1,2.9*(1-Math.abs(y))):Math.pow(r,1.4)*(1-.2*y)
+   const w=part==='joker'?Math.pow(1-Math.abs(y),.72):part==='bolt'?Math.min(1,2.9*(1-Math.abs(y))):Math.pow(r,1.4)*(1-.2*y)
    p.setXYZ(i,square(x/r)*w,y,z/r*Math.pow(w,.62))
    if(part==='pointEar'&&y>.46)colors.push(.166,.084,.081)
    else colors.push(.98,.96,.94)
@@ -625,6 +653,11 @@ function pattern(part,side=1){
     const groove=Math.exp(-((level+.46)**2)*72)
     p.setX(i,p.getX(i)*(1-.035*groove))
     p.setZ(i,p.getZ(i)*(1-.035*groove))
+   }
+   if(part==='forepaw'||part==='embrace'){
+    const line=Math.exp(-((Math.abs(p.getX(i)-side*bend)-.29)**2)*141)
+    const dart=line*Math.max(0,-level-.38)*Math.max(0,z/r)
+    p.setZ(i,p.getZ(i)-.16*dart);tint-=.31*dart
    }
    const light=tint-.19*toe-.13*seam-.19*Math.max(0,level)-.12*Math.exp(-((level+.36)**2)*72)
    colors.push(light,light,light)
@@ -816,10 +849,12 @@ function pile(parts,kind){
    }
    const headPart=o.material===faces[kind]
    if(headPart&&v.z>.42&&v.y<.4&&v.y>-.48)continue
+   if(headPart&&[27,28,30].includes(kind)&&v.z>0&&v.y<.42)continue
    if(headPart&&(kind===9||kind===11)&&v.z>0&&v.y<.45)continue
    if(headPart&&(kind===3||kind===5)&&v.z>0&&v.y<0)continue
-   const blue=kind===1&&v.y>(v.z>.1?.78-.43*Math.abs(v.x):.28)
-   const tint=headPart?new T.Color(blue?0x9cc7ee:fabrics[kind]):o.userData.tint||o.material.color
+   const blue=kind===25&&headPart&&v.y>.4||kind===1&&v.y>(v.z>.1?.78-.43*Math.abs(v.x):.28)
+   const belly=kind===30&&o===parts[1]&&v.z>0&&Math.abs(v.x)<.79&&v.y>-.67
+   const tint=belly?new T.Color(0xfff1d6):headPart?new T.Color(blue?0x9cc7ee:fabrics[kind]):o.userData.tint||o.material.color
    v.applyMatrix4(o.matrix);n.applyMatrix3(matrix).normalize()
    directions.push(n.x,n.y,n.z,n.x,n.y,n.z)
    const len=(.006+.012*rand())*(o.scale.x<.16?.45:1)
@@ -868,7 +903,7 @@ export function finish(parent,id){
   parent.children.forEach(o=>o.updateMatrix())
   {
    const meshes=parent.children.filter(o=>o.isMesh)
-   shadeJoins(meshes)
+   shadeJoins(meshes,id)
    if(!cabinet)fibers.set(id,pile(meshes,faceIndex(id)))
    panels.set(id,meshes.slice(0,2).map(o=>o.geometry))
   }

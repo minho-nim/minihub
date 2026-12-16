@@ -3,98 +3,189 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>전체 인형 시안 · 미노클로</title>
 <style>
 @font-face{font-family:Claw;src:url(/korean.woff2);font-display:swap}
 *{box-sizing:border-box}
-body{margin:0;background:#151a20;color:#f5f8fb;font:16px/1.5 Claw,system-ui,sans-serif}
-main{max-width:1000px;margin:auto;padding:12px 16px 32px}
-header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
-header{border-bottom:1px solid #39414b;padding-bottom:8px}
-b{font:bold italic 17px system-ui;letter-spacing:.06em}
-b::before{content:"///";margin-right:7px;color:#69cbff}
-a,button{font:inherit;color:#92d9ff;cursor:pointer;min-height:44px;display:grid;place-items:center}
-a{font-size:14px;text-decoration:none}
-h1{font-size:24px;margin:18px 0 2px}
-h1 span{color:#92d9ff;font-size:16px}
-p{color:#c3cdd8;margin:0 0 15px;font-size:14px}
-button{border:0;background:#303b48;border-radius:9px;padding:0 14px}
-.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 12px}
-.group{margin:22px 0 12px;display:flex;align-items:center;gap:10px}
-.group small{color:#92d9ff;font:600 14px system-ui}
-.grid button{padding:0;color:#f3f6fb;background:transparent;font-size:14px;align-content:start;gap:7px;overflow-wrap:anywhere}
-.tile{display:grid;width:100%;position:relative;border-radius:10px;background:radial-gradient(ellipse at 50% 20%,#fffcf7,#e3ddd5)}
-.tile::before{content:"";position:absolute;bottom:4%;left:18%;width:64%;height:10%;background:radial-gradient(ellipse,#51332e40,transparent 68%)}
-.tile img{position:relative;width:100%;height:auto;aspect-ratio:1;display:block}
-.grid button:hover .tile{box-shadow:0 0 0 3px #92d9ff}
-@media(max-width:700px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px}.grid button{font-size:12px}}
-button:focus-visible,a:focus-visible{outline:3px solid #8ad9ff}
-dialog{width:min(96vw,640px);max-height:96dvh;padding:13px;border:none;border-radius:15px;background:#1c232b;color:inherit}
+body{margin:0;background:#101b2b;color:#f5f8fb;font:16px/1.5 Claw,system-ui,sans-serif}
+main{max-width:1320px;margin:auto;padding:14px clamp(12px,2.5vw,32px) 36px}
+header,nav,footer,.bar,b,.label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{border-bottom:1px solid #364355;padding-bottom:10px}
+b{font:900 italic 18px system-ui;letter-spacing:.05em}
+a,button,.pick{font:inherit;color:inherit;cursor:pointer;min-height:44px;display:grid;place-items:center;text-decoration:none}
+h1{font-size:26px;margin:18px 0 4px}
+h1 span,a{color:#91deff;font-size:15px}
+p{font-size:14px;color:#c2d2e4;margin:0 0 12px}
+button,.pick{border:0;background:#263751;border-radius:8px;padding:0 14px}
+button[aria-pressed=true]{background:#92e2ff;color:#102442}
+.bar{flex-wrap:wrap;margin:16px 0}
+.bar nav{gap:5px}
+label{display:flex;align-items:center;gap:6px;cursor:pointer;min-height:40px}
+input{accent-color:#80dbff;width:19px;height:19px}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#grid button{display:block;place-items:stretch;width:100%;padding:0;color:#182938;overflow:hidden;text-align:left;background:#f3f1ed;border-radius:12px}
+#grid button:hover{box-shadow:0 0 0 3px #92d9ff}
+.label{width:100%;padding:10px 15px 8px;font-weight:bold;background:white}
+small{font:600 12px system-ui;color:#627385;letter-spacing:.04em}
+em{width:100%;display:block;font-style:normal;font-size:13px;color:#31536a;background:#e3e9eb;padding:5px 16px}
+.guides{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:14px}
+.sheet{display:block;position:relative}
+.sheet .ref{position:absolute;inset:0;pointer-events:none}
+.sheet{background:repeating-linear-gradient(0deg,transparent,transparent calc(20% - 1px),#9c968c33 calc(20% - 1px),#9c968c33 20%)}
+.sheet img{display:block;width:100%;height:auto;aspect-ratio:3}
+footer{width:100%;font-size:13px;padding:6px 0;color:#586576}
+footer span{flex:1;text-align:center}
+:focus-visible,.pick:focus-within{outline:3px solid #ffbd51;outline-offset:3px}
+dialog{width:min(96vw,1090px);max-width:96vw;max-height:96dvh;padding:13px;border:none;border-radius:15px;background:#16253b;color:inherit}
 dialog::backdrop{background:#030609da}
 h2{font-size:18px;margin:0}
-#crop{margin:12px auto;width:min(100%,63dvh)}
-#photos,#fresh{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(max-width:700px){#photos,#fresh{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#crop,#original{border-radius:9px;overflow:hidden;margin:10px auto;background:#f3f1ed;color:#182938}
+#crop.front{width:min(100%,62dvh)}
+.front img{aspect-ratio:1}
+#reference{display:block;width:100%;max-height:52dvh;object-fit:contain}
+.pick{position:relative;overflow:hidden}
+.pick input{position:absolute;opacity:0;width:100%;height:100%;cursor:pointer}
+#tools{justify-content:start;font-size:14px;flex-wrap:wrap}
+@media(max-width:760px){#grid{grid-template-columns:1fr}.bar,nav{font-size:14px}.bar{gap:4px;margin:10px 0}.bar nav{width:100%}.bar button{flex:1;padding:0 4px}.label{font-size:15px}h1{font-size:21px}#tools{gap:6px}#tools>*{padding:0 9px}}
 </style>
 </head>
 <body>
 <main>
-<header><b>MINOCLAW</b><a href="/">게임으로 ›</a></header>
-<h1>전체 인형 시안 <span id="total"></span></h1>
-<p>인형을 눌러 크게 보고 이전·다음으로 비교해 보세요.</p>
+<header><b><img src="/icon.svg" width="42" height="42" alt="">MINOCLAW</b><a href="/">게임으로 ›</a></header>
+<h1>인형 시안 <span id="total"></span></h1>
+<p>인형을 누르면 크게 보거나 내 삼면도와 비교할 수 있어요.</p>
+<div class="bar">
+<nav aria-label="인형 분류"><button data-set="new"></button><button data-set="old"></button><button data-set="all"></button></nav>
+<div class="guides">
+<label><input type="checkbox" id="trace">참고 윤곽 겹치기</label>
+<label><input type="checkbox" id="compare">수정 전 함께 보기</label>
+</div></div>
+<p id="legend" hidden>빨간 선은 보내주신 삼면도에서 주요 윤곽을 손으로 옮긴 근사선이에요. 방향마다 높이와 좌우 중심을 맞췄어요.</p>
 <p id="error" hidden role="alert">일부 사진을 열지 못했어요. <a href="/preview">다시 불러오기</a></p>
-<h2 class="group">새로 들어온 인형 <small id="photoCount"></small></h2>
-<div class="grid" id="photos"></div>
-<h2 class="group">다시 만든 인형 <small id="freshCount"></small></h2>
-<div class="grid" id="fresh"></div>
-<h2 class="group">기존 인형 <small id="stockCount"></small></h2>
-<div class="grid" id="stock"></div>
+<div id="grid"></div>
 </main>
 <dialog aria-labelledby="name">
 <header><h2 id="name" aria-live="polite"></h2><button id="close" autofocus>닫기</button></header>
-<div class="tile" id="crop"><img alt=""></div>
+<nav id="tools">
+<button id="front">정면 크게</button>
+<label class="pick">내 삼면도 열기<input type="file" id="upload" accept="image/jpeg,image/png,image/webp"></label>
+<span>이 기기에서만 보여요.</span>
+</nav>
+<div id="original" hidden><em>내 삼면도</em><img id="reference" alt="내가 선택한 삼면도"></div>
+<div id="crop"></div>
 <nav><button id="prev">‹ 이전</button><output></output><button id="next">다음 ›</button></nav>
 </dialog>
 <script>
 const stock=/*stockNames*/[]
-const photos=[16,17,18,19,20,21,22,23,24,25,15,26]
-const extras=[6,7,8,9]
-const rest=stock.map((_,i)=>i).filter(i=>!photos.includes(i)&&!extras.includes(i))
-document.querySelector('#photoCount').textContent=photos.length+'종'
-const toys=[...photos,...extras,...rest].map(i=>[stock[i],'/portraits/'+i+'.webp'])
-const dialog=document.querySelector('dialog')
-document.querySelector('#total').textContent=toys.length+'종'
-document.querySelector('#stockCount').textContent=rest.length+'종'
-document.querySelector('#freshCount').textContent=extras.length+'종'
-let index=0
+const revised=[0,1,2,12,14,27,28,29]
+const existing=stock.map((_,i)=>i).filter(i=>!revised.includes(i))
+const sets={new:revised,old:existing,all:[...revised,...existing]}
+const $=s=>document.querySelector(s)
+const dialog=$('dialog'), compare=$('#compare'),trace=$('#trace')
+let index=0, mode='new', front=false, localURL
+$('#total').textContent=stock.length+'종'
+const buttons=[...document.querySelectorAll('[data-set]')]
+for(const b of buttons){
+ const key=b.dataset.set
+ b.textContent=({new:'수정한 인형',old:'기존 인형',all:'전체'})[key]+' '+sets[key].length
+ b.onclick=()=>render(key)
+}
+function node(type,text,cls=''){
+ const el=document.createElement(type)
+ el.textContent=text
+ el.className=cls
+ return el
+}
+function addSheet(box,id,portrait=false){
+ function image(src,overlay=false){
+  const wrap=node('span','','sheet'),img=new Image()
+  img.alt=''
+  img.onerror=()=>{$('#error').hidden=false}
+  img.src=src
+  wrap.append(img)
+  if(overlay&&trace.checked){
+   const guide=new Image()
+   guide.className='ref'
+   guide.alt='참고 삼면도 윤곽'
+   guide.onerror=img.onerror
+   guide.src='/turns/ref-'+id+'.svg'
+   wrap.append(guide)
+  }
+  box.append(wrap)
+ }
+ if(portrait){image('/portraits/'+id+'.webp');return}
+ if(compare.checked&&revised.includes(id)){
+  box.append(node('em','수정 전 · 0.28.1'))
+  image('/turns/prev-'+id+'.webp')
+  box.append(node('em','수정 후 · 0.28.2'))
+ }
+ image('/turns/'+id+'.webp',revised.includes(id))
+ const key=node('footer','')
+ for(const angle of ['정면','왼쪽 옆면','뒷면'])key.append(node('span',angle))
+ box.append(key)
+}
+function render(which){
+ mode=which
+ for(const b of buttons)b.setAttribute('aria-pressed',b.dataset.set===mode)
+
+ $('.guides').style.display=mode==='old'?'none':''
+ $('#legend').hidden=!trace.checked||mode==='old'
+ $('#grid').replaceChildren(...sets[which].map((id,i)=>{
+  const card=node('button','')
+  const title=node('span',stock[id],'label')
+  title.append(node('small',revised.includes(id)?'0.28.2  ↗':'기존  ↗'))
+  card.append(title)
+  addSheet(card,id)
+  card.onclick=()=>show(i)
+  return card
+ }))
+}
+function clearFile(){
+ if(localURL)URL.revokeObjectURL(localURL)
+ localURL=null
+ $('#reference').removeAttribute('src')
+ $('#original').hidden=true
+ $('#upload').value=''
+}
 function show(i){
- index=(i+toys.length)%toys.length
- const [name,url]=toys[index]
- document.querySelector('#name').textContent=name
- document.querySelector('output').textContent=(index+1)+' / '+toys.length
- document.querySelector('#crop img').src=url
+ const ids=sets[mode]
+ if(index!==i)clearFile()
+ index=(i+ids.length)%ids.length
+ const id=ids[index],crop=$('#crop')
+ $('#name').textContent=stock[id]
+ $('output').textContent=(index+1)+' / '+ids.length
+ $('#front').textContent=front?'삼면도':'정면 크게'
+ crop.classList.toggle('front',front)
+ crop.replaceChildren()
+ addSheet(crop,id,front)
  if(!dialog.open)dialog.showModal()
 }
-toys.forEach(([name,url],i)=>{
- const button=document.createElement('button')
- const tile=document.createElement('span')
- tile.className='tile'
- const img=new Image()
- img.alt=''
- img.onerror=()=>{document.querySelector('#error').hidden=false}
- img.src=url
- tile.append(img)
- button.append(tile,name)
- button.onclick=()=>show(i)
- document.querySelector(i<photos.length?'#photos':i<photos.length+extras.length?'#fresh':'#stock').append(button)
-})
-document.querySelector('#close').onclick=()=>dialog.close()
-document.querySelector('#prev').onclick=()=>show(index-1)
-document.querySelector('#next').onclick=()=>show(index+1)
+$('#upload').onchange=e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ clearFile()
+ if(!['image/png','image/jpeg','image/webp'].includes(file.type))return
+ localURL=URL.createObjectURL(file)
+ $('#reference').src=localURL
+ $('#original').hidden=false
+ front=false
+ show(index)
+}
+$('#reference').onerror=clearFile
+$('#front').onclick=()=>{front=!front;show(index)}
+dialog.onclose=()=>{clearFile();front=false}
+$('#close').onclick=()=>dialog.close()
+$('#prev').onclick=()=>show(index-1)
+$('#next').onclick=()=>show(index+1)
 dialog.onkeydown=e=>{
  if(e.key==='ArrowRight')show(index+1)
  if(e.key==='ArrowLeft')show(index-1)
 }
+compare.onchange=trace.onchange=()=>render(mode)
+render(mode)
 new BroadcastChannel('minoclaw-session').onmessage=()=>{
  document.body.replaceChildren()
  location.replace('/signin?view=preview')

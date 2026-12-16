@@ -3,6 +3,7 @@ import { requireSession, USERS, type Session } from '../../shared/server/auth';
 import { json, type HubContext } from '../../shared/server/d1';
 
 const open = new Set(['/signin', '/signin.js', '/signin.css', '/version.json',
+  '/icon.svg', '/icon-180.png', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest',
   '/api/login', '/api/logout', '/api/passkey/login-options', '/api/passkey/login']);
 
 export type Context = HubContext & { data: { session: Session }; next(): Promise<Response> };
