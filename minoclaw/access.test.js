@@ -10,6 +10,7 @@ const {outputFiles} = await build({
     export { onRequest as plush } from './functions/api/plush'
     export { onRequest as progress } from './functions/api/progress'
     export { onRequest as gate } from './functions/_middleware'
+    export { onRequest as logout } from './functions/api/logout'
     export { onRequest as login } from './functions/api/login'
     export { onRequestPost as record } from './functions/api/activity'
     export { loginIdHandler, sha256Hex } from '../shared/server/auth'
@@ -17,7 +18,7 @@ const {outputFiles} = await build({
   `},
   platform:'node',format:'esm',bundle:true,write:false
 })
-const {studio,plush,progress,gate,login,record,loginIdHandler,sha256Hex,sessionFinish} =
+const {studio,plush,progress,gate,login,logout,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
@@ -89,6 +90,7 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   assert.equal((await request(path,studio,{...design,mask:'https://example.test'},'PUT')).status,400)
   assert.equal((await request(path,studio,design,'PUT')).status,200)
   assert.equal((await (await request(path,studio)).json()).src,design.src)
+  const firstSession=cookie
   const second=await request('api/login',login,{code:other})
   assert.equal(second.status,200)
   cookie=second.headers.get('set-cookie').split(';')[0]
@@ -109,6 +111,15 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
     const result=await request('api/login',login,body)
     assert.equal((await result.json()).user,user)
   }
+  assert.equal((await request('api/logout',logout)).status,405)
+  const ended=await request('api/logout',logout,{})
+  assert.equal(ended.status,200)
+  assert.match(ended.headers.get('set-cookie'),/max-age=0/i)
+  assert.equal((await asset()).status,302)
+  assert.equal((await request('api/progress',progress)).status,401)
+  cookie=firstSession
+  assert.equal((await asset()).status,200)
+  assert.equal((await (await request('api/progress',progress)).json()).user,'C')
 })
 
 test('전신 만들기는 세션에 해당하는 키만 쓰고 이미지 두 장을 전송한다',async t=>{

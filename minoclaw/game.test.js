@@ -316,3 +316,23 @@ test('같은 집게 하중도 운반 중에는 미끄러지고 양쪽이 받치�
  assert.equal(support(arcadePower(1,1),true),0)
  assert.ok(arcadeSupport(.6,.2,false)<arcadeSupport(.6,0,false))
 })
+
+import {clearChuteWall} from './pile.js'
+import {separateCores} from './soft-body.js'
+test('배출구 옆에서는 인형 중심보다 먼저 원단이 벽에 닿고 위에서는 통과한다',()=>{
+ const t=Object.assign(plush(3,0),{x:lipX+.2,z:lipZ+.7,y:2.9,vx:-1,vz:0})
+ clearChuteWall(t)
+ assert.ok(t.x>lipX+.5&&t.vx===0)
+ t.x=lipX+.2;t.y=4
+ clearChuteWall(t)
+ assert.equal(t.x,lipX+.2)
+ t.y=2.9;t.x=lipX-.7;t.z=lipZ-.15;t.vz=1
+ clearChuteWall(t)
+ assert.ok(t.z<lipZ-.5&&t.vz===0)
+})
+test('서로 기댄 인형의 머리는 정지 상태에서도 분리된다',()=>{
+ const a=Object.assign(plush(0,-1),{rest:0}),b=Object.assign(plush(1,1),{rest:0,x:1.22})
+ for(let i=0;i<8;i++)separateCores(a,b)
+ assert.ok(b.x-a.x>1.45)
+ assert.equal(a.y+b.y,0)
+})

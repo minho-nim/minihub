@@ -1,13 +1,13 @@
 import {arcade} from './arcade.js'
-import {fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
+import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
 import {braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,arcadeSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
-import {pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
+import {clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
-import {buildPlush} from './plush.js'
-import {stock,prepareStock,instance,references} from './stock.js'
+import {buildPlush,trialStyles} from './plush.js'
+import {stock as accountStock,legacyCount,prepareStock,instance,references} from './stock.js'
 import {openCatalog} from './catalog.js'
 import {studio as openStudio,loadDesigns,rebuild} from './workshop.js'
 
@@ -23,6 +23,11 @@ prepareStock().then(start).catch(error=>{
 })
 async function start(){
 const trial=document.body.hasAttribute('data-trial')
+const stock=trial?[
+ ...accountStock.slice(0,legacyCount),
+ ...trialStyles.map(([name,fur,,mass])=>({name,fur,mass,reward:15,src:null,model:null})),
+ ...accountStock.slice(legacyCount)
+]:accountStock
 if(trial){
  const button=$('studio')
  button.textContent='로그인'
@@ -1081,7 +1086,7 @@ function physics(dt){
    if(a.chute||b.chute)continue
    if(!grips.has(a)&&!grips.has(b)){
     if(!pass)fabricContact(a,b,dt)
-    separate(a,b)
+    separate(a,b);separateCores(a,b)
    }
    else if(g.phase==='raise'||g.phase==='carry'){
     if(grips.has(a)&&grips.has(b))continue
@@ -1106,6 +1111,7 @@ function physics(dt){
   }
   for(const t of toys){
    if(grips.has(t))continue
+   clearChuteWall(t)
    const edge=wallX-.57*t.size,side=wallZ-.54*t.size
    t.x=clamp(t.x,-edge,edge);t.z=clamp(t.z,-side,side)
    if(organizing&&t.x<lipX&&t.z>lipZ&&t.y<2.92+.66*t.size&&!t.chute){

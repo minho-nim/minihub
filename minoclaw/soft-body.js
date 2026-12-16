@@ -6,19 +6,19 @@ function part(kind,x,y,z,r,m,k){
  return {kind,rest:new Vector3(x,y,z),r,m,k,delta:new Vector3(),v:new Vector3(),world:new Vector3(),load:new Vector3()}
 }
 export function patternFor(id){
- const bunny=id%3===2&&id!==8,cat=id%3===1
+ const bunny=id%3===2&&id!==8,cat=id%3===1||id===8
  const parts=[part('head',0,.214,0,.654,.55,1),part('body',0,-.38,0,.455,.29,.86)]
  for(const side of [-1,1]){
   if(id===7){
    parts.push(part('ear',side*.55,.601,.052,.167,.016,.55),
     part('ear',side*.698,.266,.052,.15,.012,.41))
-  }else if(id===8)parts.push(part('ear',side*.49,.625,-.04,.18,.019,.62))
-  else parts.push(part('ear',side*(bunny?.225:.435),bunny?.79:.694,-.035,bunny?.151:cat?.185:.16,.019,.62))
+  }else parts.push(part('ear',side*(bunny?.225:.435),bunny?.79:.694,-.035,bunny?.151:cat?.185:.16,.019,.62))
   if(bunny)parts.push(part('ear',side*.28,1.085,-.025,.144,.014,.47))
-  parts.push(part('arm',side*.421,-.409,.249,.16,.025,.69),
+  parts.push(part('arm',side*(id===8?.298:.421),-.409,id===8?.551:.249,.16,.025,.69),
    part('foot',side*.238,-.719,.203,.183,.032,.78))
  }
- if(id%2){
+ if(id===8)parts.push(part('heart',0,-.435,.521,.239,.063,.62))
+ else if(id%2){
   for(const s of [-1,1])parts.push(part('bow',s*.135,-.31,.445,.118,.012,.48))
  }else{
   for(let i=0;i<12;i++){
@@ -269,4 +269,27 @@ export function fabricContact(a,b,dt){
  }
  kick(a,padA,1);kick(b,padB,-1)
  return [padA.kind,padB.kind]
+}
+// Centred spheres miss a head that leans away from the torso. Resolve
+// persistent core overlap even after both toys stop moving.
+export function separateCores(a,b){
+ if(!a.rig||!b.rig||a.bearing===b||b.bearing===a||a.second===b||b.second===a)return
+ const range=a.size+b.size
+ const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
+ if(dx*dx+dy*dy+dz*dz>range*range)return
+ for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+  const p=a.rig.parts[i],q=b.rig.parts[j]
+  if(!p||!q)continue
+  const x=a.x-b.x+p.world.x-q.world.x,y=a.y-b.y+p.world.y-q.world.y,z=a.z-b.z+p.world.z-q.world.z
+  const d=Math.hypot(x,y,z),limit=.96*(p.r*a.size+q.r*b.size)
+  if(d>=limit)continue
+  const share=b.mass/(a.mass+b.mass),gap=(limit-d)*.65
+  // Do not force either body below the deck.
+  const grounded=a.y<=a.rest+.01&&b.y<=b.rest+.01
+  const length=grounded?Math.hypot(x,z):d
+  const nx=length?x/length:1,ny=grounded||!length?0:y/length,nz=length?z/length:0
+  a.x+=share*gap*nx;b.x-=(1-share)*gap*nx
+  a.y+=share*gap*ny;b.y-=(1-share)*gap*ny
+  a.z+=share*gap*nz;b.z-=(1-share)*gap*nz
+ }
 }
