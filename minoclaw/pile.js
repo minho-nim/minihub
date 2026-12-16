@@ -54,6 +54,30 @@ function distribute(top,b,load){
  b.balanceX+=(top.x+top.balanceX-b.x-b.balanceX)*fraction
  b.balanceZ+=(top.z+top.balanceZ-b.z-b.balanceZ)*fraction
 }
+// A descending cushion can settle on a stable centre even when it is
+// moving too fast for the resting-contact solver. Catch the first crossing
+// of the support plane, then let the usual balance checks decide stability.
+export function cushionLanding(top,base){
+ if(!top.falling||base.falling||base.chute||top.vy>=base.vy)return false
+ const height=1.27*Math.sqrt(top.size*base.size),dy=top.y-base.y
+ if(dy>height||dy<height*.84||top.previousY<base.y+height-.025*top.size)return false
+ const dx=top.x+(top.rig?.com.x||0)-base.x,dz=top.z+(top.rig?.com.z||0)-base.z
+ const margin=.44*Math.min(top.size,base.size)-Math.hypot(dx,dz)
+ const vx=top.vx-base.vx,vz=top.vz-base.vz
+ const speed=Math.hypot(vx,vz),down=base.vy-top.vy
+ // The remaining flat patch must be wide enough to stop sliding.
+ if(margin<=0||speed>down*.66||speed*speed>2*margin*32*(top.friction??1))return false
+ const transfer=top.mass/(top.mass+base.mass)
+ top.vx=base.vx+=vx*transfer
+ top.vz=base.vz+=vz*transfer
+ top.y=base.y+height-.02*top.size
+ top.vy=base.vy
+ top.spin*=.35
+ top.pitchSpeed=(top.pitchSpeed||0)*.35
+ top.falling=false
+ base.squeeze=Math.max(base.squeeze||0,Math.min(.12,down*.01))
+ return true
+}
 export function pileLoads(toys,held,partner=null){
  const levels=toys.filter(t=>!t.chute).sort((a,b)=>b.y-a.y)
  for(const t of levels){
@@ -68,7 +92,7 @@ export function pileLoads(toys,held,partner=null){
   for(let j=i+1;j<levels.length;j++){
    const base=levels[j],dy=top.y-base.y,r=Math.min(top.size,base.size)
    if(dy<.85*r||dy>1.27*Math.sqrt(top.size*base.size)+.005)continue
-   if(Math.abs(top.vy-base.vy)>1.5)continue
+   if(Math.abs(top.vy-base.vy)>1.5&&!cushionLanding(top,base))continue
    const x=top.x+top.balanceX-base.x,z=top.z+top.balanceZ-base.z
    const d=(x*x+z*z)/(r*r)
    if(d<=1.04**2)near.push(base)

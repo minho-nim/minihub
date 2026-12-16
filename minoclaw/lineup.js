@@ -11,3 +11,6 @@ export function restoreIds(rows,previous,current){
  }
  return rows
 }
+
+// Public demo only. The last three slots use the same meshes as the account game.
+export const trialIds=[0,1,2,3,4,5,16,18,19]

@@ -10,10 +10,10 @@ export const legacyCount=styles.length
 export const stock=[...styles.map(([name,fur,,mass],id)=>({
  name,fur,mass,reward:[10,10,15,10,15,15][id]??15,src:renewed.includes(id)?portraits[id]:null,model:null
 })),...additions.map((name,i)=>({name,src:portraits[legacyCount+i],fur:0xffffff,reward:15,mass:1,model:null})),...approved.map(item=>({...item,fur:0xffffff,mass:1,model:null}))]
-export async function prepareStock(){
+export async function prepareStock(items=stock){
  const blank=document.createElement('canvas')
  const names=new Set()
- for(const item of stock){
+ for(const item of items){
   if(names.has(item.name))throw Error('중복된 기본 인형 이름')
   names.add(item.name)
   if(!item.src)continue
