@@ -13,7 +13,7 @@
   ],
   "simulation": {
     "attempts": 4000,
-    "wins": 755,
+    "wins": 827,
     "machines": 4
   }
 }
