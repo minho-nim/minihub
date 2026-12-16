@@ -3,7 +3,7 @@ const ORIGIN='minially://app';
 const API_ORIGIN='https://minially.pages.dev';
 const UPDATE_FEED='https://github.com/minho-nim/minihub/releases/download/minially-latest/';
 const DOWNLOAD_URL=UPDATE_FEED+'Minially-Setup.exe';
-const API_PATHS=new Set(['/api/sync','/api/share','/api/shared','/api/login-token']);
+const API_PATHS=new Set(['/api/sync','/api/share','/api/shared','/api/login-token','/api/photo-schedule']);
 // 코드 없이 부를 수 있는 곳: 아이디·비밀번호로 이 기기 토큰 받기(POST)만
 const OPEN_API_PATHS=new Set(['/api/login-token']);
 const DEFAULT_PREFERENCES={alwaysOnTop:false,startOnLogin:false,closeToTray:true,autoDownload:true,zoomFactor:1};
@@ -13,6 +13,7 @@ function assetPath(root,pathname){
  let decoded;try{decoded=decodeURIComponent(pathname);}catch{return null;}
  if(!decoded.startsWith('/')||decoded.includes('\\')||decoded.includes('\0')||decoded.split('/').includes('..'))return null;
  const relative=decoded==='/'||!path.extname(decoded)?'/index.html':decoded;
+ if(/^\/ocr\/v1\/lang\/(?:eng|kor)\.traineddata\.gz$/.test(relative))return path.join(path.resolve(root),relative.slice(1));
  if(!/\.(?:html|js|css|json|svg|png|ico|webp|woff2?|txt|map)$/i.test(relative))return null;
  const base=path.resolve(root),resolved=path.resolve(base,'.'+relative);
  return resolved.startsWith(base+path.sep)?resolved:null;

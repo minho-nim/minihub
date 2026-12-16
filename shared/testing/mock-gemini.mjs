@@ -254,6 +254,11 @@ createServer((req, res) => {
       const exp = prompt.match(/<경험>\n([\s\S]*?)\n<\/경험>/)?.[1] ?? '';
       return ok({ questions: [{ part: '메뉴·가격', q: '소금빵 가격은 얼마였나요?', why: `경험: ${exp.slice(0, 12)}` }, { part: '아쉬운 점', q: '아쉬웠던 점이 있었나요?', why: '솔직한 단점' }, { q: '', why: '빈 질문은 서버가 뺌' }] });
     }
+    if(prompt.includes('<OCR자료>')){
+      const body=prompt.match(/<OCR자료>\n([\s\S]*?)\n<\/OCR자료>/)?.[1]??'';
+      if(!body.trim()&&images){const text='2026년 12월 2일(수) 오후 3시 진료 예약\n2026년 12/18(금) 저녁 7시';return ok({text,events:[{title:'치과 진료',date:'2026-12-02',start:'15:00',end:'16:00',location:'',memo:'',source:'12월 2일(수) 오후 3시 진료 예약',uncertain:false},{title:'송년회',date:'2026-12-18',start:'19:00',end:null,location:'',memo:'',source:'12/18(금) 저녁 7시',uncertain:true}]});}
+      return ok({text:body,events:[{title:'회의',date:'2026-12-24',start:'15:30',end:null,location:'',memo:'',source:body.includes('NO_SOURCE')?'원문에 없는 근거':body.slice(0,120),uncertain:false}]});
+    }
     if (prompt.includes('글(예약 문자·메일·공지) 속 일정을 찾는 도우미')) {
       // 글로 넣기 'AI로 다시 읽기': 붙여넣은 글이 <글> 안에 들어갔는지 근거 칸에 그대로 돌려준다
       const body = prompt.match(/<글>\n([\s\S]*?)\n<\/글>/)?.[1] ?? '';

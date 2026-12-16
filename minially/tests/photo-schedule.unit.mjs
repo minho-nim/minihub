@@ -35,3 +35,25 @@ test('사진 답 한 번 더 확인: 옮겨 적은 글에 없는 날짜는 확�
  assert.equal(crossCheck([{...ai[0]}],'12월 2일(목) 오후 3시 진료',T)[0].uncertain,true); // 적힌 요일이 날짜와 다르면 확인 필요
 });
 test('사진 프롬프트: 글자를 먼저 옮겨 적게 한다',()=>{assert.match(photoPrompt('2026-11-26'),/줄마다 옮겨 적어 text/);});
+import {groundOcrEvents,ocrPrompt} from '../functions/_photoSchedule.ts';
+import {combineOcrEvents} from '../src/utils/ocrPolicy.ts';
+import {inspectOcr} from '../src/utils/photoOcr.ts';
+test('같은 날 여러 일정의 시간을 임의로 섞지 않고 누락 후보를 추가한다',()=>{
+ const events=[{title:'회의',date:'2026-12-24',start:null,end:null,location:'',memo:'',source:'',uncertain:false}];
+ const out=groundOcrEvents(events,'12월 24일 오전 10시 회의\n12월 24일 오후 3시 진료','2026-12-01');
+ const mismatch=groundOcrEvents([{...events[0],start:'15:00',source:'12월 24일 오전 10시 회의'}],'12월 24일 오전 10시 회의\n12월 24일 오후 3시 진료','2026-12-01');assert.equal(mismatch[0].uncertain,true);
+ assert.equal(out[0].start,null);assert.equal(out[0].uncertain,true);assert.ok(out.some(e=>e.start==='10:00'));assert.ok(out.some(e=>e.start==='15:00'));
+});
+test('OCR 근거가 원문에 없으면 확인 필요, 표·낮은 인식값은 사진 보완',()=>{
+ const events=[{title:'회의',date:'2026-12-24',start:'10:00',end:null,location:'',memo:'',source:'존재하지 않는 문장',uncertain:false}];
+ assert.equal(groundOcrEvents(events,'12월 24일 오전 10시 회의','2026-12-01')[0].uncertain,true);
+ assert.equal(inspectOcr('2026-12-24 15:30 MEETING',95,[]).needsVision,false);
+ assert.equal(inspectOcr('시간표 월 화 수 목 금',95,[]).needsVision,true);
+ assert.equal(inspectOcr('읽지 못한 흐린 내용',40,[]).needsVision,true);
+ assert.match(ocrPrompt('2026-12-01','원문',true),/OCR자료/);
+ const invalid=readPhotoEvents({events:[{title:'회의',date:'2026-12-24',start:'25:00',uncertain:false}]},30,true)[0];assert.equal(invalid.uncertain,true);assert.match(invalid.reviewReason,/시간/);
+});
+test('사진 여러 장의 같은 후보만 합치고 같은 날 다른 시간은 남긴다',()=>{
+ const row={title:'회의',date:'2026-12-24',start:'10:00'};
+ const out=combineOcrEvents([[row],[row,{...row,start:'15:00'}]]);assert.equal(out.length,2);
+});

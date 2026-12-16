@@ -1,13 +1,16 @@
 // 사진·글로 일정 넣기: 사진 고르기 또는 글 붙여넣기 → (읽는 중) → 찾은 일정 고르기(고치기·겹침·확인 필요) → 고른 것만 등록.
-// 글은 이 기기 안에서 규칙으로 읽고, 못 찾았을 때 사람이 누를 때만 AI로 보낸다. 사진은 AI로 읽되 저장하지 않는다.
+// 글은 이 기기 안에서 규칙으로 읽고, 못 찾았을 때 사람이 누를 때만 AI로 보낸다. 사진은 기기 OCR 후 AI로 분석하고, 필요한 경우에만 사진으로 보완한다.
 // 등록은 App이 한 번에 하고 되돌리기도 한 번에 된다.
+import {OcrDocuments} from './OcrDocuments';
+import {readOcrDocument,analyzeOcrDocument,type OcrDocument} from '../../utils/ocrSchedule';
+import {combineOcrEvents} from '../../utils/ocrPolicy';
 import { addDaysStr, daysBetween, MAX_PERIOD_DAYS, periodDays } from '../../utils/periodSchedules';
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CalendarDays, Clock, ImagePlus, Repeat2, Sparkles, TextSearch, X } from 'lucide-react';
 import type { CategoryItem, RecurrenceRule, Schedule } from '../../types';
 import { useScheduleDialog } from '../../hooks/useScheduleDialog';
 import { getTodayDateString } from '../../utils/dateHelpers';
-import { checkPhotoConnection, overlapping, PhotoReadError, readGoogleCalendar, readPhotoSchedule, readTextScheduleWithAi, savedGoogleUrl, saveGoogleUrl, shrinkForReading, type AiCheck, type PhotoEvent } from '../../utils/photoSchedule';
+import { checkPhotoConnection, overlapping, PhotoReadError, readGoogleCalendar, readTextScheduleWithAi, savedGoogleUrl, saveGoogleUrl, type AiCheck, type PhotoEvent } from '../../utils/photoSchedule';
 import { parseScheduleText, TEXT_LIMIT } from '../../utils/textSchedule';
 import { historyHint, rejectKey, type HistoryHint } from '../../utils/scheduleSuggest';
 import { readMarks, type MarkKind } from '../../utils/readMarks';
@@ -52,14 +55,16 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
   const [aiTried, setAiTried] = useState(false);
   const [check, setCheck] = useState<AiCheck | null>(null);
   const [checking, setChecking] = useState(false);
+  const [documents,setDocuments]=useState<OcrDocument[]>([]),[progress,setProgress]=useState(''),[notice,setNotice]=useState('');
+  const scanAbort=useRef<AbortController|null>(null);
   const run = useRef(0);
-  const close = () => { if (saving) return false; run.current += 1; onClose(); };
+  const close = () => { if (saving) return false; run.current += 1; scanAbort.current?.abort();setDocuments([]);setRows([]);onClose(); };
   useScheduleDialog(open, false, root, close, close);
 
   // 내 예전 일정을 보고 카테고리를 정하고, 같은 일정이면 예전 제목·시간·장소·알림을 채운다(이 기기 안에서만).
   // 비슷하기만 한 일정(교정 상담 ↔ 정기검진)은 제목·시간을 바꾸지 않는다. 같은 날 이미 있으면 체크를 꺼 둔다.
-  const show = (events: PhotoEvent[]) => {
-    setRows(events.map((e, i) => {
+  const show = (events: PhotoEvent[], refreshedDocument?:string) => {
+    const mapped=events.map((e, i) => {
       const h = historyHint(e, schedules, categories, { rejected });
       const b = h.match === 'same' ? h.borrow ?? {} : {};
       const borrowed: string[] = [];
@@ -68,8 +73,9 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
       if (start && !end && b.end) { end = b.end; borrowed.push('끝 시각'); }
       if (!location && b.location) { location = b.location; borrowed.push('장소'); }
       if (b.reminderMinutes !== undefined) borrowed.push('알림');
-      return { ...e, start, end, location, key: `${i}-${e.date}-${e.title}`, picked: !e.uncertain && !h.duplicate, category: h.category, hint: h.reason, title: h.habit ? h.pastTitle : e.title, pastTitle: h.habit ? '' : h.pastTitle, original: h.habit ? e.title : '', borrowed, ...(b.reminderMinutes !== undefined ? { reminderMinutes: b.reminderMinutes } : {}), duplicate: h.duplicate ?? '', cadence: e.repeat ? undefined : h.cadence, repeatOn: Boolean(e.repeat) };
-    }));
+      return { ...e, start, end, location, key: `${e.documentId??i}-${e.date}-${e.start??''}-${e.title}`, picked: !e.uncertain && !h.duplicate, category: h.category, hint: h.reason, title: h.habit ? h.pastTitle : e.title, pastTitle: h.habit ? '' : h.pastTitle, original: h.habit ? e.title : '', borrowed, ...(b.reminderMinutes !== undefined ? { reminderMinutes: b.reminderMinutes } : {}), duplicate: h.duplicate ?? '', cadence: e.repeat ? undefined : h.cadence, repeatOn: Boolean(e.repeat) };
+    });
+    setRows(previous=>mapped.map(row=>refreshedDocument&&row.documentId!==refreshedDocument?previous.find(p=>p.key===row.key)??row:row));
     setPhase('list');
   };
 
@@ -85,25 +91,37 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
       setPhase('error');
     }
   }
-  /** 사진 여러 장(3장까지)을 차례로 읽어 후보를 합친다(같은 날·시간·제목은 한 번만) */
-  const read = (blobs: Blob[]) => { setSource('photo'); return ask(async () => {
-    const all: PhotoEvent[] = [];
-    for (const blob of blobs.slice(0, MAX_PHOTOS)) all.push(...await readPhotoSchedule(await shrinkForReading(blob), getTodayDateString()));
-    const seen = new Set<string>();
-    return all.filter(e => { const k = `${e.date}|${e.start}|${e.title}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 10);
-  }, '사진'); };
+  /** OCR은 기기 안에서 먼저 실행하고, 글 분석·필요한 사진 보완만 AI로 보낸다. */
+  const read = async(blobs:Blob[])=>{
+    scanAbort.current?.abort();const controller=new AbortController();scanAbort.current=controller;const id=++run.current;
+    setSource('photo');setPhase('reading');setError(null);setRows([]);setDocuments([]);setNotice(blobs.length>MAX_PHOTOS?'한 번에 사진 3장까지 읽어요. 나머지 사진은 다음에 넣어 주세요.':'');
+    const results:OcrDocument[]=[];
+    for(const [index,blob] of blobs.slice(0,MAX_PHOTOS).entries()){
+      if(controller.signal.aborted)return;
+      try{results.push(await readOcrDocument(blob,getTodayDateString(),controller.signal,label=>{if(id===run.current)setProgress(`사진 ${index+1}/${Math.min(blobs.length,MAX_PHOTOS)} · ${label}`);}));}
+      catch(e){if(controller.signal.aborted)return;if(e instanceof PhotoReadError&&e.code==='no_login'){setError({text:e.message,code:e.code});setPhase('error');return;}setNotice(previous=>previous+` 사진 ${index+1}: 읽지 못했어요. 다른 사진의 결과는 유지돼요.`);}
+      if(id===run.current)setDocuments([...results]);
+    }
+    if(id!==run.current)return;show(combineOcrEvents(results.map(d=>d.events)));
+  };
+  const reanalyze=async(id:string,vision:boolean)=>{
+    if(phase==='reading')return;const doc=documents.find(d=>d.id===id);if(!doc)return;
+    const controller=new AbortController();scanAbort.current?.abort();scanAbort.current=controller;const revision=++run.current;setPhase('reading');setProgress(vision?'사진으로 글씨와 표를 다시 확인하고 있어요':'수정한 원문에서 일정을 다시 분석하고 있어요');
+    const updated=await analyzeOcrDocument(doc,getTodayDateString(),vision,controller.signal,false).catch(()=>null);
+    if(revision!==run.current||!updated)return;const next=documents.map(d=>d.id===id?updated:d);setDocuments(next);show(combineOcrEvents(next.map(d=>d.events)),id);
+  };
   /** 글은 이 기기 안에서 규칙으로만 읽는다(서버·AI로 보내지 않음) */
-  const findInText = (value = pasted) => { run.current += 1; setSource('text'); setAiTried(false); setError(null); show(parseScheduleText(value, getTodayDateString())); };
+  const findInText = (value = pasted) => { run.current += 1;scanAbort.current?.abort();setDocuments([]);setNotice('');setSource('text'); setAiTried(false); setError(null); show(parseScheduleText(value, getTodayDateString())); };
   const askAi = () => { setAiTried(true); void ask(() => readTextScheduleWithAi(pasted.trim(), getTodayDateString()), '글'); };
   /** 구글 캘린더(iCal 비공개 주소)에서 다가오는 일정을 후보로. 주소는 이 기기에만 기억한다 */
   const readGoogle = () => { const url = googleUrl.trim(); if (!url) return; saveGoogleUrl(url); setSource('google'); void ask(() => readGoogleCalendar(url, getTodayDateString()), '구글 캘린더'); };
 
   useEffect(() => {
-    if (!open) return;
-    setRows([]); setError(null); setSaving(false); setAiTried(false);
+    if (!open) {setDocuments([]);return;}
+    setRows([]);setDocuments([]);setNotice('');setProgress('');setError(null);setSaving(false); setAiTried(false);
     setPasted(text ?? '');
     if (file) void read([file]); else if (text?.trim()) findInText(text); else { setSource('photo'); setPhase('pick'); }
-    return () => { run.current += 1; };
+    return () => { run.current += 1;scanAbort.current?.abort(); };
   }, [open, file, text]);
 
   if (!open) return null;
@@ -160,6 +178,9 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
       </header>
       <input ref={input} type="file" accept="image/*" multiple className="hidden" aria-label="일정이 적힌 사진" onChange={e => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) void read(fs); }} />
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+        {notice&&<p role="status" className="text-xs text-app-muted">{notice}</p>}
+        {documents.length>0&&<OcrDocuments documents={documents} busy={phase==='reading'||saving} onEdit={(id,text)=>setDocuments(previous=>previous.map(d=>d.id===id?{...d,text,dirty:true}:d))} onAnalyze={(id,vision)=>void reanalyze(id,vision)} onRemove={id=>{const next=documents.filter(d=>d.id!==id);setDocuments(next);show(combineOcrEvents(next.map(d=>d.events)),id);}}/>}
+
         {phase === 'pick' && <div className="space-y-3">
           <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (pasted.trim()) findInText(); }}>
             <label htmlFor="photo-schedule-text" className="block text-sm font-semibold text-app-ink">문자·메일 붙여넣기</label>
@@ -170,6 +191,7 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
           <div className="flex items-center gap-2 text-xs text-app-muted" aria-hidden="true"><span className="h-px flex-1 bg-app-line" />또는<span className="h-px flex-1 bg-app-line" /></div>
           <p className="text-sm text-app-ink">예약 문자·공지·포스터 사진을 고르면(3장까지) 날짜와 시간을 찾아 일정 후보로 보여 줘요. 고른 것만 등록돼요.</p>
           {pickButton}
+          <p className="text-xs text-app-muted">처음에는 한국어·영어 인식 자료를 받아 준비해요.</p>
           {SHOW_GOOGLE_IMPORT && <><div className="flex items-center gap-2 text-xs text-app-muted" aria-hidden="true"><span className="h-px flex-1 bg-app-line" />또는<span className="h-px flex-1 bg-app-line" /></div>
           <form className="space-y-2" onSubmit={e => { e.preventDefault(); readGoogle(); }}>
             <label htmlFor="google-ics" className="block text-sm font-semibold text-app-ink"><CalendarDays className="mr-1 inline h-4 w-4" aria-hidden="true" />구글 캘린더에서 가져오기</label>
@@ -177,16 +199,16 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
             <button type="submit" disabled={!googleUrl.trim()} className="min-h-11 rounded-xl border border-app-accent bg-app-soft px-4 text-sm font-semibold text-app-accent-ink disabled:opacity-50">다가오는 일정 가져오기</button>
             <p className="text-xs text-app-muted">구글 캘린더 → 설정 → 내 캘린더 → 캘린더 통합의 ‘iCal 형식의 비공개 주소’를 붙여 넣어요. 앞으로 90일 일정만 읽고, 고른 것만 등록돼요. 주소는 이 기기에만 기억하고(남에게 알려 주지 마세요) 서버에 저장하지 않아요.</p>
           </form></>}
-          <p className="rounded-xl bg-app-soft p-3 text-xs text-app-ink">사진은 구글 무료 AI(Gemini)로 읽어요. 무료 AI에 보낸 내용은 구글 서비스 개선에 쓰일 수 있어요. 개인정보가 있는 문자는 사진 대신 글을 복사해 위에 붙여넣어 주세요.</p>
+          <p className="rounded-xl bg-app-soft p-3 text-xs text-app-ink">사진은 먼저 기기에서 OCR로 읽고, 읽은 글을 Gemini가 분석해요. 복잡한 표나 잘 안 읽힌 사진은 사진도 함께 보내 보완해요. 무료 AI에 보낸 내용은 구글 서비스 개선에 쓰일 수 있어요. 개인정보가 있는 문자는 사진 대신 글을 복사해 위에 붙여넣어 주세요.</p>
           {checkBox}
         </div>}
         {phase === 'reading' && <div className="space-y-3" role="status">
-          <p className="flex items-center gap-2 font-semibold text-app-ink"><span className="h-5 w-5 animate-spin rounded-full border-2 border-app-line border-t-app-accent-hover motion-reduce:animate-none" aria-hidden="true" />{source === 'google' ? '구글 캘린더에서 다가오는 일정을 읽고 있어요' : source === 'text' ? '글에서 날짜와 시간을 AI로 찾고 있어요' : '사진에서 날짜와 시간을 찾고 있어요'}</p>
+          <p className="flex items-center gap-2 font-semibold text-app-ink"><span className="h-5 w-5 animate-spin rounded-full border-2 border-app-line border-t-app-accent-hover motion-reduce:animate-none" aria-hidden="true" />{source === 'google' ? '구글 캘린더에서 다가오는 일정을 읽고 있어요' : source === 'text' ? '글에서 날짜와 시간을 AI로 찾고 있어요' : progress||'사진에서 글자를 읽고 있어요'}</p>
           <ul className="list-disc space-y-1 rounded-xl bg-app-soft py-2 pl-7 pr-3 text-xs text-app-ink">{source === 'google'
             ? <><li>구글 캘린더는 읽기만 하고 바꾸지 않아요</li><li>찾은 일정은 바로 들어가지 않아요. 다음 화면에서 골라 주세요</li></>
             : source === 'text'
             ? <><li>글은 저장하지 않아요</li><li>찾은 일정은 바로 들어가지 않아요. 다음 화면에서 골라 주세요</li></>
-            : <><li>사진은 저장하지 않고, 읽은 뒤 바로 지워요</li><li>위치·촬영 정보는 보내기 전에 지웠어요</li><li>찾은 일정은 바로 들어가지 않아요. 다음 화면에서 골라 주세요</li></>}</ul>
+            : <><li>사진은 서버에 저장하지 않아요. 원문 확인용 사진은 이 창을 닫으면 버려요</li><li>위치·촬영 정보는 보내기 전에 지웠어요</li><li>찾은 일정은 바로 들어가지 않아요. 다음 화면에서 골라 주세요</li></>}</ul>
         </div>}
         {phase === 'error' && error && <div className="space-y-3" role="alert">
           <p className="text-sm font-semibold text-app-ink">{error.code === 'no_key' ? 'AI 읽기가 아직 연결되지 않았어요' : error.code === 'offline' || error.code === 'no_login' ? '지금은 쓸 수 없어요' : error.code === 'quota_exceeded' ? '오늘 AI 읽기 한도를 다 썼어요' : source === 'google' ? '구글 캘린더를 읽지 못했어요' : source === 'text' ? '글을 읽지 못했어요' : '사진을 읽지 못했어요'}</p>
@@ -233,7 +255,7 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
               {r.memo && <p className="text-xs text-app-ink">메모: {r.memo}</p>}
               {clash && <p className="flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900"><AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />같은 시간에 ‘{clash.title}{clash.startTime ? ` ${clash.startTime}` : ''}’이 있어요</p>}
               {r.guessed && <p className="flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900"><AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />확인 필요: 오전·오후가 없어 오후로 짐작했어요</p>}
-              {r.uncertain && !r.guessed && <p className="flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900"><AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />확인 필요: 날짜를 짐작했어요(연도·요일·'몇 주 뒤'를 확인해 주세요)</p>}
+              {r.uncertain && !r.guessed && <p className="flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900"><AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{r.reviewReason||"확인 필요: 날짜를 짐작했어요(연도·요일·'몇 주 뒤'를 확인해 주세요)"}</p>}
               {r.source && source !== 'google' && <ReadSource source={r.source} title={r.original || r.title} location={r.location} label={source === 'text' ? '붙여넣은 글' : '사진 속 글'} />}
             </div>
           </article>;
@@ -247,7 +269,7 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
       {phase === 'list' && rows.length > 0 && <footer className="flex shrink-0 items-center gap-2 border-t border-app-line px-4 py-3">
         {againButton}
         <span className="flex-1" />
-        <button type="button" className="min-h-11 rounded-xl bg-[#9E5873] px-5 text-sm font-bold text-white disabled:bg-[#C9B8BF]" disabled={!picked.length || saving} onClick={() => { void register(); }}>{saving ? '등록하는 중…' : picked.length ? `${picked.length}개 등록` : '고른 일정 없음'}</button>
+        <button type="button" className="min-h-11 rounded-xl bg-[#9E5873] px-5 text-sm font-bold text-white disabled:bg-[#C9B8BF]" disabled={!picked.length || saving || documents.some(d=>d.dirty)} onClick={() => { void register(); }}>{saving ? '등록하는 중…' : picked.length ? `${picked.length}개 등록` : '고른 일정 없음'}</button>
       </footer>}
     </div>
   </div>;
