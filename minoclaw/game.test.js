@@ -125,3 +125,12 @@ test('가늘게 스캔한 윤곽과 돌출 장식도 접점을 만든다',()=>{
  assert.ok(parts.length<=24)
 })
 test('가나디 이름 검색',()=>assert.equal(search('듀 가나디')[0].name,'가나디'))
+
+import {patternFor} from './soft-body.js'
+test('사진에서 추가한 늘어진 귀와 둥근 귀의 집게 접점을 구분한다',()=>{
+ const ears=id=>patternFor(id).filter(p=>p.kind==='ear')
+ assert.equal(ears(7).length,4)
+ assert.ok(ears(7).some(p=>p.rest.y<.3))
+ assert.equal(ears(8).length,2)
+ assert.ok(ears(8).every(p=>p.rest.y<.7))
+})

@@ -2,12 +2,14 @@ import * as T from 'three'
 
 // Surface coordinates follow the darts on a sewn plush. The front is at u=.25.
 const pi=Math.PI
+const fabrics=['#fffaf0','#fffaf0','#ffe59d','#ffe8b6','#ffc8d6','#effbff']
+const faceIndex=id=>id<6?id%3:id-3
 const makeSkin=(kind)=>{
  const canvas=document.createElement('canvas')
  canvas.width=1536;canvas.height=768
  const c=canvas.getContext('2d')
  c.scale(1.5,1.5)
- c.fillStyle=['#fffaf0','#fffaf0','#ffe59d'][kind]
+ c.fillStyle=fabrics[kind]
  c.fillRect(0,0,1024,512)
  const ellipse=(x,y,w,h,color,turn=0)=>{
   c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,turn,0,pi*2);c.fill()
@@ -49,6 +51,14 @@ const makeSkin=(kind)=>{
    const sx=blush+12*j
    line(ink,4.7,()=>{c.moveTo(sx-1,292);c.lineTo(sx+1,303)})
   }
+  if(kind===3){
+   line(ink,7,()=>{c.moveTo(x-15,y);c.quadraticCurveTo(x,y+14,x+15,y)})
+   continue
+  }
+  if(kind===4){
+   ellipse(x,y,10,15,ink);ellipse(x-2,y-5,3,4,'#fff')
+   continue
+  }
   ellipse(x,y+1,17,22,'#7b494932')
   ellipse(x,y,15,20,ink)
   ellipse(x-3,y-8,6,5,'#fff')
@@ -56,10 +66,12 @@ const makeSkin=(kind)=>{
   const brow=256+side*59
   line(ink,5.4,()=>{c.moveTo(brow-13,217+side*2);c.quadraticCurveTo(brow,213,brow+12,218-side*2)})
  }
- if(kind===2){
+ if(kind===5)ellipse(256,279,10,7,ink)
+ if(kind===2||kind===4){
   ellipse(256,306,10,13,ink);ellipse(256,309,7.3,8,'#f18583')
  }
- line(ink,5.7,()=>{
+ if(kind===3)ellipse(256,294,7,5,ink)
+ else if(kind!==4)line(ink,5.7,()=>{
   c.moveTo(231,285);c.bezierCurveTo(234,301,248,298,256,287)
   c.bezierCurveTo(262,298,277,301,281,285)
  })
@@ -127,18 +139,19 @@ function panel(head){
  return geo
 }
 const head=panel(true),body=panel(false)
-const faces=[0,1,2].map(i=>new T.MeshPhongMaterial({...makeSkin(i),vertexColors:true,shininess:6,specular:0x151010}))
+const faces=fabrics.map((_,i)=>new T.MeshPhongMaterial({...makeSkin(i),vertexColors:true,shininess:6,specular:0x151010}))
 const cloth=new T.MeshPhongMaterial({color:0xfffaf3,vertexColors:true,shininess:5,specular:0x100f0e})
-const yellow=cloth.clone();yellow.color.setHex(0xffe49e)
-export function sew(parent,kind){
+const torsos=fabrics.map(color=>{const m=cloth.clone();m.color.set(color);return m})
+export function sew(parent,id){
+ const kind=faceIndex(id)
  const face=new T.Mesh(head,faces[kind])
  face.position.y=.214;face.scale.set(.711,.613,.616)
- const torso=new T.Mesh(body,kind===2?yellow:cloth)
+ const torso=new T.Mesh(body,torsos[kind])
  torso.position.y=-.38;torso.scale.set(.49,.482,.443)
  parent.add(face,torso)
 }
 export function shadePlush(centers,jawShadows,jawSpan){
- for(const material of [...faces,cloth,yellow,details]){
+ for(const material of [...faces,...torsos,details]){
   material.onBeforeCompile=shader=>{
    shader.uniforms.centers={value:centers}
    shader.uniforms.jaws={value:jawShadows}
@@ -269,7 +282,7 @@ function pile(parts,kind){
    const headPart=o.geometry===head
    if(headPart&&v.z>.42&&v.y<.4&&v.y>-.48)continue
    const blue=kind===1&&v.y>(v.z>.1?.78-.43*Math.abs(v.x):.28)
-   const tint=headPart?new T.Color(blue?0x9cc7ee:kind===2?0xffe29a:0xfff8ee):o.userData.tint||o.material.color
+   const tint=headPart?new T.Color(blue?0x9cc7ee:fabrics[kind]):o.userData.tint||o.material.color
    v.applyMatrix4(o.matrix);n.applyMatrix3(matrix).normalize()
    directions.push(n.x,n.y,n.z,n.x,n.y,n.z)
    const len=(.005+.010*rand())*(o.scale.x<.16?.45:1)
@@ -314,7 +327,7 @@ export function finish(parent,id){
  if(!decor.has(id)){
   const vertices=[],normals=[],colors=[],indices=[]
   parent.children.forEach(o=>o.updateMatrix())
-  fibers.set(id,pile(parent.children.filter(o=>o.isMesh),id%3))
+  fibers.set(id,pile(parent.children.filter(o=>o.isMesh),faceIndex(id)))
   for(const o of parts){
    const geo=o.geometry.clone().applyMatrix4(o.matrix)
    const offset=vertices.length/3,c=o.userData.tint

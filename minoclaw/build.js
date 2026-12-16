@@ -13,13 +13,16 @@ copy(req.resolve('@fontsource/noto-sans-kr/package.json').replace('package.json'
 copy(req.resolve('three').replace(/build[/\\]three.cjs$/,'LICENSE'),'dist/three-license.txt')
 import {readFileSync,writeFileSync} from 'node:fs'
 copy('POKEAPI-LICENSE.txt','dist/pokeapi-license.txt')
-if (process.argv.includes("--offline")) {
 const read=name=>readFileSync('dist/'+name,'utf8')
 const html=read('index.html')
  .replace('url(korean.woff2)','url(data:font/woff2;base64,'+readFileSync('dist/korean.woff2').toString('base64')+')')
  .replace('<script src="game.js"></script>',()=>'<script>'+read('game.js').replaceAll('</script','<\\/script')+'</script>')
+if (process.argv.includes("--offline")) {
 writeFileSync('dist/MinoClaw.html',html+'\n<!--'+(read('three-license.txt')+read('font-license.txt')+read('pokeapi-license.txt')).replaceAll('--','—')+'-->')
 } else {
+  // Only this standalone document is public. Account assets still require a session.
+  writeFileSync('dist/try.html',html.replace('<body>', '<body data-trial>')
+    .replace('<title>미노클로', '<title>미노클로 체험'))
   const {cpSync}=await import('node:fs')
   cpSync('node_modules/@mediapipe/tasks-vision/wasm','dist/wasm',{recursive:true})
   const { rmSync } = await import('node:fs')

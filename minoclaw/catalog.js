@@ -44,7 +44,8 @@ export function openCatalog(node,back){
    const status=document.createElement('small')
    status.textContent=r.types
    title.textContent='#'+String(r.id).padStart(4,'0')+' '+r.name
-   box.append(status);lookup(r.id).then(info=>status.textContent=info).catch(()=>{})
+   box.append(status);if(document.body.hasAttribute("data-trial"))return
+   lookup(r.id).then(info=>status.textContent=info).catch(()=>{})
   }
  }
  function filter(){
