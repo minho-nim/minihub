@@ -193,16 +193,16 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 #library section{padding:8px 0;border-top:1px solid #45494b}#library .tools button{flex:1;height:auto;min-height:44px;overflow-wrap:anywhere}#library img.sheet{width:100%;height:auto;margin-top:8px}#library button{white-space:normal}
 </style></head>
 <body>
-<svg style="position:absolute;width:0;height:0"><defs><symbol id="claw" viewBox="0 0 32 32"><path d="M16 2v6m-5 5L4 21l6 7m11-15 7 8-6 7M16 15v9l3 3"/><rect x="10" y="7" width="12" height="9" rx="4" fill="currentColor"/></symbol></defs></svg>
+<svg style="position:absolute;width:0;height:0"><defs><symbol id="clawIcon" viewBox="0 0 32 32"><path d="M16 2v6m-5 5L4 21l6 7m11-15 7 8-6 7M16 15v9l3 3"/><rect x="10" y="7" width="12" height="9" rx="4" fill="currentColor"/></symbol></defs></svg>
 <div id="sky"></div>
-<header><div class="logo"><svg><use href="#claw"/></svg>Mino<span>Claw</span></div>
+<header><div class="logo"><svg><use href="#clawIcon"/></svg>Mino<span>Claw</span></div>
 <button id="studio" aria-label="인형 스캔"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg><span>인형 스캔</span></button><button id="book"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>인형 도감</button>
 <button id="sound" aria-label="소리 끄기"></button><button id="help" aria-label="게임 방법"><svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4q-3 2-3 4m0 4v.2" stroke-width="3"/></svg></button></header>
 <main><section id="view"><canvas id="scene" aria-label="미노클로 인형뽑기 기계"></canvas>
 <button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
 <aside><button id="machines"><span><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 16h16M12 2v5l-3 4 2 2m1-6 3 4-2 2M8 19h3"/></svg><span id="model"></span> ▾</span><b id="points"></b></button><div class="panel">
 <div class="top"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 4V2m0 8v4l3 2M18 7l2-2"/></svg>남은 시간</span><strong id="time">00:40</strong><button id="pause" aria-label="일시정지" style="display:none">Ⅱ</button></div>
-<div class="controls"><div class="pad" role="group" aria-label="360도 조이스틱"><i></i></div><button id="drop"><svg><use href="#claw"/></svg>뽑기</button></div>
+<div class="controls"><div class="pad" role="group" aria-label="360도 조이스틱"><i></i></div><button id="drop"><svg><use href="#clawIcon"/></svg>뽑기</button></div>
 <button id="coin"><i>1</i>코인 넣기</button></div>
 <button class="panel" id="tray"><div class="between"><span><svg viewBox="0 0 24 24"><path d="M3 10v11h18V10M2 6h20v5H2Zm10 0v15M12 6C2 7 5-4 12 6c7-10 10 1 0 0"/></svg>획득한 인형</span><em id="count">0개</em></div><div id="slots"></div></button>
 </aside></main>
