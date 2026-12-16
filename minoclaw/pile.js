@@ -1,16 +1,44 @@
 import {lipX,lipZ,wallX,wallZ} from './cabinet.js'
 
-// Resolve from the top down. Only the closest cushion carries a given
-// load, so a prize bridging two neighbours never doubles its weight.
-export function pileLoads(toys,held){
+// Project the centre of mass onto the line between two supports.
+// The moment about either support determines its neighbour's share.
+function bridge(top,near){
+ let best=.28*top.size
+ for(let i=0;i<near.length;i++)for(let j=i+1;j<near.length;j++){
+  const a=near[i],b=near[j],x=b.x-a.x,z=b.z-a.z,len=x*x+z*z
+  if(len<top.size**2||Math.abs(a.y-b.y)>.3*top.size)continue
+  const dx=top.x+top.balanceX-a.x,dz=top.z+top.balanceZ-a.z
+  const ratio=(dx*x+dz*z)/len
+  if(ratio<.1||ratio>.9)continue
+  const side=Math.hypot(dx-ratio*x,dz-ratio*z)
+  if(side>=best)continue
+  const level=base=>{
+   const span=.635*(base.size+top.size)
+   const v=span**2-(base.x-top.x)**2-(base.z-top.z)**2
+   return base.y+Math.sqrt(Math.max(0,v))
+  }
+  const left=level(a),right=level(b)
+  if(Math.abs(left-right)>.18*top.size||Math.abs(top.y-Math.max(left,right))>.1*top.size)continue
+  best=side;top.bearing=a;top.second=b;top.share=ratio
+  top.bridgeY=(left+right)/2-.015*top.size
+ }
+}
+function distribute(top,b,load){
+ b.burden+=load
+ const fraction=load/(b.mass+b.burden)
+ b.balanceX+=(top.x+top.balanceX-b.x-b.balanceX)*fraction
+ b.balanceZ+=(top.z+top.balanceZ-b.z-b.balanceZ)*fraction
+}
+export function pileLoads(toys,held,partner=null){
  const levels=toys.filter(t=>!t.chute).sort((a,b)=>b.y-a.y)
  for(const t of levels){
-  t.burden=0;t.lastBearing=t.bearing;t.bearing=null
+  t.burden=0;t.lastBearing=t.bearing;t.bearing=null;t.second=null;t.share=0
   t.balanceX=t.rig?.com.x||0;t.balanceZ=t.rig?.com.z||0
  }
  for(let i=0;i<levels.length;i++){
   const top=levels[i]
-  if(top===held)continue
+  if(top===held||top===partner)continue
+  const near=[]
   let best=Infinity
   for(let j=i+1;j<levels.length;j++){
    const base=levels[j],dy=top.y-base.y,r=Math.min(top.size,base.size)
@@ -18,8 +46,10 @@ export function pileLoads(toys,held){
    if(Math.abs(top.vy-base.vy)>1.5)continue
    const x=top.x+top.balanceX-base.x,z=top.z+top.balanceZ-base.z
    const d=(x*x+z*z)/(r*r)
+   if(d<=1.04**2)near.push(base)
    if(d<best&&d<=.44**2){best=d;top.bearing=base}
   }
+  if(!top.bearing&&near.length>1)bridge(top,near)
   const b=top.bearing
   if(!b){
    // The last contact is a pivot only while the fabric is still touching.
@@ -35,10 +65,8 @@ export function pileLoads(toys,held){
    continue
   }
   const load=top.mass+top.burden
-  b.burden+=load
-  const fraction=load/(b.mass+b.burden)
-  b.balanceX+=(top.x+top.balanceX-b.x-b.balanceX)*fraction
-  b.balanceZ+=(top.z+top.balanceZ-b.z-b.balanceZ)*fraction
+  distribute(top,b,load*(1-top.share))
+  if(top.second)distribute(top,top.second,load*top.share)
  }
 }
 
@@ -70,6 +98,16 @@ export function supported(a,b,x,y,z){
  const radius=Math.min(top.size,base.size)
  const sign=y>0?1:-1
  if(Math.abs(y)<.85*radius)return false
+ if(top.second&&(base===top.bearing||base===top.second)){
+  const u=top.share,a=top.bearing,b=top.second
+  top.y=top.bridgeY
+  top.vy=Math.max(top.vy,a.vy*(1-u)+b.vy*u)
+  const f=.14*(top.friction??1)
+  for(const k of ['vx','vz'])top[k]+=(a[k]*(1-u)+b[k]*u-top[k])*f
+  top.spin*=.92
+  base.squeeze=Math.max(base.squeeze||0,Math.min(.08,base.burden/base.mass*.024))
+  return true
+ }
  if(top.bearing&&top.bearing!==base)return false
  const dx=x*sign+(top.balanceX??top.rig?.com.x??0),dz=z*sign+(top.balanceZ??top.rig?.com.z??0)
  if(Math.hypot(dx,dz)>.44*radius)return false
@@ -117,7 +155,8 @@ export function rim(t){
   const center=over+dir*(t.rig?.com[axis]||0)
   if(center>.14*t.size){t.chute=true;return}
   t.y=ledge;t.vy=0;t.spin*=.88
-  t.vx*=.94;t.vz*=.94
+  const drag=1-.06*(t.friction??1)
+  t.vx*=drag;t.vz*=drag
  }else{
   t[axis]=(axis==='x'?lipX:lipZ)-dir*.001
   if(t['v'+axis]*dir>0)t['v'+axis]=0
@@ -135,5 +174,5 @@ export function validLayout(rows,size,count){
   [t.x,t.y,t.z,t.size,t.pitch,t.roll,t.yaw].every(Number.isFinite)&&
   Number.isInteger(t.id)&&t.id>=0&&t.id<count&&Number.isInteger(t.index)&&
   Math.abs(t.x)<wallX&&Math.abs(t.z)<wallZ&&t.y>=2&&t.y<7&&
-  Math.abs(t.size-size)<.1*size)
+  (Math.abs(t.size-size)<.1*size||size===.93&&t.size===.62))
 }

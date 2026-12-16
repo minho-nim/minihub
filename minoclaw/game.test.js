@@ -266,3 +266,35 @@ test('처음 미끄러짐과 상승·운반 중 이탈을 구별하고 정상 �
  assert.equal(lossLabel('carry',1,1),'이동 중 놓침')
  assert.equal(lossLabel('release',1,1),'')
 })
+
+import {braced} from './dynamics.js'
+import {fabricContact} from './soft-body.js'
+test('두 받침 사이에서는 하중의 합이 보존되고 무게중심 쪽이 더 눌린다',()=>{
+ const a=cushion(3,-.65),b=cushion(3,.65),top=cushion(4.09)
+ top.rig={com:{x:.13,z:0}}
+ pileLoads([top,a,b],null)
+ assert.ok(Math.abs(a.burden-.4)<1e-8&&Math.abs(b.burden-.6)<1e-8)
+ assert.ok(supported(top,a,.65,1.09,0))
+ assert.ok(supported(top,b,-.65,1.09,0))
+ pileLoads([a,top],null)
+ assert.equal(a.burden,0);assert.equal(top.second,null)
+})
+test('두 인형이 서로 받치면 한 발도 지지하고 떨어져 나가면 풀린다',()=>{
+ const a=cushion(3,-.6),b=cushion(3,.6)
+ const hits=[{t:a,nx:.8,ny:.6,nz:0,depth:.05},{t:b,nx:-.8,ny:.6,nz:0,depth:.05}]
+ assert.ok(braced(a,b,hits));assert.ok(gripFor(a,hits,0,0,false,1,b)>0)
+ b.x=1.6
+ assert.equal(gripFor(a,hits,0,0,false,1,b),0)
+})
+test('머리 충돌은 양쪽 솜을 변형시키며 수평 운동량을 보존한다',()=>{
+ const a=Object.assign(plush(0,0),{vx:2,vy:0,vz:0,spin:0})
+ const b=Object.assign(plush(1,0),{x:1.08,vx:0,vy:0,vz:0,spin:0})
+ assert.deepEqual(fabricContact(a,b,.01),['head','head'])
+ assert.ok(a.rig.awake&&b.rig.awake&&b.vx>0)
+ assert.ok(Math.abs(a.vx+b.vx-2)<1e-8)
+})
+test('기존 배치와 앞줄 소형 인형은 복원하고 크기가 맞지 않는 기계에서는 거른다',()=>{
+ const row={x:0,y:3,z:1,roll:0,pitch:0,yaw:0,id:1,index:18,size:.62}
+ assert.ok(validLayout([row,{...row,size:.93}],.93,6))
+ assert.equal(validLayout([row],1.18,6),false)
+})

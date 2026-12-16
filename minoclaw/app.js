@@ -1,7 +1,7 @@
 import {arcade} from './arcade.js'
-import {rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
+import {fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,powerRatio,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
+import {braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,powerRatio,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
 import {pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -78,7 +78,7 @@ function lights(p){
 }
 lights(scene)
 put(scene,new T.PointLight(0xfffcf3,7,8,1.7),-.85,6.82,1.4)
-put(scene,new T.PointLight(0xd4efff,4,7,1.7),2.92,6.5,-.88)
+const cabinetLamp=put(scene,new T.PointLight(0xd4efff,4,7,1.7),2.92,6.5,-.88)
 const machine=group(scene)
 const shell=group(machine)
 shell.scale.set(widthFactor,1,depthFactor)
@@ -231,7 +231,7 @@ for(let i of [-1,1]){
 box(machine,white,hole.x+i*.83,2.16,hole.z,.084,.23,1.64)
 box(machine,white,hole.x,2.16,hole.z+i*.78,1.69,.23,.084)
 }
-const glass=new T.MeshPhongMaterial({color:0xc3d6eb,transparent:true,opacity:.017,depthWrite:false,side:T.DoubleSide})
+const glass=new T.MeshPhongMaterial({envMap:studio,reflectivity:.36,combine:T.MixOperation,color:0xc3d6eb,transparent:true,opacity:.017,depthWrite:false,side:T.DoubleSide})
 for(let i of [-1,1])box(shell,glass,i*3.31,4.71,0,.012,5.34,4.2,0)
 box(shell,glass,0,4.71,2.14,6.5,5.34,.01,0)
 for(let x of [-2.91,-2.62,2.92])box(shell,new T.MeshBasicMaterial({color:white,transparent:true,opacity:.13,depthWrite:false}),x,x<0?6.46:3.08,2.16,x==-2.91?.16:.055,1.43,.01,0).rotation.z=-.39
@@ -242,16 +242,20 @@ const reflectedLights=texture(512,512,(ctx,w,h)=>{
  ctx.lineWidth=b;ctx.strokeStyle=color;ctx.strokeRect(x,y,l,a)
  }
 })
-plane(shell,reflectedLights,0,4.74,2.155,6.4,5.35,.19)
+const glare=plane(shell,reflectedLights,0,4.74,2.155,6.4,5.35,.19)
+for(const side of [-1,1]){
+ const reflection=plane(shell,reflectedLights,side*3.30,4.74,0,4.1,5.3,.07)
+ reflection.rotation.y=-side*pi/2
+}
 // Preserve scan IDs starting at 9, including in legacy offline saves.
 const types=new Array(stock.length)
 const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
 const colors=[0,0x9257ff,0xff5573,0x08e9a7]
 const machines=[
- {name:'봉제인형',hint:'기본 3발 집게',cost:0,size:.93,speed:1.75,rows:[5,5,4],accent:0x148fff},
- {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,rows:[7,7,7,5],accent:0xd582ff},
- {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,rows:[4,4,3],accent:0xff7851},
- {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,rows:[8,8,8,6],accent:0x38eac7}
+ {name:'봉제인형',hint:'기본 3발 집게',cost:0,size:.93,speed:1.75,power:1,decay:1,rows:[5,5,4],accent:0x148fff},
+ {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,power:1.08,decay:.94,rows:[7,7,7,5],accent:0xd582ff},
+ {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:1.04,decay:1.03,rows:[4,4,3],accent:0xff7851},
+ {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.1,decay:.92,rows:[8,8,8,6],accent:0x38eac7}
 ]
 const rewards=new Array(stock.length)
 const scanStart=types.length,designs=trial?[]:loadDesigns()
@@ -336,7 +340,7 @@ function addPlush(x,z,size,roll,yaw,index,row){
  roll*=centered?.58:.85
  obj.rotation.set(-.10-.20*Math.abs(sin(index*1.3)),yaw*(centered?.67:1.13),roll)
  const rest=floor+size*(.9-.09*Math.abs(sin(roll)))
- toys.push({obj,id,index,spin:0,center:obj.userData.center,mass:Number(item.mass??obj.userData.mass)*(size/.93)**2,size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
+ toys.push({obj,id,index,spin:0,center:obj.userData.center,mass:Number(item.mass??obj.userData.mass)*(size/.93)**2*Math.min(1,size/profile().size),size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
  rigToy(toys.at(-1))
 }
 function fill(){
@@ -353,14 +357,33 @@ function fill(){
  if(row===1&&count%2===0&&k>Math.floor(count/2))x=max*(k-count/2)/(count/2-1)
 
  if(z>lipZ&&x<lipX)continue
+ if(selected===0&&front&&k===1)continue
+ if(selected===3&&row===1&&k<2)continue
  const roll=center?-.18:idx===10?.23:idx===12?-.67:cos(idx*3.73)*(idx%4===0?1.43:.71)
  addPlush(x,z+.054*cos(idx),size*(.99+.055*sin(idx)),roll,idx===10?-.06:idx===11?-.33:.54*sin(idx+2)-.13,idx,row)
  idx++
  }
  })
- if(idx<31){
-  addPlush(wallX-.55*size,-wallZ+.52*size,size*.95,.58,-.26,idx,0)
-  toys.at(-1).y+=1.22*size
+ // Leave a clear route over the middle. Small cabinets have enough
+ // vertical space for more layers without hitting the overhead trolley.
+ const bases=[...toys].sort((a,b)=>a.z-b.z).slice(0,rows[0]).sort((a,b)=>a.x-b.x)
+ const stacks=[[2,2,2,2,2],[3,1,1,1,1,1,3],[2,1,1,2],[4,1,1,1,1,1,1,1]][selected]
+ for(const [i,b] of bases.entries()){
+  let top=b
+  for(let level=1;level<stacks[i]&&idx<31;level++){
+   addPlush(b.x+.06*size*sin(i+level),b.z,size*.96,.31*cos(i+level),-.26,idx++,0)
+   const added=toys.at(-1)
+   added.y=top.y+1.245*Math.sqrt(added.size*top.size)
+   top=added
+  }
+ }
+ if(selected===0){
+  // A pair of smaller prizes shares one front-row space.
+  const a=15*pi/18
+  for(const side of [-1,1]){
+   addPlush(.18+side*.64*.62*cos(a),1.65+side*.64*.62*sin(a),.62,side*.68,0,side>0?idx:idx+1,0)
+   toys.at(-1).obj.rotation.x=side>0?-.1:-.29
+  }
  }
  settle()
 }
@@ -441,6 +464,7 @@ function refresh(){
  $('model').textContent=profile().name+' 기계'
  $('points').textContent=points+' P'
  blue.color.setHex(colors[lighting]||profile().accent)
+ cabinetLamp.color.copy(blue.color).lerp(new T.Color(0xffffff),.68)
  $('count').textContent=[...collection.values()].reduce((n,v)=>n+v,0)+'개'
  const slots=$('slots')
  slots.replaceChildren()
@@ -551,6 +575,8 @@ function frame(){
  const close=Math.max(mobile?5.4:5.86,(mobile?4.14:4.54)/camera.aspect)
  const height=full+(close-full)*focus
  camera.position.set(follow+distance*sin(yaw)*cos(elevation),y+distance*sin(elevation),depth+distance*cos(yaw)*cos(elevation))
+ glare.material.opacity=(.13+.11*Math.abs(sin(yaw)))*(1-.52*focus)
+ glare.position.x=.14*sin(yaw)
  camera.lookAt(follow,y,depth)
  camera.fov=2*Math.atan(height/(2*distance))*180/pi
  camera.zoom=zoom
@@ -558,12 +584,18 @@ function frame(){
  batchBalls();renderer.render(scene,camera);dirty=false
 }
 const g={turn:0,twist:0,phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
-let ac,mute=false,motor,volume,notice,winch,wire
+let clack,ac,mute=false,motor,volume,notice,winch,wire
 const coinHTML=$('coin').innerHTML
 function enableSound(){
  if(!window.AudioContext)return
  if(!ac){
  ac=new AudioContext()
+ clack=ac.createBuffer(1,Math.round(ac.sampleRate*.085),ac.sampleRate)
+ const samples=clack.getChannelData(0)
+ for(let i=0;i<samples.length;i++){
+  const t=i/ac.sampleRate
+  samples[i]=(Math.random()-.5)*Math.exp(-90*t)+.21*sin(2*pi*327*t)*Math.exp(-44*t)
+ }
  motor=ac.createOscillator();volume=ac.createGain();volume.gain.value=0;motor.type='triangle';motor.connect(volume).connect(ac.destination);motor.start()
  winch=ac.createOscillator();wire=ac.createGain();wire.gain.value=0
  winch.type='sawtooth';winch.connect(wire).connect(ac.destination);winch.start()
@@ -587,6 +619,11 @@ const keys=new Set(),touch=new Map(),dirs=[[0,-1],[-1,0],[1,0],[0,1]]
 const pad=/** @type {HTMLElement} */(document.querySelector('.pad')),knob=pad.querySelector('i')
 function stop(){knob.style.transform='';keys.clear();touch.clear();g.vx=g.vz=0;stick.rotation.set(0,0,0)}
 function change(phase,msg){
+ if(clack&&!mute&&['close','raise','carry','release'].includes(phase)){
+  const click=ac.createBufferSource(),gain=ac.createGain()
+  click.buffer=clack;click.playbackRate.value=(phase==='release'?.84:1)*profile().speed/1.5
+  gain.gain.value=.24;click.connect(gain).connect(ac.destination);click.start()
+ }
  if(['close','raise','release','idle'].includes(phase)){tone(132,.055);tone(71,.09,.036)}
  g.phase=phase;g.t=0
  $('studio').disabled=$('machines').disabled=phase!=='idle'
@@ -600,7 +637,7 @@ function change(phase,msg){
 }
 // Keep one short, in-memory take. Render transforms only, never replay
 // physics, API requests, points, collection events or the coin timer.
-let loss="",lossTime=0,graspY=0
+let loss="",lossTime=0
 let playing=false,elapsed=0,sample=0,before
 const frames=[],retired=[]
 function clearReplay(){
@@ -708,7 +745,7 @@ function insert(){
  enableSound();tone(910);tone(1450,.28,.1)
  $('toast').hidden=true
  inside=true;zoom=1;$('focus').textContent='전체 보기'
- g.time=40;g.scored=false;last=performance.now();acc=0
+ g.time=40;g.scored=false;g.wins=0;last=performance.now();acc=0
  change('aim','조준 중')
 }
 function drop(){
@@ -788,7 +825,7 @@ $('content').onclick=e=>{
  }
  clearReplay();saveBoard();racks.set(selected,toys.splice(0))
  for(const t of racks.get(selected))machine.remove(t.obj,t.shadow)
- selected=id;Object.assign(g,hole)
+ selected=id;Object.assign(g,hole);jaws.fill(opening())
  if(racks.has(id)){
  for(const t of racks.get(id)){toys.push(t);machine.add(t.obj,t.shadow)}
  racks.delete(id)
@@ -796,7 +833,7 @@ $('content').onclick=e=>{
  refresh();saveGame();$('modal').close();$('reset').click()
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
-$('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 기계와 조명을 구매하거나 인형을 다시 채울 수 있어요.</p>','확인');window.claw?.account($('content'))}
+$('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 기계와 조명을 구매하거나 인형을 다시 채울 수 있어요.</p>','확인');window.claw?.account($('content'))}
 $('book').onclick=$('tray').onclick=()=>{
  const entries=new Map()
  types.forEach(([name,_,rank],i)=>entries.set(name,{rank,src:icons[i]}))
@@ -893,6 +930,7 @@ function moveTo(x,z,dt){
  g.wx-=(vx-g.vx)*.34;g.wz-=(vz-g.vz)*.34
  g.x+=vx*dt;g.z+=vz*dt;g.vx=vx;g.vz=vz
  if(dist>.013)return false
+ g.twist+=.22*(vx-vz)
  g.x=x;g.z=z;g.vx=g.vz=0;return true
 }
 function disposePrize(toy){
@@ -908,23 +946,35 @@ function collect(toy){
  const name=types[toy.id][0],prior=collection.get(name)||0,reward=rewards[toy.id]+(prior?0:10)
  collection.set(name,prior+1)
  window.claw?.record('win')
- points+=reward;g.scored=true;refresh()
- toast(name+(prior?' 획득':' 첫 수집')+'  +'+reward+' P')
+ points+=reward;g.scored=true;g.wins=(g.wins||0)+1;refresh()
+ toast((g.wins>1?g.wins+'개 동시 획득 · ':'')+name+(prior?' 획득':' 첫 수집')+'  +'+reward+' P')
  saveGame()
  ;[523,659,784,1046].forEach((f,i)=>tone(f,.4,i*.11))
 }
 const origin=()=>({turn:g.turn,x:g.x+g.sx,y:g.y,z:g.z+g.sz})
-let jaws=angles.map(()=>openJaw),hits=[],liftSpeed=0,sliding=0,gripTime=0,slidingGrip=0
+/** @returns {number} */
+const opening=()=>selected===0?openJaw:-.21
+let jaws=angles.map(opening),hits=[],liftSpeed=0,gripTime=0
+const grips=new Map()
 function engage(dt){
  const p=origin(),s=scale()
  const previous=[...jaws]
  hits=jaws.map((angle,i)=>{
   const closing=g.phase==='close'
-  const wanted=closing?Math.min(.185,angle+dt*1.12):openJaw
+  const wanted=closing?Math.min(.185,angle+dt*1.12):opening()
   jaws[i]=limitJaw(i,wanted,p,s,toys)
   const hit=contact(i,jaws[i],p,s,toys)
   if(!hit)return null
-  if(hit.upperOnly){press(hit,pressure(hit,s)*.4);return null}
+  if(hit.upperOnly){
+   const force=pressure(hit,s)*.4
+   press(hit,force)
+   if(!closing){
+    const t=hit.t,dv=force*dt/(metre*referenceKg*t.mass)
+    t.spin=clamp(t.spin-(hit.x-t.x-t.rig.com.x)*dv*.42/t.size**2,-3,3)
+    t.vy-=dv*.45
+   }
+   return null
+  }
   const {t,nx,ny,nz,depth}=hit
   const force=pressure(hit,s)
   press(hit,force)
@@ -933,6 +983,11 @@ function engage(dt){
   t.spin=clamp(t.spin+torque*force*dt/(t.rig.inertia*t.size*t.size*metre*referenceKg*t.mass)*.07,-3,3)
   const dv=force*dt/(metre*referenceKg*t.mass)
   t.vx+=nx*dv*.24*s;t.vz+=nz*dv*.24*s;t.vy+=Math.min(0,ny)*dv
+  // Tangential travel of the rotating jaw drags a caught seam.
+  const rx=hit.x-p.x,rz=hit.z-p.z
+  const grip=Math.min(1,depth/(compressionLimit*t.size))*t.friction
+  t.vx+=g.twist*rz*grip*dt*3
+  t.vz-=g.twist*rx*grip*dt*3
   t.squeeze=Math.max(t.squeeze||0,Math.min(.16,depth/t.size))
   return hit
  })
@@ -943,16 +998,15 @@ function engage(dt){
 }
 function grab(){
  const p=origin()
- let best=0
- for(const t of toys){
-  const force=gripFor(t,hits,p.x,p.z,false,scale())
-  if(force<=best)continue
-  best=force;g.held=t;slidingGrip=gripFor(t,hits,p.x,p.z,true,scale())
-  g.offsetX=t.x-p.x;g.offsetZ=t.z-p.z;g.offsetY=t.y-p.y
- }
- if(g.held){
-  const t=g.held,anchors=hits.filter(h=>h?.t===t)
-  graspY=t.y
+ const touched=[...new Set(hits.filter(Boolean).map(h=>h.t))]
+ const candidates=touched.map(t=>{
+  const partner=touched.find(b=>braced(t,b,hits))
+  return {t,force:gripFor(t,hits,p.x,p.z,false,scale(),partner)}
+ }).filter(c=>c.force>0).sort((a,b)=>b.force-a.force)
+ grips.clear()
+ for(const {t,force} of candidates.slice(0,2)){
+  const anchors=hits.filter(h=>h?.t===t)
+  grips.set(t,{x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
   t.vx=t.vy=t.vz=0
   t.rig.pivot=new T.Vector3()
   for(const h of anchors)t.rig.pivot.add(new T.Vector3(h.x-t.x,h.y-t.y,h.z-t.z))
@@ -963,44 +1017,48 @@ function grab(){
   t.rig.pitch=t.obj.rotation.x
   t.rig.omega=0;t.rig.tilt=0
  }
- g.grip=best;g.slip=sliding=liftSpeed=gripTime=0
+ g.held=grips.keys().next().value||null
+ liftSpeed=gripTime=0
 }
-function releaseToy(){
- const t=g.held
- if(!t)return
- loss=lossLabel(g.phase,t.y-graspY,t.size)
+function releaseToy(t){
+ const hold=grips.get(t)
+ if(!hold)return
+ grips.delete(t)
+ g.held=grips.keys().next().value||null
+ loss=lossLabel(g.phase,t.y-hold.start,t.size)
  if(loss){
   lossTime=frames.length*.02
   $('coin').textContent=loss
  }
  // Use the measured travel of the fabric, including rotation about the
  // grip point. Falling off a stationary tip must not inherit motor speed.
- t.spin=clamp(t.rig.omega+g.offsetX*2+g.wx,-4,4)
- t.roll=t.obj.rotation.z;g.held=null
+ t.spin=clamp(t.rig.omega+hold.x*2+g.wx,-4,4)
+ t.roll=t.obj.rotation.z
 }
 function physics(dt){
  const p=origin()
  for(const t of toys)pose(t)
  if(g.phase==='lower'||g.phase==='close')engage(dt)
  for(const t of toys.slice()){
-  if(t===g.held){
+  const hold=grips.get(t)
+  if(hold){
    const oldX=t.x,oldY=t.y,oldZ=t.z
    const r=t.rig
    const pivot=r.pivot.clone().applyQuaternion(r.q)
    const lever=r.com.clone().sub(pivot)
    const moment=r.inertia*t.size*t.size+lever.lengthSq()
    const count=hits.filter(h=>h?.t===t).length
-   const stiffness=count>=3?360:count===2?95:20
+   const stiffness=grips.size===2?720:count>=3?360:count===2?95:20
    r.omega+=dt*(-gravity*lever.x/moment-stiffness*(t.obj.rotation.z-r.angle)-18*r.omega)
    r.tilt+=dt*(gravity*lever.z/moment-stiffness*(t.obj.rotation.x-r.pitch)-18*r.tilt)
    t.obj.rotation.z=clamp(t.obj.rotation.z+dt*r.omega,r.angle-.97,r.angle+.97)
    t.obj.rotation.x=clamp(t.obj.rotation.x+dt*r.tilt,r.pitch-.69,r.pitch+.69)
    pivot.copy(r.pivot).applyQuaternion(t.obj.quaternion)
-   t.x=p.x+g.offsetX+r.start.x-pivot.x;t.z=p.z+g.offsetZ+r.start.z-pivot.z
-   t.y=Math.max(t.rest,p.y+g.offsetY+r.start.y-pivot.y-g.slip)
+   t.x=p.x+hold.x+r.start.x-pivot.x;t.z=p.z+hold.z+r.start.z-pivot.z
+   t.y=Math.max(t.rest,p.y+hold.y+r.start.y-pivot.y-hold.slip)
    t.vx=(t.x-oldX)/dt;t.vy=(t.y-oldY)/dt;t.vz=(t.z-oldZ)/dt
    flex(t,dt,true)
-   t.squeeze=clamp(g.grip*.032,.035,.145)
+   t.squeeze=clamp(hold.force*.032,.035,.145)
    continue
   }
   flex(t,dt,false)
@@ -1015,15 +1073,19 @@ function physics(dt){
   t.squeeze=(t.squeeze||0)*Math.exp(-dt*10)
   if(t.chute&&t.y<floor-.27)collect(t)
  }
- pileLoads(toys,g.held)
- const free=g.held?toys.filter(t=>t!==g.held):toys
+ pileLoads(toys,g.held,grips.size===2?[...grips.keys()][1]:null)
+ const free=g.held?toys.filter(t=>!grips.has(t)):toys
  for(let pass=0;pass<3;pass++){
   for(let i=0;i<toys.length;i++)for(let j=i+1;j<toys.length;j++){
    const a=toys[i],b=toys[j]
    if(a.chute||b.chute)continue
-   if(a!==g.held&&b!==g.held)separate(a,b)
+   if(!grips.has(a)&&!grips.has(b)){
+    if(!pass)fabricContact(a,b,dt)
+    separate(a,b)
+   }
    else if(g.phase==='raise'||g.phase==='carry'){
-    const other=a===g.held?b:a,h=g.held
+    if(grips.has(a)&&grips.has(b))continue
+    const h=grips.has(a)?a:b,other=h===a?b:a
     if(other.bearing===h&&ride(other,h,pass===0?dt:0,gravity))continue
     const dx=other.x-h.x,dz=other.z-h.z,dy=other.y-h.y
     const d=Math.hypot(dx,dy,dz),overlap=.62*(other.size+h.size)-d
@@ -1032,7 +1094,7 @@ function physics(dt){
      other.x+=dx*impulse;other.z+=dz*impulse
      other.vy+=Math.max(0,dy)*impulse*liftSpeed
      other.squeeze=Math.max(other.squeeze||0,Math.min(.1,overlap))
-     if(other.bearing!==h)sliding+=Math.max(0,dy/d)*overlap*dt*8
+     if(other.bearing!==h)grips.get(h).speed+=Math.max(0,dy/d)*overlap*dt*8
     }
    }
   }
@@ -1043,7 +1105,7 @@ function physics(dt){
    }
   }
   for(const t of toys){
-   if(t===g.held)continue
+   if(grips.has(t))continue
    const edge=wallX-.57*t.size,side=wallZ-.54*t.size
    t.x=clamp(t.x,-edge,edge);t.z=clamp(t.z,-side,side)
    if(organizing&&t.x<lipX&&t.z>lipZ&&t.y<2.92+.66*t.size&&!t.chute){
@@ -1075,39 +1137,48 @@ function tick(dt){
  for(const [s,v] of [['sx','wx'],['sz','wz']]){
  g[v]-=(omega2*g[s]+3.1*g[v])*dt;g[s]+=g[v]*dt
  }
- if(g.phase==='raise'&&!g.held)jaws=jaws.map(a=>Math.max(openJaw,a-dt*2))
+ if(g.phase==='raise'&&!g.held)jaws=jaws.map(a=>Math.max(opening(),a-dt*2))
  const lastLift=liftSpeed
- if(g.phase==='raise')liftSpeed=Math.min(2.43,liftSpeed+14*dt,Math.sqrt(28*Math.max(0,6.03-g.y)))
+ if(g.phase==='raise'){
+  // A jammed upper link loads the winch until the obstruction yields.
+  let drag=0
+  if(g.t<.5)for(let i=0;i<3;i++){
+   const h=contact(i,jaws[i],origin(),scale(),toys.filter(t=>!grips.has(t)),true)
+   if(h&&h.ny>.15)drag+=h.depth/h.t.size*h.ny
+  }
+  const a=14*profile().power
+  liftSpeed=Math.min(2.43/(1+drag*7),liftSpeed+a*dt,Math.sqrt(2*a*Math.max(0,6.03-g.y)))
+ }
  else liftSpeed=0
  if(g.held&&(g.phase==='carry'||g.phase==='raise')){
-  const t=g.held,p=origin(),s=scale()
-  pose(t)
-  jaws=jaws.map((angle,i)=>limitJaw(i,angle,p,s,[t]))
+  const carried=[...grips.keys()],p=origin(),s=scale()
+  for(const t of carried)pose(t)
+  jaws=jaws.map((angle,i)=>limitJaw(i,angle,p,s,carried))
   hits=jaws.map((angle,i)=>{
-   const h=contact(i,angle,p,s,[t])
+   const h=contact(i,angle,p,s,carried)
    if(h?.upperOnly){press(h,pressure(h,s)*.4);return null}
    if(h)press(h,pressure(h,s)*powerRatio(gripTime))
    return h
   })
-  g.grip=gripFor(t,hits,p.x,p.z,false,s)
-  slidingGrip=gripFor(t,hits,p.x,p.z,true,s)
   const lateral=omega2*metre*Math.hypot(g.sx,g.sz)
   gripTime+=dt
-  const support=powerRatio(gripTime)*(1-.45*g.slip/g.held.size)
-  const moving=sliding>0
-  const capacity=moving?slidingGrip:g.grip
-  const accel=slipRate(capacity*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt,lateral,moving)
-  sliding=Math.max(0,sliding+dt*accel)
-  if(!hits.some(h=>h?.t===t))releaseToy()
-  const clearance=Math.max(0,g.y+g.offsetY-t.rest+liftSpeed*dt)
-  if(g.slip+sliding*dt>clearance)sliding=Math.min(sliding,liftSpeed)
-  g.slip=Math.min(clearance,g.slip+dt*sliding)
-  if(g.held&&g.slip>.32*t.size)releaseToy()
+  for(const [t,hold] of grips){
+   const other=carried.find(b=>b!==t&&grips.has(b))
+   const moving=hold.speed>0
+   hold.force=gripFor(t,hits,p.x,p.z,moving,s,other)
+   const support=profile().power*powerRatio(gripTime*profile().decay)*(1-.45*hold.slip/t.size)
+   const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt,lateral,moving)
+   hold.speed=Math.max(0,hold.speed+dt*accel)
+   const clearance=Math.max(0,g.y+hold.y-t.rest+liftSpeed*dt)
+   if(hold.slip+hold.speed*dt>clearance)hold.speed=Math.min(hold.speed,liftSpeed)
+   hold.slip=Math.min(clearance,hold.slip+dt*hold.speed)
+   if(!hits.some(h=>h?.t===t)||hold.slip>.32*t.size)releaseToy(t)
+  }
  }
  switch(g.phase){
  case 'lower':{
  const p=origin(),s=scale()
- let stopY=floor+1.83*s
+ let stopY=floor+1.68*s
  for(const t of toys){
   const r=Math.hypot(t.x-p.x,t.z-p.z)
   if(r<.82*t.size)stopY=Math.max(stopY,t.y+1.14*s-.22*r*r/t.size)
@@ -1134,8 +1205,8 @@ function tick(dt){
  if(moveTo(hole.x,hole.z,dt))change('release','집게 여는 중')
  break
  case 'release':
- g.close=Math.max(0,1-g.t*3);jaws=jaws.map(a=>Math.max(openJaw,a-dt*1.18))
- if(g.t>.1)releaseToy()
+ g.close=Math.max(0,1-g.t*3);jaws=jaws.map(a=>Math.max(opening(),a-dt*1.18))
+ if(g.t>.1)for(const t of grips.keys())releaseToy(t)
  if(g.t>1.1){
   if(toys.some(t=>t.chute))break
   if(!g.scored){tone(330);tone(247,.21,.15);toast(loss||'인형을 잡지 못했어요')}
@@ -1151,7 +1222,8 @@ function tick(dt){
 }
 function draw(){
  claw.rotation.y=g.turn
- rail.position.z=g.z;cart.position.x=g.x;claw.position.set(g.x+g.sx,g.y,g.z+g.sz)
+ const shake=(g.phase==='release'||g.phase==='carry')?.017*Math.exp(-18*g.t)*sin(95*g.t):0
+ rail.position.z=g.z+shake;cart.position.x=g.x+shake;claw.position.set(g.x+g.sx,g.y,g.z+g.sz)
  suspend(claw.position.x,g.y,claw.position.z,scale())
  claw.scale.setScalar(scale());fingers.forEach((a,i)=>a.rotation.x=jaws[i])
  push.position.y=g.phase==='lower'&&g.t<.26?.29:.4
@@ -1189,7 +1261,7 @@ function loop(now){
  const speed=Math.hypot(g.vx,g.vz)
  let active=!mute&&!g.paused&&(speed>.05||['lower','raise','carry'].includes(g.phase))
  volume.gain.setTargetAtTime(active?.032:0,ac.currentTime,.035)
- motor.frequency.setTargetAtTime(81+speed*31+(g.phase==='raise'?(g.held?34:54):g.phase==='lower'?28:0)+2*sin(39*g.t),ac.currentTime,.045)
+ motor.frequency.setTargetAtTime(76+profile().speed*5+speed*31+(g.phase==='raise'?(g.held?34:54):g.phase==='lower'?28:0)+2*sin(39*g.t),ac.currentTime,.045)
  }
  if(!playing&&!g.paused&&focus!==Number(inside)){
  focus+=(Number(inside)-focus)*(1-Math.exp(-dt*6))
