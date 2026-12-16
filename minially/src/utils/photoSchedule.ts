@@ -6,15 +6,15 @@ import type { Schedule } from '../types';
 /** 글에서 찾은 반복(매주 화·목, 격주, 매일, 매달 5일). label은 화면에 보여 줄 말 */
 export interface PhotoRepeat { frequency: 'daily' | 'weekly' | 'monthly'; interval: number; weekdays?: number[]; label: string }
 /** until: 여러 날 일정의 마지막 날(YYYY-MM-DD, 없으면 하루짜리). repeat: 반복 일정이면 규칙(date는 첫 날). guessed: 오전·오후를 짐작한 시간 */
-export interface PhotoEvent { title: string; date: string; start: string | null; end: string | null; location: string; memo: string; source: string; uncertain: boolean; until?: string; repeat?: PhotoRepeat; guessed?: boolean }
+export interface PhotoEvent { title: string; date: string; start: string | null; end: string | null; location: string; memo: string; source: string; uncertain: boolean; reviewReason?:string; documentId?:string; until?: string; repeat?: PhotoRepeat; guessed?: boolean }
 
 const MAX_SIDE = 2048;
 const MAX_DATA_URL = 4_000_000;
 
-export async function shrinkForReading(file: Blob): Promise<string> {
+export async function shrinkForReading(file: Blob, maxSide = MAX_SIDE): Promise<string> {
   let bitmap: ImageBitmap;
   try { bitmap = await createImageBitmap(file); } catch { throw new Error('이 사진 형식은 열 수 없어요(HEIC는 JPG로 바꿔 넣어 주세요).'); }
-  for (const side of [MAX_SIDE, 1600, 1280]) {
+  for (const side of [maxSide, 1600, 1280]) {
     const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
     const width = Math.max(1, Math.round(bitmap.width * scale)), height = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = document.createElement('canvas');
@@ -33,21 +33,21 @@ export async function shrinkForReading(file: Blob): Promise<string> {
 
 export class PhotoReadError extends Error { constructor(message: string, public code: string) { super(message); } }
 
-export function readPhotoSchedule(dataUrl: string, today: string) { return askServer({ image: dataUrl, today }); }
+export function readPhotoSchedule(dataUrl: string, today: string) { return askServer({ image: dataUrl, today }).then(result=>result.events); }
 /** 글로 넣기에서 규칙이 못 찾아 사람이 'AI로 다시 읽기'를 누를 때만(글이 구글 무료 AI로 간다) */
-export function readTextScheduleWithAi(text: string, today: string) { return askServer({ text, today }); }
+export function readTextScheduleWithAi(text: string, today: string) { return askServer({ text, today }).then(result=>result.events); }
 
-async function askServer(payload: { image: string; today: string } | { text: string; today: string }): Promise<PhotoEvent[]> {
+export async function askServer(payload: { image: string; today: string } | { text: string; today: string } | {ocr:true;text:string;image?:string;today:string}, signal?:AbortSignal): Promise<{events:PhotoEvent[];transcript:string}> {
   const code = syncEngine.code;
   if (!code) throw new PhotoReadError('동기화 코드로 로그인하면 쓸 수 있어요.', 'no_login');
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new PhotoReadError('인터넷에 연결되면 쓸 수 있어요.', 'offline');
   let res: Response;
   try {
-    res = await fetch(`${import.meta.env.BASE_URL}api/photo-schedule`, { method: 'POST', cache: 'no-store', headers: { authorization: `Bearer ${code}`, 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-  } catch { throw new PhotoReadError('인터넷에 연결되면 쓸 수 있어요.', 'offline'); }
+    res = await fetch(`${import.meta.env.BASE_URL}api/photo-schedule`, { method: 'POST', cache: 'no-store', headers: { authorization: `Bearer ${code}`, 'content-type': 'application/json' }, body: JSON.stringify(payload), signal });
+  } catch (error) { if(signal?.aborted)throw new DOMException('취소됨','AbortError');throw new PhotoReadError('인터넷에 연결되면 쓸 수 있어요.', 'offline'); }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new PhotoReadError(body?.error ?? `서버 오류(${res.status})`, body?.code ?? String(res.status));
-  return Array.isArray(body.events) ? body.events : [];
+  return {events:Array.isArray(body.events)?body.events:[],transcript:typeof body.transcript==='string'?body.transcript:''};
 }
 
 /** 구글 캘린더 'iCal 형식의 비공개 주소'에서 다가오는 일정 후보(서버가 그 주소만 읽음, 저장 안 함) */

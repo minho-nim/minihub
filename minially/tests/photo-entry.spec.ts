@@ -50,7 +50,7 @@ test('글로 넣기: 붙여넣은 문자를 이 기기 안에서 읽어 후보�
   await page.getByRole('button', { name: '일정 등록', exact: true }).click();
   await page.getByRole('dialog', { name: '새 일정' }).getByRole('button', { name: '글·사진으로 일정 넣기' }).click();
   const sheet = page.getByRole('dialog', { name: '글·사진으로 일정 넣기' });
-  await expect(sheet).toContainText('구글 무료 AI(Gemini)로 읽어요');
+  await expect(sheet).toContainText('먼저 기기에서 OCR로 읽고');
   await expect(sheet.getByRole('button', { name: '글에서 찾기' })).toBeDisabled();
   await sheet.getByLabel('문자·메일 붙여넣기').fill('[밝은미소치과] 홍길동님 12월 2일 오후 2시 30분 진료 예약되었습니다.\n12월 9일 오후 4시 재방문');
   await sheet.getByRole('button', { name: '글에서 찾기' }).click();

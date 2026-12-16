@@ -124,3 +124,19 @@ test('구글 캘린더 읽기 API(코드는 남김): iCal 비공개 주소만 �
   await expect(sheet.getByLabel('구글 캘린더에서 가져오기')).toHaveCount(0);
   await page.close();
 });
+
+test('OCR 원문만 AI로 분석하고 사진 보완을 선택할 때만 이미지를 함께 받는다',async({request})=>{
+ const headers={authorization:`Bearer ${CODE_A}`};
+ expect((await request.post('/api/photo-schedule',{headers,data:{ocr:true,text:'가'.repeat(12001)}})).status()).toBe(400);
+ expect((await request.post('/api/photo-schedule',{headers,data:{ocr:true,text:'',image:'data:text/html;base64,PGI+'}})).status()).toBe(400);
+ const text='2026-12-24 15:30 회의';
+ const plain=await request.post('/api/photo-schedule',{headers,data:{ocr:true,text,today:'2026-12-01'}});expect(plain.status()).toBe(200);expect((await plain.json()).events).toEqual(expect.arrayContaining([expect.objectContaining({date:'2026-12-24',start:'15:30',source:text})]));
+ const picture=await request.post('/api/photo-schedule',{headers,data:{ocr:true,text,image:IMAGE,today:'2026-12-01'}});expect(picture.status()).toBe(200);expect((await picture.json()).transcript).toBe(text);
+ const missing=await request.post('/api/photo-schedule',{headers,data:{ocr:true,text:'2026-12-24 15:30 NO_SOURCE',today:'2026-12-01'}});expect((await missing.json()).events[0].uncertain).toBe(true);
+});
+
+test('실제 배포 헤더에서도 OCR 워커가 먼저 읽고 텍스트만 AI로 보낸다',async({browser})=>{
+ const page=await device(browser,400);await login(page,CODE_A);const sent:any[]=[];page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/api/photo-schedule'))sent.push(r.postDataJSON());});
+ const buffer=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1300;c.height=380;const x=c.getContext('2d')!;x.fillStyle='white';x.fillRect(0,0,1300,380);x.fillStyle='black';x.font='64px monospace';x.fillText('MEETING',50,100);x.fillText('2026-12-24 15:30',50,220);return [...Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]),s=>s.charCodeAt(0))];}));
+ await page.getByRole('button',{name:'일정 등록',exact:true}).click();await page.getByRole('button',{name:'글·사진으로 일정 넣기',exact:true}).click();await page.getByLabel('일정이 적힌 사진').setInputFiles({name:'ocr.png',mimeType:'image/png',buffer});await expect(page.getByRole('heading',{name:/찾은 일정 \d+개/})).toBeVisible({timeout:45000});expect(sent[0]).toMatchObject({ocr:true});expect(sent[0].image).toBeUndefined();expect(sent[0].text).toContain('2026-12-24');await page.context().close();
+});

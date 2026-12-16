@@ -1,3 +1,4 @@
+import {ocrAssets} from './scripts/ocr-assets.ts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -34,6 +35,7 @@ export default defineConfig(({ mode }) => {
     base,
     define: { __APP_VERSION__: JSON.stringify(APP_VERSION), __APP_RELEASE__: JSON.stringify(APP_RELEASE) },
     plugins: [
+      ...(mode==='github-pages'?[]:[ocrAssets()]),
       versionFile(mode),
       react(),
       tailwindcss(),
@@ -85,11 +87,12 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           importScripts: ['share-target-sw.js', 'record-push-sw.js'],
-          globIgnores: ['**/portfolio/index.html'],
+          globIgnores: ['**/portfolio/index.html', 'ocr/**'],
           // 포트폴리오 페이지(/portfolio)는 앱 화면으로 가로채지 않는다. 체험 주소 /demo 는 앱이 연다.
           // 쉼표로 붙은 주소(/portfolio,...)는 저장된 앱 화면을 내지 않고 서버로 보내 MinLab으로 바로 넘어가게 한다.
           navigateFallbackDenylist: [/^\/minihub\/minoclaw(?:[/?]|$)/, /\/api\//, /^\/portfolio\/?(index\.html)?$/, /^\/portfolio(,|%2C)/i],
           runtimeCaching: [
+            {urlPattern:({url})=>url.origin===self.location.origin&&url.pathname.includes('/ocr/v1/'),handler:'CacheFirst',options:{cacheName:'minially-ocr-v1',expiration:{maxEntries:8,maxAgeSeconds:60*60*24*365},cacheableResponse:{statuses:[200]}}},
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
