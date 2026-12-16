@@ -85,3 +85,43 @@ test('인형끼리는 접선 방향으로만 마찰 충격을 전달한다',()=>
   assert.ok(Math.abs((a.vz-b.vz)-Math.max(0,speed-1.08*cloth.kinetic))<1e-8)
  }
 })
+
+import {Group} from 'three'
+import {rigToy,press,flex,scanParts} from './soft-body.js'
+import {hole,lipX,lipZ,travel} from './cabinet.js'
+test('기계 확장 후에도 배출구 폭과 대기 위치를 유지한다',()=>{
+ assert.ok(Math.abs(lipX-hole.x-.82)<1e-8&&Math.abs(hole.z-lipZ-.79)<1e-8)
+ for(const scale of [.8,1,1.27]){
+  const b=travel(scale)
+  assert.ok(b.x>=Math.abs(hole.x)&&b.z>=hole.z)
+ }
+})
+function plush(id,roll){
+ const obj=new Group();obj.rotation.z=roll
+ const t={x:0,y:0,z:0,size:.93,id,roll,mass:1,obj,rig:null}
+ rigToy(t)
+ return t
+}
+test('자세에 따라 집게 끝이 귀와 리본, 팔다리 아래에 걸린다',()=>{
+ for(const [kind,id,roll,i,j,a] of [['ear',0,1.15,-3,7,.05],['bow',1,1.15,-4,7,.05],['arm',1,0,5,1,.18],['foot',1,-1.15,-6,3,.18]]){
+  const t=plush(id,roll)
+  const origin={x:i*.07,y:1.14-.22*(i*i+j*j)*.0049/.93,z:j*.07}
+  const hits=[0,1,2].map(k=>contact(k,a,origin,1,[t]))
+  assert.ok(hits.some(h=>h?.hook&&h.p.kind===kind),kind)
+ }
+})
+test('팔을 누른 뒤 힘을 풀면 원래 모양으로 돌아온다',()=>{
+ const t=plush(1,0),p=t.rig.parts.find(k=>k.kind==='arm')
+ press({t,p,nx:1,ny:0,nz:0},1.3);flex(t,.01,false)
+ assert.ok(p.delta.x>0)
+ for(let j=0;j<200;j++)flex(t,.01,false)
+ assert.ok(p.delta.length()<.001)
+})
+test('가늘게 스캔한 윤곽과 돌출 장식도 접점을 만든다',()=>{
+ const mask=new Uint8Array(4096)
+ mask.fill(1,0,60)
+ const parts=scanParts(mask,mask,mask,64,1,.12)
+ assert.ok(parts.some(p=>p.kind==='core')&&parts.some(p=>p.kind==='trim'))
+ assert.ok(parts.length<=24)
+})
+test('가나디 이름 검색',()=>assert.equal(search('듀 가나디')[0].name,'가나디'))

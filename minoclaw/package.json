@@ -20,5 +20,5 @@
     "typescript": "5.9.3",
     "wrangler": "4.159.0"
   },
-  "version": "0.14.1"
+  "version": "0.15.0"
 }

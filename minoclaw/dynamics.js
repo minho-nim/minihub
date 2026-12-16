@@ -1,3 +1,4 @@
+import {armContact,latches} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
 // See docs/grip-calibration.md for measured proxies and model assumptions.
 export const metre=.98/6.7, gravity=9.81/metre
@@ -48,38 +49,56 @@ export function separate(a,b){
 // Each arm has its own travel limit. Test the curved jaw against the padded
 // head and body. The deepest contact limits the motor, including bystanders.
 export function contact(arm,angle,origin,scale,toys){
- let best=null,depth=0
+ let best=null,upper=null,depth=0
+ const points=armPath.map((_,j)=>{
+  const [x,y,z]=fingerPoint(arm,angle,j)
+  return [origin.x+x*scale,origin.y+y*scale,origin.z+z*scale]
+ })
+ for(const t of toys){
+  if(!t.rig||t.chute||Math.abs(t.x-origin.x)>1.5*t.size+scale||Math.abs(t.z-origin.z)>1.5*t.size+scale)continue
+  const candidate=armContact(t,points,scale)
+  if(candidate?.upperOnly){if(!upper||candidate.depth>upper.depth)upper=candidate;continue}
+  if(candidate&&candidate.depth>depth){best=candidate;depth=candidate.depth}
+ }
+ if(toys.every(t=>t.rig))return best||upper
  for(let j=2;j<armPath.length;j++){
   const [u,v,w]=fingerPoint(arm,angle,j)
   const x=origin.x+u*scale,y=origin.y+v*scale,z=origin.z+w*scale
   for(const t of toys){
+   if(t.rig)continue
    const dx=t.x-x,dz=t.z-z
    if(Math.abs(dx)>.8*t.size||Math.abs(dz)>.8*t.size)continue
    for(const head of [true,false]){
     const dy=t.y+(head?.19:-.35)*t.size-y
     const d=Math.hypot(dx,dy,dz),over=(head?.66:.46)*t.size+.037*scale-d
     if(over<=depth||d<1e-6)continue
-    depth=over;best={t,depth,nx:dx/d,ny:dy/d,nz:dz/d}
+    depth=over;best={t,p:null,x,y,z,hook:false,segment:j,depth,nx:dx/d,ny:dy/d,nz:dz/d}
    }
   }
  }
  return best
 }
+export function pressure(h,scale){
+ const stiffness=h.p?h.p.k*h.t.rig.density:1
+ return normalForce(h.depth*stiffness/h.t.size,scale)
+}
 export function gripFor(t,hits,x,z,sliding=false,scale=1){
  let capacity=0,count=0,balanceX=0,balanceZ=0
  const mu=sliding?jaw.kinetic:jaw.static
  for(const h of hits){
-  if(!h||h.t!==t)continue
+  if(!h||h.upperOnly||h.t!==t)continue
   count++
-  const force=normalForce(h.depth/t.size,scale)
+  const force=pressure(h,scale)
+  // Fabric pile resists motion against its local nap more than with it.
+  const drag=mu*(1+.08*(t.rig?.down.y||0))
   // Upward normal support plus the vertical component of Coulomb friction.
-  capacity+=force*(h.ny+mu*Math.sqrt(Math.max(0,1-h.ny*h.ny)))
+  capacity+=force*(h.ny+drag*Math.sqrt(Math.max(0,1-h.ny*h.ny)))
   balanceX+=h.nx;balanceZ+=h.nz
  }
- if(count<2)return 0
+ if(count<2&&!latches(t,hits))return 0
  const [cx,cy]=t.center||[0,.1]
- const offset=Math.hypot(t.x-x+t.size*(cx*Math.cos(t.roll)-cy*Math.sin(t.roll)),t.z-z)/t.size
- return Math.max(0,capacity)/(1+offset*1.85+Math.hypot(balanceX,balanceZ)*.47)
+ const offset=t.rig?Math.hypot(t.x-x+t.rig.com.x,t.z-z+t.rig.com.z)/t.size:Math.hypot(t.x-x+t.size*(cx*Math.cos(t.roll)-cy*Math.sin(t.roll)),t.z-z)/t.size
+ return Math.max(0,capacity)/(1+offset*.85+Math.hypot(balanceX,balanceZ)*.19)
 }
 export function slipRate(capacity,mass,accelY,lateral,moving=false){
  const load=referenceKg*mass*Math.hypot(Math.max(0,9.81+accelY),lateral)
