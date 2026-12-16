@@ -230,3 +230,39 @@ test('와이어가 비틀리면 집게 도달 반경은 유지되고 접점이 �
  assert.equal(y,b);assert.ok(Math.abs(x-a)>.01)
  assert.ok(Math.abs(Math.hypot(x,z)-Math.hypot(a,c))<1e-8)
 })
+
+import {pileLoads,ride,lossLabel} from './pile.js'
+test('집게에 걸린 받침은 위 두 층의 질량과 치우친 무게중심을 전달받는다',()=>{
+ const a=cushion(3),b=cushion(4.24,.1),c=cushion(5.48,.2)
+ pileLoads([c,a,b],a)
+ assert.equal(a.burden,2);assert.equal(b.burden,1)
+ assert.ok(Math.abs(a.balanceX-.1)<1e-8)
+ assert.equal(slipRate(2,a.mass,0,0),0)
+ assert.ok(slipRate(2,a.mass+a.burden,0,0)>0)
+ c.chute=true;pileLoads([a,b,c],a)
+ assert.equal(a.burden,1)
+})
+test('맞닿은 두 받침은 무게를 중복하지 않고 벗어난 인형은 한 번만 기운다',()=>{
+ const a=cushion(3),b=cushion(3,-.24),top=cushion(4.24,.1)
+ pileLoads([a,b,top],a)
+ assert.equal(a.burden+b.burden,1)
+ top.x=.6;pileLoads([a,b,top],a)
+ assert.equal(a.burden+b.burden,0)
+ const speed=top.spin;assert.ok(speed<0)
+ pileLoads([a,b,top],a);assert.equal(top.spin,speed)
+})
+test('받침을 끌면 윗인형은 마찰만큼 따라가고 떨어지면 당겨지지 않는다',()=>{
+ const a=cushion(3),b=cushion(4.24)
+ pileLoads([a,b],a)
+ a.vx=2;a.vy=1
+ assert.ok(ride(b,a,.01,gravity));assert.equal(b.vy,1)
+ assert.ok(b.vx>0&&b.vx<2)
+ a.vy=-1;assert.equal(ride(b,a,.01,gravity),false)
+ assert.equal(b.vy,1)
+})
+test('처음 미끄러짐과 상승·운반 중 이탈을 구별하고 정상 투하는 제외한다',()=>{
+ assert.equal(lossLabel('raise',.05,1),'집게가 미끄러짐')
+ assert.equal(lossLabel('raise',.4,1),'상승 중 놓침')
+ assert.equal(lossLabel('carry',1,1),'이동 중 놓침')
+ assert.equal(lossLabel('release',1,1),'')
+})

@@ -1,5 +1,67 @@
 import {lipX,lipZ,wallX,wallZ} from './cabinet.js'
 
+// Resolve from the top down. Only the closest cushion carries a given
+// load, so a prize bridging two neighbours never doubles its weight.
+export function pileLoads(toys,held){
+ const levels=toys.filter(t=>!t.chute).sort((a,b)=>b.y-a.y)
+ for(const t of levels){
+  t.burden=0;t.lastBearing=t.bearing;t.bearing=null
+  t.balanceX=t.rig?.com.x||0;t.balanceZ=t.rig?.com.z||0
+ }
+ for(let i=0;i<levels.length;i++){
+  const top=levels[i]
+  if(top===held)continue
+  let best=Infinity
+  for(let j=i+1;j<levels.length;j++){
+   const base=levels[j],dy=top.y-base.y,r=Math.min(top.size,base.size)
+   if(dy<.85*r||dy>1.27*Math.sqrt(top.size*base.size)+.005)continue
+   if(Math.abs(top.vy-base.vy)>1.5)continue
+   const x=top.x+top.balanceX-base.x,z=top.z+top.balanceZ-base.z
+   const d=(x*x+z*z)/(r*r)
+   if(d<best&&d<=.44**2){best=d;top.bearing=base}
+  }
+  const b=top.bearing
+  if(!b){
+   // The last contact is a pivot only while the fabric is still touching.
+   const pivot=top.lastBearing
+   if(pivot&&!pivot.chute&&levels.includes(pivot)){
+    const x=top.x-pivot.x,z=top.z-pivot.z,y=top.y-pivot.y
+    const r=Math.min(top.size,pivot.size)
+    const lever=x+top.balanceX
+    if(y>.7*r&&y<1.3*Math.sqrt(top.size*pivot.size)&&Math.hypot(x,z)<.85*r&&Math.abs(lever)>.44*r){
+     top.spin-=Math.sign(lever)*Math.min(1.8,3*(Math.abs(lever)/r-.44))
+    }
+   }
+   continue
+  }
+  const load=top.mass+top.burden
+  b.burden+=load
+  const fraction=load/(b.mass+b.burden)
+  b.balanceX+=(top.x+top.balanceX-b.x-b.balanceX)*fraction
+  b.balanceZ+=(top.z+top.balanceZ-b.z-b.balanceZ)*fraction
+ }
+}
+
+// A stack that moves with the lifted prize resists acceleration. When the
+// upper cushion loses support, keep its actual velocity and let it fall.
+export function ride(top,base,dt,gravity){
+ const r=Math.min(top.size,base.size)
+ const height=1.27*Math.sqrt(top.size*base.size)-r*Math.min(.065,.024*base.burden/base.mass)
+ if(top.y>base.y+height+.01||top.vy>base.vy+.1)return false
+ top.y=base.y+height
+ top.vy=base.vy
+ const dx=base.vx-top.vx,dz=base.vz-top.vz
+ const friction=Math.min(1,.62*gravity*dt/Math.max(.001,Math.hypot(dx,dz)))
+ top.vx+=dx*friction;top.vz+=dz*friction
+ return true
+}
+
+export function lossLabel(phase,rise,size){
+ if(phase==='carry')return '이동 중 놓침'
+ if(phase==='raise')return rise>.15*size?'상승 중 놓침':'집게가 미끄러짐'
+ return ''
+}
+
 // A compressed seam has a flat contact patch. Outside it, gravity acts
 // along the sloping contact normal in separate() and the pile rolls off.
 export function supported(a,b,x,y,z){
@@ -8,11 +70,12 @@ export function supported(a,b,x,y,z){
  const radius=Math.min(top.size,base.size)
  const sign=y>0?1:-1
  if(Math.abs(y)<.85*radius)return false
- const dx=x*sign+(top.rig?.com.x||0),dz=z*sign+(top.rig?.com.z||0)
+ if(top.bearing&&top.bearing!==base)return false
+ const dx=x*sign+(top.balanceX??top.rig?.com.x??0),dz=z*sign+(top.balanceZ??top.rig?.com.z??0)
  if(Math.hypot(dx,dz)>.44*radius)return false
  const height=1.27*Math.sqrt(top.size*base.size)
  if(Math.abs(y)>height+.005)return false
- const load=Math.min(.065,.024*top.mass/base.mass)
+ const load=Math.min(.065,.024*(top.mass+(top.burden||0))/base.mass)
  top.y=base.y+height-load*radius
  const speed=top.vy-base.vy
  if(speed<0){

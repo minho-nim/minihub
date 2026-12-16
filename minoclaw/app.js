@@ -2,7 +2,7 @@ import {arcade} from './arcade.js'
 import {rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
 import {separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,powerRatio,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
-import {layout,validLayout,tug,rim} from './pile.js'
+import {pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -600,11 +600,12 @@ function change(phase,msg){
 }
 // Keep one short, in-memory take. Render transforms only, never replay
 // physics, API requests, points, collection events or the coin timer.
+let loss="",lossTime=0,graspY=0
 let playing=false,elapsed=0,sample=0,before
 const frames=[],retired=[]
 function clearReplay(){
  for(const t of retired.splice(0))disposePrize(t)
- frames.length=0;sample=0;$('replay').hidden=true
+ frames.length=0;sample=0;loss='';lossTime=0;$('replay').hidden=true
 }
 function recordFrame(){
  if(frames.length>=600)return
@@ -630,6 +631,8 @@ function playFrame(dt){
  elapsed+=dt*.5
  const f=frames[Math.floor(elapsed/.02)]
  if(!f)return playback(false)
+ const caption=loss&&elapsed>=lossTime&&elapsed<lossTime+.85?loss:'0.5배 재생 중'
+ if($('coin').textContent!==caption)$('coin').textContent=caption
  const live={...g},anglesNow=jaws,original=toys.splice(0)
  const restore=[]
  const {poses,jaws:recorded,...position}=f
@@ -949,6 +952,8 @@ function grab(){
  }
  if(g.held){
   const t=g.held,anchors=hits.filter(h=>h?.t===t)
+  graspY=t.y
+  t.vx=t.vy=t.vz=0
   t.rig.pivot=new T.Vector3()
   for(const h of anchors)t.rig.pivot.add(new T.Vector3(h.x-t.x,h.y-t.y,h.z-t.z))
   t.rig.pivot.multiplyScalar(1/anchors.length)
@@ -963,7 +968,13 @@ function grab(){
 function releaseToy(){
  const t=g.held
  if(!t)return
- t.vx=g.vx+g.wx;t.vz=g.vz+g.wz;t.vy=liftSpeed-sliding
+ loss=lossLabel(g.phase,t.y-graspY,t.size)
+ if(loss){
+  lossTime=frames.length*.02
+  $('coin').textContent=loss
+ }
+ // Use the measured travel of the fabric, including rotation about the
+ // grip point. Falling off a stationary tip must not inherit motor speed.
  t.spin=clamp(t.rig.omega+g.offsetX*2+g.wx,-4,4)
  t.roll=t.obj.rotation.z;g.held=null
 }
@@ -973,6 +984,7 @@ function physics(dt){
  if(g.phase==='lower'||g.phase==='close')engage(dt)
  for(const t of toys.slice()){
   if(t===g.held){
+   const oldX=t.x,oldY=t.y,oldZ=t.z
    const r=t.rig
    const pivot=r.pivot.clone().applyQuaternion(r.q)
    const lever=r.com.clone().sub(pivot)
@@ -986,6 +998,7 @@ function physics(dt){
    pivot.copy(r.pivot).applyQuaternion(t.obj.quaternion)
    t.x=p.x+g.offsetX+r.start.x-pivot.x;t.z=p.z+g.offsetZ+r.start.z-pivot.z
    t.y=Math.max(t.rest,p.y+g.offsetY+r.start.y-pivot.y-g.slip)
+   t.vx=(t.x-oldX)/dt;t.vy=(t.y-oldY)/dt;t.vz=(t.z-oldZ)/dt
    flex(t,dt,true)
    t.squeeze=clamp(g.grip*.032,.035,.145)
    continue
@@ -1002,6 +1015,7 @@ function physics(dt){
   t.squeeze=(t.squeeze||0)*Math.exp(-dt*10)
   if(t.chute&&t.y<floor-.27)collect(t)
  }
+ pileLoads(toys,g.held)
  const free=g.held?toys.filter(t=>t!==g.held):toys
  for(let pass=0;pass<3;pass++){
   for(let i=0;i<toys.length;i++)for(let j=i+1;j<toys.length;j++){
@@ -1010,6 +1024,7 @@ function physics(dt){
    if(a!==g.held&&b!==g.held)separate(a,b)
    else if(g.phase==='raise'||g.phase==='carry'){
     const other=a===g.held?b:a,h=g.held
+    if(other.bearing===h&&ride(other,h,pass===0?dt:0,gravity))continue
     const dx=other.x-h.x,dz=other.z-h.z,dy=other.y-h.y
     const d=Math.hypot(dx,dy,dz),overlap=.62*(other.size+h.size)-d
     if(d>.001&&overlap>0){
@@ -1017,7 +1032,7 @@ function physics(dt){
      other.x+=dx*impulse;other.z+=dz*impulse
      other.vy+=Math.max(0,dy)*impulse*liftSpeed
      other.squeeze=Math.max(other.squeeze||0,Math.min(.1,overlap))
-     sliding+=Math.max(0,dy/d)*overlap*dt*8
+     if(other.bearing!==h)sliding+=Math.max(0,dy/d)*overlap*dt*8
     }
    }
   }
@@ -1081,9 +1096,9 @@ function tick(dt){
   const support=powerRatio(gripTime)*(1-.45*g.slip/g.held.size)
   const moving=sliding>0
   const capacity=moving?slidingGrip:g.grip
-  const accel=slipRate(capacity*support,g.held.mass,(liftSpeed-lastLift)*metre/dt,lateral,moving)
+  const accel=slipRate(capacity*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt,lateral,moving)
   sliding=Math.max(0,sliding+dt*accel)
-  if(!hits.some(Boolean))releaseToy()
+  if(!hits.some(h=>h?.t===t))releaseToy()
   const clearance=Math.max(0,g.y+g.offsetY-t.rest+liftSpeed*dt)
   if(g.slip+sliding*dt>clearance)sliding=Math.min(sliding,liftSpeed)
   g.slip=Math.min(clearance,g.slip+dt*sliding)
@@ -1123,7 +1138,7 @@ function tick(dt){
  if(g.t>.1)releaseToy()
  if(g.t>1.1){
   if(toys.some(t=>t.chute))break
-  if(!g.scored){tone(330);tone(247,.21,.15);toast('아쉬워요! 다시 도전해 보세요')}
+  if(!g.scored){tone(330);tone(247,.21,.15);toast(loss||'인형을 잡지 못했어요')}
   if(!toys.length)fill()
   g.time=40;g.wx=g.wz=g.sx=g.sz=0
   change('idle');$('replay').hidden=!frames.length
