@@ -3,7 +3,7 @@ import {sanrioFace,sanrioSuit} from './sanrio-plush.js'
 // Six patterns based on the supplied arcade and plush photographs.
 export const photoStyles=[
  ['치비몬',0x54b5e1,0xffffff,.84],['테리어몬',0xfff9ea,0xbddd7b,.97],
- ['브이몬',0x196daf,0xffeacd,1.07],['파이리',0xff853d,0xffedc8,1],
+ ['브이몬',0x125d99,0xffeacd,1.07],['파이리',0xf77c23,0xffedc8,1],
  ['꼬부기',0x86c9dc,0xffe7ac,1.12],['헬로키티',0xfff9f4,0xee2944,.95],
  ['마이멜로디',0xff94b7,0xffd6de,.97],['포차코',0xfffcf6,0xffc542,1.02],
  ['쿠로미',0x352d44,0xa68add,.99]
@@ -23,7 +23,7 @@ export function embroidery(k,c,ellipse,line){
    path('M102 265Q143 282 163 242',ink,6)
    c.restore()
   }
-  fill('M198 146L256 188L314 146L256 231Z','#ffcf34')
+  fill('M201 153L256 197L311 153L256 238Z','#ffcf34')
  }
  for(const s of [-1,1]){
   const x=256+s*[82,86,93,108,92,86][k],y=[264,257,233,223,244,287][k]
@@ -34,9 +34,9 @@ export function embroidery(k,c,ellipse,line){
    ellipse(x,y,29,35,ink);ellipse(x-7,y-13,10,12,white)
    line(ink,3.4,()=>{c.moveTo(x-s*22,y-41);c.lineTo(x-s*30,y-30)})
   }else{
-   c.save();c.translate(x,y);c.scale(s*(k===0?1.12:k===2?1.06:1),k===2?1.02:k===3?1.06:1.1)
+   c.save();c.translate(x,y);c.scale(s*(k===0?1.12:k===2?.98:1),k===2?1.09:k===3?1.06:1.1)
    const d=k===0?'M-44 30Q-22 -39 8 -59Q38 -73 42 6Q43 72 -44 30Z':
-    k===2?'M-46 33Q-32 -42 6 -56Q50 -65 44 0Q38 62 -46 33Z':
+    k===2?'M-43 43C-44 6 -29 -49 2 -55C36 -58 52 8 37 33Q24 56 -43 43Z':
     k===3?'M-30 44Q-40 -43 -3 -60Q31 -72 33 30Q15 46 -30 44Z':
     'M-40 41Q-37 -60 6 -60Q49 -59 39 41Z'
    fill(d,white)
@@ -45,9 +45,9 @@ export function embroidery(k,c,ellipse,line){
    iris.addColorStop(0,k===2?'#9c102a':'#281528');iris.addColorStop(1,['#d56019','','#ef332a','#268da2','#d97181'][k])
    c.fillStyle=iris
    c.beginPath();c.ellipse(-5,8,k<3?40:35,k<3?49:58,.12,0,Math.PI*2);c.fill()
-   ellipse(-7,-11,k===2?21:k<3?26:23,k===2?31:43,'#171321')
-   ellipse(k===4?4:1,-26,k===3?12:16,k===3?22:16,white,-.23)
-   if(k!==4)ellipse(-16,17,k===2?12:7,k===2?14:8,white,.35)
+   ellipse(-7,-11,k===2?23:k<3?26:23,k===2?31:43,'#171321')
+   ellipse(k===4?4:k===2?-2*s:1,k===2?-16:-26,k===3?12:16,k===3?22:16,white,-.23)
+   if(k!==4)ellipse(k===2?14*s:-16,17,k===2?12:7,k===2?14:8,white,.35)
    c.restore()
    // Two edges and short stitches around the embroidered eye.
    path(d,'#66352645',8);path(d,ink,5)

@@ -28,7 +28,7 @@ function brushedFabric(){
   map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
   map.needsUpdate=true
   velour=details.clone();velour.map=map;velour.onBeforeCompile=details.onBeforeCompile
-  velour.emissive.setRGB(.045,.033,.028)
+  velour.emissive.setRGB(.009,.008,.006)
  }
  return velour
 }
@@ -308,19 +308,19 @@ export function sewExtra(parent,id){
  if(!decor.has(id)){
   if(id===8){
    for(const s of [-1,1]){
-    sweep(parent,fur,[[s*.201,.5,0,0],[s*.3,.622,-.049,.123],[s*.402,.748,-.1,.117],[s*.47,.8,-.156,.076],[s*.497,.94,-.185,.047],[s*.5,.975,-.187,0]])
+    sweep(parent,fur,[[s*.201,.5,0,0],[s*.301,.622,-.049,.122],[s*.416,.729,-.1,.126],[s*.469,.788,-.156,.081],[s*.506,.922,-.185,.048],[s*.52,.976,-.187,0]])
    }
    // Run the black thread directly over the projecting cheek panel.
-   const line=[[-.335,.16],[-.255,.076],[-.195,.128],[-.104,.063],[0,.014],[.104,.063],[.195,.128],[.255,.076],[.335,.16]]
-   const onCheek=(x,y,r)=>[x,y,.353+.174*Math.sqrt(Math.max(0,1-(x/.394)**2-((y-.107)/.167)**2)),r]
+   const line=[[-.335,.135],[-.255,.076],[-.195,.128],[-.104,.022],[0,-.02],[.104,.022],[.195,.128],[.255,.076],[.335,.135]]
+   const onCheek=(x,y,r)=>[x,y,.363+.203*Math.sqrt(Math.max(0,1-(x/.399)**2-((y-.087)/.163)**2)),r]
    const path=[]
    for(let i=1;i<line.length;i++){
     const [x,y]=line[i-1],[a,b]=line[i]
     for(let j=0;j<3;j++)path.push(onCheek(x+(a-x)*j/3,y+(b-y)*j/3,.0056))
    }
-   path.push(onCheek(.335,.16,.0056))
+   path.push(onCheek(.335,.135,.0056))
    sweep(parent,0x241928,path)
-   for(const s of [-1,1])sweep(parent,0x241928,[onCheek(s*.32,.14,.003),onCheek(s*.309,.091,.003),onCheek(s*.282,.11,.003)])
+   for(const s of [-1,1])sweep(parent,0x241928,[onCheek(s*.32,.124,.003),onCheek(s*.309,.074,.003),onCheek(s*.282,.088,.003)])
   }
   if(id===8||id===9){
    const flame=id===9
@@ -342,7 +342,11 @@ export function sewExtra(parent,id){
     sweep(parent,large?0xd1af71:0xe6dacc,path,.65)
    }
   }
-  for(const p of pieces)stuffed(parent,p.color,p.x,p.y,p.z,p.w,p.h,p.d,p.shape).rotation.z=p.angle
+  for(const p of pieces){
+   const part=stuffed(parent,p.color,p.x,p.y,p.z,p.w,p.h,p.d,p.shape)
+   part.rotation.z=p.angle
+   if(p.shape.startsWith('earPatch'))part.userData.patch=true
+  }
  }
  finish(parent,id)
 }
@@ -423,7 +427,7 @@ const details=new T.MeshPhongMaterial({vertexColors:true,shininess:4,specular:0x
 // another stuffed piece presses against it and fades towards the cut edge.
 const panels=new Map()
 function shadeJoins(objects){
- const pads=objects.filter(o=>!o.userData.temporary&&o.scale.x>.077).map(o=>({
+ const pads=objects.filter(o=>!o.userData.temporary&&!o.userData.patch&&o.scale.x>.077).map(o=>({
   mesh:o,inverse:o.matrix.clone().invert(),radius:Math.min(o.scale.x,o.scale.y,o.scale.z)
  }))
  const point=new T.Vector3(),local=new T.Vector3()
@@ -446,7 +450,7 @@ function shadeJoins(objects){
    geo.computeVertexNormals()
   }
   // Creases converge into high pressure areas at the hip and shoulder.
-  if(mesh===objects[1]||(!mesh.userData.temporary&&mesh!==objects[0]&&mesh.scale.x>.127)){
+  if(mesh===objects[1]||(!mesh.userData.temporary&&!mesh.userData.patch&&mesh!==objects[0]&&mesh.scale.x>.127)){
    const bib=mesh===objects[1]
    for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
@@ -479,10 +483,23 @@ function pattern(part){
  if(patterns.has(part))return patterns.get(part)
  const n=part==='star'||part==='heart'||part==='patch'||part==='muzzle'?(cabinet?20:60):part==='bead'?(cabinet?6:12):(cabinet?12:32)
  const geo=new T.SphereGeometry(1,n,n/2+(cabinet?1:4)),p=geo.attributes.position
+ if(part.startsWith('earPatch-'))geo.scale(-1,1,1)
  const colors=[]
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   let width=1,depth=1,tint=1
+  if(part.startsWith('earPatch')){
+   // Map the embroidery around the outer meridian of the hanging ear.
+   const side=Number(part.slice(8)),v=Math.abs(side)===1?-.126:-.41
+   const u=v+y*.088
+   const radius=Math.sqrt(1-u*u)
+   const angle=z*.785
+   const thickness=.044+.048*x
+   p.setXYZ(i,Math.sign(side)*(radius*(1-.29*u+.18*u*u)+thickness)*Math.cos(angle),u-v,
+    (radius*(1-.22*u+.15*u*u)+thickness)*Math.sin(angle))
+   colors.push(1,1,1)
+   continue
+  }
   if(part==='mintEar'){
    const square=t=>Math.sign(t)*Math.pow(Math.abs(t),.69)
    p.setXYZ(i,square(x),square(y),square(z))
@@ -547,6 +564,12 @@ function pattern(part){
   }else if(part==='bow'){
    width=1+.09*y
    depth=1-.34*Math.exp(-((y-.08)**2)*35)*(1-Math.abs(x))+.045*Math.sin(y*13+x*4)*(1-x*x)
+  }else if(part==='flop'){
+   // Gather the ear at its upper seam and leave the lower half full.
+   width=1-.29*y+.18*y*y
+   depth=1-.22*y+.15*y*y
+   const dart=Math.exp(-x*x*145)
+   depth-=.045*dart;tint-=.16*dart
   }else if(part==='paw'||part==='foot'){
    width=1-.11*y
    tint-=.20*Math.max(0,y)
@@ -593,6 +616,7 @@ function pile(parts,kind){
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  for(const o of parts){
   const {position,normal}=o.geometry.attributes,index=o.geometry.index
+  if(o.userData.patch)continue
   const count=o.material===faces[kind]?12500:o.material===torsos[kind]?2600:o.scale.x>.12?620:0
   const n=new T.Vector3(),v=new T.Vector3(),tmp=new T.Vector3()
   const matrix=new T.Matrix3().getNormalMatrix(o.matrix)

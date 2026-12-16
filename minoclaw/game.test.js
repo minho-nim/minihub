@@ -673,3 +673,57 @@ test('무게중심이 꼬리와 모자 위치를 반영하고 회전과 크기�
  assert.ok(balance(25).center[1]>balance(24).center[1])
  assert.ok(balance(19).volume>balance(16).volume)
 })
+
+import {probeDescent} from './dynamics.js'
+import {guideChute,containPads} from './pile.js'
+import {wallX,wallZ} from './cabinet.js'
+test('한 집게발의 양쪽 원단이 함께 밀리고, 틈이 넓어지면 다시 하강한다',()=>{
+ const [x,y,z]=fingerPoint(0,openJaw,5)
+ const pair=[-1,1].map(sign=>({
+  ...cushion(4+y-.11,x),z:z+.15*sign,
+  rig:{parts:[{kind:'head',r:.27,world:{x:0,y:0,z:0}}]}
+ }))
+ const lower=()=>probeDescent({x:0,y:4,z:0,turn:0},1,[openJaw],pair,.01)
+ assert.ok(lower())
+ assert.ok(pair[0].vz<0&&pair[1].vz>0)
+ pair[0].z-=.3;pair[1].z+=.3
+ assert.equal(lower(),false)
+})
+test('중심이 턱보다 높아도 아래로 늘어진 귀와 발은 아크릴과 외벽을 넘지 않는다',()=>{
+ const pad={r:.11,world:{x:-.32,y:-.85,z:.25}}
+ const t={...cushion(3.69,lipX+.21),previousY:3.72,z:lipZ+.3,vx:-1,rig:{parts:[pad]}}
+ clearChuteWall(t)
+ assert.ok(t.x+pad.world.x>=lipX+.11&&t.vx===0)
+ t.x=wallX-.02;t.z=wallZ-.02
+ pad.world.x=.81;pad.world.z=.69
+ containPads(t)
+ assert.ok(t.x+pad.world.x+.105<=wallX&&t.z+pad.world.z+.105<=wallZ)
+})
+test('받침이 대각선으로 빠지면 위층이 양축으로 넘어지고 반동은 한 번만 전달된다',()=>{
+ const a=cushion(3),b=cushion(4.24),c=cushion(5.48)
+ pileLoads([a,b,c],null)
+ assert.equal(a.burden,2)
+ a.x=a.z=-.4
+ pileLoads([a,b,c],null)
+ assert.ok(b.falling&&b.pitchSpeed>0&&b.spin<0&&b.vx>0&&b.vz>0)
+ assert.ok(Math.abs(2*b.vx+a.vx)<1e-8)
+ const speed=b.vx
+ pileLoads([a,b,c],null)
+ assert.equal(b.vx,speed)
+ b.x=b.z=.41
+ pileLoads([a,b,c],null)
+ assert.ok(c.falling&&c.vx<0&&c.vz<0)
+})
+test('배출구 안은 턱 아래로 들어간 부위만 안쪽 벽에 막히고 넓은 인형은 눌린다',()=>{
+ const pad={r:.18,world:{x:.6,y:-.05,z:0}}
+ const t={...cushion(3.6,hole.x+.3),z:hole.z,vx:1,rig:{parts:[pad]}}
+ guideChute(t)
+ assert.equal(t.x,hole.x+.3)
+ t.y=2.8
+ guideChute(t)
+ assert.ok(t.x+.6+.18<=lipX&&t.vx===0)
+ pad.world.x=.74
+ t.rig.parts.push({r:.18,world:{x:-.74,y:-.05,z:0}})
+ guideChute(t)
+ assert.ok(t.squeeze>0&&Math.abs(t.x-hole.x)<.001)
+})
