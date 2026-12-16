@@ -361,3 +361,33 @@ test('스캔 외곽이 겹치면 원단이 눌리고 질량 중심을 유지하�
  assert.ok(a.x<0&&a.x>-.05&&p.load.length()>0)
  assert.ok(Math.abs(a.x+b.x-1.65)<1e-8)
 })
+
+import {brakeForDrop,swingStep,swingContact} from './dynamics.js'
+test('하강 직전 이동 방향이 반대면 흔들리는 경로도 거울처럼 반대다',()=>{
+ const path=vx=>{
+  const g={phase:'lower',x:0,z:0,y:6.03,sx:0,sz:0,vx,vz:0,wx:0,wz:0}
+  brakeForDrop(g)
+  assert.equal(g.vx,0)
+  const result=[]
+  for(let i=0;i<90;i++){
+   swingStep(g,.01,1,travel(1));g.y-=.0265
+   result.push(g.sx)
+  }
+  return result
+ }
+ const right=path(1.75),left=path(-1.75)
+ assert.ok(right[22]>.1&&right[80]<0)
+ assert.ok(right.every((x,i)=>x===-left[i])&&path(0).every(x=>x===0))
+})
+test('벽을 넘지 않고 집게에 닿은 인형만 진행 방향으로 밀린다',()=>{
+ const b=travel(1),g={phase:'lower',x:b.x,z:0,y:5,sx:0,sz:0,wx:1,wz:0}
+ swingStep(g,.01,1,b)
+ assert.ok(g.x+g.sx<=b.x&&g.wx<0)
+ const t={mass:1,vx:0,vz:0},hit={t,nx:1,nz:0}
+ swingContact(g,hit,1,.01,1)
+ assert.equal(t.vx,0)
+ g.wx=1
+ swingContact(g,hit,1,.01,1)
+ assert.ok(t.vx>0&&g.wx<1&&t.vz===0)
+ assert.ok(Math.abs(g.wx*2.4+t.vx-2.4)<1e-9)
+})
