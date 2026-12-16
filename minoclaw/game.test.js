@@ -652,3 +652,24 @@ test('기본 27종의 입체 패턴과 체험판 고유 번호로 만든 충돌 
   assert.deepEqual(t.rig.parts.map(p=>p.rest),patternFor(patternId).map(p=>p.rest))
  }
 })
+
+import {balance,hasCut} from './sewn-patterns.js'
+import {pose} from './soft-body.js'
+test('무게중심이 꼬리와 모자 위치를 반영하고 회전과 크기를 따라간다',()=>{
+ for(const id of firstLoad.filter(hasCut)){
+  const {center,inertia,volume}=balance(id)
+  assert.ok(center.every(Number.isFinite)&&inertia>0&&volume>0)
+  const obj=new Group()
+  obj.userData.patternId=id
+  const t={obj,id,mass:1,size:.75}
+  rigToy(t)
+  assert.ok(t.rig.center.distanceTo(new Vector3(...center))<1e-8)
+  obj.rotation.set(.21,Math.PI/2,-.7)
+  pose(t)
+  assert.ok(t.rig.com.distanceTo(new Vector3(...center).applyQuaternion(obj.quaternion).multiplyScalar(t.size))<1e-8)
+ }
+ assert.ok(balance(23).center[0]>.015)
+ for(const id of [9,15])assert.ok(balance(id).center[2]<0)
+ assert.ok(balance(25).center[1]>balance(24).center[1])
+ assert.ok(balance(19).volume>balance(16).volume)
+})

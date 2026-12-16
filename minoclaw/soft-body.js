@@ -64,7 +64,7 @@ function sewnPattern(k){
  if(k===6)add('bow',-.383,.639,.475,.148)
  return parts
 }
-import {pattern,hasCut} from './sewn-patterns.js'
+import {pattern,hasCut,balance} from './sewn-patterns.js'
 // Dressed patterns include accessory pads. Use the matching cut for plain stock toys.
 export function patternFor(id,stockCut=false){
  if(id>=15||(stockCut&&hasCut(id))){
@@ -125,7 +125,9 @@ export function rigToy(t){
  // Infer packing density from mass and sewn volume, with a bounded
  // correction for hollow shapes and stuffing around the shoulder seams.
  const profile=t.obj.userData.pads?null:sizes[(t.obj.userData.patternId??t.id)-6]
- const volume=profile?(profile[0]**2*profile[1]*.905+profile[3]**2*profile[4]*.98)/.302:1
+ const cutId=t.obj.userData.patternId
+ const distribution=hasCut(cutId)?balance(cutId):null
+ const volume=distribution?distribution.volume/.17:profile?(profile[0]**2*profile[1]*.905+profile[3]**2*profile[4]*.98)/.302:1
  const density=clamp(t.mass/(t.size/.93)**2/Math.sqrt(volume),.68,1.35)
  // Bind secondary masses to the nearest part of the core.
  for(const p of parts){
@@ -137,7 +139,8 @@ export function rigToy(t){
  const center=new Vector3()
  for(const p of parts)center.addScaledVector(p.rest,p.m/weight)
  if(t.center)center.set(t.center[0],t.center[1],center.z)
- const inertia=parts.reduce((s,p)=>s+p.m*(p.rest.distanceToSquared(center)+.4*p.r*p.r)/weight,0)
+ if(distribution)center.fromArray(distribution.center)
+ const inertia=distribution?.inertia??parts.reduce((s,p)=>s+p.m*(p.rest.distanceToSquared(center)+.4*p.r*p.r)/weight,0)
  // Keep the central pair and substantial outer panels. Loose trim can fold.
  const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105)||p.kind==='shell'||(p.kind==='tail'||p.kind==='earTip')&&p.r>=.14)
  t.rig={parts,panels,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}

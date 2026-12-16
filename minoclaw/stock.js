@@ -1,3 +1,4 @@
+import {balance} from './sewn-patterns.js'
 import {loadStitches} from './tailoring.js'
 import pile from './stock/cloth/16.webp'
 import tears from './stock/cloth/20.webp'
@@ -11,7 +12,7 @@ import {styles} from './plush.js'
 export const legacyCount=styles.length
 export const stock=[...styles.map(([name,fur,,mass],id)=>({
  name,fur,mass,reward:[10,10,15,10,15,15][id]??15,patternId:id,src:null,model:null
-})),...additions.map((name,i)=>({name,patternId:legacyCount+i,src:null,fur:0xffffff,reward:15,mass:1,model:null})),...approved.map(item=>({...item,fur:0xffffff,mass:1,model:null}))]
+})),...additions.map((name,i)=>({name,patternId:legacyCount+i,src:null,fur:0xffffff,reward:15,mass:Math.max(.76,Math.min(1.32,Math.sqrt(balance(legacyCount+i).volume/.17))),model:null})),...approved.map(item=>({...item,fur:0xffffff,mass:1,model:null}))]
 export async function prepareStock(items=stock){
  await Promise.all([loadStitches(16,pile),tears&&loadStitches(20,tears)])
  const blank=document.createElement('canvas')
