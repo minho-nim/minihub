@@ -1,0 +1,37 @@
+name: 미노클로 검사
+
+# 미노클로나 같이 쓰는 shared가 바뀔 때 타입 검사·시험·빌드를 PR에서 먼저 돌린다.
+# 지금까지는 미노클로 시험을 돌리는 CI가 없어 깨진 코드도 병합될 수 있었다(실제 API·크레딧 없음).
+on:
+  push:
+    branches: [main]
+    paths: ['minoclaw/**', 'shared/**', '.github/workflows/minoclaw-check.yml']
+  pull_request:
+    paths: ['minoclaw/**', 'shared/**', '.github/workflows/minoclaw-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minoclaw-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: minoclaw
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: minoclaw/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
