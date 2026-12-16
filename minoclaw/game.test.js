@@ -571,3 +571,25 @@ test('전체 시안의 신규 인형 14종은 모두 내용이 있는 개별 확
   assert.ok(channels[3].mean>24&&channels[3].mean<230,'시안 '+i)
  }
 })
+
+test('기본 인형 27종이 순환하고 기존 배치에서 스캔 인형만 이동한다',async()=>{
+ const {firstLoad,restoreIds,additions,renewed}=await import('./lineup.js')
+ const {styles}=await import('./plush-styles.js')
+ const total=styles.length+additions.length
+ assert.equal(total,27)
+ assert.deepEqual([...firstLoad].sort((a,b)=>a-b),Array.from({length:total},(_,i)=>i))
+ assert.deepEqual(restoreIds([{id:6},{id:14},{id:15},{id:19}],15,total),[{id:6},{id:14},{id:27},{id:31}])
+ assert.deepEqual(restoreIds([{id:5},{id:6}],6,total),[{id:5},{id:27}])
+ const names=[...styles.map(s=>s[0]),...additions]
+ assert.equal(new Set(names).size,total)
+ assert.ok(names.every(n=>!/피카츄|잠만보|먹고자|튜브 가나디|안경 가나디/.test(n)))
+ const {default:sharp}=await import('sharp')
+ for(const id of [...renewed,...additions.map((_,i)=>styles.length+i)]){
+  const png=sharp('stock/portraits/'+id+'.webp')
+  const {width,height,hasAlpha}=await png.metadata()
+  assert.deepEqual([width,height,hasAlpha],[512,512,true])
+  const alpha=await png.extractChannel('alpha').raw().toBuffer()
+  assert.ok(alpha.filter(x=>x>65).length>30000)
+  assert.ok(!alpha.some((x,i)=>x>65&&(i%512<8||i%512>=504||i<4096||i>=512*504)))
+ }
+})
