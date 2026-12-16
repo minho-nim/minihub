@@ -298,3 +298,21 @@ test('기존 배치와 앞줄 소형 인형은 복원하고 크기가 맞지 않
  assert.ok(validLayout([row,{...row,size:.93}],.93,6))
  assert.equal(validLayout([row],1.18,6),false)
 })
+
+import {arcadePower,arcadeSupport,cableRebound} from './dynamics.js'
+test('오락실 설정은 상승 거리와 이동 시간에 따라 힘이 줄고 최고점 반동은 사라진다',()=>{
+ assert.equal(arcadePower(0),.9)
+ assert.equal(arcadePower(.5),.75)
+ assert.ok(Math.abs(arcadePower(1)-.6)<1e-8)
+ assert.equal(arcadePower(1,4),.54)
+ assert.equal(cableRebound(-1),0)
+ assert.equal(cableRebound(.06),1.8)
+ assert.equal(cableRebound(.12),0)
+})
+test('같은 집게 하중도 운반 중에는 미끄러지고 양쪽이 받치면 버틴다',()=>{
+ const support=(current,braced=false)=>slipRate(4*arcadeSupport(current,0,braced),1,0,0)
+ assert.equal(support(arcadePower(0)),0)
+ assert.ok(support(arcadePower(1,1))>0)
+ assert.equal(support(arcadePower(1,1),true),0)
+ assert.ok(arcadeSupport(.6,.2,false)<arcadeSupport(.6,0,false))
+})

@@ -164,3 +164,20 @@ export function separateJaw(hit){
  const into=Math.min(0,nx*t.vx+ny*t.vy+nz*t.vz)
  t.vx-=nx*into;t.vy-=ny*into;t.vz-=nz*into
 }
+
+// Arcade difficulty follows actual travel, so a short lift from a high
+// pile still reaches the same holding current at the top.
+export function arcadePower(rise,carrySeconds=-1){
+ if(carrySeconds<0)return .90-.30*Math.max(0,Math.min(1,rise))
+ return .60-.06*Math.min(1,carrySeconds/.25)
+}
+export function cableRebound(seconds){
+ return seconds>=0&&seconds<.12?1.8*Math.sin(Math.PI*seconds/.12):0
+}
+
+// Effective transfer from the motor to the padded jaws. Opposing tips
+// under a pair share a mechanical cradle while both stay in contact.
+export function arcadeSupport(current,slipFraction,cradled){
+ const transfer=cradled?.80:.62
+ return transfer*current*(1-.45*Math.min(1,Math.max(0,slipFraction)))
+}
