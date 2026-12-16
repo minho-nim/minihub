@@ -8,7 +8,7 @@ import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
 import {jawDrive,motors,windCable,distanceAssist,guardJaws,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
-import {delivered,slideStack,scatter,deckHeight,stackHeight,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
+import {delivered,settleStack,scatter,deckHeight,stackHeight,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -430,11 +430,13 @@ function fill(){
   pose(t)
   t.y=t.rest=floor+deckHeight(t)
   if(upper){
-   // The smallest prizes would roll straight into an empty gap if
-   // loaded one row at a time. Start them leaning on the back bank.
-   if(selected===3){
+   // Bias the back row toward shoulders in the lower layer. Keep the
+   // middle and front loose so a pull can open a gap in the pile.
+   if(selected===3||z<-.85){
     const base=toys.slice(0,rows[0]).reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b)
-    t.x=base.x+.06*k*sin(idx);t.z=base.z+.09*k
+    const lean=selected===3?0:.32
+    t.x=base.x+lean*(x-base.x)+.06*k*sin(idx)
+    t.z=base.z+lean*(z-base.z)+.09*k
    }
    // Drop each toy onto the first surface below it, including toys
    // straddling two neighbours. Let gravity settle it into the gaps.
@@ -1273,6 +1275,11 @@ function physics(dt){
   // A free toy turns immediately. Dampen the pose only on a support.
   if(t.y>t.rest+.02&&!t.bearing)t.obj.rotation.z=t.roll
   else t.obj.rotation.z+=(t.roll-t.obj.rotation.z)*dt*7
+  if(t.yawSpeed){
+   t.obj.rotation.y+=t.yawSpeed*dt
+   t.yawSpeed*=Math.exp(-dt*(t.y<=t.rest+.02||t.bearing?8:.7))
+   if(Math.abs(t.yawSpeed)<.01)t.yawSpeed=0
+  }
   if(t.pitchSpeed){
    t.obj.rotation.x+=t.pitchSpeed*dt
    t.pitchSpeed*=Math.exp(-dt*(t.y<=t.rest+.02||t.bearing?12:.55))
@@ -1284,8 +1291,8 @@ function physics(dt){
   pose(t)
   if(delivered(t,floor))collect(t)
  }
- pileLoads(toys,g.held,grips.size===2?[...grips.keys()][1]:null)
- for(const t of toys)if(!t.chute&&t.bearing)slideStack(t,grips,dt)
+ const levels=pileLoads(toys,g.held,grips.size===2?[...grips.keys()][1]:null)
+ settleStack(levels,grips,dt)
  const free=g.held?toys.filter(t=>!grips.has(t)):toys
  for(let pass=0;pass<3;pass++){
   for(let i=0;i<toys.length;i++)for(let j=i+1;j<toys.length;j++){

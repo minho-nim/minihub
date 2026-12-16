@@ -1,10 +1,15 @@
 {
   "name": "MinoClaw",
-  "version": "0.28.2",
+  "version": "0.28.3",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
+    {
+      "title": "밀리고 돌아가는 인형 더미",
+      "detail": "밑에서 밀면 여러 층이 같이 움직여요. 받침 두 개가 엇갈리면 위 인형이 돌아가고, 한쪽이 빠지면 남은 쪽에 기대어 기울어요.",
+      "trial": true
+    },
     {
       "title": "봉제인형의 얼굴과 몸",
       "detail": "치이카와와 하치와레는 몸통을 조금 줄이고, 우사기와 함께 얼굴과 몸의 원단을 맞췄어요.",
@@ -36,7 +41,7 @@
   ],
   "simulation": {
     "attempts": 240,
-    "wins": 15,
+    "wins": 17,
     "machines": 4
   }
 }
