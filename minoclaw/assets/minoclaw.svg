@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="미노클로">
+ <defs>
+  <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#283679"/><stop offset="1" stop-color="#101437"/></linearGradient>
+  <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#a3f6ff"/><stop offset="1" stop-color="#3db6ff"/></linearGradient>
+  <linearGradient id="pink" x2=".2" y2="1"><stop stop-color="#ffcee6"/><stop offset=".6" stop-color="#ff95bc"/><stop offset="1" stop-color="#f769a2"/></linearGradient>
+  <linearGradient id="chrome" x2=".8" y2=".2"><stop stop-color="#7a96b7"/><stop offset=".31" stop-color="#fdfdfc"/><stop offset=".6" stop-color="#d2e3fa"/><stop offset="1" stop-color="#7096c0"/></linearGradient>
+  <linearGradient id="gold" x2=".95" y2=".22"><stop stop-color="#ff9139"/><stop offset=".35" stop-color="#fff4ad"/><stop offset=".75" stop-color="#ffcc4b"/><stop offset="1" stop-color="#ef8537"/></linearGradient>
+ </defs>
+ <rect width="128" height="128" rx="30" fill="url(#bg)"/>
+ <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+  <path d="M64 0v12" stroke="#deebff" stroke-width="9"/>
+  <g stroke="#0a1030" stroke-width="2.6">
+   <g id="upper">
+    <path d="M53 13 15 38l6 7 37-25Z" fill="url(#chrome)"/>
+    <path d="M42 23 28 32" stroke="white" stroke-width="1.3"/>
+   </g>
+   <use href="#upper" transform="translate(128 0) scale(-1 1)"/>
+   <rect x="47" y="6" width="34" height="17" rx="5" fill="url(#metal)"/>
+   <path d="M60 14h8" stroke-width="4.2"/>
+  </g>
+  <g stroke="#411c42" stroke-width="2.9">
+   <path d="M52 84Q32 84 27 99C25 108 34 113 46 101M76 84Q96 84 101 99C103 108 94 113 82 101" fill="#fff9f4"/>
+   <path d="M43 100Q45 80 64 80T85 100Q90 118 64 118T43 100Z" fill="#fffaf3"/>
+   <path d="M40 87Q49 101 64 91Q79 101 88 87L81 79H47Z" fill="#ff93b7" stroke="#b34079" stroke-width="2"/>
+   <g id="foot">
+    <ellipse cx="44" cy="111" rx="11.8" ry="12.8" transform="rotate(-18 44 111)" fill="#fffaf6"/>
+    <g fill="#f783a0" stroke="none">
+     <ellipse cx="45" cy="115" rx="4.5" ry="3.9"/>
+     <circle cx="38.5" cy="109" r="2"/>
+     <circle cx="43" cy="106" r="2.2"/>
+     <circle cx="48" cy="107" r="2"/>
+    </g>
+   </g>
+   <use href="#foot" transform="translate(128 0) scale(-1 1)"/>
+  </g>
+  <g transform="translate(9.92 5.2) scale(.845 .704)">
+  <g stroke="#441b40" stroke-width="3.6">
+   <path d="M36 58Q29 21 44 20q12-1 13 27 20-4 33 6 22 13 21 37-1 28-47 28-47 0-47-29 0-19 19-31Z" fill="url(#pink)"/>
+   <path d="M70 45Q72 25 94 35q13 6 7 19-6 10-23 3-10-3-8-12Z" fill="url(#pink)"/>
+  </g>
+  <path d="M29 92c0-27 70-27 70 0q0 22-35 22T29 92" fill="#fffaf6"/>
+  <path d="M43 87v8m42-8v8" stroke="#452129" stroke-width="8.6"/>
+  <ellipse cx="64" cy="96" rx="4.5" ry="3.8" fill="#ffbd26"/>
+  <path d="M58 102q6 6 12 0" stroke="#4b2027" stroke-width="2.8"/>
+  <g transform="rotate(-23 39 54)" stroke="#922053" stroke-width="2.4">
+   <path d="M39 52Q20 31 20 54T39 56Q58 77 58 54T39 52Z" fill="#ff4985"/>
+   <circle cx="39" cy="54" r="6.4" fill="#ff73a8"/>
+  </g>
+  <path d="M35 81q-5 5-3 12" stroke="white" stroke-width="2.4"/>
+  </g>
+  <g id="jaw" stroke="#111330" stroke-width="2.6">
+   <path d="M16 40Q-1 62 13 76Q20 84 33 80Q36 78 33 76L21 70Q14 65 22 44Z" fill="url(#chrome)"/>
+   <path d="M11 59Q9 69 18 74" stroke="white" stroke-width="1.9"/>
+   <circle cx="18" cy="41" r="7.3" fill="url(#chrome)"/>
+   <circle cx="18" cy="41" r="3.15" stroke="none" fill="#28588b"/>
+  </g>
+  <use href="#jaw" transform="translate(128 0) scale(-1 1)"/>
+ </g>
+</svg>

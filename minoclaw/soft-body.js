@@ -64,6 +64,7 @@ function sewnPattern(k){
  if(k===6)add('bow',-.383,.639,.475,.148)
  return parts
 }
+import {referenceIds} from './prize-patterns.js'
 import {pattern,hasCut,balance} from './sewn-patterns.js'
 // Dressed patterns include accessory pads. Use the matching cut for plain stock toys.
 export function patternFor(id,stockCut=id<6){
@@ -127,6 +128,7 @@ export function rigToy(t){
  const profile=t.obj.userData.pads?null:sizes[(t.obj.userData.patternId??t.id)-6]
  const cutId=t.obj.userData.patternId
  const distribution=hasCut(cutId)?balance(cutId):null
+ const joined=referenceIds.includes(cutId)
  const volume=distribution?distribution.volume/.17:profile?(profile[0]**2*profile[1]*.905+profile[3]**2*profile[4]*.98)/.302:1
  const density=clamp(t.mass/(t.size/.93)**2/Math.sqrt(volume),.68,1.35)
  // Bind secondary masses to the nearest part of the core.
@@ -134,6 +136,8 @@ export function rigToy(t){
   const parent=parts.filter(q=>q!==p&&q.m>p.m&&['head','body','core'].includes(q.kind))
    .sort((a,b)=>a.rest.distanceToSquared(p.rest)-b.rest.distanceToSquared(p.rest))[0]
   p.parent=parent||null
+  if(joined&&['arm','foot','tail','skirt'].includes(p.kind))p.parent=parts[1]
+  if(joined&&['ear','earTip'].includes(p.kind))p.parent=parts[0]
  }
  const weight=parts.reduce((s,p)=>s+p.m,0)||1
  const center=new Vector3()
@@ -145,7 +149,7 @@ export function rigToy(t){
  const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105)||p.kind==='shell'||(p.kind==='tail'||p.kind==='earTip')&&p.r>=.14)
  // Feet support a seated plush. Soft ears and bows bend under a stack.
  const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
- t.rig={parts,panels,supports,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ t.rig={parts,panels,supports,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
 export function pose(t){
@@ -213,6 +217,17 @@ export function flex(t,dt,lift){
   p.delta.addScaledVector(p.v,dt).clampLength(0,Math.min(.107,.55*p.r))
   p.load.set(0,0,0)
   motion+=p.v.lengthSq()+p.delta.lengthSq()+.00001*p.settle*p.settle
+ }
+ // Bound relative travel at the neck and seams. The stuffing can still
+ // compress, but a pull on the wrist cannot unseat the shoulder.
+ if(rig.joined)for(const p of parts)if(p.parent){
+  const max=p.kind==='body'?.039:Math.min(.058,p.r*.39)
+  const d=p.delta.distanceTo(p.parent.delta)
+  if(d>max){
+   const retain=max/d
+   p.delta.lerp(p.parent.delta,1-retain)
+   p.v.lerp(p.parent.v,1-retain)
+  }
  }
  rig.awake=!!lift||motion>.000003
  if(!rig.awake)for(const p of parts){p.v.set(0,0,0);p.delta.set(0,0,0);p.settle=0}
@@ -312,6 +327,28 @@ function bind(mesh,t){
   for(let i=0;i<source.count;i++){
    point.fromBufferAttribute(source,i)
    if(mesh!==t.obj)point.applyMatrix4(mesh.matrix)
+   if(t.rig.joined){
+    // Skin the two sides of a seam in the same rest space. The neck
+    // interpolates head and torso. Distal cloth follows its parent at the root.
+    const parts=t.rig.parts
+    let distal=0,weight=0
+    for(let j=2;j<parts.length;j++){
+     const part=parts[j]
+     const d=point.distanceTo(part.rest)/(part.r+.055)
+     const w=clamp(1.46-d,0,1)
+     if(w>weight){weight=w;distal=j}
+    }
+    if(distal){
+     index[i*2]=parts[distal].parent===parts[0]?0:1
+     index[i*2+1]=distal
+     blend[i]=weight*weight*(3-2*weight)
+    }else{
+     index[i*2]=0;index[i*2+1]=1
+     const f=clamp((parts[0].rest.y-parts[0].r+.158-point.y)/.31,0,1)
+     blend[i]=f*f*(3-2*f)
+    }
+    continue
+   }
    let first=Infinity,second=Infinity
    for(let j=0;j<t.rig.parts.length;j++){
     const p=t.rig.parts[j]

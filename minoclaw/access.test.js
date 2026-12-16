@@ -47,7 +47,9 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
     return gate(ctx)
   }
   const asset=()=>request('game.js',()=>new Response('game'))
-  for(const path of ['samples/1.webp','portraits/0.webp'])assert.equal((await request(path,()=>assert.fail(path))).status,302)
+  for(const path of ['icon.svg','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'])
+    assert.equal((await request(path,()=>new Response('icon'))).status,200)
+  for(const path of ['samples/1.webp','portraits/0.webp','turns/0.webp','turns/prev-0.webp','turns/ref-0.svg'])assert.equal((await request(path,()=>assert.fail(path))).status,302)
   const preview=()=>request('preview',()=>new Response('gallery'))
   const redirect=await preview()
   assert.equal(redirect.status,302)

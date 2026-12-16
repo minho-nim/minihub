@@ -1,3 +1,4 @@
+import clawIcon from '../../minoclaw/assets/minoclaw.svg';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { CommandPalette, openPalette, type Command } from './CommandPalette';
 import { Skeleton } from './Skeleton';
@@ -605,7 +606,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
           <button aria-pressed={scope === 'me'} onClick={() => setScope('me')}>나만</button>
         </div>
         <div className="top-right">
-          {APPS.map(app => <a key={app.id} className={`app-chip ${app.id}`} href={app.href} aria-label={`${app.name} 바로 가기`} title={`${app.name} 열기`}><Tomong kind={app.kind} size={24} /></a>)}
+          {APPS.map(app => <a key={app.id} className={`app-chip ${app.id}`} href={app.href} aria-label={`${app.name} 바로 가기`} title={`${app.name} 열기`}>{app.id === 'minoclaw' ? <img src={clawIcon} width={24} height={24} alt="" /> : <Tomong kind={app.kind} size={24} />}</a>)}
           <button type="button" className="user-chip" aria-label="설정 열기" aria-expanded={drawer} onClick={() => goTo('settings')}>
             <span className="avatar" aria-hidden="true">{me.user}</span><span className="who-text">{me.name}</span>
             {/* 2026-12-13: 동그라미만으로는 설정인 줄 몰라서 톱니를 붙인다 */}
@@ -672,7 +673,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
               const row = byApp.get(app.id);
               return (
                 <article key={app.id} className={`card app-card ${app.id}`}>
-                  <Tomong kind={app.kind} size={44} />
+                  {app.id === 'minoclaw' ? <img src={clawIcon} width={44} height={44} alt="" /> : <Tomong kind={app.kind} size={44} />}
                   <div className="app-info">
                     <h3><Signature kind={app.kind} word={app.word} lead={'lead' in app ? app.lead : undefined} size={17} tomong={0} /><span className="sr-only">{app.name}</span></h3>
                     <p>{app.desc}</p>

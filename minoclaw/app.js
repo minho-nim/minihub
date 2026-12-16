@@ -7,7 +7,7 @@ import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {jawDrive,motors,windCable,distanceAssist,guardJaws,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,probeDescent,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
+import {jawDrive,motors,windCable,distanceAssist,guardJaws,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
 import {delivered,slideStack,scatter,deckHeight,stackHeight,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -312,8 +312,8 @@ const types=new Array(stock.length)
 const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
 const colors=[0,0x9257ff,0xff5573,0x08e9a7]
 const machines=[
- {name:'봉제인형',hint:'기본 3발 집게',cost:0,size:.93,speed:1.75,power:1,rows:[5,5,4],accent:0x148fff},
- {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,power:1.08,rows:[7,7,7,5],accent:0xd582ff},
+ {name:'봉제인형',hint:'기본 3발 집게',cost:0,size:.93,speed:1.75,power:1.12,rows:[5,5,4],accent:0x148fff},
+ {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,power:1.13,rows:[7,7,7,5],accent:0xd582ff},
  {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:.97,rows:[4,4,3],accent:0xff7851},
  {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.21,rows:[8,8,8,6],accent:0x38eac7}
 ]
@@ -688,7 +688,7 @@ function frame(){
  camera.updateProjectionMatrix()
  batchBalls();renderer.render(scene,camera);dirty=false
 }
-const g={turn:0,twist:0,tipPitch:0,tipBank:0,pitchRate:0,bankRate:0,blocked:0,phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
+const g={turn:0,twist:0,tipPitch:0,tipBank:0,leanX:0,leanZ:0,pitchRate:0,bankRate:0,blocked:0,phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
 let clack,ac,mute=false,motor,volume,notice,winch,wire
 const coinHTML=$('coin').innerHTML
 function enableSound(){
@@ -730,7 +730,7 @@ function change(phase,msg){
   gain.gain.value=.24;click.connect(gain).connect(ac.destination);click.start()
  }
  if(['close','raise','release','idle'].includes(phase)){tone(132,.055);tone(71,.09,.036)}
- if(phase==='lower')g.blocked=0
+ if(phase==='lower'||phase==='idle')g.leanX=g.leanZ=g.blocked=0
  g.phase=phase;g.t=0
  $('studio').disabled=$('machines').disabled=phase!=='idle'
  $('focus').hidden=false
@@ -752,7 +752,7 @@ function clearReplay(){
 }
 function recordFrame(){
  if(frames.length>=600)return
- frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,tipPitch:g.tipPitch,tipBank:g.tipBank,jaws:[...jaws],
+ frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,tipPitch:g.tipPitch,tipBank:g.tipBank,leanX:g.leanX,leanZ:g.leanZ,jaws:[...jaws],
   poses:toys.map(t=>[t,t.x,t.y,t.z,t.obj.rotation.x,t.obj.rotation.z,t.squeeze||0])})
 }
 function playback(active){
@@ -1361,6 +1361,10 @@ function tick(dt){
  const motor=motors[selected]
  windCable(g,motor,suspended,dt)
  if(g.phase==='aim')aim(dt)
+ if(g.phase!=='lower'){
+  const unwind=Math.exp(-dt*(g.phase==='close'?2:6))
+  g.leanX*=unwind;g.leanZ*=unwind
+ }
  const omega2=swingStep(g,dt,scale(),bounds[selected],grips)
  if((g.phase==='raise'||g.phase==='carry')&&!g.held)jaws=jaws.map(a=>Math.max(opening(),a-dt*(g.phase==='carry'?5:2)))
  if(g.phase!=='aim')guardJaws(g,scale(),jaws)
@@ -1415,7 +1419,7 @@ function tick(dt){
  switch(g.phase){
  case 'lower':{
  const p=origin(),s=scale()
- let stopY=floor+1.68*s
+ let stopY=floor+.38*s
  // Only the narrow hub imposes a central stop. The fingers find
  // their own depth around the actual rotated panels, including gaps.
  for(const t of toys){
@@ -1426,14 +1430,7 @@ function tick(dt){
    if(d<r)stopY=Math.max(stopY,t.y+pad.world.y+Math.sqrt(r*r-d*d)+.27*s-.06*t.size)
   }
  }
- const next=Math.min(g.y,Math.max(stopY,g.y-2.65*dt))
- if(next<g.y&&probeDescent({...p,y:p.y+next-g.y},s,jaws,toys,dt)){
-  g.blocked+=dt
-  if(g.blocked<.24)break
-  stopY=g.y
- }else g.blocked=0
- g.y=Math.min(g.y,Math.max(stopY,next))
- if(guardJaws(g,s,jaws)||g.y<=stopY){tone(155);change('close','집는 중')}
+ if(seatClaw(g,s,jaws,toys,floor,stopY,dt)){tone(155);change('close','집는 중')}
  break
  }
  case 'close':
@@ -1460,7 +1457,7 @@ function tick(dt){
  break
  }
  physics(dt)
- guardJaws(g,scale(),jaws)
+ guardJaws(g,scale(),jaws,null,floor)
  if(g.phase==='idle')saveBoard()
  if(g.phase!=='idle'&&g.phase!=='aim'&&++sample%2===0)recordFrame()
 }

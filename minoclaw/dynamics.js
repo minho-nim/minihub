@@ -302,7 +302,7 @@ export function steerCable(g,vx,vz){
 export function headPose(g,scale){
  const length=6.66-g.y+1.04*scale
  return {turn:g.turn,x:g.x+g.sx,y:g.y,z:g.z+g.sz,
-  pitch:(g.tipPitch||0)-Math.atan2(g.sz,length)*.63,bank:(g.tipBank||0)+Math.atan2(g.sx,length)*.63}
+  pitch:(g.tipPitch||0)+(g.leanX||0)-Math.atan2(g.sz,length)*.63,bank:(g.tipBank||0)+(g.leanZ||0)+Math.atan2(g.sx,length)*.63}
 }
 
 // Use the actual last motion of the fabric. Only the part of downward
@@ -441,14 +441,17 @@ export function resolveJaws(origin,scale,jaws,toys){
 
 // Probe both sides of each descending finger. Keeping only its deepest
 // hit would let one side of a narrow gap mask the opposite cushion.
-export function probeDescent(origin,scale,jaws,toys,dt){
+export function probeDescent(origin,scale,jaws,toys,dt,seats=null){
  let blocked=false
  for(let i=0;i<jaws.length;i++){
   const points=armPoints(i,jaws[i],origin,scale)
   for(const t of toys){
    const hit=panelOverlap(t,points,origin,scale)
    if(!hit||hit.ny>=-.12)continue
-   if(hit.excess>0)blocked=true
+   if(hit.excess>0){
+    blocked=true
+    if(seats)seats[i]=true
+   }
    // Glancing pressure starts before the padding bottoms out.
    easeBlock(hit,dt*Math.min(1,hit.depth/(.09*t.size)))
   }
@@ -502,7 +505,7 @@ function railClearance(a,b,minX,maxX,minZ,maxZ,top){
  const dy=b[1]-a[1]
  return top-a[1]-dy*(dy<0?hi:lo)
 }
-export function guardJaws(g,scale,jaws){
+export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity){
  const pad=.113*scale+.02,outerX=wallX-pad,outerZ=wallZ-pad
  let stopped=false
  // Correcting swing changes the pitch of the head too.
@@ -511,18 +514,22 @@ export function guardJaws(g,scale,jaws){
   let dx=0,dz=0,lift=0
   for(let arm=0;arm<jaws.length;arm++){
    const points=armPoints(arm,jaws[arm],origin,scale)
+   let height=0
    for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i]
     if(Math.abs(b[0]+dx)>outerX)dx=Math.sign(b[0])*outerX-b[0]
     if(Math.abs(b[2]+dz)>outerZ)dz=Math.sign(b[2])*outerZ-b[2]
+    height=Math.max(height,deck+.072*scale-b[1])
     if(Math.min(a[1],b[1])>2.94+pad)continue
     if(Math.max(a[2],b[2])>=frontRail-pad)
-     lift=Math.max(lift,railClearance(a,b,-wallX,wallX,frontRail-pad,frontRail+pad,2.742+pad))
+     height=Math.max(height,railClearance(a,b,-wallX,wallX,frontRail-pad,frontRail+pad,2.742+pad))
     if(Math.min(a[0],b[0])>lipX+pad||Math.max(a[2],b[2])<lipZ-pad)continue
-    lift=Math.max(lift,
+    height=Math.max(height,
      railClearance(a,b,lipX-pad,lipX+pad,lipZ-pad,wallZ,2.934+pad),
      railClearance(a,b,-wallX,lipX+pad,lipZ-pad,lipZ+pad,2.934+pad))
    }
+   if(seats&&height>1e-6)seats[arm]=true
+   lift=Math.max(lift,height)
   }
   if(Math.max(Math.abs(dx),Math.abs(dz),lift)<1e-6)break
   g.sx+=dx;g.sz+=dz
@@ -539,4 +546,40 @@ export function distanceAssist(x,z){
  const gap=Math.hypot(Math.max(0,x-lipX),Math.max(0,lipZ-z))
  const u=Math.min(1,Math.max(0,(gap-1.75)/3.25))
  return u*u*(3-2*u)
+}
+
+// Lower the suspended head about its loaded fingers. One arm defines a
+// pivot, two define a hinge, three carry the full load. The tilt is separate
+// from cable swing so a held contact does not spring back every tick.
+export function seatClaw(g,s,jaws,toys,deck,hubLimit,dt){
+ const seats=[false,false,false]
+ const start=g.y
+ g.y=Math.min(start,Math.max(hubLimit,start-2.65*dt))
+ guardJaws(g,s,jaws,seats,deck)
+ const p=headPose(g,s)
+ if(probeDescent(p,s,jaws,toys,dt,seats))g.y=Math.max(start,g.y)
+ let x=0,z=0,count=0
+ for(let i=0;i<3;i++)if(seats[i]){
+  const a=angles[i]+g.turn
+  x+=Math.sin(a);z+=Math.cos(a);count++
+ }
+ if(count===3||g.y<=hubLimit+1e-5||g.t>=2.7)return true
+ if(!count){g.blocked=0;return false}
+ // Roll the unloaded side down without driving the perched tip through a
+ // prize or the rim. Cable slack is finite if no further travel is possible.
+ const step=dt*1.42
+ const rx=g.leanX||0,rz=g.leanZ||0
+ const ax=rx-z*step,az=rz+x*step
+ const limit=Math.max(1,Math.hypot(ax,az)/.34)
+ g.leanX=ax/limit;g.leanZ=az/limit
+ const after=headPose(g,s)
+ let drop=2.65*dt
+ for(let i=0;i<3;i++)if(seats[i]){
+  const height=pose=>fingerPoint(i,jaws[i],5,g.turn,pose)[1]
+  drop=Math.min(drop,s*(height(after)-height(p)))
+ }
+ g.y=Math.max(hubLimit,g.y-Math.max(0,drop))
+ guardJaws(g,s,jaws,null,deck)
+ g.blocked=g.y<start-.001?0:(g.blocked||0)+dt
+ return g.blocked>=.22||g.y<=hubLimit+1e-5
 }

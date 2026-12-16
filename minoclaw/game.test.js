@@ -974,3 +974,77 @@ test('서울의 계절별 일출과 시간별 예보, 날씨가 오래되면 시
  assert.equal(weatherAt(forecast,7200000).fog,true)
  assert.equal(weatherAt(forecast,10800000).cloud,0)
 })
+
+import {seatClaw} from './dynamics.js'
+test('집게 한 발 또는 두 발이 받쳐지면 열린 채 기울고 빈 쪽 끝이 더 내려간다',()=>{
+ for(const count of [1,2,3]){
+  const g={x:0,y:4.8,z:0,sx:0,sz:0,turn:.17,wx:0,wz:0,blocked:0,t:.5}
+  const jaws=Array(3).fill(openJaw)
+  function tip(i){
+   const [x,y,z]=fingerPoint(i,openJaw,5,g.turn,headPose(g,1))
+   return {x,y:g.y+y,z}
+  }
+  const before=tip(2)
+  const pads=jaws.slice(0,count).map((_,i)=>{
+   const {x,y,z}=tip(i)
+   return {...cushion(y-.12,x),z,rig:{parts:[{kind:'head',r:.27,world:{x:0,y:0,z:0}}]}}
+  })
+  const close=seatClaw(g,1,jaws,pads,2.05,2.4,.01)
+  assert.equal(close,count===3)
+  if(count<3){
+   assert.ok(tip(2).y<before.y-.004)
+   assert.ok(Math.abs(tip(0).y-before.y)<.002)
+   assert.ok(Math.abs(g.leanZ)+Math.abs(g.leanX)>.01)
+  }
+ }
+})
+test('아크릴에 걸린 집게는 빈 쪽으로 더 내려가며 단단한 경계를 통과하지 않는다',()=>{
+ const g={x:lipX-.05,y:4.9,z:lipZ-.5,turn:.2,sx:0,sz:0,wx:0,wz:0,blocked:0,t:0}
+ const jaws=Array(3).fill(openJaw)
+ let closed=false,lean=0
+ for(let i=0;i<280&&!closed;i++){
+  g.t+=.01
+  closed=seatClaw(g,1,jaws,[],2.05,2.43,.01)
+  lean=Math.max(lean,Math.hypot(g.leanX||0,g.leanZ||0))
+  const verify={...g}
+  guardJaws(verify,1,jaws,null,2.05)
+  assert.ok(verify.y<g.y+.001)
+ }
+ assert.ok(closed&&lean>.04&&lean<=.341)
+})
+test('수정한 여덟 인형의 목·팔다리 연결과 외형 비율을 유지한다',async()=>{
+ const {prizeCut}=await import('./prize-patterns.js')
+ for(const id of referenceIds){
+  const {body,head,pieces}=prizeCut(id)
+  assert.ok(body[3]+body[1]-(head[3]-head[1])>.1)
+  const arms=pieces.filter(p=>p.kind==='arm')
+  assert.equal(arms.length,2)
+  assert.ok(arms.every(p=>['mitten','embrace','forepaw','sleevedPaw'].includes(p.shape)))
+  assert.equal(pieces.filter(p=>p.kind==='foot').length,2)
+  if(id<2)assert.ok(body[0]/head[0]<.65)
+  if(id===28)assert.ok(body[2]>head[2]*1.5)
+  if(id===29)assert.ok(body[2]>head[2])
+ }
+})
+
+test('시안에 현재 30종과 수정 전 8종의 투명 삼면도가 있고 각 방향에 인형이 보인다',async()=>{
+ const ids=[...Array.from({length:30},(_,i)=>i),...[0,1,2,12,14,27,28,29].map(id=>'prev-'+id)]
+ for(const id of ids){
+  const pic=sharp('stock/turns/'+id+'.webp')
+  const {width,height,hasAlpha}=await pic.metadata()
+  assert.equal(width,height*3)
+  assert.ok(hasAlpha)
+  for(let i=0;i<3;i++){
+   const part=pic.clone().extract({left:i*height,top:0,width:height,height})
+   const alpha=await part.extractChannel('alpha').raw().toBuffer()
+   assert.ok(alpha.includes(0)&&alpha.includes(255),id+' / '+i)
+  }
+ }
+})
+
+test('참고 윤곽은 여덟 인형의 삼면도와 캔버스 크기가 일치한다',async()=>{
+ for(const id of referenceIds){
+  const {width,height}=await sharp('stock/turns/ref-'+id+'.svg').metadata()
+  assert.deepEqual([width,height],[1344,448])
+ }
+})

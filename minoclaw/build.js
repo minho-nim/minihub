@@ -1,6 +1,7 @@
 import {mkdirSync} from 'node:fs'
 mkdirSync('dist',{recursive:true})
 import { build } from 'esbuild'
+import sharp from 'sharp'
 import {pack} from './stock/pack.js'
 const stock=await pack('stock')
 import {styles} from './plush-styles.js'
@@ -37,8 +38,20 @@ copy(req.resolve('three').replace(/build[/\\]three.cjs$/,'LICENSE'),'dist/three-
 import {readFileSync,writeFileSync} from 'node:fs'
 copy(req.resolve('gifenc').replace(/dist[/\\]gifenc.js$/,'LICENSE.md'),'dist/gifenc-license.txt')
 copy('POKEAPI-LICENSE.txt','dist/pokeapi-license.txt')
+copy('assets/minoclaw.svg','dist/icon.svg')
+for(const size of [180,192,512]){
+ await sharp('assets/minoclaw.svg',{density:384}).resize(size,size).png().toFile('dist/icon-'+size+'.png')
+}
+writeFileSync('dist/manifest.webmanifest',JSON.stringify({
+ name:'미노클로',short_name:'미노클로',start_url:'/',display:'standalone',
+ background_color:'#091429',theme_color:'#102442',
+ icons:[192,512].map(size=>({src:'/icon-'+size+'.png',sizes:size+'x'+size,type:'image/png'}))
+}))
 const read=name=>readFileSync('dist/'+name,'utf8')
 const standalone=script=>read('index.html')
+ .replace('<link rel="manifest" href="/manifest.webmanifest">','')
+ .replace('/icon.svg','data:image/svg+xml;base64,'+readFileSync('dist/icon.svg','base64'))
+ .replace('/icon-180.png','data:image/png;base64,'+readFileSync('dist/icon-180.png','base64'))
  .replace('</head>','<!--'+read('gifenc-license.txt').replaceAll('--','—')+'--></head>')
  .replace('url(korean.woff2)','url(data:font/woff2;base64,'+readFileSync('dist/korean.woff2').toString('base64')+')')
  .replace('<script src="game.js"></script>',()=>'<script>'+script.replaceAll('</script','<\\/script')+'</script>')
@@ -60,6 +73,7 @@ writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('t
   const preview=readFileSync('src/preview.html','utf8')
   rmSync('dist/samples',{recursive:true,force:true})
   cpSync('stock/portraits','dist/portraits',{recursive:true})
+  cpSync('stock/turns','dist/turns',{recursive:true})
   writeFileSync('dist/preview.html',preview.replace('/*stockNames*/[]',JSON.stringify(stockNames)))
   writeFileSync('dist/_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]}))
 }
