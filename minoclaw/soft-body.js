@@ -1,0 +1,217 @@
+// Positions and radii use the same local coordinates as the sewn panels.
+// Mass fractions, stiffness, stretch and nap are gameplay estimates.
+import {Vector3, Quaternion} from 'three'
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
+function part(kind,x,y,z,r,m,k){
+ return {kind,rest:new Vector3(x,y,z),r,m,k,delta:new Vector3(),v:new Vector3(),world:new Vector3(),load:new Vector3()}
+}
+export function patternFor(id){
+ const bunny=id%3===2,cat=id%3===1
+ const parts=[part('head',0,.214,0,.654,.55,1),part('body',0,-.38,0,.455,.29,.86)]
+ for(const side of [-1,1]){
+  parts.push(part('ear',side*(bunny?.225:.435),bunny?.79:.694,-.035,bunny?.151:cat?.185:.16,.019,.62))
+  if(bunny)parts.push(part('ear',side*.28,1.085,-.025,.144,.014,.47))
+  parts.push(part('arm',side*.421,-.409,.249,.16,.025,.69),
+   part('foot',side*.238,-.719,.203,.183,.032,.78))
+ }
+ if(id%2){
+  for(const s of [-1,1])parts.push(part('bow',s*.135,-.31,.445,.118,.012,.48))
+ }else{
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI/6
+   parts.push(part('collar',.518*Math.sin(a),-.208-.191*Math.cos(a),.452*Math.cos(a),.087,.003,.56))
+  }
+ }
+ return parts
+}
+// Fit overlapping pads to the actual selected silhouette. Empty holes remain
+// empty. Raised markings get their own small pads at the fabric surface.
+export function scanParts(solid,height,lift,n,volume,amount){
+ const candidates=[],trim=[],parts=[]
+ for(let i=0;i<n*n;i++){
+  if(!solid[i])continue
+  const x=((i%n+.5)/n-.5)*1.81,y=(.5-(Math.floor(i/n)+.5)/n)*1.81
+  const d=Math.sqrt(Math.max(0,height[i]))*1.81/n*.7
+  candidates.push({x,y,r:Math.max(.035,d)})
+  if(lift[i]>.45&&amount>.005)trim.push({x,y,r:.055+lift[i]*amount*.35,z:d*volume*.57+amount*lift[i]})
+ }
+ candidates.sort((a,b)=>b.r-a.r)
+ for(const p of candidates){
+  if(p.r===.035&&parts.length&&candidates[0].r>.035)break
+  if(parts.some(q=>Math.hypot(q.rest.x-p.x,q.rest.y-p.y)<Math.max(.09,q.r*.86)))continue
+  const r=clamp(p.r*1.65,.065,.62)
+  parts.push(part(parts.length<2?'core':'edge',p.x,p.y,-p.r*.24*volume,r,r*r*p.r,.68+.28*volume))
+  if(parts.length===17)break
+ }
+ for(const p of trim){
+  if(parts.some(q=>q.kind==='trim'&&Math.hypot(q.rest.x-p.x,q.rest.y-p.y)<.14))continue
+  parts.push(part('trim',p.x,p.y,p.z,p.r,.002,.5))
+  if(parts.length===24)break
+ }
+ return parts
+}
+export function rigToy(t){
+ const parts=t.obj.userData.pads||patternFor(t.id)
+ const density=clamp(t.mass/(t.size/.93)**2,.68,1.35)
+ // Bind secondary masses to the nearest part of the core.
+ for(const p of parts){
+  const parent=parts.filter(q=>q!==p&&q.m>p.m&&['head','body','core'].includes(q.kind))
+   .sort((a,b)=>a.rest.distanceToSquared(p.rest)-b.rest.distanceToSquared(p.rest))[0]
+  p.parent=parent||null
+ }
+ const weight=parts.reduce((s,p)=>s+p.m,0)||1
+ const center=new Vector3()
+ for(const p of parts)center.addScaledVector(p.rest,p.m/weight)
+ if(t.center)center.set(t.center[0],t.center[1],center.z)
+ const inertia=parts.reduce((s,p)=>s+p.m*(p.rest.distanceToSquared(center)+.4*p.r*p.r)/weight,0)
+ t.rig={parts,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ pose(t)
+}
+export function pose(t){
+ const {q,down,com,center,parts}=t.rig
+ q.copy(t.obj.quaternion)
+ down.set(0,-1,0).applyQuaternion(q)
+ com.copy(center).applyQuaternion(q).multiplyScalar(t.size)
+ for(const p of parts)p.world.copy(p.rest).add(p.delta).applyQuaternion(q).multiplyScalar(t.size)
+}
+const tmp=new Vector3(),tmpJoint=new Vector3(),inv=new Quaternion()
+export function impact(t,speed){
+ if(speed<2)return
+ const {parts,q}=t.rig
+ const up=tmp.set(0,1,0).applyQuaternion(inv.copy(q).invert())
+ for(const p of parts){
+  const low=p.world.y-p.r*t.size
+  const kick=clamp(speed*.14,0,2)
+  p.v.addScaledVector(up,kick*(low<-.48*t.size?1:-.4)*(1.4-p.k))
+ }
+ t.rig.awake=true
+}
+export function press(h,force){
+ const {t,p}=h
+ if(!p)return
+ tmp.set(h.nx,h.ny,h.nz).applyQuaternion(inv.copy(t.rig.q).invert())
+ p.load.addScaledVector(tmp,force)
+ t.rig.awake=true
+}
+export function flex(t,dt,lift){
+ const rig=t.rig
+ if(!rig.awake&&!lift)return
+ const {parts,density}=rig
+ let motion=0
+ const localDown=tmp.set(0,-1,0).applyQuaternion(inv.copy(rig.q).invert())
+ for(const p of parts){
+  const stiffness=420*p.k*density
+  const damping=Math.exp(-1.28*Math.sqrt(stiffness)*dt)
+  if(p.parent){
+   const spring=tmpJoint.copy(p.parent.delta).sub(p.delta).multiplyScalar(145*dt)
+   p.v.add(spring)
+   p.parent.v.addScaledVector(spring,-p.m/p.parent.m)
+  }
+  p.v.addScaledVector(p.delta,-stiffness*dt).addScaledVector(p.load,dt*12)
+  if(lift)p.v.addScaledVector(localDown,dt*(1-p.k)*8)
+  // Light ears and accessories lag behind changes in body rotation.
+  const lag=dt*(1-p.k)*(t.spin||0)*7
+  p.v.x+=lag*p.rest.y;p.v.y-=lag*p.rest.x
+  p.v.multiplyScalar(damping)
+  p.delta.addScaledVector(p.v,dt).clampLength(0,Math.min(.107,.55*p.r))
+  p.load.set(0,0,0)
+  motion+=p.v.lengthSq()+p.delta.lengthSq()
+ }
+ rig.awake=!!lift||motion>.000003
+ if(!rig.awake)for(const p of parts){p.v.set(0,0,0);p.delta.set(0,0,0)}
+}
+// An open pad or a single contact against a smooth cheek cannot latch.
+// A returning tip may catch beneath a protrusion with a second contact
+// on the same arm bracing its far side.
+export function latches(t,hits){
+ return hits.some(h=>h?.t===t&&h.hook)
+}
+export function armContact(t,points,scale){
+ const {parts}=t.rig,tip=.036*scale
+ let best=null,under=null,brace=null,upper=null
+ for(let j=1;j<points.length;j++){
+  const a=points[j-1],b=points[j]
+  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=dx*dx+dy*dy+dz*dz
+  for(const p of parts){
+   const x=t.x+p.world.x-a[0],y=t.y+p.world.y-a[1],z=t.z+p.world.z-a[2]
+   const u=clamp((x*dx+y*dy+z*dz)/len,0,1)
+   const rx=x-dx*u,ry=y-dy*u,rz=z-dz*u
+   const r=p.r*t.size+tip,d2=rx*rx+ry*ry+rz*rz
+   if(d2>=r*r||d2<1e-10)continue
+   const d=Math.sqrt(d2),depth=r-d
+   const hit={t,p,depth,nx:rx/d,ny:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
+   // Loads along the proximal link deform the top, but only contact
+   // below the joint can close a cradle under the prize.
+   if(j<=2&&hit.ny<0){
+    if(!upper||depth>upper.depth)upper=hit
+    continue
+   }
+   if(!best||depth>best.depth)best=hit
+   if(j>=points.length-2&&hit.ny>.23&&(!under||hit.ny*depth>under.ny*under.depth))under=hit
+   if(j<points.length-1&&(!brace||depth>brace.depth))brace=hit
+  }
+ }
+ if(under&&under.p.kind!=='body'&&under.p.kind!=='core'&&brace&&under.p!==brace.p&&brace.y>under.y+.075*scale&&under.depth>.012*scale){
+  under.hook=true
+  // A neck cradle shares the load with the outer contact.
+  under.depth=Math.max(under.depth,.68*brace.depth)
+  best=under
+ }
+ if(under&&under.depth>.55*best.depth)best=under
+ if(best)best.upper=upper
+ else if(upper)return {...upper,upperOnly:true}
+ return best
+}
+
+// Precompute two nearest panel weights once per shared geometry. Only moving
+// toys need private buffers; their original geometry is restored at rest.
+const bindings=new WeakMap()
+function bind(mesh,t){
+ const original=mesh.geometry,source=original.attributes.position
+ let weights=bindings.get(original)
+ if(!weights)bindings.set(original,weights=new Map())
+ const key=mesh===t.obj?'scan':t.id
+ if(!weights.has(key)){
+  const index=new Uint8Array(source.count*2),blend=new Float32Array(source.count)
+  const point=new Vector3()
+  mesh.updateMatrix()
+  for(let i=0;i<source.count;i++){
+   point.fromBufferAttribute(source,i)
+   if(mesh!==t.obj)point.applyMatrix4(mesh.matrix)
+   let first=Infinity,second=Infinity
+   for(let j=0;j<t.rig.parts.length;j++){
+    const p=t.rig.parts[j]
+    const d=Math.abs(point.distanceTo(p.rest)-p.r)
+    if(d<first){
+     second=first;index[2*i+1]=index[2*i];first=d;index[2*i]=j
+    }else if(d<second){second=d;index[2*i+1]=j}
+   }
+   blend[i]=(first+.006)/(first+second+.012)
+  }
+  weights.set(key,{index,blend})
+ }
+ mesh.geometry=original.clone()
+ return {mesh,original,source,...weights.get(key)}
+}
+export function unbind(t){
+ for(const {mesh,original} of t.rig?.skins||[]){
+  mesh.geometry.dispose();mesh.geometry=original
+ }
+ if(t.rig)t.rig.skins=null
+}
+export function deform(t){
+ const rig=t.rig
+ if(!rig.awake){if(rig.skins)unbind(t);return}
+ rig.skins??=(t.obj.isMesh?[t.obj]:t.obj.children).map(mesh=>bind(mesh,t))
+ for(const {mesh,source,index,blend} of rig.skins){
+  const attr=mesh.geometry.attributes.position
+  const scale=mesh===t.obj?null:mesh.scale
+  for(let i=0;i<attr.count;i++){
+   const a=rig.parts[index[2*i]].delta,b=rig.parts[index[2*i+1]].delta,w=blend[i]
+   attr.setXYZ(i,source.getX(i)+(a.x+(b.x-a.x)*w)/(scale?.x||1),
+    source.getY(i)+(a.y+(b.y-a.y)*w)/(scale?.y||1),
+    source.getZ(i)+(a.z+(b.z-a.z)*w)/(scale?.z||1))
+  }
+  attr.needsUpdate=true
+ }
+}

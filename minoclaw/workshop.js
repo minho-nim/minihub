@@ -1,3 +1,4 @@
+import {scanParts} from './soft-body.js'
 import {library} from './library.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -129,6 +130,7 @@ export function inflate(photo,trim,amount,volume=1,n=112){
  }
  const material=[cloth,rear]
  const model=new T.Mesh(geo,material)
+ model.userData.pads=scanParts(solid,height,lift,n,volume,amount)
  model.userData.mass=T.MathUtils.clamp(.55+bulk*step*step*.64,.62,1.65)
  model.userData.center=[momentX/Math.max(.001,bulk),momentY/Math.max(.001,bulk)]
  return model

@@ -1,4 +1,6 @@
-import {separate,slipRate,angles,armPath,contact,gripFor,gravity,metre,drive,powerRatio,normalForce,referenceKg,compressionLimit} from './dynamics.js'
+import {rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
+import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
+import {separate,slipRate,angles,armPath,contact,gripFor,gravity,metre,drive,powerRatio,pressure,referenceKg,compressionLimit} from './dynamics.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -52,44 +54,45 @@ function lights(p){
 }
 lights(scene)
 const machine=group(scene)
-// Overall cabinet envelope 0.98 m × 0.66 m × 1.80 m (7.12 units wide).
-shadow(scene,0,-4.5,0,11,8,.65);shadow(scene,0,-4.49,0,9,6,.86)
+const shell=group(machine)
+shell.scale.set(widthFactor,1,depthFactor)
+shadow(scene,0,-4.5,0,13,10,.65);shadow(scene,0,-4.49,0,11,8,.86)
 for(let x of [-2.85,2.85])for(let z of [-1.65,1.65]){
- cyl(machine,graphite,x,-4.30,z,.275,.35)
- cyl(machine,chrome,x,-4.13,z,.29,.12)
+ cyl(shell,graphite,x,-4.30,z,.275,.35)
+ cyl(shell,chrome,x,-4.13,z,.29,.12)
 }
-box(machine,trim,0,-3.99,0,6.9,.45,4.6,.11)
-box(machine,enamel,0,-1.04,0,6.94,5.59,4.62,.08)
-box(machine,graphite,0,-1.57,2.31,6.58,4.09,.052,.03)
-box(machine,0x344258,0,-1.57,2.353,6.48,4,.043,.025)
+box(shell,trim,0,-3.99,0,6.9,.45,4.6,.11)
+box(shell,enamel,0,-1.04,0,6.94,5.59,4.62,.08)
+box(shell,graphite,0,-1.57,2.31,6.58,4.09,.052,.03)
+box(shell,0x344258,0,-1.57,2.353,6.48,4,.043,.025)
 for(const i of [-1,1]){
- box(machine,blue,i*3.31,-1.50,2.345,.056,4.22,.04,.01)
- box(machine,led,i*3.31,-1.50,2.37,.02,4.2,.015,0)
- box(machine,chrome,i*3.475,-1.04,0,.014,5.27,4.36,0)
- box(machine,0x253144,i*3.49,-1.04,0,.02,5.04,4.19,0)
- for(let j=0;j<10;j++)box(machine,graphite,i*3.51,-3.32+j*.085,0,.02,.04,2.48,0)
+ box(shell,blue,i*3.31,-1.50,2.345,.056,4.22,.04,.01)
+ box(shell,led,i*3.31,-1.50,2.37,.02,4.2,.015,0)
+ box(shell,chrome,i*3.475,-1.04,0,.014,5.27,4.36,0)
+ box(shell,0x253144,i*3.49,-1.04,0,.02,5.04,4.19,0)
+ for(let j=0;j<10;j++)box(shell,graphite,i*3.51,-3.32+j*.085,0,.02,.04,2.48,0)
 }
-for(let i=0;i<3;i++)box(machine,i===1?led:blue,1.55+i*.43,-2.4,2.39,.249,1.19,.03,.01).rotation.z=-.41
-box(machine,white,0,1.83,0,7.08,.38,4.74,.06)
+for(let i=0;i<3;i++)box(shell,i===1?led:blue,1.55+i*.43,-2.4,2.39,.249,1.19,.03,.01).rotation.z=-.41
+box(shell,white,0,1.83,0,7.08,.38,4.74,.06)
 const floor=2.05
-box(machine,0xacc7d8,0,1.98,0,6.6,.13,4.35)
+box(shell,0xacc7d8,0,1.98,0,6.6,.13,4.35)
 // Smoked rear mirror with a diffuse tint like the cabinet in the reference photos.
 const mirror=new Reflector(new T.PlaneGeometry(6.57,5.39),{
  textureWidth:384,textureHeight:384,multisample:0,
  shader:{...Reflector.ReflectorShader,fragmentShader:Reflector.ReflectorShader.fragmentShader.replace(
  'blendOverlay( base.rgb, color )','base.rgb * vec3(.29,.36,.42) + vec3(.031,.065,.092)')}
 })
-put(machine,mirror,0,4.715,-2.12)
+put(shell,mirror,0,4.715,-2.12)
 const reflect=mirror.onBeforeRender
 let reflectionFrame=0
 mirror.onBeforeRender=function(...args){
  if(quality===1||g.phase==='idle'||reflectionFrame++%3===0)reflect.apply(this,args)
 }
 for(const side of [-1,1]){
- box(machine,enamel,side*2.97,4.69,-2.04,.32,5.32,.105)
- for(let n=0;n<12;n++)box(machine,trim,side*2.95,2.51+.38*n,-1.98,.032,.144,.012,0)
- box(machine,chrome,side*2.77,4.69,-2.025,.05,5.32,.1)
- box(machine,white,side*2.71,4.69,-2.025,.025,5.32,.06)
+ box(shell,enamel,side*2.97,4.69,-2.04,.32,5.32,.105)
+ for(let n=0;n<12;n++)box(shell,trim,side*2.95,2.51+.38*n,-1.98,.032,.144,.012,0)
+ box(shell,chrome,side*2.77,4.69,-2.025,.05,5.32,.1)
+ box(shell,white,side*2.71,4.69,-2.025,.025,5.32,.06)
 }
 const glow=texture(128,16,c=>{
  const g=c.createLinearGradient(0,0,128,0)
@@ -98,28 +101,28 @@ const glow=texture(128,16,c=>{
 })
 for(let i of [-1,1]){
  for(let j of [-1,1]){
- box(machine,enamel,3.32*i,4.72,j*2.14,.25,5.75,.25,.03)
- box(machine,chrome,3.22*i,4.72,j*2.14+.12,.045,5.54,.045,.01)
- box(machine,trim,3.33*i,4.72,j*2.14+.132,.098,5.4,.024,.01)
- box(machine,led,3.33*i,4.72,j*2.14+.15,.052,5.35,.025,.01)
- plane(machine,glow,3.33*i,4.72,j*2.14+.17,.45,5.25,.75)
- box(machine,blue,3.45*i,4.72,j*2.14,.01,5.43,.083,0)
+ box(shell,enamel,3.32*i,4.72,j*2.14,.25,5.75,.25,.03)
+ box(shell,chrome,3.22*i,4.72,j*2.14+.12,.045,5.54,.045,.01)
+ box(shell,trim,3.33*i,4.72,j*2.14+.132,.098,5.4,.024,.01)
+ box(shell,led,3.33*i,4.72,j*2.14+.15,.052,5.35,.025,.01)
+ plane(shell,glow,3.33*i,4.72,j*2.14+.17,.45,5.25,.75)
+ box(shell,blue,3.45*i,4.72,j*2.14,.01,5.43,.083,0)
  }
- box(machine,chrome,3.33*i,2.11,0,.27,.19,4.5)
- bar(machine,chrome,[i*2.99,7.04,-2.1],[i*2.99,7.04,2.1],.105)
- for(let j=0;j<6;j++)box(machine,trim,3.48*i,1.39-j*.105,1.18,.02,.043,.92,.008)
+ box(shell,chrome,3.33*i,2.11,0,.27,.19,4.5)
+ bar(shell,chrome,[i*2.99,7.04,-2.1],[i*2.99,7.04,2.1],.105)
+ for(let j=0;j<6;j++)box(shell,trim,3.48*i,1.39-j*.105,1.18,.02,.043,.92,.008)
 }
-box(machine,graphite,0,7.42,0,7.04,.25,4.67,.05)
-box(machine,enamel,0,7.99,0,7.12,1.1,4.78,.09)
-box(machine,alloy,0,8.53,0,7.01,.048,4.66,.02)
-box(machine,graphite,0,8,2.392,6.73,.782,.06,.03)
-box(machine,led,0,7.44,2.36,6.87,.06,.12,.02)
-plane(machine,glow,0,7.42,2.45,.62,6.9,.8).rotation.z=pi/2
+box(shell,graphite,0,7.42,0,7.04,.25,4.67,.05)
+box(shell,enamel,0,7.99,0,7.12,1.1,4.78,.09)
+box(shell,alloy,0,8.53,0,7.01,.048,4.66,.02)
+box(shell,graphite,0,8,2.392,6.73,.782,.06,.03)
+box(shell,led,0,7.44,2.36,6.87,.06,.12,.02)
+plane(shell,glow,0,7.42,2.45,.62,6.9,.8).rotation.z=pi/2
 for(let i of [-1,1]){
- box(machine,graphite,3.565*i,8,0,.02,.76,4.45,.01)
- box(machine,blue,3.578*i,7.76,0,.02,.053,4.4,.01)
- for(let j=0;j<10;j++)box(machine,alloy,3.58*i,8.055,1.88-j*.145,.02,.36,.052,.008).rotation.x=-.38
- for(let j=0;j<3;j++)box(machine,[blue,led,blue][j],i*(2.51+j*.238),8,2.435,.13,.49,.022,.01).rotation.z=-.395
+ box(shell,graphite,3.565*i,8,0,.02,.76,4.45,.01)
+ box(shell,blue,3.578*i,7.76,0,.02,.053,4.4,.01)
+ for(let j=0;j<10;j++)box(shell,alloy,3.58*i,8.055,1.88-j*.145,.02,.36,.052,.008).rotation.x=-.38
+ for(let j=0;j<3;j++)box(shell,[blue,led,blue][j],i*(2.51+j*.238),8,2.435,.13,.49,.022,.01).rotation.z=-.395
 }
 function sign(txt,x,y,z,w,h,color){
  const map=texture(1024,176,(c)=>{
@@ -127,29 +130,29 @@ function sign(txt,x,y,z,w,h,color){
  c.font='900 151px Arial, sans-serif';c.lineWidth=5;c.textAlign='center';c.letterSpacing='7px'
  c.fillStyle=c.strokeStyle=color;c.strokeText(txt,0,0,967);c.fillText(txt,0,0,967)
  })
- plane(machine,map,x,y,z,w,h)
+ plane(shell,map,x,y,z,w,h)
 }
 sign('MINOCLAW',0,8.01,2.46,4.4,.67,'#edfcff')
 sign('PRIZE',-1.31,-1.16,2.58,2.05,.35,'#ecfaff')
-box(machine,chrome,-1.31,-1.61,2.39,3.34,2.07,.17,.105)
-box(machine,graphite,-1.31,-1.61,2.49,3.17,1.93,.14,.09)
-box(machine,0x0c1525,-1.31,-1.61,2.56,2.87,1.64,.022,.01)
-box(machine,0x28374c,-1.31,-1.94,2.575,2.82,.92,.02,.008)
-bar(machine,chrome,[-2.68,-1.45,2.59],[.07,-1.45,2.59],.036)
-box(machine,led,-1.31,-.82,2.58,2.84,.042,.026,.01)
-box(machine,trim,1.98,-.34,2.41,1.52,1.31,.12,.06)
-box(machine,chrome,1.98,-.34,2.49,1.3,1.11,.075,.035)
-box(machine,graphite,1.98,-.31,2.54,.94,.49,.11,.05)
-box(machine,led,1.98,-.22,2.608,.74,.048,.01,0)
-for(const x of [-3,3])for(const y of [-3.37,.22])cyl(machine,chrome,x,y,2.4,.04,.06).rotation.x=pi/2
-for(let i=0;i<5;i++)box(machine,trim,1.37+i*.215,1,2.32,.106,.44,.05).rotation.z=-.28
-box(machine,trim,2.86,1.15,2.32,.56,.91,.06)
-box(machine,chrome,2.86,1.26,2.36,.39,.55,.05)
-box(machine,graphite,2.86,1.27,2.4,.065,.4,.035)
-box(machine,blue,2.86,.86,2.36,.33,.05,.03)
-box(machine,led,0,.62,2.366,6.62,.033,.01)
-for(const x of [-3.32,3.32])for(const y of [.83,1.57])cyl(machine,chrome,x,y,2.33,.054,.025).rotation.x=pi/2
-const deck=group(machine,0,1.65,2.65);deck.rotation.x=.13
+box(shell,chrome,-1.31,-1.61,2.39,3.34,2.07,.17,.105)
+box(shell,graphite,-1.31,-1.61,2.49,3.17,1.93,.14,.09)
+box(shell,0x0c1525,-1.31,-1.61,2.56,2.87,1.64,.022,.01)
+box(shell,0x28374c,-1.31,-1.94,2.575,2.82,.92,.02,.008)
+bar(shell,chrome,[-2.68,-1.45,2.59],[.07,-1.45,2.59],.036)
+box(shell,led,-1.31,-.82,2.58,2.84,.042,.026,.01)
+box(shell,trim,1.98,-.34,2.41,1.52,1.31,.12,.06)
+box(shell,chrome,1.98,-.34,2.49,1.3,1.11,.075,.035)
+box(shell,graphite,1.98,-.31,2.54,.94,.49,.11,.05)
+box(shell,led,1.98,-.22,2.608,.74,.048,.01,0)
+for(const x of [-3,3])for(const y of [-3.37,.22])cyl(shell,chrome,x,y,2.4,.04,.06).rotation.x=pi/2
+for(let i=0;i<5;i++)box(shell,trim,1.37+i*.215,1,2.32,.106,.44,.05).rotation.z=-.28
+box(shell,trim,2.86,1.15,2.32,.56,.91,.06)
+box(shell,chrome,2.86,1.26,2.36,.39,.55,.05)
+box(shell,graphite,2.86,1.27,2.4,.065,.4,.035)
+box(shell,blue,2.86,.86,2.36,.33,.05,.03)
+box(shell,led,0,.62,2.366,6.62,.033,.01)
+for(const x of [-3.32,3.32])for(const y of [.83,1.57])cyl(shell,chrome,x,y,2.33,.054,.025).rotation.x=pi/2
+const deck=group(machine,0,1.65,2.65+2.35*(depthFactor-1));deck.rotation.x=.13
 box(deck,trim,0,-.12,0,4.12,.46,1.19,.17)
 box(deck,alloy,0,.06,0,4.19,.36,1.23,.16)
 box(deck,white,0,.19,0,4.04,.14,1.12,.065)
@@ -162,16 +165,15 @@ const push=cyl(deck,0xe73219,1.27,.4,0,.374,.19)
 cyl(push,0xff4a2a,0,.094,0,.326,.02)
 const slot=group(deck,0,.29,0);box(slot,graphite,0,0,0,.83,.1,.5);box(slot,dark,0,.06,0,.61,.04,.12)
 const token=cyl(slot,0xffc024,0,.38,0,.24,.08);token.rotation.x=pi/2
-const hole={x:-2.3,z:1.14}
 box(machine,dark,hole.x,floor,hole.z,1.64,.05,1.56)
 for(let i of [-1,1]){
 box(machine,white,hole.x+i*.83,2.16,hole.z,.084,.23,1.64)
 box(machine,white,hole.x,2.16,hole.z+i*.78,1.69,.23,.084)
 }
 const glass=new T.MeshPhongMaterial({color:0xc3d6eb,transparent:true,opacity:.028,depthWrite:false,side:T.DoubleSide})
-for(let i of [-1,1])box(machine,glass,i*3.31,4.71,0,.012,5.34,4.2,0)
-box(machine,glass,0,4.71,2.14,6.5,5.34,.01,0)
-for(let x of [-2.91,-2.62,2.92])box(machine,new T.MeshBasicMaterial({color:white,transparent:true,opacity:.13,depthWrite:false}),x,x<0?6.46:3.08,2.16,x==-2.91?.16:.055,1.43,.01,0).rotation.z=-.39
+for(let i of [-1,1])box(shell,glass,i*3.31,4.71,0,.012,5.34,4.2,0)
+box(shell,glass,0,4.71,2.14,6.5,5.34,.01,0)
+for(let x of [-2.91,-2.62,2.92])box(shell,new T.MeshBasicMaterial({color:white,transparent:true,opacity:.13,depthWrite:false}),x,x<0?6.46:3.08,2.16,x==-2.91?.16:.055,1.43,.01,0).rotation.z=-.39
 // Soft reflections from light strips on neighbouring cabinets.
 const reflectedLights=texture(512,512,(ctx,w,h)=>{
  ctx.filter='blur(5px)'
@@ -179,7 +181,7 @@ const reflectedLights=texture(512,512,(ctx,w,h)=>{
  ctx.lineWidth=b;ctx.strokeStyle=color;ctx.strokeRect(x,y,l,a)
  }
 })
-plane(machine,reflectedLights,0,4.74,2.155,6.4,5.35,.119)
+plane(shell,reflectedLights,0,4.74,2.155,6.4,5.35,.119)
 // Keep the original scan IDs. Positions 0–8 are retired.
 const types=new Array(9)
 const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
@@ -205,6 +207,7 @@ function safeRead(s){try{return JSON.parse(s)}catch{return null}}
 let owned=[0],selected=0,points=0
 const profile=()=>machines[selected]
 const scale=()=>profile().size/.93
+const bounds=machines.map(m=>travel(m.size/.93))
 const toys=[],racks=new Map()
 const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
 shadePlush(heads)
@@ -239,34 +242,35 @@ function addPlush(x,z,size,roll,yaw,index,row){
  obj.rotation.set(-.10-.20*Math.abs(sin(index*1.3)),yaw*.67,roll)
  const rest=floor+size*(.9-.09*Math.abs(sin(roll)))
  toys.push({obj,id,index,spin:0,mass:Number(styles[id][3])*(size/.93)**2,size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
+ rigToy(toys.at(-1))
 }
 function fill(){
  let idx=0
  const {size,rows}=profile()
  rows.forEach((count,row)=>{
  const front=row===rows.length-1
- let min=front?-1.41+size*.76:-3.12+size*.83,max=3.12-size*.83
+ let min=front?lipX+.07+size*.76:-wallX+.04+size*.83,max=wallX-.04-size*.83
  for(let k=0;k<count;k++){
  const center=row===1&&k===Math.floor(count/2)
  let x=center?0:min+(max-min)*k/(count-1)
- let z=center?0:-1.43+row*2.88/(rows.length-1)
+ let z=center?0:(-1.43+row*2.88/(rows.length-1))*depthFactor
  if(row===1&&count%2===0&&k<Math.floor(count/2))x=min*(1-k/(count/2))
  if(row===1&&count%2===0&&k>Math.floor(count/2))x=max*(k-count/2)/(count/2-1)
 
- if(z>.34&&x< -1.48)continue
+ if(z>lipZ&&x<lipX)continue
  const roll=center?-.18:idx===10?.23:idx===12?-.67:cos(idx*3.73)*(idx%4===0?1.43:.71)
  addPlush(x,z+.054*cos(idx),size*(.99+.055*sin(idx)),roll,idx===10?-.06:idx===11?-.33:.54*sin(idx+2)-.13,idx,row)
  idx++
  }
  })
  if(idx<31){
-  addPlush(3.16-.55*size,-2.06+.52*size,size*.95,.58,-.26,idx,0)
+  addPlush(wallX-.55*size,-wallZ+.52*size,size*.95,.58,-.26,idx,0)
   toys.at(-1).y+=1.22*size
  }
  settle()
 }
 const rail=group(machine,0,7,0)
-for(let z of [-.18,.18])bar(rail,chrome,[-3,0,z],[3,0,z],.075)
+for(let z of [-.18,.18])bar(rail,chrome,[-railX,0,z],[railX,0,z],.075)
 const cart=group(rail)
 box(cart,enamel,0,.009,0,1.15,.73,.88,.054)
 box(cart,trim,0,-.365,0,.82,.105,.62)
@@ -280,14 +284,14 @@ const cable=cyl(machine,chrome,0,0,0,.023,1)
 const helix=new T.CatmullRomCurve3(Array.from({length:281},(_,i)=>new T.Vector3(.09*cos(i*pi/7)+.25*sin(pi*i/280),i/280,.09*sin(i*pi/7))))
 const spring=mesh(machine,new T.TubeGeometry(helix,350,.024,6,false),graphite)
 const acrylic=new T.MeshPhongMaterial({color:0x9edaff,transparent:true,opacity:.17,side:T.DoubleSide,depthWrite:false})
-for(const x of [-3.12,-1.48]){
- box(machine,acrylic,x,2.51,1.14,.035,.81,1.58,.012)
- box(machine,chrome,x,2.92,1.14,.025,.026,1.58)
+for(const x of [hole.x-.82,lipX]){
+ box(machine,acrylic,x,2.51,hole.z,.035,.81,1.58,.012)
+ box(machine,chrome,x,2.92,hole.z,.025,.026,1.58)
 }
-box(machine,acrylic,-2.3,2.51,.35,1.64,.81,.028)
-box(machine,chrome,-2.3,2.92,.35,1.64,.026,.03)
-box(machine,acrylic,0,2.43,2.01,6.33,.6,.02)
-box(machine,chrome,0,2.73,2.01,6.33,.021,.022)
+box(machine,acrylic,hole.x,2.51,lipZ,1.64,.81,.028)
+box(machine,chrome,hole.x,2.92,lipZ,1.64,.026,.03)
+box(machine,acrylic,0,2.43,2.01*depthFactor,6.33*widthFactor,.6,.02)
+box(machine,chrome,0,2.73,2.01*depthFactor,6.33*widthFactor,.021,.022)
 const claw=group(machine)
 cyl(claw,white,0,.28,0,.274,.17)
 cyl(claw,chrome,0,0,0,.47,.5,.47)
@@ -403,7 +407,7 @@ function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1150/Math.max(w,h))*quality)
  renderer.setSize(w,h,false)
- let height=Math.max(14.60,8.4*h/w)
+ let height=Math.max(14.38,9.46*h/w)
  camera.top=height/2;camera.bottom=-height/2;camera.right=height*w/h/2;camera.left=-camera.right
  dirty=true
 }
@@ -411,13 +415,14 @@ new ResizeObserver(resize).observe(canvas);resize()
 function frame(){
  const mobile=canvas.clientWidth<760&&canvas.clientHeight>canvas.clientWidth
  const y=1.78+focus*(mobile?2.4:2.56)
- const follow=focus*clamp(g.x*.86,-2,2)
- const depth=focus*g.z*.82
+ const follow=focus*clamp(g.x*.93,-2.98,2.98)
+ const depth=focus*g.z*.95
  camera.position.set(follow+24*sin(yaw)*cos(pitch),y+24*sin(pitch),depth+24*cos(yaw)*cos(pitch))
- camera.lookAt(follow,y,depth);camera.zoom=zoom*(1+focus*(Math.min(camera.top*2/(mobile?5.22:5.72),camera.right*2/(mobile?3.91:4.35))-1));camera.updateProjectionMatrix()
+ camera.lookAt(follow,y,depth);const fit=Math.min(1,2*camera.right/(8.65*Math.abs(cos(yaw))+6.35*Math.abs(sin(yaw))+.38))
+ camera.zoom=zoom*(fit+focus*(Math.min(camera.top*2/(mobile?5.22:5.72),camera.right*2/(mobile?3.91:4.35))-fit));camera.updateProjectionMatrix()
  batchBalls();renderer.render(scene,camera);dirty=false
 }
-const g={phase:'idle',t:0,time:40,x:0,z:0,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
+const g={phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
 let ac,mute=false,motor,volume,notice
 const coinHTML=$('coin').innerHTML
 function enableSound(){
@@ -493,13 +498,12 @@ $('studio').onclick=()=>{
   const existing=toys.find(t=>t.id===id)
   const front=t=>Math.hypot(t.x,t.z-1.5)+(t.id>=scanStart?3:0)
   const spot=existing||toys.reduce((a,b)=>front(a)<front(b)?a:b)
-  g.x=clamp(spot.x,-2.53,2.53);g.z=clamp(spot.z,-1.4,1.4)
   spot.rest=spot.y=floor+spot.size*.96
   disposePrize(spot)
   machine.remove(spot.obj)
   spot.obj=model;spot.id=id;spot.roll=0;spot.mass=model.userData.mass*(spot.size/.93)**2;spot.center=model.userData.center;spot.spin=0
   model.rotation.set(-.17,-.22,0)
-  model.scale.setScalar(spot.size);machine.add(model)
+  model.scale.setScalar(spot.size);machine.add(model);rigToy(spot)
   $('modal').close();$('reset').click();refresh()
   toast(types[id][0]+' 배치 완료')
  }})
@@ -536,7 +540,7 @@ $('content').onclick=e=>{
  }
  racks.set(selected,toys.splice(0))
  for(const t of racks.get(selected))machine.remove(t.obj,t.shadow)
- selected=id;g.x=g.z=0
+ selected=id;Object.assign(g,hole)
  if(racks.has(id)){
  for(const t of racks.get(id)){toys.push(t);machine.add(t.obj,t.shadow)}
  racks.delete(id)
@@ -624,9 +628,9 @@ function aim(dt){
  stick.rotation.z=-a*.42;stick.rotation.x=b*.42
  let vx=g.vx,vz=g.vz
  g.vx+=(a*profile().speed-vx)*dt*12;g.vz+=(b*profile().speed-vz)*dt*12
- g.x=clamp(g.x+g.vx*dt,-2.53,2.53);g.z=clamp(g.z+g.vz*dt,-1.4,1.4)
- if(Math.abs(g.x)===2.53&&g.vx*g.x>0)g.vx=0
- if(Math.abs(g.z)===1.4&&g.vz*g.z>0)g.vz=0
+ g.x=clamp(g.x+g.vx*dt,-bounds[selected].x,bounds[selected].x);g.z=clamp(g.z+g.vz*dt,-bounds[selected].z,bounds[selected].z)
+ if(Math.abs(g.x)===bounds[selected].x&&g.vx*g.x>0)g.vx=0
+ if(Math.abs(g.z)===bounds[selected].z&&g.vz*g.z>0)g.vz=0
  g.wx-=(g.vx-vx)*.55;g.wz-=(g.vz-vz)*.55
  const before=Math.ceil(g.time)
  g.time=Math.max(0,g.time-dt)
@@ -643,6 +647,7 @@ function moveTo(x,z,dt){
  g.x=x;g.z=z;g.vx=g.vz=0;return true
 }
 function disposePrize(toy){
+ unbind(toy)
  if(toy.id>=scanStart){
   toy.obj.geometry.dispose()
   toy.obj.material[0].map.dispose()
@@ -665,23 +670,29 @@ function engage(dt){
  const p=origin(),s=scale()
  hits=jaws.map((angle,i)=>{
   const closing=g.phase==='close'
-  const wanted=closing?Math.min(.24,angle+dt*1.4):-.095
+  const wanted=closing?Math.min(.185,angle+dt*.85):-.095
   let hit=contact(i,wanted,p,s,toys)
   jaws[i]=wanted
   if(!hit)return null
-  if(closing&&hit.depth>compressionLimit*hit.t.size){
+  if(hit.upperOnly){press(hit,pressure(hit,s)*.4);return null}
+  if(closing&&hit.depth*hit.p.k*hit.t.rig.density>compressionLimit*hit.t.size){
    // Stop at the spring travel limit even when the motor crosses it mid-step.
    let lo=angle,hi=wanted
    for(let k=0;k<5;k++){
     const mid=(lo+hi)/2,probe=contact(i,mid,p,s,toys)
-    if(probe&&probe.depth>=compressionLimit*probe.t.size){hi=mid;hit=probe}
+    if(probe&&!probe.upperOnly&&probe.depth*probe.p.k*probe.t.rig.density>=compressionLimit*probe.t.size){hi=mid;hit=probe}
     else lo=mid
    }
    jaws[i]=hi
   }
   const {t,nx,ny,nz,depth}=hit
-  const dv=normalForce(depth/t.size,s)*dt/(metre*referenceKg*t.mass)
-  t.vx+=nx*dv*.48*s;t.vz+=nz*dv*.48*s;t.vy+=Math.min(0,ny)*dv
+  const force=pressure(hit,s)
+  press(hit,force)
+  if(hit.upper)press(hit.upper,pressure(hit.upper,s)*.4)
+  const torque=(hit.x-t.x-t.rig.com.x)*ny-(hit.y-t.y-t.rig.com.y)*nx
+  t.spin=clamp(t.spin+torque*force*dt/(t.rig.inertia*t.size*t.size*metre*referenceKg*t.mass)*.07,-3,3)
+  const dv=force*dt/(metre*referenceKg*t.mass)
+  t.vx+=nx*dv*.24*s;t.vz+=nz*dv*.24*s;t.vy+=Math.min(0,ny)*dv
   t.squeeze=Math.max(t.squeeze||0,Math.min(.16,depth/t.size))
   return hit
  })
@@ -695,29 +706,57 @@ function grab(){
   best=force;g.held=t;slidingGrip=gripFor(t,hits,p.x,p.z,true,scale())
   g.offsetX=t.x-p.x;g.offsetZ=t.z-p.z;g.offsetY=t.y-p.y
  }
+ if(g.held){
+  const t=g.held,anchors=hits.filter(h=>h?.t===t)
+  t.rig.pivot=new T.Vector3()
+  for(const h of anchors)t.rig.pivot.add(new T.Vector3(h.x-t.x,h.y-t.y,h.z-t.z))
+  t.rig.pivot.multiplyScalar(1/anchors.length)
+  t.rig.start=t.rig.pivot.clone()
+  t.rig.pivot.applyQuaternion(t.rig.q.clone().invert())
+  t.rig.angle=t.obj.rotation.z
+  t.rig.pitch=t.obj.rotation.x
+  t.rig.omega=0;t.rig.tilt=0
+ }
  g.grip=best;g.slip=sliding=liftSpeed=gripTime=0
 }
 function releaseToy(){
  const t=g.held
  if(!t)return
  t.vx=g.vx+g.wx;t.vz=g.vz+g.wz;t.vy=liftSpeed-sliding
- t.spin+=g.offsetX*4+g.wx;g.held=null
+ t.spin=clamp(t.rig.omega+g.offsetX*2+g.wx,-4,4)
+ t.roll=t.obj.rotation.z;g.held=null
 }
 function physics(dt){
  const p=origin()
+ for(const t of toys)pose(t)
  if(g.phase==='lower'||g.phase==='close')engage(dt)
  for(const t of toys.slice()){
   if(t===g.held){
-   t.x=p.x+g.offsetX;t.z=p.z+g.offsetZ;t.y=Math.max(t.rest,p.y+g.offsetY-g.slip)
-   t.obj.rotation.z=t.roll+g.offsetX+g.sx+g.slip*.34
+   const r=t.rig
+   const pivot=r.pivot.clone().applyQuaternion(r.q)
+   const lever=r.com.clone().sub(pivot)
+   const moment=r.inertia*t.size*t.size+lever.lengthSq()
+   const count=hits.filter(h=>h?.t===t).length
+   const stiffness=count>=3?360:count===2?95:20
+   r.omega+=dt*(-gravity*lever.x/moment-stiffness*(t.obj.rotation.z-r.angle)-18*r.omega)
+   r.tilt+=dt*(gravity*lever.z/moment-stiffness*(t.obj.rotation.x-r.pitch)-18*r.tilt)
+   t.obj.rotation.z=clamp(t.obj.rotation.z+dt*r.omega,r.angle-.97,r.angle+.97)
+   t.obj.rotation.x=clamp(t.obj.rotation.x+dt*r.tilt,r.pitch-.69,r.pitch+.69)
+   pivot.copy(r.pivot).applyQuaternion(t.obj.quaternion)
+   t.x=p.x+g.offsetX+r.start.x-pivot.x;t.z=p.z+g.offsetZ+r.start.z-pivot.z
+   t.y=Math.max(t.rest,p.y+g.offsetY+r.start.y-pivot.y-g.slip)
+   flex(t,dt,true)
    t.squeeze=clamp(g.grip*.032,.035,.145)
    continue
   }
+  flex(t,dt,false)
   const drag=Math.exp(-dt*(t.y<=t.rest+.02?14:.24))
   t.x+=t.vx*dt;t.z+=t.vz*dt;t.vx*=drag;t.vz*=drag
   t.vy-=gravity*dt;t.y+=t.vy*dt
   t.obj.rotation.z+=(t.roll-t.obj.rotation.z)*dt*7
-  t.roll=clamp(t.roll+t.spin*dt,-1.15,1.15);t.spin*=Math.exp(-dt*4.4)
+  t.roll+=t.spin*dt
+  if(t.y<=t.rest+.01)t.spin*=Math.exp(-dt*5)
+  else t.spin*=Math.exp(-dt*.4)
   t.squeeze=(t.squeeze||0)*Math.exp(-dt*10)
   if(t.chute&&t.y<floor-.27)collect(t)
  }
@@ -741,15 +780,16 @@ function physics(dt){
   }
   for(const t of toys){
    if(t===g.held)continue
-   const edge=3.16-.57*t.size,side=2.06-.54*t.size
+   const edge=wallX-.57*t.size,side=wallZ-.54*t.size
    t.x=clamp(t.x,-edge,edge);t.z=clamp(t.z,-side,side)
-   if(t.x< -1.48&&t.z>.35&&t.y<2.92+.66*t.size){
+   if(t.x<lipX&&t.z>lipZ&&t.y<2.92+.66*t.size){
     if(t.chute||t.y>t.rest+.12&&t.vy< -1&&Math.hypot(t.x-hole.x,t.z-hole.z)<.72)t.chute=true
-    else if(-1.48-t.x<t.z-.35)t.x=-1.48
-    else t.z=.35
+    else if(lipX-t.x<t.z-lipZ)t.x=lipX
+    else t.z=lipZ
    }
-   if(t.chute){t.x=clamp(t.x,-2.75,-1.85);t.z=clamp(t.z,.73,1.55);continue}
+   if(t.chute){t.x=clamp(t.x,hole.x-.45,hole.x+.45);t.z=clamp(t.z,hole.z-.41,hole.z+.41);continue}
    if(t.y<t.rest){
+    impact(t,-t.vy)
     t.squeeze=Math.max(t.squeeze,Math.min(.15,-t.vy*.006))
     t.y=t.rest;t.vy=t.vy< -2?-t.vy*.12:0
    }
@@ -771,6 +811,16 @@ function tick(dt){
  if(g.phase==='raise')liftSpeed=Math.min(2.43,liftSpeed+14*dt,Math.sqrt(28*Math.max(0,6.03-g.y)))
  else liftSpeed=0
  if(g.held&&(g.phase==='carry'||g.phase==='raise')){
+  const t=g.held,p=origin(),s=scale()
+  pose(t)
+  hits=jaws.map((angle,i)=>{
+   const h=contact(i,angle,p,s,[t])
+   if(h?.upperOnly){press(h,pressure(h,s)*.4);return null}
+   if(h)press(h,pressure(h,s)*powerRatio(gripTime))
+   return h
+  })
+  g.grip=gripFor(t,hits,p.x,p.z,false,s)
+  slidingGrip=gripFor(t,hits,p.x,p.z,true,s)
   const lateral=omega2*metre*Math.hypot(g.sx,g.sz)
   gripTime+=dt
   const support=powerRatio(gripTime)*(1-.45*g.slip/g.held.size)
@@ -778,8 +828,11 @@ function tick(dt){
   const capacity=moving?slidingGrip:g.grip
   const accel=slipRate(capacity*support,g.held.mass,(liftSpeed-lastLift)*metre/dt,lateral,moving)
   sliding=Math.max(0,sliding+dt*accel)
-  g.slip+=dt*sliding
-  if(g.slip>.32*g.held.size)releaseToy()
+  if(!hits.some(Boolean))releaseToy()
+  const clearance=Math.max(0,g.y+g.offsetY-t.rest+liftSpeed*dt)
+  if(g.slip+sliding*dt>clearance)sliding=Math.min(sliding,liftSpeed)
+  g.slip=Math.min(clearance,g.slip+dt*sliding)
+  if(g.held&&g.slip>.32*t.size)releaseToy()
  }
  switch(g.phase){
  case 'lower':{
@@ -795,7 +848,7 @@ function tick(dt){
  }
  case 'close':
  g.close=Math.min(1,g.t/drive.dig)
- if(g.close===1){engage(dt);grab();change('raise','들어 올리는 중')}
+ if(g.close===1){for(const t of toys)pose(t);engage(dt);grab();change('raise','들어 올리는 중')}
  break
  case 'raise':
  g.y=Math.min(6.03,g.y+liftSpeed*dt)
@@ -807,13 +860,13 @@ function tick(dt){
  case 'release':
  g.close=Math.max(0,1-g.t*3);jaws=jaws.map(a=>Math.max(-.095,a-dt*.95))
  if(g.t>.1)releaseToy()
- if(g.t>1.1){if(!g.scored){tone(330);tone(247,.21,.15);toast('아쉬워요! 다시 도전해 보세요')}change('return','집게 복귀 중')}
- break
- case 'return':
- if(moveTo(0,0,dt)){
- if(!toys.length)fill()
- change('idle');g.time=40;g.wx=g.wz=g.sx=g.sz=0
+ if(g.t>1.1){
+  if(!g.scored){tone(330);tone(247,.21,.15);toast('아쉬워요! 다시 도전해 보세요')}
+  if(!toys.length)fill()
+  g.time=40;g.wx=g.wz=g.sx=g.sz=0
+  change('idle')
  }
+ break
  }
  physics(dt)
 }
@@ -830,7 +883,8 @@ function draw(){
  token.position.y=g.phase==='idle'?.33:.33-g.t*1.47
  guide.visible=mark.visible=g.phase==='aim';guide.position.set(g.x+g.sx,1.61*(1-scale()),g.z+g.sz);mark.position.set(g.x,2.088,g.z)
  for(let toy of toys){
- const c=toy.squeeze||0,k=toy.size
+ deform(toy)
+ const c=(toy.squeeze||0)*.52,k=toy.size
  toy.obj.scale.set(k*(1-c),k*(1+c*.58),k*(1-c*.48))
  toy.obj.position.set(toy.x,toy.y,toy.z)
  toy.shadow.position.set(toy.x,2.064,toy.z);toy.shadow.material.opacity=clamp(.93-(toy.y-toy.rest)*.34,.12,.93)
@@ -853,7 +907,7 @@ function loop(now){
  }
  if(volume){
  const speed=Math.hypot(g.vx,g.vz)
- let active=!mute&&!g.paused&&(speed>.05||['lower','raise','carry','return'].includes(g.phase))
+ let active=!mute&&!g.paused&&(speed>.05||['lower','raise','carry'].includes(g.phase))
  volume.gain.setTargetAtTime(active?.032:0,ac.currentTime,.035)
  motor.frequency.setTargetAtTime(81+speed*31+(g.phase==='raise'?(g.held?34:54):g.phase==='lower'?28:0)+2*sin(39*g.t),ac.currentTime,.045)
  }
