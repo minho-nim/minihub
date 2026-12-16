@@ -1,6 +1,59 @@
 // Local measures in cabinet units. One pattern drives the cut panels and grip pads.
 const milk=0xfffdf6,cream=0xffedbc,mint=0x85d5cd,blue=0x154786
 export function hasCut(id){return id>=15||(id>=7&&id<=9)}
+// Rows run from neck to hem or from shoulder to fingertips. Cross sections
+// specify height, half width and depth, then bend and forward displacement.
+// The same stations drive both mesh resolutions without stretching the face UVs.
+export const sections={
+ // The knee sits outside the hip and the hock narrows before the instep.
+ drumstick:[[1,0,0,-.51,-.18],[.84,.64,.69,-.33,-.17],[.46,.92,.93,-.14,-.06],[.1,1,1,.02,.04],[-.22,.95,.96,.09,.08],[-.54,.79,.82,.11,.08],[-.78,.72,.77,.13,.08],[-.92,.57,.61,.13,.09],[-1,0,0,.13,.1]],
+ instep:[[1,0,0,0,-.3],[.87,.56,.55,0,-.26],[.67,.77,.72,0,-.17],[.34,.92,.92,0,-.04],[-.1,1,1],[-.46,.95,.99,0,.03],[-.73,.87,.92,0,.023],[-.94,.64,.76],[-1,0,0]],
+ sock:[[1,0,0,-.32,-.1],[.81,.74,.73,-.2,-.09],[.48,.96,.94,-.07,-.08],[.17,1,1],[.01,.96,.95,.03,.03],[-.19,.92,.91,.04,.08],[-.27,.91,.91,.04,.1],[-.31,.92,.94,.04,.11],[-.59,.92,.98,.04,.14],[-.86,.78,.86,.04,.14],[-1,0,0,.04,.14]],
+ seatedPaw:[[1,0,0,-.23,-.41],[.82,.62,.69,-.12,-.25],[.51,.89,.9,-.04,-.11],[.08,1,1,.02,.01],[-.29,.99,.98,.04,.07],[-.61,.88,.89,.05,.08],[-.88,.64,.69,.04,.08],[-1,0,0,.04,.08]],
+ haunch:[[1,0,0,-.18,.12],[.87,.61,.64,-.12,.1],[.59,.85,.87,-.05,.04],[.16,1,1],[-.19,.99,1],[-.55,.89,.92],[-.83,.7,.77],[-1,0,0]],
+ plume:[[1,0,0,0,-.58],[.93,.22,.23,0,-.55],[.75,.41,.47,0,-.47],[.53,.62,.65,0,-.35],[.37,.75,.77,0,-.28],[.33,.78,.8,0,-.26],[.05,.94,.97,0,-.12],[-.27,1,1,0,.04],[-.61,.89,1.04,0,.35],[-.88,.61,.72,0,.51],[-1,0,0,0,.55]],
+ folded:[[1,0,0,-.82,-.22],[.97,.44,.5,-.55,-.15],[.82,.77,.76,-.24],[.56,.95,.92,-.02,.13],[.16,1,1,.13,.22],[-.25,1,.97,.14,.31],[-.65,.9,.86,.05,.38],[-.91,.57,.58,-.08,.41],[-1,0,0,-.27,.43]],
+ roundEar:[[1,0,0],[.88,.5,.58],[.6,.81,.82],[.22,.98,.97],[-.16,1,1],[-.53,.86,.92],[-.83,.58,.63],[-1,0,0]],
+
+ spaniel:[[1,0,0,-.57],[.88,.45,.45,-.27],[.65,.7,.73,-.05],[.28,.86,.86,.03,.07],[-.11,.97,.94,.07,.11],[-.46,1,.99,.04,.16],[-.74,.88,.9,-.03,.21],[-.93,.55,.6,-.12,.24],[-1,0,0,-.22,.24]],
+ puppyBody:[[1,0,0],[.88,.6,.52],[.72,.79,.74],[.43,.9,.86],[.11,.98,.99],[-.27,1,1],[-.57,.95,.95],[-.8,.8,.84],[-.94,.48,.54],[-1,0,0]],
+ tucked:[[1,0,0,-.45],[.85,.73,.73,-.21],[.57,.98,.96],[.16,1,1,.1,.1],[-.2,.94,.97,.12,.21],[-.56,.87,.91,.07,.31],[-.87,.61,.68,-.06,.4],[-1,0,0,-.19,.43]],
+
+ boot:[[1,0,0,-.09],[.76,.85,.86,-.02],[.4,.99,.96],[.02,.96,.96],[-.35,.92,.96,0,.04],[-.62,.91,.97,0,.09],[-.89,.68,.78,0,.13],[-1,0,0,0,.15]],
+ earEnd:[[1,0,0],[.79,.72,.8],[.44,.94,.94],[.15,1,1],[-.21,.97,.99],[-.55,.87,.96],[-.82,.65,.88],[-.96,0,0]],
+ seatedBody:[[1,0,0],[.83,.68,.64],[.56,.86,.81],[.21,.89,.93],[-.14,.98,1],[-.46,1,.99],[-.76,.89,.91],[-.94,.62,.68],[-1,0,0]],
+ ankle:[[1,0,0],[.8,.73,.77],[.49,.93,.91],[.1,.89,.9],[-.29,.9,.94,0,.04],[-.64,1,1,0,.12],[-.91,.79,.84,0,.14],[-1,0,0,0,.14]],
+ sole:[[1,0,0],[.82,.72,.67],[.46,.9,.84],[.09,.93,.98,0,.05],[-.27,.99,1,0,.08],[-.63,.96,.94,0,.08],[-.87,.77,.78,0,.06],[-.96,0,0]],
+
+
+ tailPuff:[[1,0,0],[.76,.64,.74],[.43,.91,.92],[.06,1,.98],[-.29,.99,1],[-.61,.88,.91],[-.88,.55,.59],[-1,0,0]],
+ coat:[[1,0,0],[.87,.67,.61],[.68,.88,.8],[.42,.89,.88],[.18,.85,.88],[0,.88,.93],[-.23,.94,.97],[-.48,1,.99],[-.61,1.01,.98],[-.66,.95,.92],[-.76,.89,.89],[-.9,.65,.71],[-1,0,0]],
+ chest:[[1,0,0],[.88,.67,.64],[.7,.85,.82],[.41,.89,.94],[.16,.9,.99],[-.12,.95,1],[-.42,1,.94],[-.69,.92,.79],[-.88,.65,.58],[-1,0,0]],
+ belly:[[1,0,0],[.88,.55,.6],[.67,.73,.72],[.38,.8,.87],[.12,.89,.98],[-.21,1,1.04],[-.52,.98,.98],[-.78,.78,.77],[-.93,.49,.46],[-1,0,0]],
+ // Sitting on the haunches, with the breastbone ahead of the pelvis.
+ seated:[[1,0,0,0,.45],[.87,.63,.62,0,.42],[.63,.87,.83,0,.29],[.41,.97,.94,0,.17],[.1,1,1,0,-.03],[-.22,.99,1,0,-.14],[-.53,.97,.92,0,-.21],[-.78,.89,.77,0,-.23],[-.94,.69,.55,0,-.23],[-1,0,0,0,-.23]],
+ plush:[[1,0,0],[.86,.6,.57],[.69,.77,.74],[.47,.81,.83],[.18,.84,.92],[-.13,.94,1],[-.39,1,.99],[-.67,.92,.88],[-.86,.72,.69],[-1,0,0]],
+ reach:[[1,0,0,-.42],[.75,.88,.9,-.29],[.47,1.02,1,-.035],[.13,.94,.92,.14,.04],[-.29,.81,.81,.1,.13],[-.67,.79,.77,-.03,.25],[-.9,.57,.57,-.1,.32],[-1,0,0,-.09,.34]],
+ shortArm:[[1,0,0,-.38],[.8,.85,.94,-.21],[.48,.99,1,-.04],[.1,.92,.93,.12,.04],[-.32,.81,.82,.08,.09],[-.68,.8,.79,0,.16],[-.9,.56,.6,-.08,.19],[-1,0,0,-.08,.21]],
+ sleeve:[[1,0,0],[.84,.83,.83],[.46,1,1],[.07,.97,.93],[-.39,.92,.94],[-.48,1,1],[-.68,.98,.99],[-.72,0,0]],
+ // The toes and carpus form one continuous velvet panel.
+ foreleg:[[1,0,0,-.3,-.49],[.87,.77,.74,-.12,-.44],[.65,1.03,.95,-.01,-.32],[.35,.99,.86,.03,-.24],[.01,.93,.8,.015,-.1],[-.34,.88,.76,0,.07],[-.56,.9,.85,.01,.12],[-.7,1.01,1.04,0,.27],[-.82,1,.98,0,.33],[-.94,.81,.81,0,.33],[-1,0,0,0,.32]]
+}
+export function station(cut,t){
+ const rows=sections[cut],u=Math.min(1,Math.max(0,t))*(rows.length-1)
+ const j=Math.min(rows.length-2,Math.floor(u)),f=u-j
+ // Shape-preserving cubic interpolation avoids straight facets between
+ // pattern marks and never overshoots a closed end or a wrist crease.
+ return [0,1,2,3,4].map(k=>{
+  const a=rows[j][k]??0,b=rows[j+1][k]??0,delta=b-a
+  if(f===0||f===1)return f===0?a:b
+  const slope=d=>d*delta>0?2*d*delta/(d+delta):0
+  const m=j?slope(a-(rows[j-1][k]??0)):delta
+  const n=j+2<rows.length?slope((rows[j+2][k]??0)-b):delta
+  return a+f*(m+f*(3*delta-2*m-n+f*(m+n-2*delta)))
+ })
+}
+
 export function pattern(id){
  const hood=id===19
  const dog=id>=16&&id<=21
@@ -13,16 +66,24 @@ export function pattern(id){
  id===8?[[.465,.4,.407,.3],[.343,.339,.308,-.272]]:
  id===9?[[.392,.401,.378,.491],[.399,.498,.374,-.264]]:
  dog?[[.507,.508,.468,.408],[.371,.38,.339,-.396]]:
- id===15?[[.438,.387,.409,.252],[.344,.401,.319,-.414]]:
+ id===15?[[.438,.387,.409,.252],[.344,.367,.356,-.405]]:
  id===22?[[.516,.381,.426,.232],[.304,.298,.262,-.341]]:
  id===23?[[.567,.456,.482,.349],[.309,.331,.286,-.337]]:
  lop?[[.46,.414,.442,.342],[.37,.371,.333,-.316]]:
  [[.648,.479,.516,.412],[.4,.375,.357,-.342]]
+ // Move the head, collar, ear roots and their grip pads together.
+ const headZ=id===15?.169:.025
  const pieces=[]
  /** @type {Array<[string,number,number,number,number]>} */
  const pads=[]
  function piece(color,x,y,z,w,h=w,d=w,angle=0,shape='plain',kind=''){
-  pieces.push({color,x,y,z,w,h,d,angle,shape})
+  if(kind==='foot'&&(shape==='foot'||shape==='flatFoot'))shape='boot'
+  if(kind==='tail'&&shape==='plain'&&id!==23)shape='tailPuff'
+  if(kind==='arm'&&shape==='paw'){
+   shape=id===15?'foreleg':id===22||id===23?'sleeve':
+    id===8||id===9?'reach':dog||id===24||id===25?'tucked':'shortArm'
+  }
+  pieces.push({color,x,y,z,w,h,d,angle,shape,kind})
   if(kind){
    const r=Math.min(w,d,h)
    pads.push([kind,x,y,z,r])
@@ -40,68 +101,68 @@ export function pattern(id){
    const green=0xb4d37c
    if(id===7){
     piece(fur,s*.595,-.012,.012,.169,.728,.202,s*.28,'flop','ear')
-    piece(green,s*.77,-.639,.013,.196,.219,.211,s*.32,'flop','earTip')
+    piece(green,s*.787,-.679,.013,.195,.258,.247,s*.31,'earEnd','earTip')
     for(let j=0;j<2;j++)piece(green,s*(.595+(.112+j*.203)*Math.tan(.28)),-.129-j*.203,.012,.169,.728,.202,s*.28,'earPatch'+(s*j+s))
-    for(let j=-1;j<=1;j++)piece(green,s*(.826+j*.012),-.782+j*j*.028,.013+j*.131,.118,.135,.096,s*.35)
    }
    if(id===8){
     pads.push(['ear',s*.329,.669,-.056,.128],['earTip',s*.467,.832,-.146,.078])
     for(let j=0;j<2;j++)piece(fur,s*(.444+.021*j),.171+j*.126,-.027,.068,.134,.079,-s*.786,'cat')
    }
-   const x=id===7?.389:.437
-   piece(fur,s*x,id===9?-.092:-.176,.023,.109,id===7?.224:.28,.111,s*.773,'paw','arm')
+   const x=id===7?.375:id===8?.429:.447
+   piece(fur,s*x,id===9?-.095:-.174,.048,id===8?.124:.113,id===7?.23:.292,.124,s*(id===9?.835:.735),'paw','arm')
    if(id===7)piece(green,s*.492,-.291,.025,.095,.099,.106)
    if(id===8){
-    piece(milk,s*.574,-.308,.089,.022,.041,.027,s*.5,'cat')
-    piece(milk,s*.537,-.285,.124,.021,.033,.025,s*.3,'cat')
+    for(const j of [-1,0,1])
+     piece(milk,s*(.573+j*.041),-.381+j*.02,.092-j*.06,.023,.046,.024,-s*.17,'cat')
    }
-   const hip=id===7?.195:id===9?.354:.256
-   piece(fur,s*(id===9?.3:hip),-.56,-.013,.182,.257,.202,-s*.27)
-   piece(fur,s*hip,id===9?-.803:-.75,.092,.177,id===9?.097:.139,.217,0,'foot','foot')
-   if(id===7)piece(green,s*hip,-.797,.126,.159,.091,.199)
-   if(id!==7)for(const j of id===8?[-.52,.52]:[-1,0,1])piece(milk,s*hip+j*.089,id===9?-.827:-.809,.288,.035,.031,.053)
+   if(id===7){
+    piece(fur,s*.201,-.704,.026,.162,.207,.177,0,'sock','foot')
+   }else{
+    const v=id===8,leg=v?.255:.328
+    piece(fur,s*leg,v?-.536:-.527,.004,v?.161:.177,v?.253:.268,.193,0,'drumstick','foot')
+    const x=s*(v?.281:.356)
+    piece(fur,x,-.797,.072,v?.169:.177,.125,.225,0,'instep','foot')
+    for(const j of v?[-.5,.5]:[-1,0,1]){
+     piece(milk,x+j*(v?.093:.09),-.872,.273-j*j*.024,v?.044:.041,.061,.045,-j*.17,'claw')
+    }
+   }
   }else if(dog){
-   piece(fur,.532*s,.606,.018,.156,.283,.183,s*.598,'paw','ear')
-   piece(fur,.379*s,-.217,.071,.098,.196,.12,s*.59,'paw','arm')
-   piece(fur,.167*s,-.781,.035,.127,.148,.144,-s*.05,'foot','foot')
+   piece(fur,.536*s,.625,.045,.147,.273,.17,s*.645,'folded','ear')
+   piece(fur,.374*s,-.218,.042,.101,.204,.115,s*.56,'paw','arm')
+   piece(fur,.167*s,-.761,.019,.138,.17,.152,-s*.025,'foot','foot')
 
   }else if(id===15){
    const a=-s*.488
-   piece(fur,s*.423,.735,-.042,.168,.411,.104,a,'bunny','ear')
-   piece(0x532f2a,s*.423,.735,.042,.118,.329,.042,a,'bunny')
-   piece(fur,s*.185,-.536,.248,.133,.368,.144,s*.066,'paw','arm')
-   piece(fur,s*.183,-.799,.247,.138,.101,.15,0,'flatFoot')
-   piece(fur,s*.314,-.604,-.068,.17,.222,.223,0,'foot','foot')
-   piece(fur,s*.365,-.775,-.012,.137,.093,.164,0,'foot')
-   piece(cream,s*.239,-.14,.021,.243,.081,.307,-s*.471,'paw')
+   piece(fur,s*.423,.735,headZ-.067,.173,.411,.114,a,'foxEar','ear')
+   piece(fur,s*.189,-.516,.314,.14,.398,.153,-s*.033,'paw','arm')
+   piece(fur,s*.304,-.618,-.166,.182,.235,.216,s*.17,'haunch','foot')
+   piece(fur,s*.354,-.799,-.069,.147,.091,.191,0,'instep','foot')
   }else if(id===22||id===23){
    const rabbit=id===22
    if(rabbit){
     piece(mint,s*.212,.725,-.05,.168,.414,.13,-s*.034,'mintEar','ear')
     piece(0xff822b,s*.212,.711,.051,.091,.265,.042,-s*.036,'flatFoot')
     for(const j of [1,3])piece(0xffdf72,s*.069*j,.503-j*.01,.339-.016*j,.096,.125,.094,-s*.11*j)
-    piece(0x152746,s*.377,-.307,.018,.113,.021,.113,s*.88)
+    piece(0x152746,s*.403,-.327,.016,.118,.031,.122,s*.84,'cuff')
    }else{
-    piece(fur,s*.434,.692,0,.167,.18,.116,0,'plain','ear')
-    piece(0x8277ac,s*.447,.721,.082,.098,.105,.057)
+    piece(fur,s*.418,.715,0,.201,.209,.121,0,'roundEar','ear')
+    piece(0x533778,s*.418,.722,.083,.125,.132,.048)
+    piece(0x7953a4,s*.418,.722,.106,.101,.106,.034)
    }
-   piece(milk,s*.322,-.258,.016,.111,.181,.11,s*.88,'paw','arm')
+   piece(milk,s*.317,-.25,.016,.113,.198,.117,s*.84,'paw','arm')
    piece(rabbit?milk:cream,s*.437,-.361,.025,.078,.105,.083,s*.88)
-   piece(rabbit?mint:fur,s*.139,-.703,0,.119,.228,.109,-s*.09,'foot','foot')
-   piece(rabbit?milk:0xffdb82,s*.14,-.83,.008,.113,.092,.102)
+   piece(rabbit?mint:fur,s*.139,-.693,0,.119,.237,.118,-s*.028,'ankle','foot')
 
   }else{
    const a=s*(lop?.286:.452)
-   piece(fur,s*(lop?.598:.786),lop?-.013:.23,-.016,lop?.188:.252,lop?.748:.677,.238,a,lop?'flop':'paw','ear')
+   piece(fur,s*(lop?.598:.827),lop?-.013:.225,-.016,lop?.188:.251,lop?.748:.648,.243,a,lop?'flop':'spaniel','ear')
    if(lop){
-    piece(0xeea6aa,s*.801,-.65,-.02,.204,.214,.231,a,'flop','earTip')
+    piece(0xeea6aa,s*.808,-.675,-.02,.201,.27,.265,a,'earEnd','earTip')
     for(let j=0;j<2;j++)piece(0xf1abb8,s*(.598+(.077+j*.202)*Math.tan(.286)),-.09-j*.202,-.016,.188,.748,.238,a,'earPatch'+(s*j+s))
-    for(let j=-1;j<=1;j++)piece(0xeea6aa,s*.845,-.799+j*j*.025,-.02+j*.145,.124,.139,.102,a)
     piece(0xf5a6ad,s*.493,-.321,.083,.088,.078,.094,a)
    }
-   piece(id===25?suit:fur,s*.389,-.223,.057,.096,.199,.118,s*.83,'paw','arm')
-   piece(fur,s*.207,-.721,lop?.011:.033,.169,.184,.17,0,'flatFoot','foot')
-   if(lop)piece(0xf4aaba,s*.207,-.837,.039,.154,.082,.153,0,'flatFoot')
+   piece(id===25?suit:fur,s*(lop?.375:.398),lop?-.223:-.194,.049,.108,lop?.22:.202,.114,s*(lop?.74:.79),'paw','arm')
+   piece(fur,s*(lop?.204:.197),-.702,lop?.011:.028,lop?.167:.175,.213,.179,0,lop?'sock':'flatFoot','foot')
   }
  }
  if(id===7){
@@ -114,8 +175,9 @@ export function pattern(id){
    piece(milk,0,.23,.532,.05,.083,.074,0,'cat')
    pads.push(['snout',0,.11,.42,.148])
   }
-  const end=flame?-.948:-.937
-  pads.push(['tail',0,-.517,-.418,.149],['tail',0,-.61,-.683,.118],['tail',flame?.074:0,-.413,end,.092])
+  const end=-.948
+  if(!flame)pads.push(['tail',0,-.49,-.412,.14],['tail',0,-.443,-.667,.108],['tail',0,-.29,-.824,.09],['tail',0,-.214,-.966,.06])
+  else pads.push(['tail',0,-.517,-.418,.149],['tail',0,-.61,-.683,.118],['tail',.074,-.413,end,.092])
   if(flame){
    piece(0xed3825,.086,-.187,end,.108,.226,.103,-.17,'cat','tail')
    for(const s of [-1,1]){
@@ -139,21 +201,20 @@ export function pattern(id){
    for(let j=-1;j<=1;j++)piece(0x78ac33,j*.096,.916,.012,.069,.136,.067,-j*.97,'cat')
   }
  }else if(id===15){
-  piece(cream,0,-.207,.303,.244,.161,.124,Math.PI,'bib')
-  piece(cream,0,-.161,-.275,.223,.127,.15,Math.PI,'bib')
-  piece(fur,0,-.512,-.553,.249,.29,.322,0,'paw','tail')
-  piece(cream,0,-.277,-.778,.183,.233,.172,0,'cat','tail')
-  for(let j=-1;j<=1;j++)piece(cream,j*.106,-.398,-.896,.061,.1,.043,Math.PI+j*.36,'cat')
-  for(let i=-1;i<=1;i++)piece(fur,i*.112,i?.647:.683,.026,.074,.081,.063,0)
+  piece(cream,0,-.099,.129,.455,.167,.387,0,'ruff')
+  // One tuft, with a narrow root touching the rump and a cream tip.
+  piece(fur,0,-.474,-.671,.263,.402,.278,0,'plume','tail')
+  pads.push(['tail',0,-.566,-.524,.178],['tail',0,-.208,-.835,.119])
+  for(let i=-1;i<=1;i++)piece(fur,i*.112,i?.647:.683,headZ,.074,.081,.063,0)
  }else if(id===22||id===23){
-  piece(id===22?0x1b2740:milk,0,-.531,0,.304,.055,.259)
+  if(id===23)piece(milk,0,-.531,0,.304,.055,.259)
   if(id===22){
    piece(mint,0,-.5,-.294,.115,.108,.127,0,'plain','tail')
    piece(0xffdf72,0,.525,.292,.26,.129,.104)
   }
   else{
-   piece(cream,.255,-.532,-.307,.204,.137,.163,-.56,'paw','tail')
-   piece(cream,.512,-.27,-.435,.349,.359,.242,0,'plain','tail')
+   piece(cream,.031,-.516,-.347,.185,.145,.245,-.16,'tailPuff','tail')
+   piece(cream,.055,-.27,-.612,.214,.351,.344,0,'tailPuff','tail')
 
   }
  }else{
@@ -164,14 +225,17 @@ export function pattern(id){
 
   }
   if(id===25){
-   piece(suit,0,.739,0,.199,.123,.202)
-   piece(suit,0,.824,0,.398,.046,.317,0,'cap')
-   piece(0xffc740,.283,.675,.157,.031,.159,.032)
+   piece(suit,0,.87,0,.209,.117,.208)
+   piece(suit,0,.968,0,.398,.046,.317,0,'cap')
+   piece(0xffc740,.334,.807,.275,.027,.173,.027)
+   piece(0xffc740,.334,.647,.275,.043,.069,.043,0,'taper')
    piece(0x91dbe7,0,-.199,.21,.318,.123,.118)
    bow(0x0db9d6,-.278,.34)
   }
  }
- return {fur,suit,head,body,pieces,pads}
+ const torsoCut=id===22||id===23||id===25?'coat':id===8?'chest':
+  id===9?'belly':id===15?'seated':dog||id===24?'puppyBody':'plush'
+ return {fur,suit,head,headZ,body,pieces,pads,torsoCut}
 }
 
 // Equirectangular embroidery. The front meridian lies at x=256.
@@ -236,12 +300,12 @@ export function embroider(id,c,ellipse,line){
 // The common 4π/3 factor cancels. Count each stuffed piece once, even when
 // several collision pads describe it. Densities are relative estimates.
 export function balance(id){
- const {head,body,pieces,pads}=pattern(id)
+ const {head,headZ,body,pieces,pads}=pattern(id)
  const loads=[]
  function load(x,y,z,w,h,d,density){
   loads.push({x,y,z,m:w*h*d*density,r2:2*(w*w+h*h+d*d)/15})
  }
- load(0,head[3],.025,head[0],head[1],head[2],.72)
+ load(0,head[3],headZ,head[0],head[1],head[2],.72)
  load(0,body[3],0,body[0],body[1],body[2],id===22||id===23?1.24:1.12)
  for(const p of pieces){
   if(p.shape.startsWith('earPatch'))continue
@@ -252,7 +316,7 @@ export function balance(id){
  }
  // Curved tails and horns are swept surfaces, independent of the round panels.
  if(id===8||id===9)for(const [kind,x,y,z,r] of pads){
-  if(kind==='tail'&&y<-.36)load(x,y,z,r,.18,r,.91)
+  if(kind==='tail'&&(id===8||y<-.36))load(x,y,z,r,Math.min(.18,r*1.5),r,.91)
   if(kind==='ear'||kind==='earTip')load(x,y,z,r,.128,r,.62)
  }
  const volume=loads.reduce((v,p)=>v+p.m,0)

@@ -46,7 +46,7 @@ function sewnPattern(k){
    arm(.406,-.343,.14,.145);arm(k===5?.337:.284,-.45,k===5?.36:.5,.147)
    if(k===6||k===8)add('bow',s*.1,-.316,.405,.099)
   }
-  const [x,fy,z,r]=[[.217,-.75,.105,.19],[.29,-.69,.24,.19],[.29+s*.025,-.69,.165,.23],
+  const [x,fy,z,r]=[[.219,-.744,.13,.184],[.29,-.69,.24,.19],[.29+s*.025,-.69,.165,.23],
    [.374,-.715,.328,.21],[.374,-.715,.167,.21],[.227,-.725,.276,.21]][k]||[.251,-.695,.259,.22]
   add('foot',s*x,fy,z,r,.032,.78)
  }
@@ -68,8 +68,8 @@ import {pattern,hasCut,balance} from './sewn-patterns.js'
 // Dressed patterns include accessory pads. Use the matching cut for plain stock toys.
 export function patternFor(id,stockCut=false){
  if(id>=15||(stockCut&&hasCut(id))){
-  const {head,body,pads}=pattern(id)
-  return [part('head',0,head[3],.025,(head[0]+head[1])/2,.51,1),
+  const {head,headZ,body,pads}=pattern(id)
+  return [part('head',0,head[3],headZ,(head[0]+head[1])/2,.51,1),
    part('body',0,body[3],0,(body[0]+body[1])/2,.31,.86),
    ...pads.map(([kind,x,y,z,r])=>part(kind,x,y,z,r,kind==='foot'?.027:.015,kind==='earTip'?.42:.64))]
  }
@@ -143,7 +143,9 @@ export function rigToy(t){
  const inertia=distribution?.inertia??parts.reduce((s,p)=>s+p.m*(p.rest.distanceToSquared(center)+.4*p.r*p.r)/weight,0)
  // Keep the central pair and substantial outer panels. Loose trim can fold.
  const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105)||p.kind==='shell'||(p.kind==='tail'||p.kind==='earTip')&&p.r>=.14)
- t.rig={parts,panels,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ // Feet support a seated plush. Soft ears and bows bend under a stack.
+ const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
+ t.rig={parts,panels,supports,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
 export function pose(t){
@@ -380,8 +382,10 @@ export function fabricContact(a,b,dt){
  const kick=(t,p,sign)=>{
   const dv=sign*impulse/(t.mass*(1/a.mass+1/b.mass))
   t.vx+=nx*dv;t.vy+=ny*dv;t.vz+=nz*dv
-  const lever=(p.world.x-t.rig.com.x)*ny-(p.world.y-t.rig.com.y)*nx
-  t.spin=clamp(t.spin+lever*dv*.38/(t.rig.inertia*t.size**2),-4,4)
+  const x=p.world.x-t.rig.com.x,y=p.world.y-t.rig.com.y,z=p.world.z-t.rig.com.z
+  const k=dv*.38/(t.rig.inertia*t.size**2)
+  t.spin=clamp(t.spin+(x*ny-y*nx)*k,-4,4)
+  t.pitchSpeed=clamp((t.pitchSpeed||0)+(y*nz-z*ny)*k,-4,4)
  }
  kick(a,padA,1);kick(b,padB,-1)
  return [padA.kind,padB.kind]

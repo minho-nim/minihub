@@ -5,6 +5,9 @@ import release from './version.json' with {type:'json'}
 import pkg from './package.json' with {type:'json'}
 test('버전과 도감 통계',()=>{
  assert.equal(pkg.version,release.version)
+ assert.ok(release.changes.some(note=>note.trial))
+ assert.ok(release.changes.every(note=>note.title&&note.detail))
+ assert.ok(release.simulation.wins<=release.simulation.attempts)
  assert.equal(series.length,release.series)
  assert.equal(new Set(catalog.map(r=>r.name)).size,release.characters)
  assert.equal(catalog.length,release.characters)
@@ -653,7 +656,7 @@ test('기본 27종의 입체 패턴과 체험판 고유 번호로 만든 충돌 
  }
 })
 
-import {balance,hasCut} from './sewn-patterns.js'
+import {balance,hasCut,sections,station,pattern as sewnCut} from './sewn-patterns.js'
 import {pose} from './soft-body.js'
 test('무게중심이 꼬리와 모자 위치를 반영하고 회전과 크기를 따라간다',()=>{
  for(const id of firstLoad.filter(hasCut)){
@@ -668,7 +671,7 @@ test('무게중심이 꼬리와 모자 위치를 반영하고 회전과 크기�
   pose(t)
   assert.ok(t.rig.com.distanceTo(new Vector3(...center).applyQuaternion(obj.quaternion).multiplyScalar(t.size))<1e-8)
  }
- assert.ok(balance(23).center[0]>.015)
+ assert.ok(Math.abs(balance(23).center[0])<.015&&balance(23).center[2]<0)
  for(const id of [9,15])assert.ok(balance(id).center[2]<0)
  assert.ok(balance(25).center[1]>balance(24).center[1])
  assert.ok(balance(19).volume>balance(16).volume)
@@ -726,4 +729,165 @@ test('배출구 안은 턱 아래로 들어간 부위만 안쪽 벽에 막히고
  t.rig.parts.push({r:.18,world:{x:-.74,y:-.05,z:0}})
  guideChute(t)
  assert.ok(t.squeeze>0&&Math.abs(t.x-hole.x)<.001)
+})
+
+test('봉제 단면은 양끝이 닫히고 어깨, 손목, 소매와 앞다리의 폭이 다르다',()=>{
+ for(const cut of Object.keys(sections)){
+  for(const n of [7,12,20,36]){
+   let previous=Infinity
+   for(let i=0;i<=n;i++){
+    const [y,w,d]=station(cut,i/n)
+    assert.ok(y<previous)
+    assert.ok(i===0||i===n?w===0&&d===0:w>0&&d>0)
+    previous=y
+   }
+  }
+ }
+ const arm=id=>sewnCut(id).pieces.find(p=>p.kind==='arm').shape
+ const width=(id,t)=>station(arm(id),t)[1]
+ assert.ok(width(8,.32)>width(8,.68))
+ assert.ok(width(16,.32)>width(16,.68))
+ assert.ok(width(15,.82)>width(15,.58))
+ assert.ok(width(22,.86)>width(22,.57))
+ assert.equal(new Set([7,8,9,15,22].map(i=>sewnCut(i).torsoCut)).size,5)
+})
+
+test('이브이는 가슴이 골반보다 앞에 있고 앞발과 뒷발로 앉은 자세를 지탱한다',()=>{
+ const cut=sewnCut(15)
+ const parts=patternFor(15,true)
+ assert.equal(parts[0].rest.z,cut.headZ)
+ const offset=t=>station(cut.torsoCut,t)[4]*cut.body[2]
+ assert.ok(offset(.22)-offset(.78)>.14)
+ assert.ok(cut.headZ>offset(.22))
+ for(const side of [-1,1]){
+  const leg=cut.pieces.find(p=>p.shape==='foreleg'&&p.x*side>0)
+  const haunch=cut.pieces.find(p=>p.shape==='haunch'&&p.x*side>0)
+  const paw=cut.pieces.find(p=>p.shape==='instep'&&p.x*side>0)
+  assert.ok(leg.z>paw.z&&paw.z>haunch.z)
+  assert.ok(Math.abs((leg.y-leg.h)-(paw.y-paw.h))<.04)
+  assert.ok(parts.some(p=>p.kind==='foot'&&p.rest.z===paw.z&&p.rest.x===paw.x))
+ }
+ assert.equal(cut.pieces.filter(p=>p.kind==='tail').length,1)
+})
+
+test('디지몬의 발등과 귀 끝은 각자 맞는 충돌 위치를 갖는다',()=>{
+ const {pieces,pads}=sewnCut(8)
+ assert.equal(pieces.filter(p=>p.shape==='claw').length,4)
+ for(const foot of pieces.filter(p=>p.shape==='instep')){
+  const knee=pieces.find(p=>p.shape==='drumstick'&&p.x*foot.x>0)
+  assert.ok(foot.z>knee.z&&knee.y>foot.y&&knee.y-knee.h<foot.y+foot.h)
+  assert.ok(pads.some(([kind,x,y,z])=>kind==='foot'&&x===foot.x&&y===foot.y&&z===foot.z))
+ }
+ for(const id of [7,26]){
+  const {pieces}=sewnCut(id)
+  assert.equal(pieces.filter(p=>p.kind==='foot'&&p.shape==='sock').length,2)
+  assert.equal(pieces.filter(p=>p.kind==='earTip'&&p.shape==='earEnd').length,2)
+ }
+})
+
+import {tipTorque,resolveJaws,trackSupport} from './dynamics.js'
+test('집게를 닫을 때 한 발의 양쪽 인형을 같은 단계에서 분리하고 배출 중인 인형은 건드리지 않는다',()=>{
+ const [x,y,z]=fingerPoint(0,openJaw,5)
+ const pair=[-1,1].map(sign=>({
+  ...cushion(4+y-.11,x),z:z+.15*sign,
+  rig:{parts:[{kind:'head',r:.27,world:{x:0,y:0,z:0}}]}
+ }))
+ const gone={...pair[0],chute:true}
+ const origin={x:0,y:4,z:0,turn:0}
+ resolveJaws(origin,1,[openJaw],[...pair,gone])
+ assert.ok(pair[0].z<z-.15&&pair[1].z>z+.15)
+ assert.equal(gone.z,z-.15)
+ const once=pair.map(t=>t.z)
+ resolveJaws(origin,1,[openJaw],pair)
+ assert.ok(pair.every((t,i)=>Math.abs(t.z-once[i])<1e-8))
+})
+test('무게중심을 벗어난 누름은 앞뒤와 좌우로 기울고 반대편 힘과 상쇄된다',()=>{
+ const t={...cushion(3),rig:{com:new Vector3(.1,.2,.25)}}
+ const hit={t,x:.1,y:4,z:.25,nx:0,ny:-1,nz:0}
+ tipTorque(hit,1)
+ assert.equal(t.spin,0)
+ assert.equal(t.pitchSpeed,0)
+ tipTorque({...hit,x:.3,z:.5},1)
+ assert.ok(t.spin<0&&t.pitchSpeed>0)
+ tipTorque({...hit,x:-.1,z:0},1)
+ assert.ok(Math.abs(t.spin)+Math.abs(t.pitchSpeed)<1e-8)
+ tipTorque({...hit,x:1,z:-1},100)
+ assert.equal(t.pitchSpeed,-3)
+ assert.equal(t.spin,-3)
+})
+test('한 발이 미끄러지면 회전한 인형의 위치를 유지하면서 지지점이 남은 압력 쪽으로 움직인다',()=>{
+ const obj=new Group()
+ obj.rotation.set(.46,.9,-.33)
+ const rig={q:obj.quaternion,com:new Vector3(),start:new Vector3(.2,.3,.1),pivot:new Vector3(0,.2,0)}
+ const t={...cushion(3),rig}
+ const pivot=()=>rig.pivot.clone().applyQuaternion(rig.q)
+ const offset=()=>rig.start.clone().sub(pivot())
+ const before=offset(),old=pivot().x
+ trackSupport(t,[],.01)
+ assert.equal(pivot().x,old)
+ trackSupport(t,[{x:.5,y:3,z:0,squeezeN:3},{x:-.5,y:3,z:0,squeezeN:1}],.01)
+ assert.ok(pivot().x>old&&pivot().x<.25)
+ assert.ok(offset().distanceTo(before)<1e-8)
+})
+
+import {jawPush} from './dynamics.js'
+import {stackHeight} from './pile.js'
+test('집게발과 인형의 수평 운동량은 보존되고 반대쪽을 밀면 와이어가 반대로 꼬인다',()=>{
+ const reaction=z=>{
+  const g={wx:0,wz:0,twist:0},t={...cushion(3),mass:1.2}
+  jawPush(g,{x:0,z:0},{t,x:0,z},.3,.12,1,motors[0])
+  assert.ok(Math.abs(t.vx*t.mass+g.wx*2.4)<1e-9)
+  assert.ok(Math.abs(t.vz*t.mass+g.wz*2.4)<1e-9)
+  return g.twist
+ }
+ assert.ok(reaction(.5)<0)
+ assert.equal(reaction(.5),-reaction(-.5))
+ assert.equal(reaction(0),0)
+})
+test('집게가 빈 때보다 무거운 인형을 매달면 천천히 흔들리고 한쪽 하중에 기운다',()=>{
+ const swing=(mass,x=0,burden=0)=>{
+  const g={phase:'carry',y:5,sx:0,sz:0,wx:0,wz:0}
+  const t={mass,burden,balanceX:x,balanceZ:0}
+  const held=mass?new Map([[t,{x:0,y:-1.8,z:0,slip:0}]]):null
+  const rate=swingStep(g,.01,1,travel(1),held)
+  return {rate,v:g.wx}
+ }
+ assert.ok(swing(1).rate<swing(0).rate)
+ assert.ok(swing(1,.2).v<0)
+ assert.equal(swing(1,.2).v,-swing(1,-.2).v)
+ assert.ok(swing(1,.2,2).v<swing(1,.2).v)
+ assert.equal(swing(2).v,0)
+})
+test('쌓인 인형의 발과 몸통이 받침의 머리 위에 닿고, 눕히면 받치는 높이도 달라진다',()=>{
+ const base={...cushion(3),...plush(0,0),y:3}
+ const top={...cushion(5),...plush(1,0)}
+ const height=stackHeight(top,base)
+ assert.ok(height>1.27*base.size)
+ top.y=base.y+height-.01
+ pileLoads([top,base],null)
+ assert.equal(top.bearing,base)
+ assert.ok(supported(top,base,0,top.y-base.y,0))
+ assert.ok(top.y-base.y>=height-.065*top.size)
+ top.obj.rotation.z=Math.PI/2
+ pose(top)
+ assert.ok(stackHeight(top,base)<height)
+ pileLoads([top,base],null)
+ assert.equal(base.burden,0)
+})
+
+import {scatter,deckHeight} from './pile.js'
+test('다시 채운 앞줄은 누운 자세가 섞이고, 같은 순서로 채우면 배치가 재현된다',()=>{
+ const fill=cycle=>Array.from({length:12},(_,i)=>{
+  const t=plush(i,0)
+  scatter(t,i,cycle,i>=6,true)
+  pose(t)
+  const height=deckHeight(t)
+  assert.ok(t.rig.supports.every(p=>p.world.y+height>=p.r*t.size*.96-1e-8))
+  return [t.x,t.z,t.roll,t.obj.rotation.x,height]
+ })
+ const row=fill(0)
+ assert.deepEqual(row,fill(0))
+ assert.notDeepEqual(row,fill(13))
+ assert.ok(row.some(r=>r[2]<-1)&&row.some(r=>r[2]>1))
+ assert.ok(row.some(r=>r[3]<-1.2)&&row.some(r=>r[3]>-.6))
 })

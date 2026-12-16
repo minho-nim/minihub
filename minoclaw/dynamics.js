@@ -64,14 +64,18 @@ export function separate(a,b){
  const strain=Math.min(.085,(limit-d)/limit)
  a.squeeze=Math.max(a.squeeze||0,strain);b.squeeze=Math.max(b.squeeze||0,strain)
 }
+function armPoints(arm,angle,origin,scale){
+ return armPath.map((_,j)=>{
+  const [x,y,z]=fingerPoint(arm,angle,j,origin.turn,origin)
+  return [origin.x+x*scale,origin.y+y*scale,origin.z+z*scale]
+ })
+}
+
 // Each arm has its own travel limit. Test the curved jaw against the padded
 // head and body. The deepest contact limits the motor, including bystanders.
 export function contact(arm,angle,origin,scale,toys,deepest=false){
  let best=null,upper=null,depth=0
- const points=armPath.map((_,j)=>{
-  const [x,y,z]=fingerPoint(arm,angle,j,origin.turn,origin)
-  return [origin.x+x*scale,origin.y+y*scale,origin.z+z*scale]
- })
+ const points=armPoints(arm,angle,origin,scale)
  for(const t of toys){
   if(!t.rig||t.chute||Math.abs(t.x-origin.x)>1.5*t.size+scale||Math.abs(t.z-origin.z)>1.5*t.size+scale)continue
   const candidate=armContact(t,points,scale,deepest)
@@ -226,12 +230,23 @@ export function brakeForDrop(g){
  g.wz+=g.vz*.73
  g.vx=g.vz=0
 }
-export function swingStep(g,dt,scale,bounds){
- const omega2=gravity/(6.66-g.y+1.04*scale)
+export function swingStep(g,dt,scale,bounds,grips=null){
+ // The suspended mass lengthens the pendulum. An off-axis load pulls
+ // the combined centre of mass back underneath the carriage.
+ const length=6.66-g.y+1.04*scale
+ let mass=2.4*scale*scale,drop=0,dx=0,dz=0
+ if(grips?.size)for(const [t,hold] of grips){
+  const load=t.mass+(t.burden||0)
+  mass+=load
+  drop+=load*Math.max(0,-hold.y+hold.slip-1.04*scale)
+  dx+=load*(hold.x+(t.balanceX??t.rig.com.x))
+  dz+=load*(hold.z+(t.balanceZ??t.rig.com.z))
+ }
+ const omega2=gravity/(length+drop/mass)
  const descending=g.phase==='lower'||g.phase==='close'
  const damping=descending?1.05:g.phase==='aim'?2.1:3.1
- g.wx-=(omega2*g.sx+damping*g.wx)*dt
- g.wz-=(omega2*g.sz+damping*g.wz)*dt
+ g.wx-=(omega2*(g.sx+dx/mass)+damping*g.wx)*dt
+ g.wz-=(omega2*(g.sz+dz/mass)+damping*g.wz)*dt
  g.sx+=g.wx*dt;g.sz+=g.wz*dt
  if(descending||g.phase==='aim'){
   // The open fingers have only the remaining travel to swing into.
@@ -255,6 +270,17 @@ export function swingContact(g,hit,force,dt,scale){
  const dv=Math.min(speed/(1+ratio),force*dt/(metre*referenceKg*t.mass)*.35)
  t.vx+=nx*dv;t.vz+=nz*dv
  g.wx-=nx*dv*ratio;g.wz-=nz*dv*ratio
+}
+
+// The cable takes the vertical force. Return the horizontal impulse
+// and its moment about the hanging head, including tangential drag.
+export function jawPush(g,origin,hit,dvx,dvz,scale,motor){
+ const {t}=hit
+ const ratio=t.mass/(2.4*scale*scale)
+ t.vx+=dvx;t.vz+=dvz
+ g.wx-=ratio*dvx;g.wz-=ratio*dvz
+ const torque=(hit.x-origin.x)*dvz-(hit.z-origin.z)*dvx
+ g.twist+=ratio*torque/(motor.inertia*scale*scale)
 }
 
 // Relative velocity changes wind the suspension. Cross product preserves
@@ -289,6 +315,35 @@ export function letGo(t,hold){
  t.spin=Math.max(-6,Math.min(6,r.omega-dx*speed/moment))
  t.pitchSpeed=Math.max(-5,Math.min(5,r.tilt+dz*speed/moment))
  t.roll=t.obj.rotation.z
+}
+
+// Roll and pitch from the two horizontal components of r × impulse.
+export function tipTorque(hit,impulse,nx=hit.nx,ny=hit.ny,nz=hit.nz){
+ const {t}=hit,c=t.rig.com
+ const x=hit.x-t.x-c.x,y=hit.y-t.y-c.y,z=hit.z-t.z-c.z
+ const k=impulse/(t.size*t.size)
+ t.spin=Math.max(-3,Math.min(3,t.spin+(x*ny-y*nx)*k))
+ t.pitchSpeed=Math.max(-3,Math.min(3,(t.pitchSpeed||0)+(y*nz-z*ny)*k))
+}
+
+// When a finger slips, transfer load to the remaining contacts gradually.
+// Move both ends of the constraint equally, preserving the current pose.
+export function trackSupport(t,contacts,dt){
+ const r=t.rig,target=r.com.clone().set(0,0,0)
+ let total=0
+ for(const h of contacts){
+  const weight=h.squeezeN??0
+  if(weight<=0)continue
+  target.x+=weight*(h.x-t.x)
+  target.y+=weight*(h.y-t.y)
+  target.z+=weight*(h.z-t.z)
+  total+=weight
+ }
+ if(!total)return
+ const delta=target.multiplyScalar(1/total).sub(r.pivot.clone().applyQuaternion(r.q))
+ delta.multiplyScalar(1-Math.exp(-dt*9))
+ r.start.add(delta)
+ r.pivot.add(delta.applyQuaternion(r.q.clone().invert()))
 }
 
 // A single supporting joint acts as a hinge. Other fingers resting on
@@ -357,18 +412,32 @@ export function haulSupport(distance,remaining,rise,carry,slip,pair){
  return pickup+(retain-pickup)*fade*fade*(3-2*fade)
 }
 
+function panelOverlap(t,points,origin,scale){
+ const reach=1.55*t.size+scale
+ if(t.chute||!t.rig||Math.abs(t.x-origin.x)>reach||Math.abs(t.z-origin.z)>reach)return null
+ return armContact(t,points,scale,true)
+}
+
+// Motor travel is limited by one obstacle, but every neighbouring toy
+// must stay outside the metal once the stuffing is fully compressed.
+export function resolveJaws(origin,scale,jaws,toys){
+ for(let i=0;i<jaws.length;i++){
+  const points=armPoints(i,jaws[i],origin,scale)
+  for(const t of toys){
+   const hit=panelOverlap(t,points,origin,scale)
+   if(hit?.excess>0)separateJaw(hit)
+  }
+ }
+}
+
 // Probe both sides of each descending finger. Keeping only its deepest
 // hit would let one side of a narrow gap mask the opposite cushion.
 export function probeDescent(origin,scale,jaws,toys,dt){
  let blocked=false
  for(let i=0;i<jaws.length;i++){
-  const points=armPath.map((_,j)=>{
-   const [x,y,z]=fingerPoint(i,jaws[i],j,origin.turn,origin)
-   return [origin.x+x*scale,origin.y+y*scale,origin.z+z*scale]
-  })
+  const points=armPoints(i,jaws[i],origin,scale)
   for(const t of toys){
-   if(t.chute||!t.rig||Math.abs(t.x-origin.x)>1.55*t.size+scale||Math.abs(t.z-origin.z)>1.55*t.size+scale)continue
-   const hit=armContact(t,points,scale,true)
+   const hit=panelOverlap(t,points,origin,scale)
    if(!hit||hit.ny>=-.12)continue
    if(hit.excess>0)blocked=true
    // Glancing pressure starts before the padding bottoms out.
@@ -383,6 +452,7 @@ export function easeBlock(hit,dt){
  const force=Math.min(.32,side)*dt*56/((t.mass+(t.burden||0))*(t.friction??1))
  t.vx+=hit.nx*force;t.vz+=hit.nz*force
  t.spin-=hit.nx*force*.6/t.size
+ t.pitchSpeed=(t.pitchSpeed||0)+hit.nz*force*.6/t.size
  t.squeeze=Math.max(t.squeeze||0,Math.min(.11,hit.depth/t.size))
 }
 

@@ -1,1 +1,37 @@
-{"name":"MinoClaw","version":"0.27.1","edition":"Plush","series":16,"characters":117}
+{
+  "name": "MinoClaw",
+  "version": "0.27.4",
+  "edition": "Plush",
+  "series": 16,
+  "characters": 117,
+  "changes": [
+    {
+      "title": "포개진 인형 더미",
+      "detail": "기계를 새로 채우면 누운 인형과 비스듬히 기댄 인형이 섞여요. 아래 인형을 빼면 위에 얹힌 인형도 균형을 잃고 굴러요.",
+      "trial": true
+    },
+    {
+      "title": "집게와 인형의 움직임",
+      "detail": "인형을 밀면 집게도 반대로 흔들려요. 한 발이 미끄러지면 남은 발에 걸린 위치에 따라 인형이 기울어요.",
+      "trial": true
+    },
+    {
+      "title": "이브이의 앉은 자세",
+      "detail": "가슴을 앞으로 내밀고 낮은 엉덩이로 몸을 받쳐요. 앞발과 뒷발의 접촉 위치도 옮겼어요."
+    },
+    {
+      "title": "디지몬의 발과 귀",
+      "detail": "브이몬은 발등과 발톱을 구분하고, 테리어몬과 로프몬은 귀 끝을 세 갈래로 다듬었어요."
+    },
+    {
+      "title": "가나디의 눈가",
+      "detail": "눈 옆에 겹쳐 보이던 귀 윤곽을 지우고 귀가 머리에서 자연스럽게 접히도록 했어요.",
+      "trial": true
+    }
+  ],
+  "simulation": {
+    "attempts": 240,
+    "wins": 21,
+    "machines": 4
+  }
+}
