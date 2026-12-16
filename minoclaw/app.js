@@ -1,3 +1,4 @@
+import {arcade} from './arcade.js'
 import {rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
 import {separate,slipRate,angles,armPath,contact,gripFor,gravity,metre,drive,powerRatio,pressure,referenceKg,compressionLimit} from './dynamics.js'
@@ -12,15 +13,21 @@ import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 const canvas=$('scene')
+arcade($('sky'))
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
-const scene=new T.Scene(), camera=new T.OrthographicCamera(-5,5,5,-5,.1,100)
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(35,1,.1,100)
 const pi=Math.PI,clamp=T.MathUtils.clamp, sin=Math.sin,cos=Math.cos
 const enamel=0xe4ebf3,trim=0x273346,alloy=0x8997aa,white=0xfaffff,milk=0xfff3df,graphite=0x192537,dark=0x232134
 const studio=texture(512,256,(c,w,h)=>{
  const g=c.createLinearGradient(0,0,0,h)
  for(const [a,b] of [[0,'#192436'],[.21,'#f7fdff'],[.31,'#67869f'],[.45,'#eefbff'],[.48,'#17263c'],[.52,'#536881'],[.54,'#fff'],[.75,'#a3c8e9'],[1,'#253554']])g.addColorStop(a,b)
  c.fillStyle=g;c.fillRect(0,0,w,h)
- for(let i=0;i<9;i++){c.fillStyle=i%2?'#ffffffbf':'#122238cc';c.fillRect(i*57,0,i%3?14:34,h)}
+ // Light boxes, dark rails and warm reflections from the neighbouring aisle.
+ for(const [x,width,color] of /** @type {[number,number,string][]} */ ([[0,68,'#091525'],[83,14,'#fffdf7'],[120,82,'#131319'],[191,8,'#ffcfbc'],[213,22,'#d8f8ff'],[258,58,'#0b1120'],[327,12,'#d7eeff'],[384,89,'#1c1a24'],[470,6,'#fff5cc']])){
+  const band=c.createLinearGradient(x,0,x+width,0)
+  for(const [stop,alpha] of [[0,'00'],[.14,'f7'],[.74,'e0'],[1,'00']])band.addColorStop(stop,String(color)+alpha)
+  c.fillStyle=band;c.fillRect(x,0,width,h)
+ }
 })
 studio.mapping=T.EquirectangularReflectionMapping
 const chrome=new T.MeshPhongMaterial({color:0x9aa9bc,envMap:studio,reflectivity:.87,combine:T.MixOperation,specular:0xffffff,shininess:85})
@@ -48,11 +55,13 @@ function plane(p,map,x,y,z,w,h,opacity=1){
 const shade=texture(128,128,c=>{let g=c.createRadialGradient(64,64,1,64,64,64);g.addColorStop(0,'#000610ed');g.addColorStop(.6,'#02041280');g.addColorStop(1,'#05132800');c.fillStyle=g;c.fillRect(0,0,128,128)})
 function shadow(p,x,y,z,w,d,a=.65){const m=plane(p,shade,x,y,z,w,d,a);m.rotation.x=-pi/2;return m}
 function lights(p){
- p.add(new T.HemisphereLight(0xfff8f0,0x948583,1.72))
- put(p,new T.DirectionalLight(0xfff5e7,1.98),4,8,5)
- put(p,new T.DirectionalLight(0xb2ebff,1.91),-4,3,-3)
+ p.add(new T.HemisphereLight(0xfff8f0,0x716365,1.24))
+ put(p,new T.DirectionalLight(0xfff3e6,2.04),4,9,4)
+ put(p,new T.DirectionalLight(0xb2ebff,1.73),-4,4,-3)
 }
 lights(scene)
+put(scene,new T.PointLight(0xfffcf3,7,8,1.7),-.85,6.82,1.4)
+put(scene,new T.PointLight(0xd4efff,4,7,1.7),2.92,6.5,-.88)
 const machine=group(scene)
 const shell=group(machine)
 shell.scale.set(widthFactor,1,depthFactor)
@@ -64,7 +73,20 @@ for(let x of [-2.85,2.85])for(let z of [-1.65,1.65]){
 box(shell,trim,0,-3.99,0,6.9,.45,4.6,.11)
 box(shell,enamel,0,-1.04,0,6.94,5.59,4.62,.08)
 box(shell,graphite,0,-1.57,2.31,6.58,4.09,.052,.03)
-box(shell,0x344258,0,-1.57,2.353,6.48,4,.043,.025)
+// Clear-coated access door with a brushed finish and a shadow below the console.
+const finish=texture(768,512,(ctx,w,h)=>{
+ const sheen=ctx.createLinearGradient(0,0,w,h*.41)
+ for(const [n,v] of [[0,'#363f4d'],[.28,'#697684'],[.55,'#404956'],[.84,'#313947'],[1,'#434856']])sheen.addColorStop(n,v)
+ ctx.fillStyle=sheen;ctx.fillRect(0,0,w,h)
+ for(let i=0;i<h;i++){
+  ctx.fillStyle='rgba(255,255,255,'+(.013+.012*sin(i*913.71))+')'
+  ctx.fillRect(0,i,w,1)
+ }
+ const edge=ctx.createLinearGradient(0,0,0,h)
+ edge.addColorStop(0,'#03070cbb');edge.addColorStop(.19,'#050f2100');edge.addColorStop(1,'#03071266')
+ ctx.fillStyle=edge;ctx.fillRect(0,0,w,h)
+})
+box(shell,new T.MeshPhongMaterial({map:finish,envMap:studio,combine:T.MixOperation,reflectivity:.038}),0,-1.57,2.353,6.48,4,.043,.025)
 for(const i of [-1,1]){
  box(shell,blue,i*3.31,-1.50,2.345,.056,4.22,.04,.01)
  box(shell,led,i*3.31,-1.50,2.37,.02,4.2,.015,0)
@@ -72,7 +94,15 @@ for(const i of [-1,1]){
  box(shell,0x253144,i*3.49,-1.04,0,.02,5.04,4.19,0)
  for(let j=0;j<10;j++)box(shell,graphite,i*3.51,-3.32+j*.085,0,.02,.04,2.48,0)
 }
-for(let i=0;i<3;i++)box(shell,i===1?led:blue,1.55+i*.43,-2.4,2.39,.249,1.19,.03,.01).rotation.z=-.41
+const vents=texture(384,240,(ctx,w,h)=>{
+ for(let j=0;j<9;j++){
+  ctx.fillStyle='#a6b3c1';ctx.fillRect(0,j*24+3,w,12)
+  ctx.fillStyle='#080b10';ctx.fillRect(0,j*24,w,12)
+ }
+})
+plane(shell,vents,1.97,-2.68,2.388,1.48,.89,.87)
+cyl(shell,chrome,.71,-1.42,2.406,.105,.076).rotation.x=pi/2
+box(shell,graphite,.71,-1.42,2.45,.026,.104,.022,0)
 box(shell,white,0,1.83,0,7.08,.38,4.74,.06)
 const floor=2.05
 box(shell,0xacc7d8,0,1.98,0,6.6,.13,4.35)
@@ -80,7 +110,7 @@ box(shell,0xacc7d8,0,1.98,0,6.6,.13,4.35)
 const mirror=new Reflector(new T.PlaneGeometry(6.57,5.39),{
  textureWidth:384,textureHeight:384,multisample:0,
  shader:{...Reflector.ReflectorShader,fragmentShader:Reflector.ReflectorShader.fragmentShader.replace(
- 'blendOverlay( base.rgb, color )','base.rgb * vec3(.29,.36,.42) + vec3(.031,.065,.092)')}
+ 'blendOverlay( base.rgb, color )','base.rgb * vec3(.38,.42,.5) + vec3(.009,.015,.024)')}
 })
 put(shell,mirror,0,4.715,-2.12)
 const reflect=mirror.onBeforeRender
@@ -144,6 +174,20 @@ box(shell,trim,1.98,-.34,2.41,1.52,1.31,.12,.06)
 box(shell,chrome,1.98,-.34,2.49,1.3,1.11,.075,.035)
 box(shell,graphite,1.98,-.31,2.54,.94,.49,.11,.05)
 box(shell,led,1.98,-.22,2.608,.74,.048,.01,0)
+const reader=texture(288,104,(c,w,h)=>{
+ c.fillStyle='#181b20';c.fillRect(0,0,w,h)
+ c.fillStyle='#eceff1';c.font='bold 48px Arial';c.fillText('CARD',14,71)
+ for(let j=0;j<3;j++){
+  c.strokeStyle='#96e2ff';c.lineWidth=6;c.beginPath();c.arc(190,52,17+j*17,-.79,.79);c.stroke()
+ }
+})
+plane(shell,reader,1.98,-.688,2.55,1.09,.35)
+const price=texture(600,168,(c,w,h)=>{
+ c.fillStyle='#b52d24';c.fillRect(0,0,w,h)
+ c.fillStyle='#faf2da';c.fillRect(9,9,w-18,h-18)
+ c.fillStyle='#241e1e';c.font='bold 76px Arial';c.textAlign='center';c.fillText('1 COIN   1 PLAY',300,112,530)
+})
+plane(shell,price,2.42,2.37,2.55,1.32,.41)
 for(const x of [-3,3])for(const y of [-3.37,.22])cyl(shell,chrome,x,y,2.4,.04,.06).rotation.x=pi/2
 for(let i=0;i<5;i++)box(shell,trim,1.37+i*.215,1,2.32,.106,.44,.05).rotation.z=-.28
 box(shell,trim,2.86,1.15,2.32,.56,.91,.06)
@@ -170,18 +214,18 @@ for(let i of [-1,1]){
 box(machine,white,hole.x+i*.83,2.16,hole.z,.084,.23,1.64)
 box(machine,white,hole.x,2.16,hole.z+i*.78,1.69,.23,.084)
 }
-const glass=new T.MeshPhongMaterial({color:0xc3d6eb,transparent:true,opacity:.028,depthWrite:false,side:T.DoubleSide})
+const glass=new T.MeshPhongMaterial({color:0xc3d6eb,transparent:true,opacity:.017,depthWrite:false,side:T.DoubleSide})
 for(let i of [-1,1])box(shell,glass,i*3.31,4.71,0,.012,5.34,4.2,0)
 box(shell,glass,0,4.71,2.14,6.5,5.34,.01,0)
 for(let x of [-2.91,-2.62,2.92])box(shell,new T.MeshBasicMaterial({color:white,transparent:true,opacity:.13,depthWrite:false}),x,x<0?6.46:3.08,2.16,x==-2.91?.16:.055,1.43,.01,0).rotation.z=-.39
 // Soft reflections from light strips on neighbouring cabinets.
 const reflectedLights=texture(512,512,(ctx,w,h)=>{
- ctx.filter='blur(5px)'
+ ctx.filter='blur(3px)'
  for(const [x,y,l,a,b,color] of [[15,44,400,280,10,'#ffeccd'],[330,90,130,150,4,'#ff86c5'],[390,100,154,151,6,'#6e97ff'],[63,136,180,255,8,'#76f9ff']]){
  ctx.lineWidth=b;ctx.strokeStyle=color;ctx.strokeRect(x,y,l,a)
  }
 })
-plane(shell,reflectedLights,0,4.74,2.155,6.4,5.35,.119)
+plane(shell,reflectedLights,0,4.74,2.155,6.4,5.35,.19)
 // Keep the original scan IDs. Positions 0–8 are retired.
 const types=new Array(9)
 const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
@@ -238,8 +282,9 @@ function addPlush(x,z,size,roll,yaw,index,row){
  const obj=group(machine),id=(index*5+row*2+selected)%styles.length
  buildPlush(obj,id)
  obj.scale.setScalar(size);obj.rotation.order='YXZ'
- roll*=.58
- obj.rotation.set(-.10-.20*Math.abs(sin(index*1.3)),yaw*.67,roll)
+ const centered=Math.abs(x)<.01
+ roll*=centered?.58:.85
+ obj.rotation.set(-.10-.20*Math.abs(sin(index*1.3)),yaw*(centered?.67:1.13),roll)
  const rest=floor+size*(.9-.09*Math.abs(sin(roll)))
  toys.push({obj,id,index,spin:0,mass:Number(styles[id][3])*(size/.93)**2,size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
  rigToy(toys.at(-1))
@@ -280,9 +325,21 @@ for(const x of [-.43,.43]){
 }
 box(cart,graphite,0,-.005,.46,.39,.13,.03)
 box(cart,blue,0,-.005,.49,.21,.047,.02)
-const cable=cyl(machine,chrome,0,0,0,.023,1)
+// The cart and the hanging head move independently. Join their actual
+// sockets, even during a diagonal swing on the larger machines.
+const up=new T.Vector3(0,1,0),span=new T.Vector3()
+const cable=cyl(machine,chrome,0,0,0,.016,1)
 const helix=new T.CatmullRomCurve3(Array.from({length:281},(_,i)=>new T.Vector3(.09*cos(i*pi/7)+.25*sin(pi*i/280),i/280,.09*sin(i*pi/7))))
 const spring=mesh(machine,new T.TubeGeometry(helix,350,.024,6,false),graphite)
+function suspend(x,y,z,size){
+ const length=span.set(-g.sx,6.61-y-.34*size,-g.sz).length()
+ cable.position.set(x,y+.34*size,z).addScaledVector(span,.5)
+ cable.scale.y=length
+ cable.quaternion.setFromUnitVectors(up,span.normalize())
+ spring.position.set(x+.21*size,y+.19*size,z)
+ spring.scale.y=span.set(g.x+.3,6.61,g.z).sub(spring.position).length()
+ spring.quaternion.setFromUnitVectors(up,span.normalize())
+}
 const acrylic=new T.MeshPhongMaterial({color:0x9edaff,transparent:true,opacity:.17,side:T.DoubleSide,depthWrite:false})
 for(const x of [hole.x-.82,lipX]){
  box(machine,acrylic,x,2.51,hole.z,.035,.81,1.58,.012)
@@ -293,24 +350,30 @@ box(machine,chrome,hole.x,2.92,lipZ,1.64,.026,.03)
 box(machine,acrylic,0,2.43,2.01*depthFactor,6.33*widthFactor,.6,.02)
 box(machine,chrome,0,2.73,2.01*depthFactor,6.33*widthFactor,.021,.022)
 const claw=group(machine)
-cyl(claw,white,0,.28,0,.274,.17)
-cyl(claw,chrome,0,0,0,.47,.5,.47)
-cyl(claw,trim,0,-.25,0,.49,.095)
-cyl(claw,white,0,-.319,0,.36,.08)
-cyl(claw,trim,0,.18,0,.48,.09)
-cyl(claw,led,0,.1,0,.48,.045)
-cyl(claw,chrome,0,.34,0,.22,.16)
-for(let i=0;i<8;i++)ball(claw,graphite,.47*sin(i*.785),-.11,.47*cos(i*.785),.035)
+// Wound actuator, stamped flanges and fasteners. Hinge axes stay on the contact model.
+const steel=new T.MeshPhongMaterial({color:0x7c7473,envMap:studio,reflectivity:.58,combine:T.MixOperation,specular:0xf6ede5,shininess:72})
+cyl(claw,steel,0,.02,0,.226,.62)
+bar(claw,graphite,[.204,.19,0],[.304,.19,0],.041)
+for(const [y,r,h] of [[.323,.265,.04],[.28,.233,.02],[-.044,.301,.105],[-.132,.25,.028],[-.29,.237,.037]]){
+ cyl(claw,chrome,0,y,0,r,h)
+}
+cyl(claw,graphite,0,.345,0,.121,.05)
+for(let i=0;i<6;i++){
+ const a=i*pi/3
+ cyl(claw,steel,.284*sin(a),-.044,.284*cos(a),.038,.051).rotation.set(pi/2,a,0,'YXZ')
+}
 const fingers=[]
 for(let i=0;i<3;i++){
  let pivot=group(claw,0,-.3,0);pivot.rotation.y=angles[i]
  const arm=group(pivot,0,0,.27)
+ box(pivot,steel,0,.124,.271,.086,.296,.067,.012)
+ cyl(pivot,chrome,0,0,.27,.053,.144).rotation.z=pi/2
  const curve=new T.CatmullRomCurve3(armPath.map(([r,y])=>new T.Vector3(0,y,r)))
  const strip=new T.Shape()
  strip.moveTo(-.07,-.024);strip.lineTo(.07,-.024);strip.lineTo(.07,.024);strip.lineTo(-.07,.024);strip.closePath()
- mesh(arm,new T.ExtrudeGeometry(strip,{steps:22,bevelEnabled:false,extrudePath:curve}),chrome)
- bar(arm,chrome,[0,.195,.06],[0,-.26,.31],.041)
- ball(arm,alloy,0,-.26,.31,.072)
+ mesh(arm,new T.ExtrudeGeometry(strip,{steps:52,bevelEnabled:false,extrudePath:curve}),chrome)
+ bar(arm,steel,[0,.195,.02],[0,-.26,.31],.028)
+ cyl(arm,chrome,0,-.26,.31,.044,.168).rotation.z=pi/2
  bar(arm,graphite,[0,-1.29,.151],[0,-1.33,.088],.035)
  fingers.push(arm)
 }
@@ -401,25 +464,34 @@ function batchBalls(){
  for(const b of batches){b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true}
 }
 let focus=0,inside=false
-let yaw=-.115,pitch=.066,zoom=1,dirty=true
-let quality=1,slow=0
+let yaw=-.229,pitch=.105,zoom=1,dirty=true
+let quality=1,slow=0,viewHeight=14.38
 function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1150/Math.max(w,h))*quality)
  renderer.setSize(w,h,false)
- let height=Math.max(14.38,9.46*h/w)
- camera.top=height/2;camera.bottom=-height/2;camera.right=height*w/h/2;camera.left=-camera.right
+ viewHeight=Math.max(14.38,9.46*h/w)
+ camera.aspect=w/h
  dirty=true
 }
 new ResizeObserver(resize).observe(canvas);resize()
 function frame(){
  const mobile=canvas.clientWidth<760&&canvas.clientHeight>canvas.clientWidth
- const y=1.78+focus*(mobile?2.4:2.56)
+ const y=1.91+focus*(mobile?2.31:2.45)
  const follow=focus*clamp(g.x*.93,-2.98,2.98)
- const depth=focus*g.z*.95
- camera.position.set(follow+24*sin(yaw)*cos(pitch),y+24*sin(pitch),depth+24*cos(yaw)*cos(pitch))
- camera.lookAt(follow,y,depth);const fit=Math.min(1,2*camera.right/(8.65*Math.abs(cos(yaw))+6.35*Math.abs(sin(yaw))+.38))
- camera.zoom=zoom*(fit+focus*(Math.min(camera.top*2/(mobile?5.22:5.72),camera.right*2/(mobile?3.91:4.35))-fit));camera.updateProjectionMatrix()
+ const depth=focus*g.z*.84
+ const distance=30-17*focus
+ const elevation=pitch+.094*focus
+ const width=viewHeight*camera.aspect
+ const fit=Math.min(1,width/(8.65*Math.abs(cos(yaw))+6.35*Math.abs(sin(yaw))+.38))
+ const full=viewHeight*1.105/fit
+ const close=Math.max(mobile?5.4:5.86,(mobile?4.14:4.54)/camera.aspect)
+ const height=full+(close-full)*focus
+ camera.position.set(follow+distance*sin(yaw)*cos(elevation),y+distance*sin(elevation),depth+distance*cos(yaw)*cos(elevation))
+ camera.lookAt(follow,y,depth)
+ camera.fov=2*Math.atan(height/(2*distance))*180/pi
+ camera.zoom=zoom
+ camera.updateProjectionMatrix()
  batchBalls();renderer.render(scene,camera);dirty=false
 }
 const g={phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
@@ -617,7 +689,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onlostpointercapture=e=>{viewTouches.delete(e.pointerId);touch.delete(e.pointerId)}
 canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.75,2.35);dirty=true}
-$('reset').onclick=()=>{yaw=-.115;pitch=.066;zoom=1;dirty=true}
+$('reset').onclick=()=>{yaw=-.229;pitch=.105;zoom=1;dirty=true}
 if(navigator.maxTouchPoints)$('zoom').textContent='두 손가락으로 확대'
 // Fixed steps keep grip timing and impacts independent of rendering speed.
 function aim(dt){
@@ -872,11 +944,7 @@ function tick(dt){
 }
 function draw(){
  rail.position.z=g.z;cart.position.x=g.x;claw.position.set(g.x+g.sx,g.y,g.z+g.sz)
- const h=6.66-g.y-.26*scale()
- spring.scale.y=h+.1;spring.position.set(g.x+g.sx+.23,g.y+.19*scale(),g.z+g.sz)
- spring.rotation.z=g.sx/h;spring.rotation.x=-g.sz/h
- cable.position.set(g.x+g.sx/2,6.66-h/2,g.z+g.sz/2);cable.scale.y=h+.1
- cable.rotation.z=g.sx/h;cable.rotation.x=-g.sz/h
+ suspend(claw.position.x,g.y,claw.position.z,scale())
  claw.scale.setScalar(scale());fingers.forEach((a,i)=>a.rotation.x=jaws[i])
  push.position.y=g.phase==='lower'&&g.t<.26?.29:.4
  token.visible=g.phase==='idle'||(g.phase==='aim'&&g.t<.22)
