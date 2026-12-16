@@ -73,7 +73,7 @@ aside{gap:16px}
 #focus{position:absolute;right:4%;top:7%;background:#081a30d9;border:1px solid #52759c;font-size:13px;height:39px;min-width:76px;border-radius:9px}
 #focus svg{width:17px}
 #focus[hidden]{display:none}
-#view:has(#focus:not([hidden])) .hints{background:#041022dc;border-radius:12px;padding:2px 9px;color:white}
+#view:has(#focus:not([hidden]),#side:not([hidden])) .hints{background:#041022dc;border-radius:12px;padding:2px 9px;color:white}
 .shop{display:grid;text-align:left;gap:9px}
 .shop button{display:flex;justify-content:space-between;text-align:left;background:#233650;border:1px solid #3f5877;padding:12px;height:auto;border-radius:12px;margin:0;font-size:15px}
 .shop button:disabled{color:#b9c7db}
@@ -191,6 +191,15 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 .pad i{margin:0;grid-area:1/1;width:59px;height:59px;background:radial-gradient(circle at 35% 25%,white 1%,#ff9084 10%,#ff3821 29%,#c21810 65%,#7b130f 90%);box-shadow:0 7px 0 #730b09,0 12px 9px #0009;pointer-events:none}
 @media(max-width:400px){header{gap:2px;padding:0 5px}#book,#studio{padding:0 5px}.logo svg{display:none}}
 #library section{padding:8px 0;border-top:1px solid #45494b}#library .tools button{flex:1;height:auto;min-height:44px;overflow-wrap:anywhere}#library img.sheet{width:100%;height:auto;margin-top:8px}#library button{white-space:normal}
+
+#side,#replay{position:absolute;top:3%;height:44px;padding:0 14px;background:#15212ded;color:white;font-size:13px;border:1px solid #668097;border-radius:10px}
+#side{left:4%}#replay{right:4%;color:#ffda79}
+#side[hidden],#replay[hidden]{display:none}
+#pileMap{position:relative;aspect-ratio:1.46;background:#172127;border:2px solid #72808b;border-radius:8px;overflow:hidden}
+#pileMap span{position:absolute;bottom:0;left:0;display:grid;place-items:center;width:22%;height:33%;font-size:12px;color:#bcc8cc;border:1px dashed #77898f}
+#pileMap button{position:absolute;margin:0;aspect-ratio:1;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#38424b;box-shadow:0 2px 7px #0008;min-height:0;height:auto}
+#pileMap button.active{outline:3px solid #ffc34d;z-index:1}
+#pileMap img{display:block;width:100%;pointer-events:none}
 </style></head>
 <body>
 <svg style="position:absolute;width:0;height:0"><defs><symbol id="clawIcon" viewBox="0 0 32 32"><path d="M16 2v6m-5 5L4 21l6 7m11-15 7 8-6 7M16 15v9l3 3"/><rect x="10" y="7" width="12" height="9" rx="4" fill="currentColor"/></symbol></defs></svg>
@@ -199,7 +208,7 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 <button id="studio" aria-label="인형 스캔"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg><span>인형 스캔</span></button><button id="book"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>인형 도감</button>
 <button id="sound" aria-label="소리 끄기"></button><button id="help" aria-label="게임 방법"><svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4q-3 2-3 4m0 4v.2" stroke-width="3"/></svg></button></header>
 <main><section id="view"><canvas id="scene" aria-label="미노클로 인형뽑기 기계"></canvas>
-<button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
+<button id="side" hidden>측면 보기</button><button id="replay" hidden>다시 보기 ×0.5</button><button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
 <aside><button id="machines"><span><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 16h16M12 2v5l-3 4 2 2m1-6 3 4-2 2M8 19h3"/></svg><span id="model"></span> ▾</span><b id="points"></b></button><div class="panel">
 <div class="top"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 4V2m0 8v4l3 2M18 7l2-2"/></svg>남은 시간</span><strong id="time">00:40</strong><button id="pause" aria-label="일시정지" style="display:none">Ⅱ</button></div>
 <div class="controls"><div class="pad" role="group" aria-label="360도 조이스틱"><i></i></div><button id="drop"><svg><use href="#clawIcon"/></svg>뽑기</button></div>
