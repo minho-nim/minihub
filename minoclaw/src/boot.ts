@@ -30,7 +30,6 @@ function account(panel: HTMLElement, status:HTMLElement) {
   if (passkeySupported()) add('패스키 등록', async () => {
     if (await passkeyRegister(deviceName())) message.textContent = '이 기기에 등록했어요.';
   });
-  add('로그아웃', logout);
   panel.append(message);
   panel.append(status);
 }
@@ -58,6 +57,20 @@ async function boot() {
   }
   const sync=await progress(user,leave);
   Object.assign(window, { claw: { user, record, account:(panel:HTMLElement)=>account(panel,sync.status), segment, progress:sync } });
+  const signOut = document.createElement('button');
+  signOut.id = 'logout';
+  signOut.type = 'button';
+  signOut.textContent = '로그아웃';
+  signOut.onclick = async () => {
+    if (signOut.disabled || !confirm('미노클로에서 로그아웃할까요?')) return;
+    signOut.disabled = true;
+    try { await logout(); }
+    catch {
+      signOut.disabled = false;
+      alert('로그아웃하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
+    }
+  };
+  document.querySelector('header')?.append(signOut);
   const script = document.createElement('script');
   script.src = '/game.js';
   script.onerror = leave;

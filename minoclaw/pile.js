@@ -176,3 +176,27 @@ export function validLayout(rows,size,count){
   Math.abs(t.x)<wallX&&Math.abs(t.z)<wallZ&&t.y>=2&&t.y<7&&
   (Math.abs(t.size-size)<.1*size||size===.93&&t.size===.62))
 }
+// Keep the padded head and body outside the two vertical faces. A toy
+// descending from above can still balance on the rim or enter the chute.
+export function clearChuteWall(t){
+ if(t.chute||!t.rig||t.x>lipX+1.2*t.size||t.z<lipZ-1.2*t.size)return
+ const ledge=2.92+.66*t.size
+ if(t.y>=ledge-.12*t.size||t.previousY>=ledge)return
+ for(const p of t.rig.parts){
+  if(p.r<.13)continue
+  const dx=t.x+p.world.x-lipX,dz=lipZ-t.z-p.world.z
+  const up=Math.max(0,t.y+p.world.y-2.92)
+  const radius=p.r*t.size*.96+.016
+  if(up>=radius)continue
+  const margin=Math.sqrt(radius*radius-up*up)
+  const x=Math.max(0,dx),z=Math.max(0,dz),dist=Math.hypot(x,z)
+  if(dist>=margin)continue
+  // A pad may have crossed the wall before this solver ran (old save).
+  const alongX=t.x-lipX>lipZ-t.z
+  const nx=dist?x/dist:alongX?1:0,nz=dist?-z/dist:alongX?0:-1
+  const depth=margin-(dist||(alongX?dx:dz))
+  t.x+=depth*nx;t.z+=depth*nz
+  const inbound=Math.min(0,t.vx*nx+t.vz*nz)
+  t.vx-=nx*inbound;t.vz-=nz*inbound
+ }
+}

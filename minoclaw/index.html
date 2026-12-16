@@ -200,6 +200,18 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 #pileMap button{position:absolute;margin:0;aspect-ratio:1;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#38424b;box-shadow:0 2px 7px #0008;min-height:0;height:auto}
 #pileMap button.active{outline:3px solid #ffc34d;z-index:1}
 #pileMap img{display:block;width:100%;pointer-events:none}
+#logout{min-width:0;white-space:nowrap;color:#e4ebed;border-left:1px solid #4d5459;border-radius:0;padding:0 5px 0 14px;height:36px}
+@media(max-width:520px){
+ header:has(#logout){gap:2px;padding:0 6px}
+ header:has(#logout) :is(.logo svg,#studio svg,#book svg){display:none}
+ header:has(#logout) :is(#studio,#book){padding:0 5px;white-space:nowrap}
+ #logout{padding:0 4px 0 8px;font-size:13px}
+}
+@media(max-width:372px){
+ header:has(#logout) .logo{font-size:14px}
+ header:has(#logout) :is(#studio,#book,#logout){font-size:12px;padding:0 3px}
+ header:has(#logout) :is(#sound,#help){min-width:30px;padding:0 4px}
+}
 </style></head>
 <body>
 <svg style="position:absolute;width:0;height:0"><defs><symbol id="clawIcon" viewBox="0 0 32 32"><path d="M16 2v6m-5 5L4 21l6 7m11-15 7 8-6 7M16 15v9l3 3"/><rect x="10" y="7" width="12" height="9" rx="4" fill="currentColor"/></symbol></defs></svg>
