@@ -122,7 +122,7 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   assert.equal((await (await request('api/progress',progress)).json()).user,'C')
 })
 
-test('전신 만들기는 세션에 해당하는 키만 쓰고 이미지 두 장을 전송한다',async t=>{
+test('전신 만들기는 세션에 해당하는 키만 쓰고 선택한 확대 사진만 추가한다',async t=>{
   const env={GEMINI_KEY_C:'test-c',DB:{prepare:()=>({bind:()=>({run:async()=>{}})})}}
   const url='https://example.test/api/plush'
   function run(user,body,origin='https://example.test'){
@@ -140,7 +140,7 @@ test('전신 만들기는 세션에 해당하는 키만 쓰고 이미지 두 장
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     keys.push(init.headers['x-goog-api-key'])
     const body=JSON.parse(init.body)
-    assert.equal(body.contents[0].parts.length,3)
+    assert.equal(body.contents[0].parts.length,keys.length===3?4:3)
     assert.ok(body.generationConfig.responseModalities.includes('IMAGE'))
     return Response.json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:'sample'}}]}}]})
   })
@@ -153,5 +153,8 @@ test('전신 만들기는 세션에 해당하는 키만 쓰고 이미지 두 장
     const result=await run(user,{forUser:user,subject:png(512),style:png(384)})
     assert.deepEqual(await result.json(),{image:{mimeType:'image/png',data:'sample'}})
   }
-  assert.deepEqual(keys,['test-c','test-d'])
+  const base={forUser:'C',subject:png(512),style:png(384)}
+  assert.equal((await run('C',{...base,detail:png(512)})).status,400)
+  assert.equal((await run('C',{...base,detail:png(256)})).status,200)
+  assert.deepEqual(keys,['test-c','test-d','test-c'])
 })

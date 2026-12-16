@@ -11,6 +11,24 @@ function surface(w,h=w){
 const ctx=c=>c.getContext('2d',{willReadFrequently:true})
 const image=async src=>{const im=new Image();im.src=src;await im.decode();return im}
 
+// Only read the already masked cutout, never the full camera frame.
+function detailCrop(photo,raised){
+ const pixels=ctx(raised).getImageData(0,0,512,512).data
+ const subject=ctx(photo).getImageData(0,0,512,512).data
+ let left=512,top=512,right=-1,bottom=-1
+ for(let i=0;i<512*512;i++){
+  if(pixels[4*i+3]<64||subject[4*i+3]<64)continue
+  const x=i%512,y=i>>9
+  left=Math.min(left,x);right=Math.max(right,x)
+  top=Math.min(top,y);bottom=Math.max(bottom,y)
+ }
+ if(right<0)return
+ const span=Math.max(64,Math.max(right-left,bottom-top)+32)
+ const out=surface(256)
+ ctx(out).drawImage(photo,(left+right-span)/2,(top+bottom-span)/2,span,span,0,0,256,256)
+ return out
+}
+
 // Inflate a silhouette by solving the discrete Poisson equation inside the mask.
 // Both surfaces share the boundary vertices. A second height field adds trim.
 export function inflate(photo,trim,amount,volume=1,n=112){
@@ -53,14 +71,16 @@ export function inflate(photo,trim,amount,volume=1,n=112){
    const d=Math.sqrt(Math.max(0,height[i]))*step*.7
    ids[i+side*count]=pos.length/3
    // Keep the photographed front shallow. Most volume sits behind the print.
-   const puff=d*volume
+   // A shallow compressed rim where the front and back panels meet.
+   const seam=Math.exp(-(((d-.053)/.026)**2))
+   const puff=d*volume*(1-.09*seam)
    if(!side){
     const weight=1.71*puff+amount*lift[i]
     bulk+=weight;momentX+=(u-.5)*1.81*weight;momentY+=(.5-v)*1.81*weight
    }
    pos.push((u-.5)*1.81,(.5-v)*1.81,side?-1.14*puff:.57*puff+(border[i]?0:amount*lift[i]))
    const shadow=Math.max(0,(lift[i-n-1]||0)-lift[i])*amount*3.8
-   const occlusion=1-shadow-.11*Math.exp(-d*14)
+   const occlusion=1-shadow-.058*seam-.11*Math.exp(-d*14)
    if(side){
     const k=i*4
     for(const [ch,mean] of [[0,r],[1,g],[2,b]]){
@@ -109,12 +129,14 @@ export function inflate(photo,trim,amount,volume=1,n=112){
  const cloth=new T.MeshStandardMaterial({map:tex,vertexColors:true,roughness:1,side:T.DoubleSide})
  cloth.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-   vec2 cell=floor(vMapUv*430.);
+   vec2 nap=vMapUv*vec2(470.,225.);
+   nap.x+=sin(nap.y*.06+nap.x*.025)*1.5;
+   vec2 cell=floor(nap);
    vec3 p=fract(cell.xyx*vec3(.1031,.1030,.0973));
    p+=dot(p,p.yzx+33.33);
    float fibre=fract((p.x+p.y)*p.z)-.5;
    float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-   outgoingLight=mix(diffuseColor.rgb,outgoingLight,.45)*(1.+fibre*.12)+edge*.045;
+   outgoingLight=mix(diffuseColor.rgb,outgoingLight,.45)*(1.+fibre*.15*(1.-smoothstep(.65,2.,length(fwidth(nap)))))+edge*.045;
    #include <opaque_fragment>
   `)
  }
@@ -304,6 +326,7 @@ export function studio({show,designs,plushStyle,insert,restore}){
    const light=new T.DirectionalLight(0xfffcf3,2);light.position.set(-2,3,5)
    scene.add(obj,light,new T.HemisphereLight(0xffffff,0xddd4dc,1.86))
    const render=()=>renderer.render(scene,cam)
+   obj.rotation.y=-.22
    render()
    cleanup=()=>{renderer.dispose();renderer.forceContextLoss();dispose(obj);cleanup=()=>{}}
    let dx=0
@@ -349,10 +372,16 @@ export function studio({show,designs,plushStyle,insert,restore}){
      title=$('toyname').value
      cleanup()
      show(`<div class="work"><h2>인형 만들기</h2>
-      <div id="sample"></div><p>사진에서 선택한 부분과 게임의 원단 참고 이미지를 Google Gemini에 보내요. 계정의 API 사용료가 발생할 수 있어요.</p>
+      <div id="sample"></div><p>위 이미지를 Google Gemini에 보내요. 계정의 API 사용료가 발생할 수 있어요.</p>
       <p role="status" id="genStatus">계정 설정을 확인하고 있어요.</p>
       <div class="tools"><button id="backScan">원래 스캔</button><button class="on" id="sendScan" disabled>보내고 만들기</button></div></div>`,'닫기')
-     $('sample').append(photo)
+     const detail=detailCrop(photo,raised)
+     const style=new Image();style.src=plushStyle
+     for(const [label,node] of [['선택한 인형',photo],['원단 참고',style],['장식·볼륨 확대',detail]]){
+      if(!node)continue
+      const tile=document.createElement('div')
+      tile.append(node,label);$('sample').append(tile)
+     }
      const status=$('genStatus'),send=/** @type {HTMLButtonElement} */($('sendScan'))
      const back=()=>preview(photo,raised)
      $('backScan').onclick=back
@@ -368,7 +397,7 @@ export function studio({show,designs,plushStyle,insert,restore}){
       status.textContent='인형을 만드는 중이에요. 창을 닫아도 사용료가 발생할 수 있어요.'
       try{
        const res=await fetch('/api/plush',{method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({forUser:window.claw.user,subject:photo.toDataURL().split(',')[1],style:plushStyle.split(',')[1]})})
+        body:JSON.stringify({forUser:window.claw.user,subject:photo.toDataURL().split(',')[1],style:plushStyle.split(',')[1],detail:detail?.toDataURL().split(',')[1]})})
        const result=await res.json()
        if(!res.ok){status.textContent=result.error||'생성하지 못했어요.';return}
        const im=await image('data:'+result.image.mimeType+';base64,'+result.image.data)

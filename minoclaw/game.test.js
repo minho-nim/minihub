@@ -350,3 +350,14 @@ test('초기 움켜쥠은 상승 초반 하중을 받치고 운반 전 기존 �
  }
  assert.ok(slipRate(0*support(.1),1,0,0)>0)
 })
+
+test('스캔 외곽이 겹치면 원단이 눌리고 질량 중심을 유지하며 조금씩 벌어진다',()=>{
+ const a=plush(0,0),b=plush(0,0)
+ b.x=1.65
+ const p=a.rig.parts[2]
+ p.kind='edge';p.r=.24;p.world.set(1.1,.3,0)
+ a.rig.panels.push(p)
+ separateCores(a,b)
+ assert.ok(a.x<0&&a.x>-.05&&p.load.length()>0)
+ assert.ok(Math.abs(a.x+b.x-1.65)<1e-8)
+})
