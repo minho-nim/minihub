@@ -1,3 +1,4 @@
+import {lipX,lipZ,frontRail} from './cabinet.js'
 import {referenceIds,prizeStitches} from './prize-patterns.js'
 import {pattern as cut,embroider,hasCut,sections,station} from './sewn-patterns.js'
 import {sizes,headX} from './panel-sizes.js'
@@ -505,8 +506,40 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan){
       vec3 contact=toTip+t*pad;
       float radius=length(contact);
       float load=treadSpan[i].w*(1.-smoothstep(.055,.23,radius/jaws[i].w));
-      dent-=contact/max(.045*jaws[i].w,radius)*(.042*jaws[i].w*load);
-      occlusion*=1.-.16*load;
+      // Settle the nap on the tread instead of leaving an air gap
+      // after the underlying spring has already moved the whole panel.
+      vec3 toward=contact/max(.025*jaws[i].w,radius);
+      float gap=radius/jaws[i].w-(.062-.016*treadSpan[i].w);
+      float pressure=clamp(gap,-.045,.022)*load;
+      dent+=toward*jaws[i].w*pressure*step(.0,dot(n,toward));
+      occlusion*=1.-.22*load;
+     }
+    }
+    // Use the same lip and rail coordinates as the collision solver.
+    // Clamp the last few millimetres of nap to the nearest acrylic face.
+    vec3 skin=p+dent;
+    if(skin.y>1.93&&skin.y<3.09){
+     vec3 center=modelMatrix[3].xyz;
+     vec2 lip=vec2(${lipX.toFixed(6)},${lipZ.toFixed(6)});
+     vec3 clearance=vec3(abs(skin.x-lip.x)-.018,skin.y-2.934,abs(skin.z-lip.y)-.015);
+     float rail=${frontRail.toFixed(6)}-.011-skin.z;
+     if(skin.y<2.742&&rail<.1){
+      occlusion*=.72+.28*smoothstep(0.,.1,rail);
+      dent.z+=clamp(rail,-.065,0.);
+     }
+     for(int j=0;j<2;j++){
+      bool side=j==0;
+      float edge=side?lip.y-skin.z:skin.x-lip.x;
+      float lateral=side?skin.x-lip.x:skin.z-lip.y;
+      float signC=sign(side?center.x-lip.x:center.z-lip.y);
+      float dist=side?clearance.x:clearance.z;
+      float gap=max(max(edge,dist),clearance.y);
+      occlusion*=.66+.34*smoothstep(0.,.078,gap);
+      if(edge<=0.&&gap<.06&&signC!=0.){
+       float push=clamp((side?.018:.015)-signC*lateral,0.,.055);
+       if(center.y>2.934&&clearance.y>-.06)dent.y+=clamp(-clearance.y,0.,push);
+       else if(clearance.y<0.)dent+=signC*push*(side?vec3(1.,0.,0.):vec3(0.,0.,1.));
+      }
      }
     }
     if(dot(dent,dent)>1e-9)transformed+=inverse(mat3(modelMatrix))*dent;
@@ -517,11 +550,12 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan){
     nap+=dot(nap,nap.yzx+33.33);
     float tuft=fract((nap.x+nap.y)*nap.z)-.5;
     float visiblePile=1.-smoothstep(.012,.04,length(fwidth(thread)));
-    float pile=pow(clamp(grazing,0.,1.),2.8)*(.095+.09*tuft*visiblePile);
+    // A broader, soft glancing highlight follows the short pile.
+    float pile=pow(clamp(grazing,0.,1.),2.3)*(.125+.08*tuft*visiblePile);
     float brushed=sin(34.*thread.y+8.*sin(thread.x*15.+thread.z*31.)+tuft*6.);
     float sheen=brushed*visiblePile*grazing*.028;
     vec3 bounce=vec3(1.,.94,.85)*(pile+sheen);
-    outgoingLight=(outgoingLight*(.96+.166*tuft*visiblePile)+bounce)*max(.16,occlusion);
+    outgoingLight=(outgoingLight*(.97+.135*tuft*visiblePile)+bounce)*max(.16,occlusion);
     #include <opaque_fragment>
    `)
   }

@@ -149,9 +149,16 @@ export function rigToy(t){
  // Keep the central pair and substantial outer panels. Loose trim can fold.
  const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105)||p.kind==='shell'||(p.kind==='tail'||p.kind==='earTip')&&p.r>=.14)
  // Feet support a seated plush. Soft ears and bows bend under a stack.
+ // Ear tips and the outer half of long ears flex about the roots.
+ const ears=parts.filter(p=>p.kind==='ear'||p.kind==='earTip')
+ for(const p of ears){
+  const arm=p.rest.distanceTo(p.parent?.rest||center)
+  p.bend=clamp((arm-.38)*1.65,0,1)
+  if(p.kind==='earTip')p.bend=Math.max(.68,p.bend)
+ }
  const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
  t.fill=stuffing()
- t.rig={parts,panels,supports,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ t.rig={parts,panels,supports,ears,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
 export function pose(t){
@@ -209,27 +216,33 @@ export function flex(t,dt,lift){
   const strain=Math.min(1,force/1.6)
   p.settle=(p.settle||0)+(strain-(p.settle||0))*(1-Math.exp(-dt/(force?.14:.32)))
   const recovery=265/(1+3*p.delta.length()*(1.35-p.k)+.82*p.settle)
-  const stiffness=(p.load.lengthSq()?420:recovery)*p.k*density
-  const damping=Math.exp(-1.28*Math.sqrt(stiffness)*dt)
+  const bend=p.bend||0
+  const stiffness=(p.load.lengthSq()?420:recovery)*p.k*density*(1-.44*bend)
+  const damping=Math.exp(-(1.28-.31*bend)*Math.sqrt(stiffness)*dt)
   if(p.parent){
-   const spring=tmpJoint.copy(p.parent.delta).sub(p.delta).multiplyScalar(145*dt)
+   const spring=tmpJoint.copy(p.parent.delta).sub(p.delta).multiplyScalar((145-72*bend)*dt)
    p.v.add(spring)
    p.parent.v.addScaledVector(spring,-p.m/p.parent.m)
   }
   p.v.addScaledVector(p.delta,-stiffness*dt).addScaledVector(p.load,dt*12)
   if(lift)p.v.addScaledVector(localDown,dt*(1-p.k)*8)
   // Light ears and accessories lag behind changes in body rotation.
-  const lag=dt*(1-p.k)*(t.spin||0)*7
+  const lag=dt*(1-p.k)*(t.spin||0)*(7+6*bend)
   p.v.x+=lag*p.rest.y;p.v.y-=lag*p.rest.x
+  if(bend){
+   // Rotate in the local frame so a forward tumble also bends the tips.
+   const lagX=dt*bend*(t.pitchSpeed||0)*5
+   p.v.y+=lagX*p.rest.z;p.v.z-=lagX*p.rest.y
+  }
   p.v.multiplyScalar(damping)
-  p.delta.addScaledVector(p.v,dt).clampLength(0,Math.min(.107,.55*p.r))
+  p.delta.addScaledVector(p.v,dt).clampLength(0,Math.min(.107,.55*p.r)+.086*bend)
   p.load.set(0,0,0)
   motion+=p.v.lengthSq()+p.delta.lengthSq()+.00001*p.settle*p.settle
  }
  // Bound relative travel at the neck and seams. The stuffing can still
  // compress, but a pull on the wrist cannot unseat the shoulder.
  if(rig.joined)for(const p of parts)if(p.parent){
-  const max=p.kind==='body'?.039:Math.min(.058,p.r*.39)
+  const max=p.kind==='body'?.039:Math.min(.058,p.r*.39)+.084*(p.bend||0)
   const d=p.delta.distanceTo(p.parent.delta)
   if(d>max){
    const retain=max/d
@@ -407,6 +420,33 @@ export function deform(t){
     source.getZ(i)+(a.z+(b.z-a.z)*w)/(scale?.z||1))
   }
   attr.needsUpdate=true
+ }
+}
+
+// Long ears also touch while the torso is still. Resolve only the
+// strongest neighbour pad per ear segment so overlapping samples do
+// not multiply the force. Apply once per tick, outside solver passes.
+export function brushEars(t,other){
+ if(!t.rig.ears?.length)return
+ const x=t.x-other.x,y=t.y-other.y,z=t.z-other.z
+ const sum=t.size+other.size
+ if(x*x+y*y+z*z>sum*sum)return
+ for(const p of t.rig.ears){
+  if(!p.bend)continue
+  let best=.012*t.size,nx=0,ny=0,nz=0
+  const ax=x+p.world.x,ay=y+p.world.y,az=z+p.world.z
+  for(const q of other.rig.panels){
+   const r=p.r*t.size+q.r*other.size
+   const dx=ax-q.world.x,dy=ay-q.world.y,dz=az-q.world.z
+   const d2=dx*dx+dy*dy+dz*dz
+   if(r<=best||d2<1e-9||d2>=(r-best)**2)continue
+   const d=Math.sqrt(d2)
+   best=r-d;nx=dx/d;ny=dy/d;nz=dz/d
+  }
+  if(!nx&&!ny&&!nz)continue
+  const speed=Math.max(0,(other.vx-t.vx)*nx+(other.vy-t.vy)*ny+(other.vz-t.vz)*nz)
+  const load=Math.min(1.65,(best/t.size*9+.14*speed)*p.bend)
+  press({t,p,nx,ny,nz},load)
  }
 }
 

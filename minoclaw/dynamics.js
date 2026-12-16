@@ -517,6 +517,16 @@ function railClearance(a,b,minX,maxX,minZ,maxZ,top){
  const dy=b[1]-a[1]
  return top-a[1]-dy*(dy<0?hi:lo)
 }
+// Project the rounded pad and the metal strip on the vertical axis.
+// The glass needs lateral clearance, not the same gap above its rim.
+export function jawHeight(a,b,arm,origin,rubber){
+ const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
+ const tilt=Math.abs(dy)/Math.max(1e-9,Math.sqrt(dx*dx+dy*dy+dz*dz))
+ const az=angles[arm]+origin.turn
+ const side=Math.abs(Math.cos(az)*Math.sin(origin.bank)*Math.cos(origin.pitch)+Math.sin(az)*Math.sin(origin.pitch))
+ const normal=Math.sqrt(Math.max(0,1-tilt*tilt-side*side))
+ return rubber?.092*side+.055*normal+.025*tilt:.07*side+.024*normal+.008
+}
 export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity){
  const pad=.113*scale+.02,outerX=wallX-pad,outerZ=wallZ-pad
  let stopped=false
@@ -531,14 +541,16 @@ export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity){
     const a=points[i-1],b=points[i]
     if(Math.abs(b[0]+dx)>outerX)dx=Math.sign(b[0])*outerX-b[0]
     if(Math.abs(b[2]+dz)>outerZ)dz=Math.sign(b[2])*outerZ-b[2]
-    height=Math.max(height,deck+.085*scale-b[1])
-    if(Math.min(a[1],b[1])>2.94+pad)continue
+    if(Math.min(a[1],b[1])>Math.max(2.94,deck)+pad)continue
+    // Keep space for the linkage and mounting pin at the upper hinge.
+    const h=i===1?pad:jawHeight(a,b,arm,origin,i===5)*scale
+    height=Math.max(height,deck+h-b[1])
     if(Math.max(a[2],b[2])>=frontRail-pad)
-     height=Math.max(height,railClearance(a,b,-wallX,wallX,frontRail-pad,frontRail+pad,2.742+pad))
+     height=Math.max(height,railClearance(a,b,-wallX,wallX,frontRail-pad,frontRail+pad,2.742+h))
     if(Math.min(a[0],b[0])>lipX+pad||Math.max(a[2],b[2])<lipZ-pad)continue
     height=Math.max(height,
-     railClearance(a,b,lipX-pad,lipX+pad,lipZ-pad,wallZ,2.934+pad),
-     railClearance(a,b,-wallX,lipX+pad,lipZ-pad,lipZ+pad,2.934+pad))
+     railClearance(a,b,lipX-pad,lipX+pad,lipZ-pad,wallZ,2.934+h),
+     railClearance(a,b,-wallX,lipX+pad,lipZ-pad,lipZ+pad,2.934+h))
    }
    if(seats&&height>1e-6)seats[arm]=true
    lift=Math.max(lift,height)
@@ -554,6 +566,12 @@ export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity){
 
 // Clearance from the two inner edges, not distance from the chute centre.
 // A long carry gets modest extra motor current, never a contact-free grab.
+// Keep motor preload through the first part of a long return. A toy
+// with no live opposing contact still has zero capacity.
+export function carryPreload(assist,carry,travel,size){
+ const fade=Math.max(0,1-travel/(1.6*size))
+ return 1+assist*(carry<0?.58:.44+.35*fade*fade)
+}
 export function distanceAssist(x,z){
  const gap=Math.hypot(Math.max(0,x-lipX),Math.max(0,lipZ-z))
  const u=Math.min(1,Math.max(0,(gap-1.75)/3.25))

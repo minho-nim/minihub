@@ -1207,3 +1207,59 @@ test('위층 인형은 좁은 머리 위에 똑바로 서지 않고 옆구리나
   assert.ok(Math.abs(t.obj.rotation.x)>.59)
  }
 })
+
+import {attemptRuns,winCaption} from './attempts.js'
+test('같은 기계에서 실제 하강만 세고, 한 판의 두 번째 인형은 횟수를 늘리지 않는다',()=>{
+ const local=new Map()
+ const store={getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)}
+ const before=attemptRuns(4,store,'a')
+ before.drop(0);before.drop(1);before.drop(0)
+ const next=attemptRuns(4,store,'a')
+ next.drop(0)
+ assert.equal(winCaption(next.win(0)),'3회 만에 뽑았어요!')
+ assert.equal(winCaption(next.win(0)),'')
+ assert.equal(next.win(1),1)
+ next.drop(0)
+ assert.equal(next.win(0),1)
+ assert.equal(attemptRuns(4,store,'b').win(0),0)
+})
+test('체험판 초기화, 잘못된 저장값, 실패에는 이전 성공 횟수 문구가 남지 않는다',()=>{
+ const guest=attemptRuns(1)
+ guest.drop(0)
+ assert.equal(attemptRuns(1).win(0),0)
+ const run=attemptRuns(1,{getItem:()=>'[-4]',setItem:()=>{throw Error('quota')}})
+ run.drop(0)
+ assert.equal(run.win(0),1)
+ for(const n of [-1,NaN,0,1.7,undefined])assert.equal(winCaption(n),'')
+})
+import {brushEars} from './soft-body.js'
+test('옆 인형에 부딪힌 쪽의 긴 귀가 휘고, 옆 인형을 치우면 뿌리로 돌아온다',()=>{
+ const t=plush(2,0)
+ Object.assign(t,{vx:0,vy:0,vz:0})
+ const tip=t.rig.ears[1],other=t.rig.ears[3]
+ const neighbour={size:.93,x:tip.world.x-.14,y:tip.world.y,z:tip.world.z,vx:.6,vy:0,vz:0,
+  rig:{panels:[{world:new Vector3(),r:.17}]}}
+ for(let i=0;i<18;i++){brushEars(t,neighbour);flex(t,.01,false);pose(t)}
+ assert.ok(tip.delta.x>.02&&tip.delta.x>other.delta.x+.01)
+ const peak=tip.delta.length()
+ flex(t,.01,false)
+ assert.ok(tip.delta.length()>peak*.5)
+ for(let i=0;i<180;i++)flex(t,.01,false)
+ assert.ok(tip.delta.length()<peak*.05)
+})
+import {carryPreload,jawHeight} from './dynamics.js'
+test('먼 인형은 들어 올릴 때와 출발할 때 더 단단하게 잡고 빈 집게에는 힘이 생기지 않는다',()=>{
+ const t=plush(0,0)
+ for(const phase of [-1,0]){
+  const boost=carryPreload(1,phase,0,.93)
+  assert.ok(boost>carryPreload(0,phase,0,.93))
+  assert.equal(boost*gripFor(t,[],0,0),0)
+ }
+ assert.ok(carryPreload(1,0,0,.93)>carryPreload(1,.7,1.6,.93))
+ assert.equal(carryPreload(1,1,2.5,.93),1.44)
+})
+test('아크릴 위에서 고무가 눕거나 서면 각각 두께와 끝단 길이만큼 여유를 둔다',()=>{
+ const p={turn:0,bank:0,pitch:0},a=[0,0,0]
+ assert.equal(jawHeight(a,[0,0,1],0,p,true),.055)
+ assert.equal(jawHeight(a,[0,1,0],0,p,true),.025)
+})

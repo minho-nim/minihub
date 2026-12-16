@@ -1,3 +1,4 @@
+import {attemptRuns,winCaption} from './attempts.js'
 import {compress,relax} from './stuffing.js'
 import {startStick,direction} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
@@ -6,9 +7,9 @@ import {prizeName,rotation,restoreIds,trialIds} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
-import {separateCores,fabricContact,rigToy,pose,placePlush,capturePose,applyPose,flex,press,unbind,deform,impact} from './soft-body.js'
+import {brushEars,separateCores,fabricContact,rigToy,pose,placePlush,capturePose,applyPose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {jawDrive,motors,windCable,distanceAssist,guardJaws,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
+import {carryPreload,jawDrive,motors,windCable,distanceAssist,guardJaws,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -271,8 +272,8 @@ box(machine,white,hole.x,2.16,hole.z+i*.78,1.69,.23,.084)
 // near and far faces separately, even viewed from inside the cabinet.
 const glass=new T.MeshBasicMaterial({color:0xc3d6eb,transparent:true,opacity:1-.983**2,depthWrite:false,side:T.DoubleSide})
 glass.forceSinglePass=true
-for(const i of [-1,1])mesh(shell,new T.PlaneGeometry(4.2,5.34),glass,i*3.31,4.71,0).rotation.y=i*pi/2
-mesh(shell,new T.PlaneGeometry(6.5,5.34),glass,0,4.71,2.14)
+for(const i of [-1,1])mesh(shell,new T.PlaneGeometry(4.2,5.34),glass,i*wallX/widthFactor,4.71,0).rotation.y=i*pi/2
+mesh(shell,new T.PlaneGeometry(6.5,5.34),glass,0,4.71,wallZ/depthFactor)
 for(let x of [-2.91,-2.62,2.92])box(shell,new T.MeshBasicMaterial({color:white,transparent:true,opacity:.13,depthWrite:false}),x,x<0?6.46:3.08,2.16,x==-2.91?.16:.055,1.43,.01,0).rotation.z=-.39
 // Soft reflections from light strips on neighbouring cabinets.
 const reflectedLights=texture(512,512,(ctx,w,h)=>{
@@ -283,7 +284,7 @@ const reflectedLights=texture(512,512,(ctx,w,h)=>{
 })
 const glare=plane(shell,reflectedLights,0,4.74,2.155,6.4,5.35,.19)
 for(const side of [-1,1]){
- const reflection=plane(shell,reflectedLights,side*3.30,4.74,0,4.1,5.3,.07)
+ const reflection=plane(shell,reflectedLights,side*(wallX/widthFactor-.01),4.74,0,4.1,5.3,.07)
  reflection.rotation.y=-side*pi/2
 }
 // Batch fixed opaque panels once. Keep the base, case and canopy
@@ -319,6 +320,8 @@ const machines=[
  {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.21,rows:[8,8,8,6],accent:0x38eac7}
 ]
 if(trial)machines.length=1
+const attempts=attemptRuns(machines.length,trial?null:localStorage,storageKey('minoAttempts'))
+let replayTries=0
 const rewards=new Array(stock.length)
 const scanStart=types.length,designs=trial?[]:loadDesigns()
 stock.forEach(({name,fur,reward},i)=>{types[i]=[name,fur,'봉제인형'];rewards[i]=reward})
@@ -746,6 +749,7 @@ function change(phase,msg){
   gain.gain.value=.24;click.connect(gain).connect(ac.destination);click.start()
  }
  if(['close','raise','release','idle'].includes(phase)){tone(132,.055);tone(71,.09,.036)}
+ if(phase==='lower')attempts.drop(selected)
  if(phase==='lower'||phase==='idle')g.leanX=g.leanZ=g.blocked=0
  g.phase=phase;g.t=0
  $('studio').disabled=$('machines').disabled=phase!=='idle'
@@ -764,7 +768,7 @@ let playing=false,elapsed=0,sample=0,before,capture=null,gifIndex=0
 const frames=[],retired=[]
 function clearReplay(){
  for(const t of retired.splice(0))disposePrize(t)
- frames.length=0;sample=0;$('gif').hidden=true;loss='';lossTime=0;$('replay').hidden=true
+ replayTries=0;frames.length=0;sample=0;$('gif').hidden=true;loss='';lossTime=0;$('replay').hidden=true
 }
 function recordFrame(){
  if(frames.length>=600)return
@@ -820,7 +824,7 @@ function playFrame(dt){
    if(last){
     const file=capture.finish()
     playback(false)
-    previewGif(file,show)
+    previewGif(file,show,replayTries)
    }else gifIndex=Math.min(frames.length-1,gifIndex+6)
   }catch{
    playback(false);toast('GIF를 만들지 못했어요. 다시 시도해 주세요.')
@@ -829,7 +833,7 @@ function playFrame(dt){
 }
 $('gif').onclick=()=>{
  if(!frames.length||g.phase!=='idle'||playing)return
- capture=gifCapture(canvas);gifIndex=0
+ capture=gifCapture(canvas,replayTries);gifIndex=0
  playback(true)
  $('replay').textContent='만들기 취소'
 }
@@ -1000,7 +1004,8 @@ function gameHelp(){
 }
 function versionInfo(){
  const notes=release.changes.filter(note=>!trial||note.trial)
- const {machines,attempts,wins}=release.simulation
+ const {wins,attempts:plays}=release.simulation
+ const average=(100*wins/plays).toFixed(1)
  const edition=trial?'체험판':window.claw?'온라인':'오프라인'
  show(`<section id="release">
   <div class="releaseHead">
@@ -1009,9 +1014,9 @@ function versionInfo(){
   </div>
   <h3>이번에 달라진 점</h3>
   <dl>${notes.map(({title,detail})=>`<dt>${title}</dt><dd>${detail}</dd>`).join('')}</dl>
-  ${trial?'':`<details><summary>뽑기 시뮬레이션 결과</summary>
-   <p>기계 ${machines}종에서 총 ${attempts}회 중 ${wins}회 성공했어요. 정해진 위치를 조준했을 때 한 개 이상 배출구 바닥까지 떨어진 비율은 ${(100*wins/attempts).toFixed(1)}%예요. 실제 결과는 인형 배치와 조준에 따라 달라져요.</p>
-  </details>`}
+  <h3>뽑힐 확률</h3>
+  <p>정해진 확률이나 성공이 보장되는 횟수는 없어요. 조준과 인형 배치에 따라 달라져요.</p>
+  <p>정식판 기계 4종의 고정 조준 평균은 ${average}%예요.</p>
   <p>서울 날씨 제공 · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo</a></p>
   <button id="backToHelp">게임 방법으로 돌아가기</button>
  </section>`,'닫기')
@@ -1119,9 +1124,9 @@ function aim(dt){
  if(g.time<=5&&before!==Math.ceil(g.time))tone(850)
  if(g.time<1e-7){g.time=0;drop()}
 }
-function moveTo(x,z,dt){
+function moveTo(x,z,dt,limit=Infinity){
  const dx=x-g.x,dz=z-g.z,dist=Math.hypot(dx,dz)
- const speed=Math.min(g.held?1.98:2.65,Math.sqrt(11*dist),g.t*7)/Math.max(.001,dist)
+ const speed=Math.min(limit,g.held?1.98:2.65,Math.sqrt(11*dist),Math.max(g.t*7,Math.hypot(g.vx,g.vz)))/Math.max(.001,dist)
  const vx=dx*speed,vz=dz*speed
  g.wx-=(vx-g.vx)*.34;g.wz-=(vz-g.vz)*.34
  g.x+=vx*dt;g.z+=vz*dt;g.vx=vx;g.vz=vz
@@ -1143,8 +1148,9 @@ function collect(toy){
  collection.set(name,prior+1)
  if(!prior)putPrize(shelves,name)
  window.claw?.record('win')
+ if(!g.scored&&frames.length)replayTries=attempts.win(selected)
  points+=reward;g.scored=true;g.wins=(g.wins||0)+1;refresh()
- toast((g.wins>1?g.wins+'개 동시 획득 · ':'')+name+(prior?' 획득':' 첫 수집')+'  +'+reward+' P')
+ toast((g.wins>1?g.wins+'개 동시 획득 · ':replayTries?winCaption(replayTries)+' ':'')+name+(prior?' 획득':' 첫 수집')+'  +'+reward+' P')
  saveGame()
  ;[523,659,784,1046].forEach((f,i)=>tone(f,.4,i*.11))
 }
@@ -1320,6 +1326,7 @@ function physics(dt){
    const span=a.size+b.size
    const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
    if(dx*dx+dy*dy+dz*dz>span*span&&a.bearing!==b&&b.bearing!==a)continue
+   if(!pass){brushEars(a,b);brushEars(b,a)}
    if(!grips.has(a)&&!grips.has(b)){
     if(!pass)fabricContact(a,b,dt)
     separate(a,b);separateCores(a,b)
@@ -1420,13 +1427,14 @@ function tick(dt){
   const rise=(g.y-liftStart)/Math.max(.001,6.03-liftStart)
   const remaining=Math.hypot(g.x-hole.x,g.z-hole.z)
   const carried=[...grips.keys()],p=origin(),s=scale()
+  const reach=grips.get(g.held).assist
   for(const t of carried)pose(t)
   // Keep winding a joint-bearing finger as compressed fabric gives way.
   // The same collision limit still stops the motor at the padded surface.
   jaws=jaws.map((angle,i)=>{
    const joint=hits[i]?.joint
    const follow=joint&&grips.get(hits[i].t)?.joint===joint
-   return limitJaw(i,Math.min(.185,angle+dt*(follow?.84:.48)),p,s,carried,angle)
+   return limitJaw(i,Math.min(.185,angle+dt*(follow?.84:.48+.25*reach)),p,s,carried,angle)
   })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
@@ -1440,7 +1448,7 @@ function tick(dt){
    const other=carried.find(b=>b!==t&&grips.has(b))
    const moving=hold.speed>0
    hold.force=gripFor(t,hits,p.x,p.z,moving,s,other)
-   const support=motor.retention*profile().power*(1+hold.assist*(carry<0?.18:.44))*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
+   const support=motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
    const eccentric=Math.hypot(hold.x+t.balanceX,hold.z+t.balanceZ)
    const spinLoad=metre*g.twist*g.twist*eccentric
    const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),Math.hypot(lateral,spinLoad),moving)
@@ -1474,6 +1482,13 @@ function tick(dt){
  break
  case 'raise':
  g.y=Math.min(6.03,g.y+liftSpeed*dt)
+ // Start drawing the trolley back once a distant prize actually lifts.
+ // A slip keeps the velocity of the toy, never an artificial teleport.
+ if(g.held){
+  const hold=grips.get(g.held)
+  const clear=clamp((g.held.y-hold.start)/g.held.size-.15,0,1)
+  if(hold.assist>0&&clear>0)moveTo(hole.x,hole.z,dt,1.15*hold.assist*clear)
+ }
  if(g.y>=6.029){g.y=6.03;change('carry','배출구로 이동 중')}
  break
  case 'carry':
