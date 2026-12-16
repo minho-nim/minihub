@@ -1,5 +1,49 @@
 import {gravity,hole,lipX,lipZ,wallX,wallZ} from './cabinet.js'
 
+// The same rotated pads determine what touches the floor and the next
+// layer. A toy lying on its back rests lower than one on its feet.
+export function deckHeight(t){
+ const pads=t.rig.supports
+ if(!pads.length)return t.size*(.9-.09*Math.abs(Math.sin(t.roll)))
+ let height=0
+ for(const p of pads)height=Math.max(height,p.r*t.size*.96-p.world.y)
+ return height
+}
+
+// Leave a loose pile toward the glass with clearance over the chute.
+// Each stock rotation has a repeatable arrangement for saves and replays.
+export function scatter(t,index,cycle,upper,front){
+ const phase=index*2.37+cycle*.83
+ const side=Math.sin(phase+.81)
+ const lying=front||upper&&index%3!==0||index%4===1
+ const pitch=lying?-.89-.47*Math.cos(phase):-.2-.18*Math.sin(phase)
+ const roll=lying?side*1.45:side*(upper?.78:.44)
+ t.obj.rotation.set(pitch,1.43*Math.sin(phase*1.31),roll)
+ t.roll=roll
+ t.x+=.22*t.size*side
+ t.z+=.24*t.size*Math.cos(phase)
+}
+
+// Minimum vertical separation for a given footprint. Solve the vertical
+// component of each overlapping pair of rotated pads. Feet compress
+// more than the torso. Scanned silhouettes retain the bulk estimate.
+export function stackHeight(top,base,sloped=false){
+ const dx=top.x-base.x,dz=top.z-base.z
+ const radius=.635*(top.size+base.size)
+ let height=sloped?Math.sqrt(Math.max(0,radius*radius-dx*dx-dz*dz)):1.27*Math.sqrt(top.size*base.size)
+ const up=top.rig?.supports,down=base.rig?.supports
+ if(!up?.length||!down?.length)return height
+ for(const p of up)for(const q of down){
+  const span=(p.r*top.size+q.r*base.size)*(p.kind==='foot'||q.kind==='foot'?.84:.93)
+  const y=q.world.y-p.world.y
+  if(y+span<=height)continue
+  const x=dx+p.world.x-q.world.x,z=dz+p.world.z-q.world.z
+  const vertical=span*span-x*x-z*z
+  if(vertical>0)height=Math.max(height,y+Math.sqrt(vertical))
+ }
+ return height
+}
+
 // Project the centre of mass onto the line between two supports.
 // The moment about either support determines its neighbour's share.
 function bridge(top,near){
@@ -12,11 +56,7 @@ function bridge(top,near){
   if(ratio<.1||ratio>.9)continue
   const side=Math.hypot(dx-ratio*x,dz-ratio*z)
   if(side>=best)continue
-  const level=base=>{
-   const span=.635*(base.size+top.size)
-   const v=span**2-(base.x-top.x)**2-(base.z-top.z)**2
-   return base.y+Math.sqrt(Math.max(0,v))
-  }
+  const level=base=>base.y+stackHeight(top,base,true)
   const left=level(a),right=level(b)
   if(Math.abs(left-right)>.18*top.size||Math.abs(top.y-Math.max(left,right))>.1*top.size)continue
   best=side;top.bearing=a;top.second=b;top.share=ratio
@@ -27,10 +67,7 @@ function bridge(top,near){
 // Barycentric weights conserve total load and both horizontal moments.
 function tripod(top,near){
  const x=top.x+top.balanceX,z=top.z+top.balanceZ
- const height=b=>{
-  const r=.635*(top.size+b.size)
-  return b.y+Math.sqrt(Math.max(0,r*r-(b.x-top.x)**2-(b.z-top.z)**2))
- }
+ const height=b=>b.y+stackHeight(top,b,true)
  let margin=.025
  for(let i=0;i<near.length-2;i++)for(let j=i+1;j<near.length-1;j++)for(let k=j+1;k<near.length;k++){
   const a=near[i],b=near[j],c=near[k]
@@ -59,7 +96,7 @@ function distribute(top,b,load){
 // of the support plane, then let the usual balance checks decide stability.
 export function cushionLanding(top,base){
  if(!top.falling||base.falling||base.chute||top.vy>=base.vy)return false
- const height=1.27*Math.sqrt(top.size*base.size),dy=top.y-base.y
+ const height=stackHeight(top,base),dy=top.y-base.y
  if(dy>height||dy<height*.84||top.previousY<base.y+height-.025*top.size)return false
  const dx=top.x+(top.rig?.com.x||0)-base.x,dz=top.z+(top.rig?.com.z||0)-base.z
  const margin=.44*Math.min(top.size,base.size)-Math.hypot(dx,dz)
@@ -81,7 +118,7 @@ export function cushionLanding(top,base){
 export function pileLoads(toys,held,partner=null){
  const levels=toys.filter(t=>!t.chute).sort((a,b)=>b.y-a.y)
  for(const t of levels){
-  t.burden=0;t.lastBearing=t.bearing;t.bearing=null;t.second=null;t.share=0;t.third=null;t.thirdShare=0
+  t.burden=0;t.supportY=null;t.lastBearing=t.bearing;t.bearing=null;t.second=null;t.share=0;t.third=null;t.thirdShare=0
   t.balanceX=t.rig?.com.x||0;t.balanceZ=t.rig?.com.z||0
  }
  for(let i=0;i<levels.length;i++){
@@ -91,12 +128,15 @@ export function pileLoads(toys,held,partner=null){
   let best=Infinity
   for(let j=i+1;j<levels.length;j++){
    const base=levels[j],dy=top.y-base.y,r=Math.min(top.size,base.size)
-   if(dy<.85*r||dy>1.27*Math.sqrt(top.size*base.size)+.005)continue
+   if(dy<.85*r||dy>top.size+base.size)continue
+   if(Math.abs(top.x-base.x)>1.5*r||Math.abs(top.z-base.z)>1.5*r)continue
+   const height=stackHeight(top,base)
+   if(dy>height+.005)continue
    if(Math.abs(top.vy-base.vy)>1.5&&!cushionLanding(top,base))continue
    const x=top.x+top.balanceX-base.x,z=top.z+top.balanceZ-base.z
    const d=(x*x+z*z)/(r*r)
    if(d<=1.04**2)near.push(base)
-   if(d<best&&d<=.44**2){best=d;top.bearing=base}
+   if(d<best&&d<=.44**2){best=d;top.bearing=base;top.supportY=height}
   }
   if(near.length>=3)tripod(top,near)
   if(!top.bearing&&near.length>1)bridge(top,near)
@@ -109,7 +149,7 @@ export function pileLoads(toys,held,partner=null){
     const x=top.x-pivot.x,z=top.z-pivot.z,y=top.y-pivot.y
     const r=Math.min(top.size,pivot.size)
     const lever=x+top.balanceX,depth=z+top.balanceZ
-    if(y>.7*r&&y<1.3*Math.sqrt(top.size*pivot.size)&&Math.hypot(x,z)<.85*r&&Math.hypot(lever,depth)>.44*r){
+    if(y>.7*r&&y<stackHeight(top,pivot)+.03*r&&Math.hypot(x,z)<.85*r&&Math.hypot(lever,depth)>.44*r){
      // The displaced centre of mass accelerates about the last
      // support edge. Apply the impulse once, including diagonal falls.
      const arm=Math.hypot(lever,depth)
@@ -138,7 +178,7 @@ export function pileLoads(toys,held,partner=null){
 // upper cushion loses support, keep its actual velocity and let it fall.
 export function ride(top,base,dt,gravity){
  const r=Math.min(top.size,base.size)
- const height=1.27*Math.sqrt(top.size*base.size)-r*Math.min(.065,.024*base.burden/base.mass)
+ const height=(top.supportY??stackHeight(top,base))-r*Math.min(.065,.024*base.burden/base.mass)
  if(top.y>base.y+height+.01||top.vy>base.vy+.1)return false
  top.y=base.y+height
  top.vy=base.vy
@@ -176,7 +216,7 @@ export function supported(a,b,x,y,z){
  if(top.bearing&&top.bearing!==base)return false
  const dx=x*sign+(top.balanceX??top.rig?.com.x??0),dz=z*sign+(top.balanceZ??top.rig?.com.z??0)
  if(Math.hypot(dx,dz)>.44*radius)return false
- const height=1.27*Math.sqrt(top.size*base.size)
+ const height=(top.bearing===base?top.supportY:null)??stackHeight(top,base)
  if(Math.abs(y)>height+.005)return false
  const load=Math.min(.065,.024*(top.mass+(top.burden||0))/base.mass)
  top.y=base.y+height-load*radius

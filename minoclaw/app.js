@@ -1,11 +1,12 @@
+import release from './version.json' with {type:'json'}
 import {firstLoad,restoreIds,trialIds} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {jawDrive,motors,windCable,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,probeDescent,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
-import {guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
+import {jawDrive,motors,windCable,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,probeDescent,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
+import {scatter,deckHeight,stackHeight,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -14,6 +15,7 @@ import {stock as allStock,prepareStock,instance} from './stock.js'
 import {openCatalog} from './catalog.js'
 import {studio as openStudio,loadDesigns,rebuild} from './workshop.js'
 
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -35,7 +37,11 @@ if(trial){
 }
 const canvas=$('scene')
 arcade($('sky'))
-const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+// Shade the closest opaque surfaces first. Occluded cloth and cabinet
+// panels can then fail the depth test before the lighting and pile shader.
+renderer.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||
+ a.z-b.z||a.id-b.id)
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(35,1,.1,100)
 const pi=Math.PI,clamp=T.MathUtils.clamp, sin=Math.sin,cos=Math.cos
 const enamel=0xe4ebf3,trim=0x273346,alloy=0x8997aa,white=0xfaffff,milk=0xfff3df,graphite=0x192537,dark=0x232134
@@ -63,12 +69,12 @@ function put(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}
 function group(p,...args){return put(p,new T.Group(),...args)}
 function mesh(p,geo,c,...args){return put(p,new T.Mesh(geo,mat(c)),...args)}
 function ball(p,c,x,y,z,w,h=w,d=w){const o=mesh(p,w<.205?smallSphere:sphere,c,x,y,z);o.scale.set(w,h,d);return o}
-function box(p,c,x,y,z,w,h,d,r=.04){return mesh(p,r?new RoundedBoxGeometry(w,h,d,2,r):new T.BoxGeometry(w,h,d),c,x,y,z)}
+function box(p,c,x,y,z,w,h,d,r=.04){return mesh(p,r?new RoundedBoxGeometry(w,h,d,r<.05?1:2,r):new T.BoxGeometry(w,h,d),c,x,y,z)}
 function cyl(p,c,x,y,z,r,h,r2=r){return mesh(p,new T.CylinderGeometry(r,r2,h,24),c,x,y,z)}
 function bar(p,c,a,b,r){const v=new T.Vector3(...a),u=new T.Vector3(...b),o=cyl(p,c,...v.clone().lerp(u,.5).toArray(),r,v.distanceTo(u));o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),u.sub(v).normalize());return o}
 function texture(w,h,paint){
  const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h)
- const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;return map
 }
 function plane(p,map,x,y,z,w,h,opacity=1){
  return mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity}),x,y,z)
@@ -138,7 +144,7 @@ const reflect=mirror.onBeforeRender
 let reflectionFrame=0
 mirror.onBeforeRender=function(...args){
  // The tinted reflection can reuse its last frame while the claw moves.
- const stride=quality<.9?5:3
+ const stride=quality<.65?9:quality<.9?5:3
  if(reflectionFrame++%stride===0||g.phase==='idle'&&!playing)reflect.apply(this,args)
 }
 for(const side of [-1,1]){
@@ -237,9 +243,12 @@ for(let i of [-1,1]){
 box(machine,white,hole.x+i*.83,2.16,hole.z,.084,.23,1.64)
 box(machine,white,hole.x,2.16,hole.z+i*.78,1.69,.23,.084)
 }
-const glass=new T.MeshPhongMaterial({envMap:studio,reflectivity:.36,combine:T.MixOperation,color:0xc3d6eb,transparent:true,opacity:.017,depthWrite:false,side:T.DoubleSide})
-for(let i of [-1,1])box(shell,glass,i*3.31,4.71,0,.012,5.34,4.2,0)
-box(shell,glass,0,4.71,2.14,6.5,5.34,.01,0)
+// One clear sheet per pane. The previous closed boxes blended their
+// near and far faces separately, even viewed from inside the cabinet.
+const glass=new T.MeshBasicMaterial({color:0xc3d6eb,transparent:true,opacity:1-.983**2,depthWrite:false,side:T.DoubleSide})
+glass.forceSinglePass=true
+for(const i of [-1,1])mesh(shell,new T.PlaneGeometry(4.2,5.34),glass,i*3.31,4.71,0).rotation.y=i*pi/2
+mesh(shell,new T.PlaneGeometry(6.5,5.34),glass,0,4.71,2.14)
 for(let x of [-2.91,-2.62,2.92])box(shell,new T.MeshBasicMaterial({color:white,transparent:true,opacity:.13,depthWrite:false}),x,x<0?6.46:3.08,2.16,x==-2.91?.16:.055,1.43,.01,0).rotation.z=-.39
 // Soft reflections from light strips on neighbouring cabinets.
 const reflectedLights=texture(512,512,(ctx,w,h)=>{
@@ -253,6 +262,28 @@ for(const side of [-1,1]){
  const reflection=plane(shell,reflectedLights,side*3.30,4.74,0,4.1,5.3,.07)
  reflection.rotation.y=-side*pi/2
 }
+// Batch fixed opaque panels once. Keep the base, case and canopy
+// separate so a close-up can still cull everything above or below it.
+function batchCabinet(){
+ const sections=[new Map(),new Map(),new Map()]
+ for(const part of shell.children){
+  if(!part.isMesh||part.material.transparent||part===mirror)continue
+  const groups=sections[part.position.y<1.9?0:part.position.y<7.4?1:2]
+  if(!groups.has(part.material))groups.set(part.material,[])
+  groups.get(part.material).push(part)
+ }
+ for(const groups of sections)for(const [material,parts] of groups){
+  if(parts.length<2)continue
+  const geometry=mergeGeometries(parts.map(part=>{
+   part.updateMatrix()
+   const g=part.geometry
+   return (g.index?g.toNonIndexed():g).applyMatrix4(part.matrix)
+  }))
+  shell.remove(...parts)
+  mesh(shell,geometry,material,0,0,0)
+ }
+}
+batchCabinet()
 // Preserve scan IDs starting at 9, including in legacy offline saves.
 const types=new Array(stock.length)
 const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
@@ -260,7 +291,7 @@ const colors=[0,0x9257ff,0xff5573,0x08e9a7]
 const machines=[
  {name:'봉제인형',hint:'기본 3발 집게',cost:0,size:.93,speed:1.75,power:1,rows:[5,5,4],accent:0x148fff},
  {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,power:1.08,rows:[7,7,7,5],accent:0xd582ff},
- {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:1.04,rows:[4,4,3],accent:0xff7851},
+ {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:.97,rows:[4,4,3],accent:0xff7851},
  {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.21,rows:[8,8,8,6],accent:0x38eac7}
 ]
 if(trial)machines.length=1
@@ -329,8 +360,8 @@ function loadBoard(){
   addPlush(row.x,row.z,row.size,row.roll,row.yaw,row.index,row)
   const t=toys.at(-1)
   t.obj.rotation.set(row.pitch,row.yaw,row.roll)
-  t.y=row.y;t.roll=row.roll;t.rest=floor+t.size*(.9-.09*Math.abs(sin(t.roll)))
-  pose(t)
+  t.y=row.y;t.roll=row.roll
+  pose(t);t.rest=floor+deckHeight(t)
  }
  saved.delete(selected)
 }
@@ -360,6 +391,29 @@ function fill(){
  }
  let idx=0
  const {size,rows}=profile()
+ function stockToy(x,z,k,upper=false,front=false){
+  addPlush(x,z,k,0,0,idx,0)
+  const t=toys.at(-1)
+  scatter(t,idx++,cycle,upper,front)
+  pose(t)
+  t.y=t.rest=floor+deckHeight(t)
+  if(upper){
+   // The smallest prizes would roll straight into an empty gap if
+   // loaded one row at a time. Start them leaning on the back bank.
+   if(selected===3){
+    const base=toys.slice(0,rows[0]).reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b)
+    t.x=base.x+.06*k*sin(idx);t.z=base.z+.09*k
+   }
+   // Drop each toy onto the first surface below it, including toys
+   // straddling two neighbours. Let gravity settle it into the gaps.
+   for(const b of toys){
+    if(b===t||b.y>b.rest+.3*size)continue
+    const height=stackHeight(t,b,true)
+    if(height>0)t.y=Math.max(t.y,b.y+height+.06*size)
+   }
+   t.falling=true
+  }
+ }
  rows.forEach((count,row)=>{
  const front=row===rows.length-1
  let min=front?lipX+.07+size*.76:-wallX+.04+size*.83,max=wallX-.04-size*.83
@@ -373,31 +427,24 @@ function fill(){
  if(z>lipZ&&x<lipX)continue
  if(selected===0&&front&&k===1)continue
  if(selected===3&&row===1&&k<2)continue
- const roll=center?-.18:idx===10?.23:idx===12?-.67:cos(idx*3.73)*(idx%4===0?1.43:.71)
- addPlush(x,z+.054*cos(idx),size*(.99+.055*sin(idx)),roll,idx===10?-.06:idx===11?-.33:.54*sin(idx+2)-.13,idx,row)
- idx++
+ stockToy(x,z,size*(.99+.055*sin(idx)),false,front)
  }
  })
- // Leave a clear route over the middle. Small cabinets have enough
- // vertical space for more layers without hitting the overhead trolley.
- const bases=[...toys].sort((a,b)=>a.z-b.z).slice(0,rows[0]).sort((a,b)=>a.x-b.x)
- const stacks=[[2,2,2,2,2],[3,1,1,1,1,1,3],[2,1,1,2],[4,1,1,1,1,1,1,1]][selected]
- for(const [i,b] of bases.entries()){
-  let top=b
-  for(let level=1;level<stacks[i]&&idx<31;level++){
-   addPlush(b.x+.06*size*sin(i+level),b.z,size*.96,.31*cos(i+level),-.26,idx++,0)
-   const added=toys.at(-1)
-   added.y=top.y+1.245*Math.sqrt(added.size*top.size)
-   top=added
-  }
- }
  if(selected===0){
-  // A pair of smaller prizes shares one front-row space.
-  const a=15*pi/18
-  for(const side of [-1,1]){
-   addPlush(.18+side*.64*.62*cos(a),1.65+side*.64*.62*sin(a),.62,side*.68,0,side>0?idx:idx+1,0)
-   toys.at(-1).obj.rotation.x=side>0?-.1:-.29
-  }
+  stockToy(-.36,1.82,.62,false,true)
+  stockToy(.38,1.48,.62,false,true)
+ }
+ // Back and side banks, then offset neighbours across the front.
+ const upperSpots=[
+  [[-2.62,-1.46],[-1.18,-1.25],[.42,-1.72],[1.9,-1.14],[3,-1.59],
+   [-1.25,.1],[.5,-.04],[2.38,.29],[-.6,1.43],[1.56,1.49]],
+  [[-2.7,-1.68],[-1.21,-.91],[.16,-1.67],[1.42,.19],[2.96,-.98],[.22,1.26]],
+  [[-1.6,-1.48],[.06,-1.49],[1.88,-1.24],[2.76,.26],[.47,1.29]],
+  [[-3.06,-1.82],[-2.22,-1.79],[2.93,-1.63],[2.12,-1.8]]
+ ]
+ for(const [x,z] of upperSpots[selected]){
+  if(idx>=31)break
+  stockToy(x,z,size*.96,true,z>1)
  }
  settle()
 }
@@ -508,9 +555,12 @@ fabric.onBeforeCompile=shader=>{
  ambient=1.;
  if(pos.y>1.97 && radius>.09)
  for(int i=0;i<32;i++){
+ if(heads[i].w<=0.)break;
  vec3 delta=pos-heads[i].xyz;
- float dist=length(delta);
- if(dist>heads[i].w+.55)continue;
+ float range=heads[i].w+.55;
+ float d2=dot(delta,delta);
+ if(d2>range*range)continue;
+ float dist=sqrt(d2);
  float facing=max(0.,dot(-delta/max(dist,.0001),normalize(mat3(instanceMatrix)*normal)));
  ambient*=1.-.59*facing*(1.-smoothstep(-.02,.55,dist-heads[i].w));
  }
@@ -750,15 +800,16 @@ function arrange(){
    $('moveHint').textContent='배출구에서 조금 더 떨어진 곳을 골라 주세요.';return
   }
   let y=t.rest
+  const placed={...t,x,z}
   for(const b of toys)if(b!==t){
-   const r=.635*(b.size+t.size),d=Math.hypot(b.x-x,b.z-z)
-   if(d<r)y=Math.max(y,b.y+Math.sqrt(r*r-d*d))
+   const height=stackHeight(placed,b,true)
+   if(height>0)y=Math.max(y,b.y+height)
   }
   if(y+t.size*.8>6.1){
    $('moveHint').textContent='집게에 닿아요. 더 낮은 자리를 골라 주세요.';return
   }
   clearReplay()
-  Object.assign(t,{x,y,z,vx:0,vy:0,vz:0,spin:0})
+  Object.assign(t,{x,y,z,vx:0,vy:0,vz:0,spin:0,pitchSpeed:0})
   settle();saveBoard();dirty=true;arrange()
  }
 }
@@ -872,7 +923,32 @@ $('content').onclick=e=>{
  refresh();saveGame();$('modal').close();$('reset').click()
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
-$('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 '+(trial?'인형을 재배치하거나':'기계와 조명을 구매하거나')+' 인형을 다시 채울 수 있어요.</p>','확인');window.claw?.account($('content'))}
+function gameHelp(){
+ show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 '+(trial?'인형을 재배치하거나':'기계와 조명을 구매하거나')+' 인형을 다시 채울 수 있어요.</p>','확인')
+ $('releaseLink').onclick=versionInfo
+ window.claw?.account($('content'))
+}
+function versionInfo(){
+ const notes=release.changes.filter(note=>!trial||note.trial)
+ const {machines,attempts,wins}=release.simulation
+ const edition=trial?'체험판':window.claw?'온라인':'오프라인'
+ show(`<section id="release">
+  <div class="releaseHead">
+   <div>미노클로 · ${edition}<h2 tabindex="-1">버전 정보 <b>v${release.version}</b></h2>기본 인형 ${stock.length}종</div>
+   <img alt="" width="84" height="84">
+  </div>
+  <h3>이번에 달라진 점</h3>
+  <dl>${notes.map(({title,detail})=>`<dt>${title}</dt><dd>${detail}</dd>`).join('')}</dl>
+  ${trial?'':`<details><summary>뽑기 시뮬레이션 결과</summary>
+   <p>기계 ${machines}종에서 총 ${attempts}회 중 ${wins}회 성공했어요. 실제 결과는 인형 배치와 조준에 따라 달라져요. 실기기 프레임은 아직 확인하지 못했어요.</p>
+  </details>`}
+  <button id="backToHelp">게임 방법으로 돌아가기</button>
+ </section>`,'닫기')
+ $('release').querySelector('img').src=portraits[trial?16:15]
+ $('backToHelp').onclick=()=>{gameHelp();$('releaseLink').focus()}
+ $('release').querySelector('h2').focus({preventScroll:true})
+}
+$('help').onclick=gameHelp
 $('tray').onclick=()=>gallery(show,trial,collection,new Map(types.map(([name],i)=>[name,icons[i]])),shelves,saveGame)
 $('book').onclick=()=>{
  const entries=new Map()
@@ -1002,7 +1078,7 @@ let jaws=angles.map(opening),hits=[],liftSpeed=0,liftStart=0
 const grips=new Map()
 function engage(dt){
  const p=origin(),s=scale()
- const previous=[...jaws]
+ const previous=[...jaws],twist=g.twist
  hits=jaws.map((angle,i)=>{
   const closing=g.phase==='close'
   // A loaded tip slows at the seam instead of sweeping through the
@@ -1019,7 +1095,7 @@ function engage(dt){
    press(hit,force)
    if(!closing){
     const t=hit.t,dv=force*dt/(metre*referenceKg*t.mass)
-    t.spin=clamp(t.spin-(hit.x-t.x-t.rig.com.x)*dv*.42/t.size**2,-3,3)
+    tipTorque(hit,dv*.42,0,-1,0)
     t.vy-=dv*.45
    }
    return null
@@ -1031,16 +1107,15 @@ function engage(dt){
   if(hit.upper)press(hit.upper,pressure(hit.upper,s)*.4)
   if(!closing)swingContact(g,hit,force,dt,s)
   const seated=closing&&hit.joint&&hit.seat>.38
-  const torque=(hit.x-t.x-t.rig.com.x)*ny-(hit.y-t.y-t.rig.com.y)*nx
-  t.spin=clamp(t.spin+torque*force*dt/(t.rig.inertia*t.size*t.size*metre*referenceKg*t.mass)*.07,-3,3)
   const dv=force*dt/(metre*referenceKg*t.mass)
+  tipTorque(hit,dv*.07/t.rig.inertia)
   const push=seated?.04:.24
-  t.vx+=nx*dv*push*s;t.vz+=nz*dv*push*s;t.vy+=Math.min(0,ny)*dv
+  t.vy+=Math.min(0,ny)*dv
   // Tangential travel of the rotating jaw drags a caught seam.
   const rx=hit.x-p.x,rz=hit.z-p.z
   const grip=Math.min(1,depth/(compressionLimit*t.size))*t.friction
-  t.vx+=g.twist*rz*grip*dt*3
-  t.vz-=g.twist*rx*grip*dt*3
+  const drag=twist*grip*dt*3
+  jawPush(g,p,hit,nx*dv*push*s+rz*drag,nz*dv*push*s-rx*drag,s,motors[selected])
   t.squeeze=Math.max(t.squeeze||0,Math.min(.16,depth/t.size))
   return hit
  })
@@ -1061,7 +1136,7 @@ function grab(){
   const anchors=hits.filter(h=>h?.t===t)
   const joint=hangingJoint(anchors)
   const supports=joint?anchors.filter(h=>h.joint===joint.joint):anchors
-  grips.set(t,{joint:joint?.joint,parts:supports.map(h=>h.p),x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
+  grips.set(t,{joint:joint?.joint,parts:supports.map(h=>h.p),initialCount:anchors.length,x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
   t.vx=t.vy=t.vz=0
   t.rig.pivot=new T.Vector3()
   for(const h of supports)t.rig.pivot.add(new T.Vector3(h.x-t.x,h.y-t.y,h.z-t.z))
@@ -1098,10 +1173,11 @@ function physics(dt){
   if(hold){
    const oldX=t.x,oldY=t.y,oldZ=t.z
    const r=t.rig
-   const pivot=r.pivot.clone().applyQuaternion(r.q)
-   const lever=r.com.clone().sub(pivot)
    const contacts=hits.filter(h=>h?.t===t)
    const hinge=hold.joint&&contacts.some(h=>hold.parts.includes(h.p)&&h.ny>0)?hold.joint:null
+   if(contacts.length<hold.initialCount&&!hinge)trackSupport(t,contacts,dt)
+   const pivot=r.pivot.clone().applyQuaternion(r.q)
+   const lever=r.com.clone().sub(pivot)
    turnHeld(t,lever,contacts.length,grips.size===2,hinge,g,scale(),dt)
    if(hinge&&t.y<=t.rest+.02){
     // The deck supports the torso until the winch has taken up the slack.
@@ -1127,7 +1203,7 @@ function physics(dt){
    continue
   }
   flex(t,dt,false)
-  t.rest=floor+t.size*(.9-.09*Math.abs(sin(t.roll)))
+  t.rest=floor+deckHeight(t)
   const drag=Math.exp(-dt*(t.y<=t.rest+.02?14:.24))
   t.x+=t.vx*dt;t.z+=t.vz*dt;t.vx*=drag;t.vz*=drag
   t.previousY=t.y;t.vy-=gravity*dt;t.y+=t.vy*dt
@@ -1152,6 +1228,11 @@ function physics(dt){
   for(let i=0;i<toys.length;i++)for(let j=i+1;j<toys.length;j++){
    const a=toys[i],b=toys[j]
    if(a.chute||b.chute)continue
+   // Reject distant pairs before evaluating support, friction and the
+   // nested panel contacts. Recheck each pass as the pile can move.
+   const span=a.size+b.size
+   const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
+   if(dx*dx+dy*dy+dz*dz>span*span&&a.bearing!==b&&b.bearing!==a)continue
    if(!grips.has(a)&&!grips.has(b)){
     if(!pass)fabricContact(a,b,dt)
     separate(a,b);separateCores(a,b)
@@ -1171,12 +1252,7 @@ function physics(dt){
     }
    }
   }
-  if(g.phase!=='idle'&&g.phase!=='aim'){
-   for(let i=0;i<3;i++){
-    const h=contact(i,jaws[i],p,scale(),free,true)
-    if(h)separateJaw(h)
-   }
-  }
+  if(g.phase!=='idle'&&g.phase!=='aim')resolveJaws(p,scale(),jaws,free)
   for(const t of toys){
    if(grips.has(t))continue
    if(t.bearing)t.falling=false
@@ -1211,7 +1287,7 @@ function tick(dt){
  const motor=motors[selected]
  windCable(g,motor,suspended,dt)
  if(g.phase==='aim')aim(dt)
- const omega2=swingStep(g,dt,scale(),bounds[selected])
+ const omega2=swingStep(g,dt,scale(),bounds[selected],grips)
  if((g.phase==='raise'||g.phase==='carry')&&!g.held)jaws=jaws.map(a=>Math.max(opening(),a-dt*(g.phase==='carry'?5:2)))
  const lastLift=liftSpeed
  if(g.phase==='raise'){
@@ -1251,7 +1327,7 @@ function tick(dt){
    const moving=hold.speed>0
    hold.force=gripFor(t,hits,p.x,p.z,moving,s,other)
    const support=profile().power*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
-   const eccentric=Math.hypot(hold.x+t.rig.com.x,hold.z+t.rig.com.z)
+   const eccentric=Math.hypot(hold.x+t.balanceX,hold.z+t.balanceZ)
    const spinLoad=metre*g.twist*g.twist*eccentric
    const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),Math.hypot(lateral,spinLoad),moving)
    hold.speed=Math.max(0,hold.speed+dt*accel)/(1+dt*8)
@@ -1324,30 +1400,77 @@ function draw(){
  token.position.y=g.phase==='idle'?.33:.33-g.t*1.47
  guide.visible=mark.visible=g.phase==='aim';guide.position.set(g.x+g.sx,1.61*(1-scale()),g.z+g.sz);mark.position.set(g.x,2.088,g.z)
  for(let toy of toys){
+ if(g.phase==='aim'){
+  toy.drawnQ??=new T.Quaternion()
+  toy.drawnQ.copy(toy.obj.quaternion)
+  if(toy.rig.awake)for(const pad of toy.rig.parts){
+   pad.drawn??=new T.Vector3()
+   pad.drawn.copy(pad.delta)
+  }
+ }
  deform(toy)
  const c=(toy.squeeze||0)*.52,k=toy.size
  toy.obj.scale.set(k*(1-c),k*(1+c*.58),k*(1-c*.48))
  toy.obj.position.set(toy.x,toy.y,toy.z)
  toy.shadow.position.set(toy.x,2.064,toy.z);toy.shadow.material.opacity=clamp(.93-(toy.y-toy.rest)*.34,.12,.93)
  }
- const seconds=Math.ceil(g.time),s='00:'+String(seconds).padStart(2,'0')
- if($('time').textContent!==s){$('time').textContent=s;$('time').style.color=seconds<=5?'#ff774d':''}
+ updateClock()
  frame()
 }
-let last=performance.now(),acc=0
+function updateClock(){
+ const seconds=Math.ceil(g.time),s='00:'+String(seconds).padStart(2,'0')
+ if($('time').textContent!==s){$('time').textContent=s;$('time').style.color=seconds<=5?'#ff774d':''}
+}
+// Compare against the last submitted frame, not the previous solver
+// tick. Small displacements accumulate until they are visible.
+function aimMoved(){
+ if(g.t<.23||token.visible||Math.abs(g.x-cart.position.x)>.0015||Math.abs(g.z-rail.position.z)>.0015||
+    Math.abs(g.turn-claw.rotation.y)>.0005||Math.abs(g.x+g.sx-claw.position.x)>.0015||
+    Math.abs(g.z+g.sz-claw.position.z)>.0015)return true
+ for(const t of toys){
+  const o=t.obj
+  // Compressed stuffing may stay awake indefinitely under a pile.
+  // Redraw only if it deforms, including the final return to rest.
+  if(t.rig.awake){
+   if(!t.rig.skins)return true
+   for(const pad of t.rig.parts)if(!pad.drawn||pad.delta.distanceToSquared(pad.drawn)>.000009)return true
+  }else if(t.rig.skins)return true
+  if(!t.drawnQ||Math.abs(o.position.x-t.x)>.0015||
+     Math.abs(o.position.y-t.y)>.0015||Math.abs(o.position.z-t.z)>.0015||
+     Math.abs(o.scale.y-t.size*(1+.58*.52*(t.squeeze||0)))>.0015||
+     1-Math.abs(o.quaternion.dot(t.drawnQ))>2e-7)return true
+ }
+ return false
+}
+let last=performance.now(),acc=0,submitted=false,stillTime=0
 function loop(now){
  let dt=Math.max(0,(now-last)/1000);last=Math.max(now,last)
- if(!g.paused&&(g.phase!=='idle'||playing)&&!document.hidden){
-  slow=dt>.033?slow+1:Math.max(0,slow-1)
+ if(submitted&&!g.paused&&(g.phase!=='idle'||playing)&&!document.hidden){
+  slow=dt>.033?slow+(dt>.08?2:1):Math.max(0,slow-1)
   fast=dt<.021?fast+1:0
-  if(slow>=6&&quality>.64){quality=Math.max(.64,quality-.18);slow=fast=0;resize()}
+  const floorQuality=dt>.08?.5:.64
+  // Avoid repeated canvas reallocations on very slow frames.
+  if(slow>=6&&quality>floorQuality){quality=dt>.08?floorQuality:Math.max(floorQuality,quality-.18);slow=fast=0;resize()}
   else if(fast>=150&&quality<1){quality=Math.min(1,quality+.18);fast=slow=0;resize()}
  }
  if(!g.paused&&g.phase!=='idle'){
  if(dt>1&&g.phase==='aim')g.time=Math.max(.01,g.time-(dt-1))
  acc+=Math.min(dt,1)
- while(acc>=1/100&&g.phase!=='idle'){tick(.01);acc-=.01}
- dirty=true
+ // Keep the 10 ms solver step. Yield to input and drawing on overloaded
+ // devices instead of blocking for up to 100 consecutive physics ticks.
+ const until=performance.now()+10
+ let steps=0
+ while(acc>=.01&&g.phase!=='idle'){
+  tick(.01);acc-=.01
+  if(++steps%4===0&&performance.now()>until)break
+ }
+ if(g.phase==='idle')acc=0
+ if(acc>.24){
+  if(g.phase==='aim')g.time=Math.max(.01,g.time-(acc-.24))
+  acc=.24
+ }
+ if(g.phase!=='aim'||dirty||aimMoved())dirty=true
+ else updateClock()
  }
  if(playing&&!g.paused)playFrame(dt)
  if(volume){
@@ -1364,6 +1487,14 @@ function loop(now){
  if(Math.abs(focus-Number(inside))<.003)focus=Number(inside)
  dirty=true
  }
+ // Refresh the mirror once at the final camera angle after movement stops.
+ if(!g.paused&&g.phase==='aim'&&!dirty&&!playing){
+  if(stillTime<.25){
+   stillTime+=dt
+   if(stillTime>=.25){reflectionFrame=0;dirty=true}
+  }
+ }else stillTime=0
+ submitted=dirty||playing
  if(dirty&&!playing)draw()
  requestAnimationFrame(loop)
 }

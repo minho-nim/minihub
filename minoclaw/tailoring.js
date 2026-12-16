@@ -1,4 +1,4 @@
-import {pattern as cut,embroider,hasCut} from './sewn-patterns.js'
+import {pattern as cut,embroider,hasCut,sections,station} from './sewn-patterns.js'
 import {sizes,headX} from './panel-sizes.js'
 import {embroidery,photoStyles} from './photo-plush.js'
 import * as T from 'three'
@@ -74,7 +74,14 @@ const makeSkin=(kind,belly=false)=>{
   }
   seam(228,0,228,400);seam(277,0,277,400)
   for(let j=0;j<4;j++)ellipse(253,156+j*64,11,11,kind===19?'#fffbef':'#101f33')
-  c.fillStyle=kind===19?'#172641':'#fff9e9';c.fillRect(0,377,1024,135)
+  c.fillStyle=kind===19?'#172641':'#fff9e9';c.fillRect(0,kind===19?344:377,1024,168)
+  if(kind===19){
+   c.fillRect(0,0,1024,116)
+   c.setLineDash([12,4])
+   line('#fcf7ed',3,()=>{c.moveTo(0,369);c.lineTo(1024,369)})
+   c.setLineDash([])
+   line('#11172c',5,()=>{c.moveTo(257,344);c.lineTo(257,512)})
+  }
  }else if(kind>=12)embroider(kind+3,c,ellipse,line)
  else if(belly){
   const k=kind-3
@@ -83,7 +90,7 @@ const makeSkin=(kind,belly=false)=>{
    'M192 0 Q106 240 146 372 Q256 524 366 372 Q406 240 320 0Z',
    'M30 0H482L256 255Z',
    'M143 0H369Q433 346 256 407Q79 346 143 0Z',
-   'M256 119C385 119 405 318 395 406Q384 475 256 490Q128 475 117 406C107 318 127 119 256 119Z',
+   'M256 119C395 119 411 302 381 389Q350 446 256 454Q162 446 131 389C101 302 117 119 256 119Z',
    'M37 0H475V512H37Z',
    'M0 0H1024V512H0Z'
   ][k]??'M0 0H1024V512H0Z')
@@ -200,11 +207,21 @@ const makeSkin=(kind,belly=false)=>{
    const sy=Math.round(v>.3?86-(v-.3)*86:v>0?130-v*147:v>-.438?130-v*217:225-(v+.438)*121)
    for(let col=0;col<w/2;col++){
     const x=-Math.cos(2*Math.PI*col/w)*width
+    // Only transfer the face. The photo includes a dark ear fold just
+    // outside each eye, but the 3D ears already cast their own shadows.
+    const temple=kind===17?.588:.551
     const weight=1-T.MathUtils.smoothstep(x*x+y*y,.56,.85)
+    const mask=1-T.MathUtils.smoothstep(Math.abs(x),temple,temple+.075)
     if(weight<=0)continue
     const sx=Math.round(259+x*(v>0?136:127)-Math.sign(x)*Math.exp(-((Math.abs(x)-.5)**2)*130)*((Math.abs(x)-.5)*34)),from=(sy*512+sx)*4,to=(row*w+col)*4
     if(sample[from+3]<245||data[to+1]<100)continue
-    for(let k=0;k<3;k++)data[to+k]+=(sample[from+k]*(k===0?1.047:k===1?1.094:1.109)-data[to+k])*weight
+    // Continue the same nap past the mask with an unmarked cheek swatch.
+    const clean=((123+Math.round(Math.abs((sy%116)-58)))*512+218+Math.abs((sx%144)-72))*4
+    for(let k=0;k<3;k++){
+     const fur=sample[clean+k]
+     const shade=fur+(sample[from+k]-fur)*mask
+     data[to+k]+=(shade*(k===0?1.047:k===1?1.094:1.109)-data[to+k])*weight
+    }
    }
   }
  }
@@ -237,12 +254,19 @@ const makeSkin=(kind,belly=false)=>{
  return {map:texture,bumpMap,bumpScale:.54}
 }
 
-function panel(head){
+function panel(head,cut=''){
  const cols=cabinet?(head?26:18):56,rows=cabinet?(head?18:12):36
  const geo=new T.SphereGeometry(1,cols,rows)
  const pos=geo.attributes.position
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+  if(cut){
+   const [level,w,d,,forward]=station(cut,Math.acos(T.MathUtils.clamp(y,-1,1))/pi)
+   const r=Math.hypot(x,z)||1
+   const fold=1-.026*Math.exp(-((z/r)**2)*100)
+   pos.setXYZ(i,x/r*w*fold,level,z/r*d*(z>0?1:.96)+forward)
+   continue
+  }
   // Slight puckering along the joined panels, strongest near the side seam.
   const gather=.5+.5*Math.cos(y*38+2*x)
   const seam=Math.exp(-(z*z)*200)*(.021+.009*gather)
@@ -271,7 +295,7 @@ function panel(head){
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  return geo
 }
-const head=panel(true),body=panel(false)
+const head=panel(true),body=panel(false,'seatedBody'),torsoPanels=new Map()
 const faces=fabrics.map((_,i)=>new T.MeshPhongMaterial({...makeSkin(i),vertexColors:true,shininess:6,specular:0x151010}))
 const cloth=new T.MeshPhongMaterial({color:0xfffaf3,vertexColors:true,shininess:5,specular:0x100f0e})
 const torsos=fabrics.map((color,i)=>i>=3?new T.MeshPhongMaterial({...makeSkin(i,true),vertexColors:true,shininess:5,specular:0x100f0e}):Object.assign(cloth.clone(),{color:new T.Color(color)}))
@@ -284,7 +308,7 @@ for(let i=0;i<points.count;i++){
 }
 puppy.computeVertexNormals()
 export function sewExtra(parent,id){
- const {head:h,body:b,fur,suit,pieces}=cut(id)
+ const {head:h,headZ,body:b,fur,suit,pieces,torsoCut}=cut(id)
  const kind=faceIndex(id)
  const shared=[17,18,21].includes(id)?16:id===25?24:id
  const key=faceIndex(shared)
@@ -295,13 +319,14 @@ export function sewExtra(parent,id){
  }
  fabrics[kind]=fabrics[key];faces[kind]=faces[key]
  const face=new T.Mesh(id>=16&&id<=21?puppy:head,faces[kind])
- face.scale.set(...h.slice(0,3));face.position.set(0,h[3],.025)
+ face.scale.set(...h.slice(0,3));face.position.set(0,h[3],headZ)
  const jacket=id===22||id===23||id===7||id===8||id===9||id===26
  if(jacket&&!torsos[kind]){
   torsos[kind]=new T.MeshPhongMaterial({...makeSkin(kind,true),vertexColors:true,shininess:4,specular:0x131112})
   torsos[kind].onBeforeCompile=faces[0].onBeforeCompile
  }
- const torso=new T.Mesh(body,jacket?torsos[kind]:details)
+ if(!torsoPanels.has(torsoCut))torsoPanels.set(torsoCut,panel(false,torsoCut))
+ const torso=new T.Mesh(torsoPanels.get(torsoCut),jacket?torsos[kind]:details)
  torso.userData.tint=new T.Color(suit)
  torso.scale.set(...b.slice(0,3));torso.position.y=b[3]
  parent.add(face,torso)
@@ -311,7 +336,7 @@ export function sewExtra(parent,id){
     sweep(parent,fur,[[s*.201,.5,0,0],[s*.301,.622,-.049,.122],[s*.416,.729,-.1,.126],[s*.469,.788,-.156,.081],[s*.506,.922,-.185,.048],[s*.52,.976,-.187,0]])
    }
    // Run the black thread directly over the projecting cheek panel.
-   const line=[[-.335,.135],[-.255,.076],[-.195,.128],[-.104,.022],[0,-.02],[.104,.022],[.195,.128],[.255,.076],[.335,.135]]
+   const line=[[-.335,.135],[-.255,.055],[-.195,.111],[-.104,.046],[0,-.004],[.104,.046],[.195,.111],[.255,.055],[.335,.135]]
    const onCheek=(x,y,r)=>[x,y,.363+.203*Math.sqrt(Math.max(0,1-(x/.399)**2-((y-.087)/.163)**2)),r]
    const path=[]
    for(let i=1;i<line.length;i++){
@@ -320,13 +345,25 @@ export function sewExtra(parent,id){
    }
    path.push(onCheek(.335,.135,.0056))
    sweep(parent,0x241928,path)
-   for(const s of [-1,1])sweep(parent,0x241928,[onCheek(s*.32,.124,.003),onCheek(s*.309,.074,.003),onCheek(s*.282,.088,.003)])
+   for(const s of [-1,1])sweep(parent,0x241928,[onCheek(s*.32,.12,.0029),onCheek(s*.313,.071,.0029),onCheek(s*.29,.09,.0029)])
   }
-  if(id===8||id===9){
-   const flame=id===9
+  if(id===7||id===26){
+   for(const s of [-1,1]){
+    const x=s*(id===7?.208:.211),z=id===7?.218:.204
+    const arc=[[-.06,-.858,-.011],[-.041,-.867,-.004],[0,-.869,0],[.041,-.867,-.004],[.06,-.858,-.011]]
+    sweep(parent,0x30212a,arc.map(([u,v,w])=>[x+u,v,z+w,.0065]))
+    sweep(parent,0x30212a,[[x,-.87,z,.006],[x,-.85,z+.005,.006],[x,-.836,z+.008,.005]])
+   }
+  }
+  if(id===8){
+   sweep(parent,fur,[[0,-.47,-.1,0],[0,-.481,-.295,.15],[0,-.49,-.473,.139],
+    [0,-.443,-.667,.108],[0,-.308,-.795,.09],[0,-.228,-.881,.081],
+    [0,-.211,-.982,.058],[0,-.201,-1.022,.039],[0,-.2,-1.041,0]])
+  }
+  if(id===9){
    sweep(parent,fur,[[0,-.433,-.12,0],[0,-.517,-.418,.149],[0,-.61,-.683,.118],
-    [flame?.047:0,-.537,-.86,.096],[flame?.075:0,-.368,-.947,.069],[flame?.086:0,flame?-.26:-.319,flame?-.957:-1.129,0]])
-   if(flame)sweep(parent,0xffe69a,[[0,-.598,-.276,0],[0,-.659,-.432,.062],[0,-.712,-.68,.056],[.05,-.605,-.892,.044],[.075,-.387,-.997,0]])
+    [.047,-.537,-.86,.096],[.075,-.368,-.947,.069],[.086,-.26,-.957,0]])
+   sweep(parent,0xffe69a,[[0,-.598,-.276,0],[0,-.659,-.432,.062],[0,-.712,-.68,.056],[.05,-.605,-.892,.044],[.075,-.387,-.997,0]])
   }
   // Follow the surface of the stuffed tail with one continuous embroidered curl.
   if(id===23||id===24||id===25){
@@ -334,10 +371,12 @@ export function sewExtra(parent,id){
    for(const side of large?[-1,1]:[-1]){
     const path=Array.from({length:24},(_,i)=>{
      const t=i*.385,r=.1+.029*i
-     return [(large?.512:0)+(large?.349:.185)*r*Math.sin(t),
-      (large?-.27:-.55)+(large?.359:.185)*r*Math.cos(t),
-      (large?-.435:-.299)+side*(large?.242:.162)*Math.sqrt(1-r*r),
-      i===0||i===23?0:large?.036:.022]
+     if(large)return [.055+side*.215*Math.sqrt(1-r*r),
+      -.27+.351*r*Math.cos(t),-.612+.344*r*Math.sin(t),i===0||i===23?0:.033]
+     return [.185*r*Math.sin(t),
+      -.55+.185*r*Math.cos(t),
+      -.299+side*.162*Math.sqrt(1-r*r),
+      i===0||i===23?0:.022]
     })
     sweep(parent,large?0xd1af71:0xe6dacc,path,.65)
    }
@@ -345,6 +384,29 @@ export function sewExtra(parent,id){
   for(const p of pieces){
    const part=stuffed(parent,p.color,p.x,p.y,p.z,p.w,p.h,p.d,p.shape)
    part.rotation.z=p.angle
+   if(p.shape==='claw')part.rotation.x=-.79
+   if(p.shape==='cuff'&&!cabinet){
+    for(let j=0;j<22;j++){
+     const angle=2*pi*j/22
+     const thread=stuffed(parent,0xe2dfda,0,0,0,.012,.0024,.0024,'bead')
+     thread.position.set(.118*Math.sin(angle),0,.122*Math.cos(angle)).applyEuler(part.rotation).add(part.position)
+     thread.rotation.set(0,angle,p.angle,'ZYX')
+     thread.userData.thread=true
+    }
+   }
+   if(p.shape==='sock'||p.shape==='plume'||p.shape==='ankle'){
+    // Sew the colour break into the surface so no second shell can poke through.
+    const geometry=part.geometry=part.geometry.clone()
+    const {color,uv}=geometry.attributes
+    const tip=new T.Color(p.shape==='plume'?0xffedbc:id===7?0xc0dc8c:id===22?0xfffdf6:id===23?0xffdc85:0xf4aaba)
+    for(let i=0;i<color.count;i++){
+     const row=1-uv.getY(i)
+     const accent=p.shape==='plume'?row<=.45:p.shape==='ankle'?row>.68:row>=.65
+     const tint=accent?tip:part.userData.tint
+     color.setXYZ(i,tint.r*color.getX(i),tint.g*color.getY(i),tint.b*color.getZ(i))
+    }
+    part.userData.tint.setHex(0xffffff)
+   }
    if(p.shape.startsWith('earPatch'))part.userData.patch=true
   }
  }
@@ -384,8 +446,10 @@ export function shadePlush(centers,jawShadows,jawSpan){
     for(int i=0;i<32;i++){
      if(centers[i].w<=0.)break;
      vec3 delta=centers[i].xyz-p;
-     float d=length(delta);
-     if(d>centers[i].w+.86)continue;
+     float range=centers[i].w+.86;
+     float d2=dot(delta,delta);
+     if(d2>range*range)continue;
+     float d=sqrt(d2);
      float f=max(0.,dot(delta/max(.001,d),n));
      float gap=d-centers[i].w;
      float overhead=max(0.,delta.y/max(d,.001));
@@ -437,7 +501,7 @@ function shadeJoins(objects){
   if(mesh===objects[0]){
    // Stuffing swells behind the embroidered muzzle, with a small dart under the chin.
    const kind=faces.indexOf(mesh.material)
-   const depth=kind>=13&&kind<=18?.136:[.084,.104,.249,.357,.144,.01,.046,.052,.054][kind-3]??.056
+   const depth=kind>=13&&kind<=18?.136:[.084,.104,.249,.236,.144,.01,.046,.052,.054][kind-3]??.056
    for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
     if(z<=0)continue
@@ -458,7 +522,8 @@ function shadeJoins(objects){
     const tension=bib?Math.exp(-((y+.46)**2)*12):.54+.46*Math.abs(y)
     const dent=Math.exp(-crease*crease*145)*.061+.025*Math.exp(-((crease-.16)**2)*201)
     const gain=1-tension*dent+.012*Math.sin(y*11+x*8)*Math.sin(z*7-x)
-    position.setXYZ(i,x*gain,Math.max(-.924,y*gain),z*gain)
+    const flatten=bib||(!Object.hasOwn(sections,mesh.userData.cut)&&mesh.userData.cut!=='earEnd'&&mesh.userData.cut!=='ruff')
+    position.setXYZ(i,x*gain,flatten?Math.max(-.924,y*gain):y*gain,z*gain)
    }
    geo.computeVertexNormals()
   }
@@ -479,15 +544,63 @@ function shadeJoins(objects){
  }
 }
 const patterns=new Map(), decor=new Map(), fibers=new Map()
-function pattern(part){
- if(patterns.has(part))return patterns.get(part)
- const n=part==='star'||part==='heart'||part==='patch'||part==='muzzle'?(cabinet?20:60):part==='bead'?(cabinet?6:12):(cabinet?12:32)
- const geo=new T.SphereGeometry(1,n,n/2+(cabinet?1:4)),p=geo.attributes.position
+function pattern(part,side=1){
+ const key=side<0?part+'Left':part
+ if(patterns.has(key))return patterns.get(key)
+ const n=part==='foxEar'?(cabinet?20:56):part==='ruff'?(cabinet?24:48):part==='plume'?(cabinet?16:48):Object.hasOwn(sections,part)?(cabinet?14:32):part==='star'||part==='heart'||part==='patch'||part==='muzzle'?(cabinet?20:60):part==='bead'?(cabinet?6:12):(cabinet?12:32)
+ const rows=part==='earEnd'?(cabinet?18:48):part==='plume'||part==='sock'?(cabinet?10:30):n/2+(cabinet?1:4)
+ const geo=new T.SphereGeometry(1,part==='earEnd'?(cabinet?12:24):n,rows),p=geo.attributes.position
  if(part.startsWith('earPatch-'))geo.scale(-1,1,1)
  const colors=[]
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   let width=1,depth=1,tint=1
+  if(part==='earEnd'){
+   // Run the rings across the ear. Each section has one shared crown
+   // and a scalloped lower edge, with the middle lobe hanging lowest.
+   const u=Math.asin(y)*2/pi,r=Math.hypot(x,z)||1
+   const lobe=Math.max(-1,Math.min(1,Math.round(u*1.5)))
+   const foot=Math.sqrt(Math.max(0,1-(3*u-2*lobe)**2))
+   const cap=Math.pow(Math.max(0,1-u*u),.35)
+   const top=.91*cap,base=-.53*cap-foot*(lobe?.39:.51)
+   const down=.5+.5*z/r
+   const pinch=(1-foot)*down**2
+   p.setXYZ(i,x/r*cap*(1-.42*pinch),top+(base-top)*down,u)
+   const shade=1-.34*pinch-.2*(1-down)**4
+   colors.push(shade,shade,shade)
+   continue
+  }
+  if(Object.hasOwn(sections,part)){
+   const fraction=Math.acos(T.MathUtils.clamp(y,-1,1))/pi
+   // Stagger the tip seam around the circumference. The adjacent
+   // rows follow it, keeping the colour transition sharp at both LODs.
+   const zig=part==='plume'?.136*(1-2*Math.acos(Math.cos(8*Math.atan2(x,-z)))/pi)*Math.max(0,1-Math.abs(fraction-.45)/.33):0
+   const [level,w,d,bend,forward]=station(part,fraction+zig)
+   const r=Math.hypot(x,z)||1
+   const seam=Math.exp(-((z/r)**2)*85)
+   p.setXYZ(i,x/r*w*(1-.036*seam)+side*bend,level,z/r*d+forward)
+   // Short darts pull the toe fabric in above the flattened sole.
+   const toe=(part==='sole'||part==='ankle'||part==='instep'||part==='seatedPaw')&&z>0?
+    Math.exp(-((Math.abs(x)-.31)**2)*70-((level+.36)**2)*3):0
+   if(toe>0)p.setZ(i,p.getZ(i)-.059*toe)
+   if(part==='foreleg'&&z>0){
+    const tuck=Math.exp(-((Math.abs(p.getX(i))-.39)**2)*89-((level+.83)**2)*97)
+    p.setZ(i,p.getZ(i)-.103*tuck)
+    tint-=.28*tuck
+   }
+   if(part==='folded'||part==='spaniel'||part==='tailPuff'){
+    const dart=Math.exp(-x*x*126)*(.58+.42*Math.abs(y))
+    p.setZ(i,p.getZ(i)*(1-.049*dart))
+   }
+   if(part==='instep'){
+    const groove=Math.exp(-((level+.46)**2)*72)
+    p.setX(i,p.getX(i)*(1-.035*groove))
+    p.setZ(i,p.getZ(i)*(1-.035*groove))
+   }
+   const light=tint-.19*toe-.13*seam-.19*Math.max(0,level)-.12*Math.exp(-((level+.36)**2)*72)
+   colors.push(light,light,light)
+   continue
+  }
   if(part.startsWith('earPatch')){
    // Map the embroidery around the outer meridian of the hanging ear.
    const side=Number(part.slice(8)),v=Math.abs(side)===1?-.126:-.41
@@ -497,6 +610,39 @@ function pattern(part){
    const thickness=.044+.048*x
    p.setXYZ(i,Math.sign(side)*(radius*(1-.29*u+.18*u*u)+thickness)*Math.cos(angle),u-v,
     (radius*(1-.22*u+.15*u*u)+thickness)*Math.sin(angle))
+   colors.push(1,1,1)
+   continue
+  }
+  if(part==='ruff'){
+   // A padded collar drapes over the shoulders. Its front scallop
+   // extends below the shorter lobes at the back of the neck.
+   const a=Math.atan2(x,z),r=Math.hypot(x,z)
+   const lobe=(.5+.5*Math.cos(4*a))**2
+   const edge=lobe*(.37+.48*Math.max(0,z))
+   const drop=(.4+edge)*r*r+.56*Math.max(0,z)**3*Math.exp(-x*x*6)
+   p.setXYZ(i,x*(.91+.12*lobe),y*.83-drop,z*(.97+.09*lobe))
+   const shade=1-.16*(1-lobe)*r-.13*Math.max(0,y)
+   colors.push(shade,shade,shade)
+   continue
+  }
+  if(part==='foxEar'){
+   // Recess the lining into the front panel. A separate stretched
+   // ellipsoid either floats above the edge or intersects the ear.
+   const inset=(x/.686)**2+((y-.025)/.799)**2
+   const inner=z>0?1-T.MathUtils.smoothstep(inset,.83,1.12):0
+   const rim=z>0?Math.exp(-((inset-1)**2)*61):0
+   p.setXYZ(i,x*(1-.14*y),y,z*(1-.08*y-.28*inner-.064*rim))
+   colors.push(1-.87*inner-.13*rim,1-.92*inner-.12*rim,1-.79*inner-.18*rim)
+   continue
+  }
+  if(part==='cuff'){
+   const flat=t=>Math.sign(t)*Math.pow(Math.abs(t),.44)
+   p.setXYZ(i,x*(1+.26*y*y),flat(y),z*(1+.26*y*y))
+   colors.push(1,1,1)
+   continue
+  }
+  if(part==='claw'){
+   p.setXYZ(i,x*(1+.53*y),y,z*(1+.41*y))
    colors.push(1,1,1)
    continue
   }
@@ -565,34 +711,42 @@ function pattern(part){
    width=1+.09*y
    depth=1-.34*Math.exp(-((y-.08)**2)*35)*(1-Math.abs(x))+.045*Math.sin(y*13+x*4)*(1-x*x)
   }else if(part==='flop'){
+   // The top edge curls into the temple instead of ending in a spike.
+   const fold=T.MathUtils.smoothstep(y,.54,.995)
+   p.setX(i,x-side*.72*fold)
+   p.setY(i,y-.092*fold)
+   p.setZ(i,z+.2*fold)
    // Gather the ear at its upper seam and leave the lower half full.
    width=1-.29*y+.18*y*y
    depth=1-.22*y+.15*y*y
    const dart=Math.exp(-x*x*145)
    depth-=.045*dart;tint-=.16*dart
-  }else if(part==='paw'||part==='foot'){
+  }else if(part==='paw'){
    width=1-.11*y
    tint-=.20*Math.max(0,y)
-   if(part==='foot')depth-=.047*Math.exp(-((Math.abs(x)-.29)**2)*85)*Math.max(0,y)
   }
   if(part!=='bead'&&part!=='muzzle'){
    const seam=Math.exp(-((z+.02)**2)*180)
    width-=.022*seam;tint-=.14*seam
    if(part==='cat'||part==='bunny')tint-=.26*Math.max(0,.45-y)
   }
-  p.setXYZ(i,x*width,p.getY(i),z*depth)
+  p.setXYZ(i,p.getX(i)*width,p.getY(i),p.getZ(i)*depth)
   const inner=part==='bunny'&&z>0?1-T.MathUtils.smoothstep((x/.49)**2+((y-.21)/.63)**2,.75,1.18):0
   colors.push(tint,tint*(1-.38*inner),tint*(1-.54*inner))
  }
  geo.computeVertexNormals()
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- patterns.set(part,geo)
+ patterns.set(key,geo)
  return geo
 }
 
 export function stuffed(parent,color,x,y,z,w,h=w,d=w,part='plain'){
- const item=new T.Mesh(pattern(w<.12&&part==='plain'?'bead':part),details)
+ if(part==='foot')part='sole'
+ if(part==='paw'&&w>.1)part='shortArm'
+ const side=x<0&&(Object.hasOwn(sections,part)||part==='flop')?-1:1
+ const item=new T.Mesh(pattern(w<.12&&part==='plain'?'bead':part,side),details)
  item.position.set(x,y,z);item.scale.set(w,h,d)
+ item.userData.cut=part
  item.userData.tint=new T.Color(part==='mintEar'?0xffffff:color)
  parent.add(item)
  return item
@@ -616,7 +770,7 @@ function pile(parts,kind){
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  for(const o of parts){
   const {position,normal}=o.geometry.attributes,index=o.geometry.index
-  if(o.userData.patch)continue
+  if(o.userData.patch||o.userData.thread)continue
   const count=o.material===faces[kind]?12500:o.material===torsos[kind]?2600:o.scale.x>.12?620:0
   const n=new T.Vector3(),v=new T.Vector3(),tmp=new T.Vector3()
   const matrix=new T.Matrix3().getNormalMatrix(o.matrix)
@@ -724,7 +878,7 @@ export function finish(parent,id){
 
 // Shape a closed panel around a curved centreline with varying cross sections.
 export function sweep(parent,color,points,depth=1){
- const rear=points.every(p=>Math.abs(p[0])<.1)
+ const rear=points.every(p=>Math.abs(p[0])<.1)||points.every(p=>p[2]<-.25)
  const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)),false,'catmullrom')
  const radii=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(p[3],0,0)),false,'catmullrom')
  const item=stuffed(parent,color,0,0,0,1)
@@ -744,4 +898,5 @@ export function sweep(parent,color,points,depth=1){
  geo.computeVertexNormals()
  item.geometry=geo
  item.userData.temporary=true
+ item.userData.thread=points.every(p=>p[3]<.016)
 }
