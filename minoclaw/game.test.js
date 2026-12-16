@@ -187,3 +187,46 @@ test('API 정보 6종은 도감 한글·영문 검색과 연결된다',()=>{
   assert.ok(m.provider==='pokeapi'?m.heightM>0&&m.weightKg>0:m.levels.length&&m.attributes.length)
  }
 })
+
+import {supported,tug,rim,layout,validLayout} from './pile.js'
+import {fingerPoint} from './dynamics.js'
+const cushion=(y,x=0)=>({y,x,z:0,rest:2.95,size:1,mass:1,vx:0,vy:0,vz:0,spin:0})
+test('압축된 받침 위에서는 두 층이 유지되고 무게중심이 벗어나면 굴러간다',()=>{
+ const a=cushion(2.95),b=cushion(4.16,.1),c=cushion(5.4,.2)
+ for(let i=0;i<400;i++){
+  for(const t of [b,c]){t.vy-=.67;t.y+=t.vy*.01}
+  separate(a,b);separate(b,c)
+ }
+ assert.ok(b.y>4.1&&c.y>5.3&&a.squeeze>0)
+ b.rig={com:{x:.4,z:0}}
+ assert.equal(supported(a,b,-.1,a.y-b.y,0),false)
+})
+test('걸린 집게 끝만 닫히는 방향으로 당기고 무거울수록 덜 움직인다',()=>{
+ function speed(mass,travel,x){
+  const t={...cushion(3),mass}
+  tug({t,x,y:2.7,z:0,depth:.08,ny:.3,hook:true},{x:0,z:0},travel,.01)
+  return t.vx
+ }
+ assert.ok(speed(1,.01,1)<speed(2,.01,1))
+ assert.ok(speed(1,.01,-1)>0)
+ assert.equal(speed(1,0,1),0)
+})
+test('배출구 벽 아래에서 밀면 막히고 턱 위에서는 걸쳤다가 안쪽으로 떨어진다',()=>{
+ const t={...cushion(3,lipX-.05),z:lipZ+.5}
+ rim(t);assert.ok(t.x>lipX&&!t.chute)
+ t.x=lipX-.05;t.y=3.56;rim(t)
+ assert.equal(t.y,3.58);assert.ok(!t.chute)
+ t.x-=.25;t.y-=.01;rim(t);assert.ok(t.chute)
+})
+test('배치 저장은 낙하 중인 인형을 제외하고 잘못된 좌표와 없는 인형을 거른다',()=>{
+ const t={...cushion(3),id:0,index:1,obj:{rotation:{x:.2,y:.1,z:.6}}}
+ const rows=layout([t,{...t,chute:true}])
+ assert.equal(rows.length,1);assert.equal(rows[0].roll,.6)
+ assert.ok(validLayout(rows,1,1));assert.ok(!validLayout(rows,1,0))
+ rows[0].y=Infinity;assert.ok(!validLayout(rows,1,1))
+})
+test('와이어가 비틀리면 집게 도달 반경은 유지되고 접점이 회전한다',()=>{
+ const [x,y,z]=fingerPoint(1,-.1,5),[a,b,c]=fingerPoint(1,-.1,5,.4)
+ assert.equal(y,b);assert.ok(Math.abs(x-a)>.01)
+ assert.ok(Math.abs(Math.hypot(x,z)-Math.hypot(a,c))<1e-8)
+})

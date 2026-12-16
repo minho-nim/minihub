@@ -1,3 +1,4 @@
+import {supported} from './pile.js'
 import {armContact,latches} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
 // See docs/grip-calibration.md for measured proxies and model assumptions.
@@ -19,13 +20,14 @@ export const compressionLimit=.087
 export const normalForce=(strain,scale=1)=>peakN*scale**2*Math.min(1,Math.max(0,strain/compressionLimit))
 export const angles=[0,1,2].map(i=>Math.PI/2+i*2*Math.PI/3+.25)
 export const armPath=[[0,0],[.32,-.25],[.47,-.55],[.45,-.92],[.275,-1.21],[.105,-1.32]]
-export function fingerPoint(index,angle,part){
- const [r,y]=armPath[part],a=angles[index]
+export function fingerPoint(index,angle,part,turn=0){
+ const [r,y]=armPath[part],a=angles[index]+turn
  const d=.27+r*Math.cos(angle)+y*Math.sin(angle)
  return [d*Math.sin(a),-.3+y*Math.cos(angle)-r*Math.sin(angle),d*Math.cos(a)]
 }
 export function separate(a,b){
  const x=a.x-b.x,z=a.z-b.z,y=a.y-b.y
+ if(supported(a,b,x,y,z))return
  const d=Math.hypot(x,y,z),limit=.635*(a.size+b.size)
  if(d>=limit)return
  const nx=d?x/d:1,ny=d?y/d:0,nz=d?z/d:0
@@ -51,7 +53,7 @@ export function separate(a,b){
 export function contact(arm,angle,origin,scale,toys,deepest=false){
  let best=null,upper=null,depth=0
  const points=armPath.map((_,j)=>{
-  const [x,y,z]=fingerPoint(arm,angle,j)
+  const [x,y,z]=fingerPoint(arm,angle,j,origin.turn)
   return [origin.x+x*scale,origin.y+y*scale,origin.z+z*scale]
  })
  for(const t of toys){
@@ -62,7 +64,7 @@ export function contact(arm,angle,origin,scale,toys,deepest=false){
  }
  if(toys.every(t=>t.rig))return best||upper
  for(let j=2;j<armPath.length;j++){
-  const [u,v,w]=fingerPoint(arm,angle,j)
+  const [u,v,w]=fingerPoint(arm,angle,j,origin.turn)
   const x=origin.x+u*scale,y=origin.y+v*scale,z=origin.z+w*scale
   for(const t of toys){
    if(t.rig)continue
