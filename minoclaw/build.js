@@ -4,7 +4,9 @@ import { build } from 'esbuild'
 import {pack} from './stock/pack.js'
 const stock=await pack('stock')
 import {styles} from './plush-styles.js'
-const portraitIds=styles.map((_,i)=>i)
+import {additions} from './lineup.js'
+const stockNames=[...styles.map(([name])=>name),...additions]
+const portraitIds=stockNames.map((_,i)=>i)
 import artwork from './stock/art.json' with {type:'json'}
 const stockPlugin=(items,trial)=>({name:'stock',setup(b){
  if(trial)b.onLoad({filter:/props\.js$/},()=>({contents:"export function dress(){}"}))
@@ -53,8 +55,8 @@ writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('t
   writeFileSync('dist/index.html',readFileSync('index.html','utf8')
     .replace('<body>', '<body hidden>').replace('src="game.js"', 'src="/boot.js"'))
   const preview=readFileSync('src/preview.html','utf8')
-  cpSync('src/samples','dist/samples',{recursive:true})
+  rmSync('dist/samples',{recursive:true,force:true})
   cpSync('stock/portraits','dist/portraits',{recursive:true})
-  writeFileSync('dist/preview.html',preview.replace('/*stockNames*/[]',JSON.stringify(styles.map(([name])=>name))))
+  writeFileSync('dist/preview.html',preview.replace('/*stockNames*/[]',JSON.stringify(stockNames)))
   writeFileSync('dist/_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]}))
 }

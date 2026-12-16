@@ -34,13 +34,7 @@ dialog::backdrop{background:#030609da}
 h2{font-size:18px;margin:0}
 #crop{margin:12px auto;width:min(100%,63dvh)}
 #photos,#fresh{grid-template-columns:repeat(4,minmax(0,1fr))}
-:is(#photos,#fresh) .tile,#crop.photo{overflow:hidden;background:#e7dfd3}
-:is(#photos,#fresh) img{aspect-ratio:1;object-fit:contain}
-:is(#photos,#fresh) .tile{background:#252c35}
-:is(#photos,#fresh) .tile::before,#crop.photo::before{display:none}
-#crop.photo{width:fit-content}
-#crop.photo img{aspect-ratio:auto;width:auto;max-width:100%;max-height:63dvh}
-@media(max-width:700px){:is(#photos,#fresh){grid-template-columns:repeat(3,minmax(0,1fr))}:is(#photos,#fresh) button{font-size:12px}}
+@media(max-width:700px){#photos,#fresh{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -49,11 +43,11 @@ h2{font-size:18px;margin:0}
 <h1>전체 인형 시안 <span id="total"></span></h1>
 <p>인형을 눌러 크게 보고 이전·다음으로 비교해 보세요.</p>
 <p id="error" hidden role="alert">일부 사진을 열지 못했어요. <a href="/preview">다시 불러오기</a></p>
-<h2 class="group">실사풍 봉제인형 <small id="photoCount"></small></h2>
+<h2 class="group">새로 들어온 인형 <small id="photoCount"></small></h2>
 <div class="grid" id="photos"></div>
-<h2 class="group">동물의 숲과 다른 시안 <small id="freshCount"></small></h2>
+<h2 class="group">다시 만든 인형 <small id="freshCount"></small></h2>
 <div class="grid" id="fresh"></div>
-<h2 class="group">게임 속 인형 <small id="stockCount"></small></h2>
+<h2 class="group">기존 인형 <small id="stockCount"></small></h2>
 <div class="grid" id="stock"></div>
 </main>
 <dialog aria-labelledby="name">
@@ -62,23 +56,15 @@ h2{font-size:18px;margin:0}
 <nav><button id="prev">‹ 이전</button><output></output><button id="next">다음 ›</button></nav>
 </dialog>
 <script>
-const photos=[
- ['메타몽 피카츄','ditto'],['웃는 피카츄','laugh'],['지우 모자 피카츄','cap'],
- ['잠만보','nap'],['이브이','eevee'],['파이리 · 앉은 자세','charmander'],
- ['먹고자','munch'],['시나모롤','cinna'],['졸업 시나모롤','graduate'],
- ['가나디','ganadi'],['나비넥타이 가나디','bow'],['딸기 가나디','berry'],
- ['빨간 후드 가나디','hood'],['눈물 가나디','tears']
-]
-const extras=[
- ['미첼','sasha'],['쭈니','marshal'],['분홍 딸기 가나디','pinkberry'],['튜브 가나디','swim'],
- ['안경 가나디','glasses'],['잠만보 · 이전 시안','snorlax'],['브이몬','veemon'],['로프몬','lopmon'],['테리어몬','terriermon']
-]
 const stock=/*stockNames*/[]
+const photos=[16,17,18,19,20,21,22,23,24,25,15,26]
+const extras=[6,7,8,9]
+const rest=stock.map((_,i)=>i).filter(i=>!photos.includes(i)&&!extras.includes(i))
 document.querySelector('#photoCount').textContent=photos.length+'종'
-const toys=[...[...photos,...extras].map(([name,id])=>[name,'/samples/'+id+'.webp']),...stock.map((name,i)=>[name,'/portraits/'+i+'.webp'])]
+const toys=[...photos,...extras,...rest].map(i=>[stock[i],'/portraits/'+i+'.webp'])
 const dialog=document.querySelector('dialog')
 document.querySelector('#total').textContent=toys.length+'종'
-document.querySelector('#stockCount').textContent=stock.length+'종'
+document.querySelector('#stockCount').textContent=rest.length+'종'
 document.querySelector('#freshCount').textContent=extras.length+'종'
 let index=0
 function show(i){
@@ -86,7 +72,6 @@ function show(i){
  const [name,url]=toys[index]
  document.querySelector('#name').textContent=name
  document.querySelector('output').textContent=(index+1)+' / '+toys.length
- document.querySelector('#crop').classList.toggle('photo',index<photos.length+extras.length)
  document.querySelector('#crop img').src=url
  if(!dialog.open)dialog.showModal()
 }

@@ -1,3 +1,4 @@
+import {firstLoad,restoreIds} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
@@ -304,14 +305,12 @@ const shelves=restoreShelves(collection,state?.shelves,oldShelf)
 const snapshot=()=>({shelves:shelfOrder(collection,shelves),points,owned,selected,lighting,skins,collection:[...collection]})
 if(window.claw&&(!window.claw.progress.initial&&(state||won.length)||!state?.shelves&&oldShelf&&collection.size))window.claw.progress.save(snapshot())
 
-const boardKey=i=>storageKey('minoPile2-'+i)
+const boardKey=i=>storageKey('minoPile3-'+i)
 const saved=new Map()
 if(!trial)for(const i of owned){
  const current=localStorage.getItem(boardKey(i))
- const rows=safeRead(current??localStorage.getItem(storageKey('minoPile1-'+i)))
- if(current===null&&Array.isArray(rows))for(const row of rows){
-  if(Number.isInteger(row?.id)&&row.id>=6)row.id+=stock.length-6
- }
+ const previous=current===null?localStorage.getItem(storageKey('minoPile2-'+i)):null
+ const rows=current!==null?safeRead(current):restoreIds(safeRead(previous??localStorage.getItem(storageKey('minoPile1-'+i))),previous!==null?15:6,scanStart)
  if(!validLayout(rows,machines[i].size,types.length))continue
  try{
   for(const row of rows)if(row.id>=scanStart)row.model=await rebuild(designs[row.id-scanStart])
@@ -335,8 +334,10 @@ function loadBoard(){
  }
  saved.delete(selected)
 }
+const lineup=trial?stock.map((_,i)=>i):[...firstLoad,...stock.slice(firstLoad.length).map((_,i)=>firstLoad.length+i)]
+let cycle=0
 function addPlush(x,z,size,roll,yaw,index,row){
- const id=row?.id??(index+selected)%stock.length,item=stock[id]||row
+ const id=row?.id??lineup[(index+selected+cycle)%stock.length],item=stock[id]||row
  const obj=row?.model?row.model:item.model?instance(item.model):new T.Group()
  if(!item.model)buildPlush(obj,id)
  machine.add(obj)
@@ -349,6 +350,14 @@ function addPlush(x,z,size,roll,yaw,index,row){
  rigToy(toys.at(-1))
 }
 function fill(){
+ if(!trial){
+  const key=storageKey('minoRotation-'+selected)
+  try{
+   const last=Number(localStorage.getItem(key))
+   cycle=Number.isSafeInteger(last)&&last>=0?last%stock.length:0
+   localStorage.setItem(key,String((cycle+13)%stock.length))
+  }catch{cycle=0}
+ }
  let idx=0
  const {size,rows}=profile()
  rows.forEach((count,row)=>{
