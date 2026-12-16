@@ -9,7 +9,8 @@ export type Context = HubContext & { data: { session: Session }; next(): Promise
 export async function onRequest(ctx: Context) {
   const { pathname } = new URL(ctx.request.url);
   const api = pathname.startsWith('/api/');
-  if (!open.has(pathname)) {
+  const trial = pathname === '/try' && ['GET', 'HEAD'].includes(ctx.request.method);
+  if (!trial && !open.has(pathname)) {
     const auth = await requireSession(ctx, 'minoclaw');
     if (auth instanceof Response) {
       if (!api && auth.status === 401)
@@ -25,5 +26,6 @@ export async function onRequest(ctx: Context) {
   response.headers.set("Cache-Control", "private, no-store");
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
+  if (trial) response.headers.set('Content-Security-Policy', "connect-src 'none'; form-action 'none'; frame-ancestors 'none'");
   return response;
 }

@@ -45,6 +45,18 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
     return gate(ctx)
   }
   const asset=()=>request('game.js',()=>new Response('game'))
+  const trial=await request('try',()=>new Response('trial'))
+  assert.equal(trial.status,200)
+  assert.match(trial.headers.get('content-security-policy'),/connect-src 'none'/)
+  assert.equal(trial.headers.has('set-cookie'),false)
+  for(const path of ['api/me','api/progress','api/studio','api/plush','api/activity']){
+    for(const method of ['GET','POST','PUT']){
+      assert.equal((await request(path,()=>assert.fail(path),undefined,method)).status,401)
+    }
+  }
+  for(const path of ['','try/extra','boot.js','try.html']){
+    assert.equal((await request(path,()=>assert.fail(path))).status,302)
+  }
   assert.equal((await asset()).status,302)
   assert.equal((await request('api/login',login,{code:'444444444444'})).status,401)
   const ctx={env,request:new Request('https://example.test/')}

@@ -12,6 +12,13 @@ import {studio as openStudio,loadDesigns} from './workshop.js'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+const trial=document.body.hasAttribute('data-trial')
+if(trial){
+ const button=$('studio')
+ button.textContent='로그인'
+ button.setAttribute('aria-label','체험 종료 후 로그인')
+ document.querySelector('.logo').textContent='미노클로 체험'
+}
 const canvas=$('scene')
 arcade($('sky'))
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
@@ -226,8 +233,8 @@ const reflectedLights=texture(512,512,(ctx,w,h)=>{
  }
 })
 plane(shell,reflectedLights,0,4.74,2.155,6.4,5.35,.19)
-// Keep the original scan IDs. Positions 0–8 are retired.
-const types=new Array(9)
+// Preserve scan IDs starting at 9, including in legacy offline saves.
+const types=new Array(styles.length)
 const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
 const colors=[0,0x9257ff,0xff5573,0x08e9a7]
 const machines=[
@@ -236,9 +243,9 @@ const machines=[
  {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,rows:[4,4,3],accent:0xff7851},
  {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,rows:[8,8,8,6],accent:0x38eac7}
 ]
-const rewards=new Array(9)
-const scanStart=types.length,designs=loadDesigns()
-styles.forEach(([name,fur],i)=>{types[i]=[name,fur,'봉제인형'];rewards[i]=[10,10,15,10,15,15][i]})
+const rewards=new Array(styles.length)
+const scanStart=types.length,designs=trial?[]:loadDesigns()
+styles.forEach(([name,fur],i)=>{types[i]=[name,fur,'봉제인형'];rewards[i]=[10,10,15,10,15,15,10,15,10][i]})
 function register(d){
  const baseName=d.name.replace(/[<>&"'\x00-\x1f]/g,'').slice(0,40)||'사진 인형'
  let safeName=baseName,copy=1
@@ -266,8 +273,8 @@ function portrait(id,size=128){
 }
 const plushStyle=window.claw?portrait(0,384):null
 const icons=types.map((_,id)=>id<scanStart?portrait(id):designs[id-scanStart].src)
-const state=window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
-const won=state?.won||safeRead(localStorage[storageKey('minoclaw')]||'[]')||[]
+const state=trial?null:window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
+const won=trial?[]:state?.won||safeRead(localStorage[storageKey('minoclaw')]||'[]')||[]
 let lighting=state?.lighting??0,skins=state?.skins??[0]
 const collection=new Map(state?.collection||[])
 if(state){
@@ -281,7 +288,7 @@ const snapshot=()=>({points,owned,selected,lighting,skins,collection:[...collect
 if(window.claw&&!window.claw.progress.initial&&(state||won.length))window.claw.progress.save(snapshot())
 
 function addPlush(x,z,size,roll,yaw,index,row){
- const obj=group(machine),id=(index*5+row*2+selected)%styles.length
+ const obj=group(machine),id=(index*5+selected)%styles.length
  buildPlush(obj,id)
  obj.scale.setScalar(size);obj.rotation.order='YXZ'
  const centered=Math.abs(x)<.01
@@ -383,6 +390,7 @@ const guide=group(machine)
 for(let i=0;i<7;i++)ball(guide,0x69faff,0,4.05+i*.11,0,.028)
 const mark=mesh(machine,new T.RingGeometry(.43,.47,48),new T.MeshBasicMaterial({color:0x80fff5,side:T.DoubleSide}),0,2.07,0);mark.rotation.x=-pi/2
 function saveGame(){
+ if(trial)return true
  const data=snapshot()
  window.claw?.progress.save(data)
  try{localStorage[storageKey('minoArcade')]=JSON.stringify(data);return true}
@@ -576,6 +584,11 @@ $('modal').onclose=()=>{g.paused=false;dirty=true}
 $('close').onclick=()=>$('modal').close()
 $('studio').onclick=()=>{
  if(g.phase!=='idle')return
+ if(trial){
+  show('<h2>체험을 끝낼까요?</h2><p>지금 모은 포인트와 인형은 계정에 옮겨지지 않아요.</p><button id="signInNow">로그인 화면으로</button>','계속 체험하기')
+  $('signInNow').onclick=()=>location.replace('/signin')
+  return
+ }
  const restore=d=>{designs.push(d);register(d);icons.push(d.src)}
  openStudio({show,designs,plushStyle,restore,insert:(index,model,d)=>{
   if(d){window.claw?.record('scan');restore(d)}
@@ -638,7 +651,7 @@ $('book').onclick=$('tray').onclick=()=>{
  const entries=new Map()
  types.forEach(([name,_,rank],i)=>entries.set(name,{rank,src:icons[i]}))
  for(const name of collection.keys())if(!entries.has(name))entries.set(name,{rank:'다른 기기에서 수집',src:''})
- show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="dexLink">캐릭터 이름 찾기　›</button><div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
+ show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="dexLink">캐릭터 이름 찾기　›</button><div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':trial?'체험 기록은 새로고침하거나 체험을 끝내면 사라져요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
  for(const [name,{rank,src}] of entries){
   const n=collection.get(name)||0
   const card=document.createElement('div'),detail=document.createElement('small')
