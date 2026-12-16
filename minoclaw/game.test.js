@@ -391,3 +391,58 @@ test('벽을 넘지 않고 집게에 닿은 인형만 진행 방향으로 밀린
  assert.ok(t.vx>0&&g.wx<1&&t.vz===0)
  assert.ok(Math.abs(g.wx*2.4+t.vx-2.4)<1e-9)
 })
+
+import {headPose,steerCable,letGo} from './dynamics.js'
+import {glass,pressRim} from './pile.js'
+import {Vector3,Euler} from 'three'
+test('원을 그린 다음 내려도 두 축 진동과 회전 방향을 유지하고 렌더링과 접점이 일치한다',()=>{
+ function circle(sign){
+  const g={x:0,y:6.03,z:0,sx:0,sz:0,wx:0,wz:0,vx:0,vz:0,turn:0,twist:0,phase:'aim'}
+  for(let i=0;i<=96;i++){
+   const {vx,vz}=g
+   g.vx=Math.cos(i*Math.PI/48);g.vz=sign*Math.sin(i*Math.PI/48)
+   steerCable(g,vx,vz);swingStep(g,.01,1,travel(1))
+  }
+  brakeForDrop(g);g.phase='lower'
+  for(let i=0;i<15;i++){g.y-=.0265;swingStep(g,.01,1,travel(1))}
+  return g
+ }
+ const g=circle(1),other=circle(-1)
+ assert.ok(g.twist*other.twist<0&&Math.abs(g.sx*g.wz-g.sz*g.wx)>.01)
+ g.turn=.35
+ const h=headPose(g,1)
+ const point=new Vector3(...fingerPoint(2,-.3,5)).applyEuler(new Euler(h.pitch,h.turn,h.bank,'XZY'))
+ assert.ok(point.distanceTo(new Vector3(...fingerPoint(2,-.3,5,h.turn,h)))<1e-8)
+})
+test('미끄러져 놓치면 잡은 위치와 진행 속도에 따라 옆으로 회전한다',()=>{
+ function drop(x,z){
+  const t=plush(0,0)
+  Object.assign(t,{vx:1,vy:-3,vz:0})
+  Object.assign(t.rig,{pivot:t.rig.com.clone().add(new Vector3(x,0,z)),omega:0,tilt:0})
+  letGo(t,{speed:3})
+  return t
+ }
+ const straight=drop(0,0),left=drop(.4,.2),right=drop(-.4,-.2)
+ assert.equal(straight.vx,1);assert.equal(straight.vy,-3)
+ assert.ok(left.vx<1&&right.vx>1&&left.spin*right.spin<0&&left.pitchSpeed*right.pitchSpeed<0)
+ assert.ok(Math.abs(Math.hypot(left.vx-1,left.vy,left.vz)-3)<1e-8)
+})
+test('유리벽에 부딪히면 눌리며 튕기고 턱 바깥을 눌러도 안쪽으로 끌리지 않는다',()=>{
+ const a={...cushion(3,3),vx:2,vz:1}
+ glass(a,'x',2.8)
+ assert.ok(a.vx<0&&a.squeeze>0&&a.vz>0&&a.vz<1)
+ const t={...cushion(3.58,lipX-.1),z:lipZ+.5}
+ pressRim(t,{ny:-1,x:lipX+.2,depth:.08},.01)
+ assert.equal(t.vx,0)
+ pressRim(t,{ny:-1,x:lipX-.3,depth:.08},.01)
+ assert.ok(t.vx<0&&t.spin>0&&!t.chute)
+})
+test('받침을 앞쪽으로 벗어난 윗인형은 앞으로 넘어지고 하중은 한 발 당기기를 줄인다',()=>{
+ const a=cushion(3),b=cushion(4.24)
+ pileLoads([a,b],null)
+ const pull=t=>tug({t,x:1,y:3.2,z:0,depth:.08,ny:.3,hook:true},{x:0,z:0},.01,.01)
+ pull(a);const c=cushion(3);pull(c)
+ assert.ok(Math.abs(c.vx)>Math.abs(a.vx))
+ b.z=.65;pileLoads([a,b],null)
+ assert.ok(b.pitchSpeed>0&&!b.bearing)
+})

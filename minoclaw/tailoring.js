@@ -112,7 +112,9 @@ function panel(head){
  const pos=geo.attributes.position
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
-  const seam=Math.exp(-(z*z)*200)*.023
+  // Slight puckering along the joined panels, strongest near the side seam.
+  const gather=.5+.5*Math.cos(y*38+2*x)
+  const seam=Math.exp(-(z*z)*200)*(.021+.009*gather)
   const dart=head&&z>0&&y>.25?.016*Math.exp(-((Math.abs(x)-.78+.35*(y-.63))**2)*145-((y-.66)**2)*12):0
   const width=1-(head?.12:.145)*y+.065*y*y-seam
   const cheek=head&&z>0?.048*Math.exp(-((Math.abs(x)-.5)**2+(y+.22)**2)*13):0
@@ -189,7 +191,9 @@ export function shadePlush(centers,jawShadows,jawSpan){
     float tuft=fract((nap.x+nap.y)*nap.z)-.5;
     float visiblePile=1.-smoothstep(.012,.04,length(fwidth(thread)));
     float pile=pow(clamp(grazing,0.,1.),2.8)*(.14+.06*tuft*visiblePile);
-    vec3 bounce=vec3(1.,.94,.85)*pile;
+    float brushed=sin(thread.y*58.+sin(thread.x*17.)+thread.z*9.);
+    float sheen=brushed*visiblePile*grazing*.028;
+    vec3 bounce=vec3(1.,.94,.85)*(pile+sheen);
     outgoingLight=(outgoingLight*(.93+.085*tuft*visiblePile)+bounce)*max(.16,occlusion);
     #include <opaque_fragment>
    `)
@@ -218,7 +222,7 @@ function pattern(part){
    depth=1-.08*y
   }else if(part==='bow'){
    width=1+.09*y
-   depth=1-.34*Math.exp(-((y-.08)**2)*35)*(1-Math.abs(x))
+   depth=1-.34*Math.exp(-((y-.08)**2)*35)*(1-Math.abs(x))+.045*Math.sin(y*13+x*4)*(1-x*x)
   }else if(part==='paw'||part==='foot'){
    width=1-.11*y
    tint-=.20*Math.max(0,y)

@@ -20,10 +20,15 @@ export const compressionLimit=.087
 export const normalForce=(strain,scale=1)=>peakN*scale**2*Math.min(1,Math.max(0,strain/compressionLimit))
 export const angles=[0,1,2].map(i=>Math.PI/2+i*2*Math.PI/3+.25)
 export const armPath=[[0,0],[.32,-.25],[.47,-.55],[.45,-.92],[.275,-1.21],[.105,-1.32]]
-export function fingerPoint(index,angle,part,turn=0){
+export function fingerPoint(index,angle,part,turn=0,pose=null){
  const [r,y]=armPath[part],a=angles[index]+turn
  const d=.27+r*Math.cos(angle)+y*Math.sin(angle)
- return [d*Math.sin(a),-.3+y*Math.cos(angle)-r*Math.sin(angle),d*Math.cos(a)]
+ const u=d*Math.sin(a),v=-.3+y*Math.cos(angle)-r*Math.sin(angle),w=d*Math.cos(a)
+ if(!pose?.bank&&!pose?.pitch)return [u,v,w]
+ // Same XZY rotation as the rendered claw, yaw already applied.
+ const c=Math.cos(pose.bank),s=Math.sin(pose.bank),h=u*s+v*c
+ const co=Math.cos(pose.pitch),si=Math.sin(pose.pitch)
+ return [u*c-v*s,h*co-w*si,h*si+w*co]
 }
 export function separate(a,b){
  const x=a.x-b.x,z=a.z-b.z,y=a.y-b.y
@@ -54,7 +59,7 @@ export function separate(a,b){
 export function contact(arm,angle,origin,scale,toys,deepest=false){
  let best=null,upper=null,depth=0
  const points=armPath.map((_,j)=>{
-  const [x,y,z]=fingerPoint(arm,angle,j,origin.turn)
+  const [x,y,z]=fingerPoint(arm,angle,j,origin.turn,origin)
   return [origin.x+x*scale,origin.y+y*scale,origin.z+z*scale]
  })
  for(const t of toys){
@@ -65,7 +70,7 @@ export function contact(arm,angle,origin,scale,toys,deepest=false){
  }
  if(toys.every(t=>t.rig))return best||upper
  for(let j=2;j<armPath.length;j++){
-  const [u,v,w]=fingerPoint(arm,angle,j,origin.turn)
+  const [u,v,w]=fingerPoint(arm,angle,j,origin.turn,origin)
   const x=origin.x+u*scale,y=origin.y+v*scale,z=origin.z+w*scale
   for(const t of toys){
    if(t.rig)continue
@@ -101,9 +106,10 @@ export function gripFor(t,hits,x,z,sliding=false,scale=1,other=null){
   // Shoulder of a curved tip can support compressed fabric from below
   // even after the side contact has stopped squeezing it.
   const seat=pair&&h.ny>.45?normalForce(h.depth/t.size+.055*h.ny,scale):0
-  const force=Math.max(seat,pressure(h,scale))
+  const attachment=h.wrap?normalForce(.055*h.wrap,scale):0
+  const force=Math.max(seat,pressure(h,scale),attachment)
   // Fabric pile resists motion against its local nap more than with it.
-  const drag=mu*(t.friction??1)*(1+.08*(t.rig?.down.y||0))
+  const drag=mu*(h.p?.kind==='bow'?.86:h.p?.kind==='collar'?.92:1)*(t.friction??1)*(1+.08*(t.rig?.down.y||0))
   // Upward normal support plus the vertical component of Coulomb friction.
   capacity+=force*(h.ny+drag*Math.sqrt(Math.max(0,1-h.ny*h.ny)))
   balanceX+=h.nx;balanceZ+=h.nz
@@ -195,14 +201,14 @@ export function pickupSupport(current,slipFraction,cradled,rise){
 // Horizontal displacement from the carriage, in cabinet units. The line
 // length changes every step as the winch pays out. Damping is a game fit.
 export function brakeForDrop(g){
- g.wx+=g.vx*.55
- g.wz+=g.vz*.55
+ g.wx+=g.vx*.73
+ g.wz+=g.vz*.73
  g.vx=g.vz=0
 }
 export function swingStep(g,dt,scale,bounds){
  const omega2=gravity/(6.66-g.y+1.04*scale)
  const descending=g.phase==='lower'||g.phase==='close'
- const damping=descending?1.25:3.1
+ const damping=descending?1.05:g.phase==='aim'?2.1:3.1
  g.wx-=(omega2*g.sx+damping*g.wx)*dt
  g.wz-=(omega2*g.sz+damping*g.wz)*dt
  g.sx+=g.wx*dt;g.sz+=g.wz*dt
@@ -228,4 +234,38 @@ export function swingContact(g,hit,force,dt,scale){
  const dv=Math.min(speed/(1+ratio),force*dt/(metre*referenceKg*t.mass)*.35)
  t.vx+=nx*dv;t.vz+=nz*dv
  g.wx-=nx*dv*ratio;g.wz-=nz*dv*ratio
+}
+
+// Relative velocity changes wind the suspension. Cross product preserves
+// the direction of a circular gesture even as the stick passes through centre.
+export function steerCable(g,vx,vz){
+ const dx=g.vx-vx,dz=g.vz-vz
+ g.twist+=dx*.48-dz*.27+.27*(vz*dx-vx*dz)
+ g.wx-=dx*.73;g.wz-=dz*.73
+}
+export function headPose(g,scale){
+ const length=6.66-g.y+1.04*scale
+ return {turn:g.turn,x:g.x+g.sx,y:g.y,z:g.z+g.sz,
+  pitch:-Math.atan2(g.sz,length)*.63,bank:Math.atan2(g.sx,length)*.63}
+}
+
+// Use the actual last motion of the fabric. Only the part of downward
+// slip redirected along an off-centre contact can become lateral speed.
+export function letGo(t,hold){
+ const r=t.rig,pivot=r.pivot.clone().applyQuaternion(t.obj.quaternion)
+ const dx=r.com.x-pivot.x,dz=r.com.z-pivot.z
+ const arm=Math.hypot(dx,dz)
+ const speed=Math.min(Math.max(0,-t.vy),hold.speed)
+ const angle=Math.min(.64,arm/t.size)
+ if(arm>1e-6&&speed>0){
+  const side=speed*Math.sin(angle)/arm
+  t.vx+=side*dx;t.vz+=side*dz
+  t.vy+=speed*(1-Math.cos(angle))
+ }
+ // Angular impulse about the last contact, with the parallel-axis
+ // contribution limiting rotation when only a distant ear is held.
+ const moment=r.inertia*t.size*t.size+arm*arm
+ t.spin=Math.max(-6,Math.min(6,r.omega-dx*speed/moment))
+ t.pitchSpeed=Math.max(-5,Math.min(5,r.tilt+dz*speed/moment))
+ t.roll=t.obj.rotation.z
 }

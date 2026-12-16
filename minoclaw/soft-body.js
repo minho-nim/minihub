@@ -117,7 +117,9 @@ export function flex(t,dt,lift){
  let motion=0
  const localDown=tmp.set(0,-1,0).applyQuaternion(inv.copy(rig.q).invert())
  for(const p of parts){
-  const stiffness=(p.load.lengthSq()?420:265)*p.k*density
+  // Softer stuffing regains its volume more slowly after a deep squeeze.
+  const recovery=265/(1+3*p.delta.length()*(1.35-p.k))
+  const stiffness=(p.load.lengthSq()?420:recovery)*p.k*density
   const damping=Math.exp(-1.28*Math.sqrt(stiffness)*dt)
   if(p.parent){
    const spring=tmpJoint.copy(p.parent.delta).sub(p.delta).multiplyScalar(145*dt)
@@ -172,7 +174,12 @@ export function armContact(t,points,scale,deepest=false){
  // A shallow brush against a raised print should slide past the tip.
  if(under?.p.kind==='trim'&&(under.ny<.42||under.depth<.024*scale))under=null
  if(under&&under.p.kind!=='body'&&under.p.kind!=='core'&&brace&&under.p!==brace.p&&brace.y>under.y+.075*scale&&under.depth>.012*scale){
+  // A ribbon or raised trim folds out of a shallow grip. A curved
+  // fingertip seated beneath it can carry load up to its attachment.
   under.hook=true
+  if(['collar','bow','trim'].includes(under.p.kind)){
+   under.wrap=clamp(under.depth/(under.p.r*t.size)*under.ny,0,1)
+  }
   // A neck cradle shares the load with the outer contact.
   under.depth=Math.max(under.depth,.68*brace.depth)
   best=under
