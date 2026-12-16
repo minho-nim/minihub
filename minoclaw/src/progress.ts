@@ -1,5 +1,5 @@
 import {api,ApiError} from '../../shared/client/api';
-type Save = {points:number;owned:number[];selected:number;collection:[string,number][];skins:number[];lighting:number};
+type Save = {shelves?:number[];points:number;owned:number[];selected:number;collection:[string,number][];skins:number[];lighting:number};
 type Snapshot = {user:string;revision:number;state:Save|null};
 
 export async function progress(user:string, leave:()=>void) {

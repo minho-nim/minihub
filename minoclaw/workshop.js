@@ -1,3 +1,4 @@
+import {reviewScan} from './scan-review.js'
 import {scanParts} from './soft-body.js'
 import {library} from './library.js'
 import {storageKey} from './storage.js'
@@ -172,7 +173,7 @@ export async function rebuild(d){
  const [src,mask]=await Promise.all([image(d.src),image(d.mask)])
  return inflate(src,mask,d.amount,d.volume)
 }
-export function studio({show,designs,plushStyle,insert,restore}){
+export function studio({show,designs,plushStyle,modelStyles,insert,restore}){
  const modal=$('modal'),panel=$('content')
  let cleanup=()=>{},closed=false
  modal.addEventListener('close',()=>{closed=true;cleanup()},{once:true})
@@ -369,56 +370,14 @@ export function studio({show,designs,plushStyle,insert,restore}){
     generate.id='generate'
     generate.textContent='인형 만들기'
     $('revise').parentElement.before(generate)
-    generate.onclick=async()=>{
-     title=$('toyname').value
+    generate.onclick=()=>{
+     title=$('toyname').value.trim()
+     const match=search(title).find(item=>item.name===title)
      cleanup()
-     show(`<div class="work"><h2>인형 만들기</h2>
-      <p id="scanName"></p><div id="sample"></div>
-      <label>선택한 원본<select id="sourceKind"><option value="plush">실물 인형</option><option value="drawing">평면 그림</option></select></label>
-      <small id="sourceHelp"></small>
-      <p>위 이미지와 원본 종류를 Google Gemini에 보내요. 계정의 API 사용료가 발생할 수 있어요.</p>
-      <p role="status" id="genStatus">계정 설정을 확인하고 있어요.</p>
-      <div class="tools"><button id="backScan">원래 스캔</button><button class="on" id="sendScan" disabled>보내고 만들기</button></div></div>`,'닫기')
-     const match=search(title).find(item=>item.name===title.trim())
-     $('scanName').textContent=match?match.series+' · '+match.name:title.trim()||'이름 없는 인형'
-     const kind=/** @type {HTMLSelectElement} */($('sourceKind'))
-     kind.value=sourceKind
-     function updateSource(){
-      sourceKind=kind.value
-      $('sourceHelp').textContent=sourceKind==='drawing'?'표정은 자수로, 장식은 천으로 만들어요.':'원단과 봉제선, 소품을 든 자세를 살려요.'
-     }
-     kind.onchange=updateSource
-     updateSource()
-     const detail=detailCrop(photo,raised)
-     const style=new Image();style.src=plushStyle
-     for(const [label,node] of [['선택한 인형',photo],['원단 참고',style],['장식·볼륨 확대',detail]]){
-      if(!node)continue
-      const tile=document.createElement('div')
-      tile.append(node,label);$('sample').append(tile)
-     }
-     const status=$('genStatus'),send=/** @type {HTMLButtonElement} */($('sendScan'))
      const back=()=>preview(photo,raised)
-     $('backScan').onclick=back
-     try{
-      const res=await fetch('/api/plush'),config=await res.json()
-      if(!res.ok||config.user!==window.claw.user)throw Error()
-      status.textContent=config.ready?'현재 계정의 키가 등록돼 있어요.':'이 계정의 Gemini 키가 미노클로에 등록되지 않았어요.'
-      send.disabled=!config.ready
-     }catch{status.textContent='계정 정보를 확인할 수 없어요. 새로고침해 주세요.'}
-     send.onclick=async()=>{
-      if(send.disabled)return
-      send.disabled=true;kind.disabled=true
-      status.textContent='인형을 만드는 중이에요. 창을 닫아도 사용료가 발생할 수 있어요.'
-      try{
-       const res=await fetch('/api/plush',{method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({forUser:window.claw.user,sourceKind,subject:photo.toDataURL().split(',')[1],style:plushStyle.split(',')[1],detail:detail?.toDataURL().split(',')[1]})})
-       const result=await res.json()
-       if(!res.ok){status.textContent=result.error||'생성하지 못했어요.';return}
-       const im=await image('data:'+result.image.mimeType+';base64,'+result.image.data)
-       if(!closed&&send.isConnected)edit(im,back,title)
-      }catch{status.textContent='생성 결과를 열지 못했어요. 다시 시도하기 전에 사용량을 확인해 주세요.'}
-      finally{send.disabled=false;kind.disabled=false}
-     }
+     reviewScan({show,photo,detail:detailCrop(photo,raised),styles:modelStyles,
+      character:match?.name,title:match?match.series+' · '+match.name:title||'이름 없는 인형',
+      kind:sourceKind,back,accept:im=>edit(im,back,title)})
     }
    }
    $('place').onclick=()=>{

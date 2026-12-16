@@ -1,0 +1,539 @@
+[
+  {
+    "name": "여울",
+    "series": "동물의 숲",
+    "en": "Isabelle",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2015-07-30",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=01810001&tail=00440502"
+  },
+  {
+    "name": "너굴",
+    "series": "동물의 숲",
+    "en": "Tom Nook",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2015-07-30",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=01830001&tail=00450502"
+  },
+  {
+    "name": "쭈니",
+    "series": "동물의 숲",
+    "en": "Marshal",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2016-01-14",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=04ee0001&tail=014b0502"
+  },
+  {
+    "name": "잭슨",
+    "series": "동물의 숲",
+    "en": "Raymond",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2021-11-05",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=0a0f0001&tail=03c60502"
+  },
+  {
+    "name": "미첼",
+    "series": "동물의 숲",
+    "en": "Sasha",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2021-11-05",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=0a110001&tail=03c80502"
+  },
+  {
+    "name": "콩돌이",
+    "series": "동물의 숲",
+    "en": "Timmy",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2015-07-30",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=01850001&tail=004b0502"
+  },
+  {
+    "name": "밤돌이",
+    "series": "동물의 숲",
+    "en": "Tommy",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2015-10-29",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=01860101&tail=00af0502"
+  },
+  {
+    "name": "부엉",
+    "series": "동물의 숲",
+    "en": "Blathers",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2015-12-17",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=01920000&tail=02470502"
+  },
+  {
+    "name": "부옥",
+    "series": "동물의 숲",
+    "en": "Celeste",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2015-12-17",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=01930000&tail=02480502"
+  },
+  {
+    "name": "모니카",
+    "series": "동물의 숲",
+    "en": "Audie",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2021-11-05",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=0a0c0001&tail=03c30502"
+  },
+  {
+    "name": "비앙카",
+    "series": "동물의 숲",
+    "en": "Whitney",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2015-10-29",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=050e0001&tail=00d70502"
+  },
+  {
+    "name": "패치",
+    "series": "동물의 숲",
+    "en": "Stitches",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2016-03-24",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=02820001&tail=01810502"
+  },
+  {
+    "name": "뽀야미",
+    "series": "동물의 숲",
+    "en": "Flurry",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2015-07-30",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=03840001&tail=00860502"
+  },
+  {
+    "name": "커비",
+    "series": "별의 커비",
+    "en": "Kirby",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2014-12-06",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=1f000000&tail=000a0002"
+  },
+  {
+    "name": "와들디",
+    "series": "별의 커비",
+    "en": "Waddle Dee",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2016-04-28",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=1f030000&tail=02570c02"
+  },
+  {
+    "name": "메타 나이트",
+    "series": "별의 커비",
+    "en": "Meta Knight",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2015-01-22",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=1f010000&tail=00270002"
+  },
+  {
+    "name": "디디디 대왕",
+    "series": "별의 커비",
+    "en": "King Dedede",
+    "kind": "product",
+    "provider": "AmiiboAPI",
+    "note": "일본 발매 2015-01-22",
+    "link": "https://www.amiiboapi.com/api/amiibo/?head=1f020000&tail=00280002"
+  },
+  {
+    "name": "치이카와",
+    "series": "치이카와",
+    "ja": "ちいかわ",
+    "kind": "product",
+    "provider": "치이카와 마켓",
+    "note": "관련 상품",
+    "link": "https://chiikawamarket.jp/products/4571609408598"
+  },
+  {
+    "name": "하치와레",
+    "series": "치이카와",
+    "ja": "ハチワレ",
+    "kind": "product",
+    "provider": "치이카와 마켓",
+    "note": "관련 상품",
+    "link": "https://chiikawamarket.jp/products/4571609408604"
+  },
+  {
+    "name": "우사기",
+    "series": "치이카와",
+    "ja": "うさぎ",
+    "kind": "product",
+    "provider": "치이카와 마켓",
+    "note": "관련 상품",
+    "link": "https://chiikawamarket.jp/products/4571609408611"
+  },
+  {
+    "name": "모몽가",
+    "series": "치이카와",
+    "ja": "モモンガ",
+    "kind": "product",
+    "provider": "치이카와 마켓",
+    "note": "관련 상품",
+    "link": "https://chiikawamarket.jp/products/4571609408628"
+  },
+  {
+    "name": "쿠리만쥬",
+    "series": "치이카와",
+    "ja": "くりまんじゅう",
+    "kind": "product",
+    "provider": "치이카와 마켓",
+    "note": "관련 상품",
+    "link": "https://chiikawamarket.jp/products/4571609413806-01"
+  },
+  {
+    "name": "랏코",
+    "series": "치이카와",
+    "ja": "ラッコ",
+    "kind": "product",
+    "provider": "치이카와 마켓",
+    "note": "관련 상품",
+    "link": "https://chiikawamarket.jp/products/4571609408659"
+  },
+  {
+    "name": "시사",
+    "series": "치이카와",
+    "ja": "シーサー",
+    "kind": "product",
+    "provider": "치이카와 마켓",
+    "note": "관련 상품",
+    "link": "https://chiikawamarket.jp/products/4571609408642"
+  },
+  {
+    "name": "카니",
+    "series": "치이카와",
+    "ja": "古本屋",
+    "kind": "product",
+    "provider": "치이카와 마켓",
+    "note": "관련 상품",
+    "link": "https://chiikawamarket.jp/products/4571609408666"
+  },
+  {
+    "name": "데카츠요",
+    "series": "치이카와",
+    "ja": "でかつよ",
+    "kind": "product",
+    "provider": "치이카와 마켓",
+    "note": "관련 상품",
+    "link": "https://chiikawamarket.jp/products/4582662908475"
+  },
+  {
+    "name": "갑옷 아저씨",
+    "series": "치이카와",
+    "ja": "鎧さん",
+    "kind": "product",
+    "provider": "치이카와 마켓",
+    "note": "관련 상품",
+    "link": "https://chiikawamarket.jp/products/4571609408673"
+  },
+  {
+    "name": "나가노쿠마",
+    "series": "나가노 캐릭터",
+    "ja": "ナガノのくま",
+    "kind": "product",
+    "provider": "나가노 마켓",
+    "note": "관련 상품",
+    "link": "https://nagano-market.jp/products/4571609349020"
+  },
+  {
+    "name": "두더지 고로케",
+    "series": "나가노 캐릭터",
+    "ja": "もぐらコロッケ",
+    "kind": "product",
+    "provider": "나가노 마켓",
+    "note": "관련 상품",
+    "link": "https://nagano-market.jp/products/4571609414933"
+  },
+  {
+    "name": "퍼그",
+    "series": "나가노 캐릭터",
+    "ja": "パグ",
+    "kind": "product",
+    "provider": "나가노 마켓",
+    "note": "관련 상품",
+    "link": "https://nagano-market.jp/products/4571609407133"
+  },
+  {
+    "name": "스누피",
+    "series": "피너츠",
+    "en": "Snoopy",
+    "kind": "product",
+    "provider": "Peanuts Store",
+    "note": "관련 상품",
+    "link": "https://www.peanuts.store/products/peanuts-x-yeti%C2%AE-rambler-snoopy-straight-face-16oz-stackable-cup-with-lid-m-white"
+  },
+  {
+    "name": "우드스탁",
+    "series": "피너츠",
+    "en": "Woodstock",
+    "kind": "product",
+    "provider": "Peanuts Store",
+    "note": "관련 상품",
+    "link": "https://www.peanuts.store/products/peanuts-snoopy-and-woodstock-house-wax-resist-pottery-mug-holds-17-ounces"
+  },
+  {
+    "name": "찰리 브라운",
+    "series": "피너츠",
+    "en": "Charlie Brown",
+    "kind": "product",
+    "provider": "Peanuts Store",
+    "note": "관련 상품",
+    "link": "https://www.peanuts.store/products/peanuts-snoopy-charlie-brown-3d-crystal-puzzle"
+  },
+  {
+    "name": "흰둥이",
+    "series": "짱구는 못말려",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "List of Crayon Shin-chan characters",
+    "link": "https://en.wikipedia.org/wiki/List_of_Crayon_Shin-chan_characters"
+  },
+  {
+    "name": "짱아",
+    "series": "짱구는 못말려",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "List of Crayon Shin-chan characters",
+    "link": "https://en.wikipedia.org/wiki/List_of_Crayon_Shin-chan_characters"
+  },
+  {
+    "name": "액션가면",
+    "series": "짱구는 못말려",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "List of Crayon Shin-chan characters",
+    "link": "https://en.wikipedia.org/wiki/List_of_Crayon_Shin-chan_characters"
+  },
+  {
+    "name": "철수",
+    "series": "짱구는 못말려",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "List of Crayon Shin-chan characters",
+    "link": "https://en.wikipedia.org/wiki/List_of_Crayon_Shin-chan_characters"
+  },
+  {
+    "name": "유리",
+    "series": "짱구는 못말려",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "List of Crayon Shin-chan characters",
+    "link": "https://en.wikipedia.org/wiki/List_of_Crayon_Shin-chan_characters"
+  },
+  {
+    "name": "훈이",
+    "series": "짱구는 못말려",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "List of Crayon Shin-chan characters",
+    "link": "https://en.wikipedia.org/wiki/List_of_Crayon_Shin-chan_characters"
+  },
+  {
+    "name": "맹구",
+    "series": "짱구는 못말려",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "List of Crayon Shin-chan characters",
+    "link": "https://en.wikipedia.org/wiki/List_of_Crayon_Shin-chan_characters"
+  },
+  {
+    "name": "부리부리대마왕",
+    "series": "짱구는 못말려",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "List of Crayon Shin-chan characters",
+    "link": "https://en.wikipedia.org/wiki/List_of_Crayon_Shin-chan_characters"
+  },
+  {
+    "name": "수지",
+    "series": "짱구는 못말려",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "List of Crayon Shin-chan characters",
+    "link": "https://en.wikipedia.org/wiki/List_of_Crayon_Shin-chan_characters"
+  },
+  {
+    "name": "도라미",
+    "series": "도라에몽",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "List of Doraemon characters",
+    "link": "https://en.wikipedia.org/wiki/List_of_Doraemon_characters"
+  },
+  {
+    "name": "춘식이",
+    "series": "카카오프렌즈",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Kakao Friends",
+    "link": "https://en.wikipedia.org/wiki/Kakao_Friends"
+  },
+  {
+    "name": "라이언",
+    "series": "카카오프렌즈",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Kakao Friends",
+    "link": "https://en.wikipedia.org/wiki/Kakao_Friends"
+  },
+  {
+    "name": "어피치",
+    "series": "카카오프렌즈",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Kakao Friends",
+    "link": "https://en.wikipedia.org/wiki/Kakao_Friends"
+  },
+  {
+    "name": "무지",
+    "series": "카카오프렌즈",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Kakao Friends",
+    "link": "https://en.wikipedia.org/wiki/Kakao_Friends"
+  },
+  {
+    "name": "몰랑이",
+    "series": "몰랑이",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Molang",
+    "link": "https://en.wikipedia.org/wiki/Molang"
+  },
+  {
+    "name": "피우피우",
+    "series": "몰랑이",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Molang",
+    "link": "https://en.wikipedia.org/wiki/Molang"
+  },
+  {
+    "name": "하츄핑",
+    "series": "캐치! 티니핑",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Catch! Teenieping",
+    "link": "https://en.wikipedia.org/wiki/Catch!_Teenieping"
+  },
+  {
+    "name": "라라핑",
+    "series": "캐치! 티니핑",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Catch! Teenieping",
+    "link": "https://en.wikipedia.org/wiki/Catch!_Teenieping"
+  },
+  {
+    "name": "조아핑",
+    "series": "캐치! 티니핑",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Catch! Teenieping",
+    "link": "https://en.wikipedia.org/wiki/Catch!_Teenieping"
+  },
+  {
+    "name": "샤샤핑",
+    "series": "캐치! 티니핑",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Catch! Teenieping",
+    "link": "https://en.wikipedia.org/wiki/Catch!_Teenieping"
+  },
+  {
+    "name": "말랑핑",
+    "series": "캐치! 티니핑",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Catch! Teenieping",
+    "link": "https://en.wikipedia.org/wiki/Catch!_Teenieping"
+  },
+  {
+    "name": "바쉬풀 버니",
+    "series": "젤리캣",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Jellycat",
+    "link": "https://en.wikipedia.org/wiki/Jellycat"
+  },
+  {
+    "name": "바솔로뮤 베어",
+    "series": "젤리캣",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Jellycat",
+    "link": "https://en.wikipedia.org/wiki/Jellycat"
+  },
+  {
+    "name": "블라썸 버니",
+    "series": "젤리캣",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Jellycat",
+    "link": "https://en.wikipedia.org/wiki/Jellycat"
+  },
+  {
+    "name": "퍼들우들 퍼피",
+    "series": "젤리캣",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Jellycat",
+    "link": "https://en.wikipedia.org/wiki/Jellycat"
+  },
+  {
+    "name": "지모모",
+    "series": "더 몬스터즈",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Pop Mart",
+    "link": "https://en.wikipedia.org/wiki/Pop_Mart"
+  },
+  {
+    "name": "모코코",
+    "series": "더 몬스터즈",
+    "kind": "series",
+    "provider": "위키백과",
+    "note": "Pop Mart",
+    "link": "https://en.wikipedia.org/wiki/Pop_Mart"
+  },
+  {
+    "name": "짱구",
+    "series": "짱구는 못말려",
+    "kind": "profile",
+    "provider": "위키백과",
+    "note": "Shin-chan",
+    "link": "https://en.wikipedia.org/wiki/Shin-chan"
+  },
+  {
+    "name": "도라에몽",
+    "series": "도라에몽",
+    "kind": "profile",
+    "provider": "위키백과",
+    "note": "Doraemon (character)",
+    "link": "https://en.wikipedia.org/wiki/Doraemon_(character)"
+  },
+  {
+    "name": "진구",
+    "series": "도라에몽",
+    "kind": "profile",
+    "provider": "위키백과",
+    "note": "Nobita Nobi",
+    "link": "https://en.wikipedia.org/wiki/Nobita_Nobi"
+  }
+]

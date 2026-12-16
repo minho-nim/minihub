@@ -3,14 +3,27 @@ mkdirSync('dist',{recursive:true})
 import { build } from 'esbuild'
 import {pack} from './stock/pack.js'
 const stock=await pack('stock')
-const stockPlugin=items=>({name:'stock',setup(b){
+import {styles} from './plush-styles.js'
+const portraitIds=styles.map((_,i)=>i)
+import artwork from './stock/art.json' with {type:'json'}
+const stockPlugin=(items,trial)=>({name:'stock',setup(b){
+ b.onLoad({filter:/portraits\.json$/},()=>({
+  contents:JSON.stringify(portraitIds.slice(0,trial?6:portraitIds.length).map(id=>
+   'data:image/webp;base64,'+readFileSync('stock/portraits/'+id+'.webp','base64'))),loader:'json'
+ }))
+ b.onLoad({filter:/art\.json$/},()=>({
+  contents:JSON.stringify(trial?{}:Object.fromEntries(Object.entries(artwork).map(([name,url])=>{
+   const file=new URL(url).pathname.split('/').pop()
+   return [name,'data:image/png;base64,'+readFileSync('stock/art/'+file,'base64')]
+  }))),loader:'json'
+ }))
  b.onLoad({filter:/stock[/\\]approved\.json$/},()=>({contents:JSON.stringify(items),loader:'json'}))
 }})
 await import("./export-list.js")
 import {copyFileSync as copy} from 'node:fs'
 import {createRequire} from 'node:module'
 const req=createRequire(import.meta.url)
-const game=items=>({loader:{'.png':'dataurl'},plugins:[stockPlugin(items)],entryPoints:['app.js'],bundle:true,minify:true})
+const game=(items,trial=false)=>({loader:{'.png':'dataurl'},plugins:[stockPlugin(items,trial)],entryPoints:['app.js'],bundle:true,minify:true})
 await build({...game(stock),outfile:'dist/game.js'})
 copy('version.json','dist/version.json')
 copy('index.html','dist/index.html')
@@ -27,7 +40,7 @@ if (process.argv.includes("--offline")) {
 writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('three-license.txt')+read('font-license.txt')+read('pokeapi-license.txt')).replaceAll('--','—')+'-->')
 } else {
   // Only this standalone document is public. Account assets still require a session.
-  const trialScript=stock.length?(await build({...game([]),write:false})).outputFiles[0].text:read('game.js')
+  const trialScript=(await build({...game([],true),write:false})).outputFiles[0].text
   writeFileSync('dist/try.html',standalone(trialScript).replace('<body>', '<body data-trial>')
     .replace('<title>미노클로', '<title>미노클로 체험'))
   const {cpSync}=await import('node:fs')

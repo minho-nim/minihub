@@ -19,7 +19,16 @@ function parse(value:unknown){
       !integer(count,10000000)||!count)return;
     entries.push([name,count]);
   }
-  return {points,owned,selected,collection:entries,lighting,skins};
+  const state={points,owned,selected,collection:entries,lighting,skins};
+  const {shelves}=value as Record<string,unknown>;
+  if(shelves===undefined)return state;
+  if(!Array.isArray(shelves)||!shelves.length||shelves.length>520||shelves.length%20)return;
+  const counts=entries.map(entry=>Number(entry[1]));
+  for(const i of shelves){
+    if(i===-1)continue;
+    if(!integer(i,entries.length-1)||--counts[i]<0)return;
+  }
+  return {...state,shelves};
 }
 
 export async function onRequest({request,data,env}:Context){

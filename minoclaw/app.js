@@ -1,4 +1,5 @@
-import {gallery} from './gallery.js'
+import portraits from './stock/portraits.json' with {type:'json'}
+import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
@@ -8,7 +9,7 @@ import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
 import {buildPlush} from './plush.js'
-import {stock as allStock,prepareStock,instance,references} from './stock.js'
+import {stock as allStock,prepareStock,instance} from './stock.js'
 import {openCatalog} from './catalog.js'
 import {studio as openStudio,loadDesigns,rebuild} from './workshop.js'
 
@@ -127,7 +128,7 @@ const floor=2.05
 box(shell,0xacc7d8,0,1.98,0,6.6,.13,4.35)
 // Smoked rear mirror with a diffuse tint like the cabinet in the reference photos.
 const mirror=new Reflector(new T.PlaneGeometry(6.57,5.39),{
- textureWidth:384,textureHeight:384,multisample:0,
+ textureWidth:256,textureHeight:256,multisample:0,
  shader:{...Reflector.ReflectorShader,fragmentShader:Reflector.ReflectorShader.fragmentShader.replace(
  'blendOverlay( base.rgb, color )','base.rgb * vec3(.38,.42,.5) + vec3(.009,.015,.024)')}
 })
@@ -135,7 +136,9 @@ put(shell,mirror,0,4.715,-2.12)
 const reflect=mirror.onBeforeRender
 let reflectionFrame=0
 mirror.onBeforeRender=function(...args){
- if(quality===1||g.phase==='idle'||reflectionFrame++%3===0)reflect.apply(this,args)
+ // The tinted reflection can reuse its last frame while the claw moves.
+ const stride=quality<.9?5:3
+ if(reflectionFrame++%stride===0||g.phase==='idle'&&!playing)reflect.apply(this,args)
 }
 for(const side of [-1,1]){
  box(shell,enamel,side*2.97,4.69,-2.04,.32,5.32,.105)
@@ -281,15 +284,8 @@ const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
 const jawTips=angles.map(()=>new T.Vector4(0,-20,0,1))
 const jawSpans=angles.map(()=>new T.Vector3())
 shadePlush(heads,jawTips,jawSpans)
-function portrait(id,size=128){
- const room=new T.Scene(),cam=new T.OrthographicCamera(-1.12,1.12,1.19,-1.05,.1,20)
- lights(room);cam.position.z=4
- buildPlush(room,id)
- renderer.setSize(size,size,false);renderer.render(room,cam)
- return canvas.toDataURL('image/png')
-}
-const plushStyle=window.claw?references[0]:null
-const icons=types.map((_,id)=>id<scanStart?(stock[id].src||portrait(id)):designs[id-scanStart].src)
+const icons=types.map((_,id)=>id<scanStart?(stock[id].model?stock[id].src:portraits[id]):designs[id-scanStart].src)
+const plushStyle=window.claw?icons[0]:null
 const state=trial?null:window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
 const won=trial?[]:state?.won||safeRead(localStorage[storageKey('minoclaw')]||'[]')||[]
 let lighting=state?.lighting??0,skins=state?.skins??[0]
@@ -303,13 +299,19 @@ if(!state?.collection)for(const i of won){
  const scan=types[scanStart+i-9]
  if(i>=9&&scan)collection.set(scan[0],(collection.get(scan[0])||0)+1)
 }
-const snapshot=()=>({points,owned,selected,lighting,skins,collection:[...collection]})
-if(window.claw&&!window.claw.progress.initial&&(state||won.length))window.claw.progress.save(snapshot())
+const oldShelf=trial?null:safeRead(localStorage.getItem(storageKey('display1')))
+const shelves=restoreShelves(collection,state?.shelves,oldShelf)
+const snapshot=()=>({shelves:shelfOrder(collection,shelves),points,owned,selected,lighting,skins,collection:[...collection]})
+if(window.claw&&(!window.claw.progress.initial&&(state||won.length)||!state?.shelves&&oldShelf&&collection.size))window.claw.progress.save(snapshot())
 
-const boardKey=i=>storageKey('minoPile1-'+i)
+const boardKey=i=>storageKey('minoPile2-'+i)
 const saved=new Map()
 if(!trial)for(const i of owned){
- const rows=safeRead(localStorage.getItem(boardKey(i)))
+ const current=localStorage.getItem(boardKey(i))
+ const rows=safeRead(current??localStorage.getItem(storageKey('minoPile1-'+i)))
+ if(current===null&&Array.isArray(rows))for(const row of rows){
+  if(Number.isInteger(row?.id)&&row.id>=6)row.id+=stock.length-6
+ }
  if(!validLayout(rows,machines[i].size,types.length))continue
  try{
   for(const row of rows)if(row.id>=scanStart)row.model=await rebuild(designs[row.id-scanStart])
@@ -550,15 +552,19 @@ function batchBalls(){
  b.setMatrixAt(b.count,m.matrixWorld)
  b.setColorAt(b.count++,m.material.color)
  })
- for(const b of batches){b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true}
+ for(const b of batches){
+  b.instanceMatrix.addUpdateRange(0,b.count*16)
+  b.instanceColor.addUpdateRange(0,b.count*3)
+  b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true
+ }
 }
 let focus=0,inside=false
 const homeYaw=.258,homePitch=.105
 let yaw=homeYaw,pitch=homePitch,zoom=1,dirty=true
-let quality=1,slow=0,viewHeight=14.38
+let quality=1,slow=0,fast=0,viewHeight=14.38
 function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1150/Math.max(w,h))*quality)
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.4,960/Math.max(w,h))*quality)
  renderer.setSize(w,h,false)
  viewHeight=Math.max(14.38,9.46*h/w)
  camera.aspect=w/h
@@ -566,7 +572,8 @@ function resize(){
 }
 new ResizeObserver(resize).observe(canvas);resize()
 function frame(){
- $('side').textContent=Math.abs(yaw)>1.3?'정면 보기':'측면 보기'
+ const sideText=Math.abs(yaw)>1.3?'정면 보기':'측면 보기'
+ if($('side').textContent!==sideText)$('side').textContent=sideText
  const mobile=canvas.clientWidth<760&&canvas.clientHeight>canvas.clientWidth
  const y=1.91+focus*(mobile?2.31:2.45)
  const follow=focus*clamp(g.x*.93,-2.98,2.98)
@@ -779,7 +786,7 @@ $('studio').onclick=()=>{
   return
  }
  const restore=d=>{designs.push(d);register(d);icons.push(d.src)}
- openStudio({show,designs,plushStyle,restore,insert:(index,model,d)=>{
+ openStudio({show,designs,plushStyle,modelStyles:new Map(stock.map((item,i)=>[item.name,icons[i]])),restore,insert:(index,model,d)=>{
   clearReplay()
   if(d){window.claw?.record('scan');restore(d)}
   const id=scanStart+index
@@ -842,12 +849,12 @@ $('content').onclick=e=>{
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
 $('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 '+(trial?'인형을 재배치하거나':'기계와 조명을 구매하거나')+' 인형을 다시 채울 수 있어요.</p>','확인');window.claw?.account($('content'))}
-$('tray').onclick=()=>gallery(show,trial,collection,new Map(types.map(([name],i)=>[name,icons[i]])))
+$('tray').onclick=()=>gallery(show,trial,collection,new Map(types.map(([name],i)=>[name,icons[i]])),shelves,saveGame)
 $('book').onclick=()=>{
  const entries=new Map()
  types.forEach(([name,_,rank],i)=>entries.set(name,{rank,src:icons[i]}))
  for(const name of collection.keys())if(!entries.has(name))entries.set(name,{rank:'보관 인형',src:''})
- show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="displayLink">수집 전시실　›</button>'+(trial?'':'<button id="dexLink">캐릭터 이름 찾기　›</button>')+'<div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':trial?'체험 기록은 새로고침하거나 체험을 끝내면 사라져요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
+ show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="displayLink">내 진열장　›</button>'+(trial?'':'<button id="dexLink">캐릭터 이름 찾기　›</button>')+'<div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':trial?'체험 기록은 새로고침하거나 체험을 끝내면 사라져요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
  $('displayLink').onclick=()=>$('tray').click()
  for(const [name,{rank,src}] of entries){
   const n=collection.get(name)||0
@@ -954,6 +961,7 @@ function collect(toy){
  toys.splice(toys.indexOf(toy),1);machine.remove(toy.obj,toy.shadow);retired.push(toy);saveBoard()
  const name=types[toy.id][0],prior=collection.get(name)||0,reward=rewards[toy.id]+(prior?0:10)
  collection.set(name,prior+1)
+ if(!prior)putPrize(shelves,name)
  window.claw?.record('win')
  points+=reward;g.scored=true;g.wins=(g.wins||0)+1;refresh()
  toast((g.wins>1?g.wins+'개 동시 획득 · ':'')+name+(prior?' 획득':' 첫 수집')+'  +'+reward+' P')
@@ -1280,8 +1288,11 @@ function draw(){
 let last=performance.now(),acc=0
 function loop(now){
  let dt=Math.max(0,(now-last)/1000);last=Math.max(now,last)
- if(!g.paused&&g.phase!=='idle'&&dt>.076&&quality>.76&&++slow>9){
- quality=.76;resize()
+ if(!g.paused&&(g.phase!=='idle'||playing)&&!document.hidden){
+  slow=dt>.033?slow+1:Math.max(0,slow-1)
+  fast=dt<.021?fast+1:0
+  if(slow>=6&&quality>.64){quality=Math.max(.64,quality-.18);slow=fast=0;resize()}
+  else if(fast>=150&&quality<1){quality=Math.min(1,quality+.18);fast=slow=0;resize()}
  }
  if(!g.paused&&g.phase!=='idle'){
  if(dt>1&&g.phase==='aim')g.time=Math.max(.01,g.time-(dt-1))

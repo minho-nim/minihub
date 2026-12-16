@@ -1,6 +1,19 @@
 [
   {
     "provider": "pokeapi",
+    "id": 133,
+    "name": "이브이",
+    "sourceName": "eevee",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/133",
+    "hasImage": true,
+    "types": [
+      "normal"
+    ],
+    "heightM": 0.3,
+    "weightKg": 6.5
+  },
+  {
+    "provider": "pokeapi",
     "id": 25,
     "name": "피카츄",
     "sourceName": "pikachu",
@@ -10,7 +23,34 @@
       "electric"
     ],
     "heightM": 0.4,
-    "weightKg": 6
+    "weightKg": 6.0
+  },
+  {
+    "provider": "pokeapi",
+    "id": 1,
+    "name": "이상해씨",
+    "sourceName": "bulbasaur",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/1",
+    "hasImage": true,
+    "types": [
+      "grass",
+      "poison"
+    ],
+    "heightM": 0.7,
+    "weightKg": 6.9
+  },
+  {
+    "provider": "pokeapi",
+    "id": 4,
+    "name": "파이리",
+    "sourceName": "charmander",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/4",
+    "hasImage": true,
+    "types": [
+      "fire"
+    ],
+    "heightM": 0.6,
+    "weightKg": 8.5
   },
   {
     "provider": "pokeapi",
@@ -23,20 +63,288 @@
       "water"
     ],
     "heightM": 0.5,
-    "weightKg": 9
+    "weightKg": 9.0
   },
   {
     "provider": "pokeapi",
-    "id": 133,
-    "name": "이브이",
-    "sourceName": "eevee",
-    "endpoint": "https://pokeapi.co/api/v2/pokemon/133",
+    "id": 39,
+    "name": "푸린",
+    "sourceName": "jigglypuff",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/39",
+    "hasImage": true,
+    "types": [
+      "normal",
+      "fairy"
+    ],
+    "heightM": 0.5,
+    "weightKg": 5.5
+  },
+  {
+    "provider": "pokeapi",
+    "id": 94,
+    "name": "팬텀",
+    "sourceName": "gengar",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/94",
+    "hasImage": true,
+    "types": [
+      "ghost",
+      "poison"
+    ],
+    "heightM": 1.5,
+    "weightKg": 40.5
+  },
+  {
+    "provider": "pokeapi",
+    "id": 143,
+    "name": "잠만보",
+    "sourceName": "snorlax",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/143",
+    "hasImage": true,
+    "types": [
+      "normal"
+    ],
+    "heightM": 2.1,
+    "weightKg": 460.0
+  },
+  {
+    "provider": "pokeapi",
+    "id": 151,
+    "name": "뮤",
+    "sourceName": "mew",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/151",
+    "hasImage": true,
+    "types": [
+      "psychic"
+    ],
+    "heightM": 0.4,
+    "weightKg": 4.0
+  },
+  {
+    "provider": "pokeapi",
+    "id": 778,
+    "name": "따라큐",
+    "sourceName": "mimikyu-disguised",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/778",
+    "hasImage": true,
+    "types": [
+      "ghost",
+      "fairy"
+    ],
+    "heightM": 0.2,
+    "weightKg": 0.7
+  },
+  {
+    "provider": "pokeapi",
+    "id": 6,
+    "name": "리자몽",
+    "sourceName": "charizard",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/6",
+    "hasImage": true,
+    "types": [
+      "fire",
+      "flying"
+    ],
+    "heightM": 1.7,
+    "weightKg": 90.5
+  },
+  {
+    "provider": "pokeapi",
+    "id": 54,
+    "name": "고라파덕",
+    "sourceName": "psyduck",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/54",
+    "hasImage": true,
+    "types": [
+      "water"
+    ],
+    "heightM": 0.8,
+    "weightKg": 19.6
+  },
+  {
+    "provider": "pokeapi",
+    "id": 59,
+    "name": "윈디",
+    "sourceName": "arcanine",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/59",
+    "hasImage": true,
+    "types": [
+      "fire"
+    ],
+    "heightM": 1.9,
+    "weightKg": 155.0
+  },
+  {
+    "provider": "pokeapi",
+    "id": 79,
+    "name": "야돈",
+    "sourceName": "slowpoke",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/79",
+    "hasImage": true,
+    "types": [
+      "water",
+      "psychic"
+    ],
+    "heightM": 1.2,
+    "weightKg": 36.0
+  },
+  {
+    "provider": "pokeapi",
+    "id": 132,
+    "name": "메타몽",
+    "sourceName": "ditto",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/132",
     "hasImage": true,
     "types": [
       "normal"
     ],
     "heightM": 0.3,
-    "weightKg": 6.5
+    "weightKg": 4.0
+  },
+  {
+    "provider": "pokeapi",
+    "id": 147,
+    "name": "미뇽",
+    "sourceName": "dratini",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/147",
+    "hasImage": true,
+    "types": [
+      "dragon"
+    ],
+    "heightM": 1.8,
+    "weightKg": 3.3
+  },
+  {
+    "provider": "pokeapi",
+    "id": 149,
+    "name": "망나뇽",
+    "sourceName": "dragonite",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/149",
+    "hasImage": true,
+    "types": [
+      "dragon",
+      "flying"
+    ],
+    "heightM": 2.2,
+    "weightKg": 210.0
+  },
+  {
+    "provider": "pokeapi",
+    "id": 150,
+    "name": "뮤츠",
+    "sourceName": "mewtwo",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/150",
+    "hasImage": true,
+    "types": [
+      "psychic"
+    ],
+    "heightM": 2.0,
+    "weightKg": 122.0
+  },
+  {
+    "provider": "pokeapi",
+    "id": 155,
+    "name": "브케인",
+    "sourceName": "cyndaquil",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/155",
+    "hasImage": true,
+    "types": [
+      "fire"
+    ],
+    "heightM": 0.5,
+    "weightKg": 7.9
+  },
+  {
+    "provider": "pokeapi",
+    "id": 175,
+    "name": "토게피",
+    "sourceName": "togepi",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/175",
+    "hasImage": true,
+    "types": [
+      "fairy"
+    ],
+    "heightM": 0.3,
+    "weightKg": 1.5
+  },
+  {
+    "provider": "pokeapi",
+    "id": 194,
+    "name": "우파",
+    "sourceName": "wooper",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/194",
+    "hasImage": true,
+    "types": [
+      "water",
+      "ground"
+    ],
+    "heightM": 0.4,
+    "weightKg": 8.5
+  },
+  {
+    "provider": "pokeapi",
+    "id": 196,
+    "name": "에브이",
+    "sourceName": "espeon",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/196",
+    "hasImage": true,
+    "types": [
+      "psychic"
+    ],
+    "heightM": 0.9,
+    "weightKg": 26.5
+  },
+  {
+    "provider": "pokeapi",
+    "id": 197,
+    "name": "블래키",
+    "sourceName": "umbreon",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/197",
+    "hasImage": true,
+    "types": [
+      "dark"
+    ],
+    "heightM": 1.0,
+    "weightKg": 27.0
+  },
+  {
+    "provider": "pokeapi",
+    "id": 448,
+    "name": "루카리오",
+    "sourceName": "lucario",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/448",
+    "hasImage": true,
+    "types": [
+      "fighting",
+      "steel"
+    ],
+    "heightM": 1.2,
+    "weightKg": 54.0
+  },
+  {
+    "provider": "pokeapi",
+    "id": 700,
+    "name": "님피아",
+    "sourceName": "sylveon",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/700",
+    "hasImage": true,
+    "types": [
+      "fairy"
+    ],
+    "heightM": 1.0,
+    "weightKg": 23.5
+  },
+  {
+    "provider": "pokeapi",
+    "id": 906,
+    "name": "나오하",
+    "sourceName": "sprigatito",
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/906",
+    "hasImage": true,
+    "types": [
+      "grass"
+    ],
+    "heightM": 0.4,
+    "weightKg": 4.1
   },
   {
     "provider": "digi-api",
@@ -89,6 +397,222 @@
     ],
     "attributes": [
       "Data",
+      "Free",
+      "Vaccine"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 83,
+    "name": "테일몬",
+    "sourceName": "Tailmon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/83",
+    "hasImage": true,
+    "types": [
+      "Holy Beast"
+    ],
+    "levels": [
+      "Adult",
+      "Child"
+    ],
+    "attributes": [
+      "Free",
+      "Vaccine"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 101,
+    "name": "피요몬",
+    "sourceName": "Piyomon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/101",
+    "hasImage": true,
+    "types": [
+      "Chick"
+    ],
+    "levels": [
+      "Child"
+    ],
+    "attributes": [
+      "Vaccine"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 85,
+    "name": "텐타몬",
+    "sourceName": "Tentomon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/85",
+    "hasImage": true,
+    "types": [
+      "Insect"
+    ],
+    "levels": [
+      "Child"
+    ],
+    "attributes": [
+      "Vaccine",
+      "Virus",
+      "Data"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 81,
+    "name": "팔몬",
+    "sourceName": "Palmon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/81",
+    "hasImage": true,
+    "types": [
+      "Plant"
+    ],
+    "levels": [
+      "Child"
+    ],
+    "attributes": [
+      "Data",
+      "Vaccine"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 117,
+    "name": "쉬라몬",
+    "sourceName": "Gomamon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/117",
+    "hasImage": true,
+    "types": [
+      "Marine Beast"
+    ],
+    "levels": [
+      "Child"
+    ],
+    "attributes": [
+      "Vaccine"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 34,
+    "name": "그레이몬",
+    "sourceName": "Greymon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/34",
+    "hasImage": true,
+    "types": [
+      "Dinosaur"
+    ],
+    "levels": [
+      "Adult"
+    ],
+    "attributes": [
+      "Vaccine"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 202,
+    "name": "워그레이몬",
+    "sourceName": "War Greymon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/202",
+    "hasImage": true,
+    "types": [
+      "Warrior",
+      "Dragon Man"
+    ],
+    "levels": [
+      "Ultimate",
+      "Perfect"
+    ],
+    "attributes": [
+      "Vaccine"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 168,
+    "name": "메탈가루몬",
+    "sourceName": "Metal Garurumon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/168",
+    "hasImage": true,
+    "types": [
+      "Cyborg"
+    ],
+    "levels": [
+      "Ultimate",
+      "Perfect"
+    ],
+    "attributes": [
+      "Data",
+      "Vaccine"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 183,
+    "name": "오메가몬",
+    "sourceName": "Omegamon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/183",
+    "hasImage": true,
+    "types": [
+      "Holy Knight"
+    ],
+    "levels": [
+      "Ultimate",
+      "Perfect"
+    ],
+    "attributes": [
+      "Vaccine"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 289,
+    "name": "치비몬",
+    "sourceName": "Chibimon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/289",
+    "hasImage": true,
+    "types": [
+      "Baby Dragon"
+    ],
+    "levels": [
+      "Baby II"
+    ],
+    "attributes": [
+      "Free"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 341,
+    "name": "테리어몬",
+    "sourceName": "Terriermon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/341",
+    "hasImage": true,
+    "types": [
+      "Beast"
+    ],
+    "levels": [
+      "Child"
+    ],
+    "attributes": [
+      "Data",
+      "Vaccine"
+    ]
+  },
+  {
+    "provider": "digi-api",
+    "id": 349,
+    "name": "브이몬",
+    "sourceName": "V-mon",
+    "endpoint": "https://digi-api.com/api/v1/digimon/349",
+    "hasImage": true,
+    "types": [
+      "Small Dragon"
+    ],
+    "levels": [
+      "Child"
+    ],
+    "attributes": [
       "Free",
       "Vaccine"
     ]
