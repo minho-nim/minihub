@@ -24,8 +24,9 @@ export function readings({current,hourly}:Forecast){
 export async function withSeoulSky(response:Response){
   if(typeof HTMLRewriter==='undefined'||!response.ok||!response.headers.get('content-type')?.includes('text/html'))return response
   try{
+    // Workers accepts manual and follow only. Reject 3xx via data.ok.
     const init:RequestInit & {cf:object}={
-      signal:AbortSignal.timeout(1500),redirect:'error',
+      signal:AbortSignal.timeout(1500),redirect:'manual',
       cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':900,'400-599':0}}
     }
     const data=await fetch(source,init)
