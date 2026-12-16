@@ -4,8 +4,8 @@ import { build } from 'esbuild'
 import {pack} from './stock/pack.js'
 const stock=await pack('stock')
 import {styles} from './plush-styles.js'
-import {additions,trialIds} from './lineup.js'
-const stockNames=[...styles.map(([name])=>name),...additions]
+import {stockAdditions,trialIds} from './lineup.js'
+const stockNames=[...styles.map(([name])=>name),...stockAdditions]
 const portraitIds=stockNames.map((_,i)=>i)
 import artwork from './stock/art.json' with {type:'json'}
 const stockPlugin=(items,trial)=>({name:'stock',setup(b){
@@ -35,9 +35,11 @@ for(const lang of ['korean']) copy(req.resolve('@fontsource/noto-sans-kr/files/n
 copy(req.resolve('@fontsource/noto-sans-kr/package.json').replace('package.json','LICENSE'),'dist/font-license.txt')
 copy(req.resolve('three').replace(/build[/\\]three.cjs$/,'LICENSE'),'dist/three-license.txt')
 import {readFileSync,writeFileSync} from 'node:fs'
+copy(req.resolve('gifenc').replace(/dist[/\\]gifenc.js$/,'LICENSE.md'),'dist/gifenc-license.txt')
 copy('POKEAPI-LICENSE.txt','dist/pokeapi-license.txt')
 const read=name=>readFileSync('dist/'+name,'utf8')
 const standalone=script=>read('index.html')
+ .replace('</head>','<!--'+read('gifenc-license.txt').replaceAll('--','—')+'--></head>')
  .replace('url(korean.woff2)','url(data:font/woff2;base64,'+readFileSync('dist/korean.woff2').toString('base64')+')')
  .replace('<script src="game.js"></script>',()=>'<script>'+script.replaceAll('</script','<\\/script')+'</script>')
 if (process.argv.includes("--offline")) {

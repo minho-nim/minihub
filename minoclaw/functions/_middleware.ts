@@ -1,3 +1,4 @@
+import { withSeoulSky } from '../src/sky';
 import { requireSession, USERS, type Session } from '../../shared/server/auth';
 import { json, type HubContext } from '../../shared/server/d1';
 
@@ -27,5 +28,6 @@ export async function onRequest(ctx: Context) {
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   if (trial) response.headers.set('Content-Security-Policy', "connect-src 'none'; form-action 'none'; frame-ancestors 'none'");
+  if (ctx.request.method === 'GET' && (trial || pathname === '/' || pathname === '/index.html')) return withSeoulSky(response);
   return response;
 }

@@ -3,7 +3,7 @@
 @font-face{font-family:kr;src:url(korean.woff2);font-weight:600;font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font:600 16px Arial,kr,sans-serif;color:#e9f2ff;background:radial-gradient(ellipse at 38% 46%,#223b5d 0%,#111e32 36%,#090f1b 74%);height:100dvh;overflow:hidden;user-select:none}
-#sky{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#sky{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 #sky:before{content:"";position:absolute;inset:55% -100% -90%;background:linear-gradient(#73abeb26 1px,transparent 1px),linear-gradient(90deg,#73abeb26 1px,transparent 1px);background-size:100px 70px;transform-origin:50% 0;transform:perspective(440px) rotateX(65deg);mask-image:linear-gradient(transparent,#000 48%)}
 button{cursor:pointer;font:inherit;color:inherit;border:0;touch-action:none;display:inline-flex;justify-content:center;align-items:center;gap:8px;background:white;transition:transform .1s;position:relative}
 button:hover{filter:brightness(1.045)}button:active,button.down{transform:translateY(4px);filter:brightness(.96)}button:focus-visible{outline:3px solid #7559ff}
@@ -133,6 +133,21 @@ aside{gap:7px}
 body{background:#131619;color:#f6f6f2}
 #sky{background:radial-gradient(ellipse at 42% 40%,#30373b,transparent 65%)}
 #sky:before{display:none}
+.rooftop{position:absolute;inset:-1.2% -8px;background-size:cover;background-position:center}
+#sky[data-fall=rain]:after,#sky[data-fall=snow]:after{
+ content:"";position:absolute;inset:-180px -48px 0;opacity:var(--fall);
+ background-size:177px 180px;animation:drizzle 1s linear infinite;
+ mask-image:linear-gradient(transparent,black 36%,black 66%,transparent 94%)
+}
+#sky[data-fall=rain]:after{
+ background-image:radial-gradient(1px 13px at 14% 23%,#e6faff,transparent),radial-gradient(1.3px 17px at 70% 84%,#e6faff,transparent),radial-gradient(1px 11px at 48% 12%,#e6faff,transparent),radial-gradient(1px 12px at 94% 52%,#e6faff,transparent),radial-gradient(1px 9px at 33% 67%,#e6faff,transparent)
+}
+#sky[data-fall=snow]:after{
+ background-image:radial-gradient(4px at 17% 28%,white,transparent),radial-gradient(3px at 40% 63%,white,transparent),radial-gradient(2px at 76% 34%,white,transparent),radial-gradient(5px at 91% 86%,white,transparent),radial-gradient(3px at 69% 6%,white,transparent);
+ animation-duration:6s
+}
+@keyframes drizzle{to{transform:translateY(180px)}}
+@media(prefers-reduced-motion:reduce){#sky[data-fall]:after{animation:none}}
 header button,#reset,#studio,#book svg{background:none;border:0;color:#eeefea;box-shadow:none}
 .logo span,.logo svg{color:inherit;stroke:currentColor}
 .logo{letter-spacing:-.6px}
@@ -292,6 +307,22 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 #release summary{cursor:pointer;padding:13px 0;color:#fafaf7}
 #release p{margin-top:0}
 #backToHelp{margin-top:5px;font-size:15px}
+#gif{position:absolute;top:3%;left:4%;border-radius:12px;padding:0 13px;height:44px;background:#162b40ef;border:1px solid #8091a3;color:#ffda79;font-size:13px}
+#gif[hidden]{display:none}
+#gifPreview img{max-width:100%;max-height:45dvh;display:block;border-radius:12px;margin:14px auto}
+#gifActions{display:flex;gap:8px}
+#gifActions button,#gifActions a{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px;font-size:15px;padding:6px;margin:0;border-radius:9px}
+#gifActions a{background:#ffcc67;color:#21202d}
+#copyStatus{font-size:13px;line-height:1.6;word-break:keep-all}
+#resetTrial{white-space:nowrap;padding:0 6px;font-size:13px}
+@media(max-width:480px){
+ body[data-trial] header{gap:1px;padding:0 6px}
+ body[data-trial] header .logo{font-size:14px}
+ body[data-trial] header :is(#studio,#book,#resetTrial){font-size:12px;padding:0 5px;white-space:nowrap}
+ body[data-trial] header :is(#sound,#help){min-width:30px;padding:0 4px}
+ body[data-trial] #book svg{display:none}
+ #gif{padding:0 8px;font-size:12px}
+}
 </style></head>
 <body>
 <svg style="position:absolute;width:0;height:0"><defs><symbol id="clawIcon" viewBox="0 0 32 32"><path d="M16 2v6m-5 5L4 21l6 7m11-15 7 8-6 7M16 15v9l3 3"/><rect x="10" y="7" width="12" height="9" rx="4" fill="currentColor"/></symbol></defs></svg>
@@ -300,7 +331,7 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 <button id="studio" aria-label="인형 스캔"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg><span>인형 스캔</span></button><button id="book"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>인형 도감</button>
 <button id="sound" aria-label="소리 끄기"></button><button id="help" aria-label="게임 방법 및 버전 정보"><svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4q-3 2-3 4m0 4v.2" stroke-width="3"/></svg></button></header>
 <main><section id="view"><canvas id="scene" aria-label="미노클로 인형뽑기 기계"></canvas>
-<button id="side" hidden>측면 보기</button><button id="replay" hidden>다시 보기 ×0.5</button><button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
+<button id="side" hidden>측면 보기</button><button id="gif" hidden>GIF 공유</button><button id="replay" hidden>다시 보기 ×0.5</button><button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
 <aside><button id="machines"><span><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 16h16M12 2v5l-3 4 2 2m1-6 3 4-2 2M8 19h3"/></svg><span id="model"></span> ▾</span><b id="points"></b></button><div class="panel">
 <div class="top"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 4V2m0 8v4l3 2M18 7l2-2"/></svg>남은 시간</span><strong id="time">00:40</strong><button id="pause" aria-label="일시정지" style="display:none">Ⅱ</button></div>
 <div class="controls"><div class="pad" role="group" aria-label="360도 조이스틱"><i></i></div><button id="drop"><svg><use href="#clawIcon"/></svg>뽑기</button></div>

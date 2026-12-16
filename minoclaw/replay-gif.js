@@ -1,0 +1,90 @@
+import {GIFEncoder,quantize,applyPalette} from 'gifenc'
+
+// Consume only the rendered game canvas. No account data, camera
+// originals, sound, DOM overlays or server round trip are involved.
+export function gifCapture(scene){
+ const surface=document.createElement('canvas')
+ const ratio=Math.min(1,448/Math.max(scene.clientWidth,scene.clientHeight))
+ const w=surface.width=Math.round(scene.clientWidth*ratio)
+ const h=surface.height=Math.round(scene.clientHeight*ratio)
+ const ctx=surface.getContext('2d',{willReadFrequently:true})
+ const gif=GIFEncoder()
+ return {
+  add(delay){
+   ctx.fillStyle='#152333';ctx.fillRect(0,0,w,h)
+   ctx.drawImage(scene,0,0,w,h)
+   const pixels=ctx.getImageData(0,0,w,h).data
+   const palette=quantize(pixels,192,{format:'rgb444'})
+   const indexed=applyPalette(pixels,palette,'rgb444')
+   gif.writeFrame(indexed,w,h,{palette,delay,repeat:0})
+  },
+  finish(){
+   gif.finish()
+   return new File([gif.bytes()],'MinoClaw-replay.gif',{type:'image/gif'})
+  }
+ }
+}
+
+export function previewGif(file,show){
+ const shareData={files:[file]}
+ const canShare=navigator.canShare?.(shareData)
+ show('<section id="gifPreview"><h2>뽑기 다시보기</h2><img alt="방금 플레이한 뽑기 장면"><div id="gifActions">'+
+  (canShare?'<button id="shareFile">공유</button>':'')+
+  '<a id="saveFile" download="MinoClaw-replay.gif">GIF 저장</a><button id="copyFile">복사</button></div>'+
+  '<p id="copyStatus" role="status">PC에서는 Ctrl+C로 복사한 뒤 대화창에 Ctrl+V로 붙여넣으세요. 움직임이 보이지 않으면 저장한 GIF 파일을 첨부하세요.</p></section>','닫기')
+ const modal=/** @type {HTMLDialogElement} */ (document.querySelector('#modal'))
+ const preview=modal.querySelector('#gifPreview')
+ const link=/** @type {HTMLAnchorElement} */(preview.querySelector('#saveFile'))
+ const image=preview.querySelector('img')
+ const status=preview.querySelector('#copyStatus')
+ const url=URL.createObjectURL(file)
+ image.src=url;link.href=url
+ const reader=new FileReader()
+ reader.readAsDataURL(file)
+ const message='복사했어요. 대화창에 붙여넣으세요. 움직임이 보이지 않으면 GIF 파일을 첨부하세요.'
+ // Some browsers only expose HTML and PNG to the system clipboard.
+ // Embed the complete GIF in rich text so compatible apps keep all frames.
+ const markup=()=>'<img alt="미노클로 다시보기" src="'+reader.result+'">'
+ const copy=e=>{
+  if(!preview.isConnected||!modal.open||!reader.result||!e.clipboardData)return
+  if(window.getSelection()?.toString())return
+  e.preventDefault()
+  e.clipboardData.setData('text/html',markup())
+  status.textContent=message
+ }
+ document.addEventListener('copy',copy)
+ const button=/** @type {HTMLButtonElement} */(preview.querySelector('#copyFile'))
+ const shortcut=e=>{
+  if(!modal.open||!preview.isConnected||!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||
+   e.key.toLowerCase()!=='c'||window.getSelection()?.toString())return
+  e.preventDefault()
+  if(!e.repeat)button.click()
+ }
+ document.addEventListener('keydown',shortcut)
+ button.addEventListener('click',async()=>{
+  try{
+   if(!reader.result)throw Error()
+   const formats={'text/html':new Blob([markup()],{type:'text/html'})}
+   if(ClipboardItem.supports?.('image/gif'))formats['image/gif']=file
+   else if(image.naturalWidth){
+    const still=document.createElement('canvas')
+    still.width=image.naturalWidth;still.height=image.naturalHeight
+    still.getContext('2d').drawImage(image,0,0)
+    formats['image/png']=new Promise((resolve,reject)=>still.toBlob(blob=>blob?resolve(blob):reject()))
+   }
+   await navigator.clipboard.write([new ClipboardItem(formats)])
+   status.textContent=message
+  }catch{
+   if(!document.execCommand('copy'))status.textContent='복사를 사용할 수 없어요. GIF 저장을 눌러 주세요.'
+  }
+ })
+ preview.querySelector('#shareFile')?.addEventListener('click',async()=>{
+  try{await navigator.share(shareData)}
+  catch(e){if(e.name!=='AbortError')status.textContent='공유할 수 없어요. GIF로 저장해서 보내 주세요.'}
+ })
+ modal.addEventListener('close',()=>{
+  document.removeEventListener('copy',copy)
+  document.removeEventListener('keydown',shortcut)
+  image.removeAttribute('src');link.removeAttribute('href');URL.revokeObjectURL(url)
+ },{once:true})
+}

@@ -1,10 +1,12 @@
+import {referenceIds,prizeCut} from './prize-patterns.js'
 // Local measures in cabinet units. One pattern drives the cut panels and grip pads.
 const milk=0xfffdf6,cream=0xffedbc,mint=0x85d5cd,blue=0x154786
-export function hasCut(id){return id>=15||(id>=7&&id<=9)}
+export function hasCut(id){return referenceIds.includes(id)||id>=15||(id>=7&&id<=9)}
 // Rows run from neck to hem or from shoulder to fingertips. Cross sections
 // specify height, half width and depth, then bend and forward displacement.
 // The same stations drive both mesh resolutions without stretching the face UVs.
 export const sections={
+ hug:[[1,0,0,0,-.5],[.79,.73,.78,0,-.44],[.43,.94,.95,.04,-.29],[.08,1,1,.12,.04],[-.4,.94,.96,.15,.29],[-.75,.7,.76,.06,.48],[-1,0,0,-.06,.5]],
  // The knee sits outside the hip and the hock narrows before the instep.
  drumstick:[[1,0,0,-.51,-.18],[.84,.64,.69,-.33,-.17],[.46,.92,.93,-.14,-.06],[.1,1,1,.02,.04],[-.22,.95,.96,.09,.08],[-.54,.79,.82,.11,.08],[-.78,.72,.77,.13,.08],[-.92,.57,.61,.13,.09],[-1,0,0,.13,.1]],
  instep:[[1,0,0,0,-.3],[.87,.56,.55,0,-.26],[.67,.77,.72,0,-.17],[.34,.92,.92,0,-.04],[-.1,1,1],[-.46,.95,.99,0,.03],[-.73,.87,.92,0,.023],[-.94,.64,.76],[-1,0,0]],
@@ -55,6 +57,7 @@ export function station(cut,t){
 }
 
 export function pattern(id){
+ if(referenceIds.includes(id))return prizeCut(id)
  const hood=id===19
  const dog=id>=16&&id<=21
  const strawberry=id===18||id===21

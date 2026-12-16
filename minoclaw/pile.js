@@ -207,8 +207,6 @@ export function supported(a,b,x,y,z){
   const velocity=k=>top.bearing[k]*(1-u-v)+top.second[k]*u+(top.third?.[k]??0)*v
   top.y=top.bridgeY
   top.vy=Math.max(top.vy,velocity('vy'))
-  const f=.14*(top.friction??1)
-  for(const k of ['vx','vz'])top[k]+=(velocity(k)-top[k])*f
   top.spin*=.92
   base.squeeze=Math.max(base.squeeze||0,Math.min(.08,base.burden/base.mass*.024))
   return true
@@ -226,10 +224,6 @@ export function supported(a,b,x,y,z){
   if(base.y>base.rest+.01)base.vy+=speed*transfer
   top.vy=base.vy
   top.spin*=.9
-  for(const k of ['vx','vz']){
-   const impulse=Math.max(speed*.62,Math.min(-speed*.62,top[k]-base[k]))
-   top[k]-=impulse*(1-transfer);base[k]+=impulse*transfer
-  }
  }
  base.squeeze=Math.max(base.squeeze||0,load)
  return true
@@ -384,4 +378,32 @@ export function pressRim(t,h,dt){
  const dv=push*dt*19/(t.mass+(t.burden||0))
  if(side){t.vx-=dv;t.spin+=dv/t.size}
  else{t.vz+=dv;t.pitchSpeed=(t.pitchSpeed||0)+dv/t.size}
+}
+
+// Friction is one impulse per physical step, independent of the number
+// of overlap passes. Each supporting toy takes its share of the recoil.
+export function slideStack(top,grips,dt){
+ const a=top.bearing,b=top.second,c=top.third
+ if(!a||grips.has(top)||!b&&grips.has(a))return
+ const v=top.thirdShare||0,u=top.share||0,w=1-u-v
+ const dx=a.vx*w+(b?.vx||0)*u+(c?.vx||0)*v-top.vx
+ const dz=a.vz*w+(b?.vz||0)*u+(c?.vz||0)*v-top.vz
+ const speed=Math.hypot(dx,dz)
+ if(speed<1e-6)return
+ const invA=grips.has(a)?0:w/a.mass,invB=b&&!grips.has(b)?u/b.mass:0,invC=c&&!grips.has(c)?v/c.mass:0
+ const needed=1/(1/top.mass+w*invA+u*invB+v*invC)
+ const cap=.53*gravity*dt*(top.mass+top.burden)*(top.friction??1)
+ const impulse=Math.min(needed,cap/speed)
+ const px=dx*impulse,pz=dz*impulse
+ top.vx+=px/top.mass;top.vz+=pz/top.mass
+ a.vx-=px*invA;a.vz-=pz*invA
+ if(b){b.vx-=px*invB;b.vz-=pz*invB}
+ if(c){c.vx-=px*invC;c.vz-=pz*invC}
+}
+
+// The prize must clear the deck with its whole silhouette. Keep it
+// sliding down the shaft until it reaches the bottom of the return bin.
+export function delivered(t,deck){
+ if(!t.chute||t.y>deck-3.5)return false
+ return t.rig.parts.every(p=>t.y+p.world.y+p.r*t.size<deck)
 }
