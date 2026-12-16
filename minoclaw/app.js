@@ -1,7 +1,7 @@
 import {arcade} from './arcade.js'
 import {rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,powerRatio,pressure,referenceKg,compressionLimit} from './dynamics.js'
+import {separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,powerRatio,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -776,26 +776,16 @@ function collect(toy){
  ;[523,659,784,1046].forEach((f,i)=>tone(f,.4,i*.11))
 }
 const origin=()=>({x:g.x+g.sx,y:g.y,z:g.z+g.sz})
-let jaws=[-.095,-.095,-.095],hits=[],liftSpeed=0,sliding=0,gripTime=0,slidingGrip=0
+let jaws=angles.map(()=>openJaw),hits=[],liftSpeed=0,sliding=0,gripTime=0,slidingGrip=0
 function engage(dt){
  const p=origin(),s=scale()
  hits=jaws.map((angle,i)=>{
   const closing=g.phase==='close'
-  const wanted=closing?Math.min(.185,angle+dt*.85):-.095
-  let hit=contact(i,wanted,p,s,toys)
-  jaws[i]=wanted
+  const wanted=closing?Math.min(.185,angle+dt*1.12):openJaw
+  jaws[i]=limitJaw(i,wanted,p,s,toys)
+  const hit=contact(i,jaws[i],p,s,toys)
   if(!hit)return null
   if(hit.upperOnly){press(hit,pressure(hit,s)*.4);return null}
-  if(closing&&hit.depth*hit.p.k*hit.t.rig.density>compressionLimit*hit.t.size){
-   // Stop at the spring travel limit even when the motor crosses it mid-step.
-   let lo=angle,hi=wanted
-   for(let k=0;k<5;k++){
-    const mid=(lo+hi)/2,probe=contact(i,mid,p,s,toys)
-    if(probe&&!probe.upperOnly&&probe.depth*probe.p.k*probe.t.rig.density>=compressionLimit*probe.t.size){hi=mid;hit=probe}
-    else lo=mid
-   }
-   jaws[i]=hi
-  }
   const {t,nx,ny,nz,depth}=hit
   const force=pressure(hit,s)
   press(hit,force)
@@ -871,6 +861,7 @@ function physics(dt){
   t.squeeze=(t.squeeze||0)*Math.exp(-dt*10)
   if(t.chute&&t.y<floor-.27)collect(t)
  }
+ const free=g.held?toys.filter(t=>t!==g.held):toys
  for(let pass=0;pass<3;pass++){
   for(let i=0;i<toys.length;i++)for(let j=i+1;j<toys.length;j++){
    const a=toys[i],b=toys[j]
@@ -887,6 +878,12 @@ function physics(dt){
      other.squeeze=Math.max(other.squeeze||0,Math.min(.1,overlap))
      sliding+=Math.max(0,dy/d)*overlap*dt*8
     }
+   }
+  }
+  if(g.phase!=='idle'&&g.phase!=='aim'){
+   for(let i=0;i<3;i++){
+    const h=contact(i,jaws[i],p,scale(),free,true)
+    if(h)separateJaw(h)
    }
   }
   for(const t of toys){
@@ -918,12 +915,14 @@ function tick(dt){
  for(const [s,v] of [['sx','wx'],['sz','wz']]){
  g[v]-=(omega2*g[s]+3.1*g[v])*dt;g[s]+=g[v]*dt
  }
+ if(g.phase==='raise'&&!g.held)jaws=jaws.map(a=>Math.max(openJaw,a-dt*2))
  const lastLift=liftSpeed
  if(g.phase==='raise')liftSpeed=Math.min(2.43,liftSpeed+14*dt,Math.sqrt(28*Math.max(0,6.03-g.y)))
  else liftSpeed=0
  if(g.held&&(g.phase==='carry'||g.phase==='raise')){
   const t=g.held,p=origin(),s=scale()
   pose(t)
+  jaws=jaws.map((angle,i)=>limitJaw(i,angle,p,s,[t]))
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,[t])
    if(h?.upperOnly){press(h,pressure(h,s)*.4);return null}
@@ -953,7 +952,13 @@ function tick(dt){
   const r=Math.hypot(t.x-p.x,t.z-p.z)
   if(r<.82*t.size)stopY=Math.max(stopY,t.y+1.14*s-.22*r*r/t.size)
  }
- g.y-=2.65*dt
+ const travelY=2.65*dt,next=Math.min(g.y,Math.max(stopY,g.y-travelY))
+ // Probe the next 10 ms before moving the motor onto a blocked tip.
+ for(let i=0;i<3;i++){
+  const h=contact(i,jaws[i],{...p,y:next},s,toys,true)
+  if(h&&h.ny<-.65&&h.depth>compressionLimit*h.t.size+travelY)stopY=g.y
+ }
+ g.y=Math.min(g.y,Math.max(stopY,next))
  if(g.y<=stopY){tone(155);change('close','집는 중')}
  break
  }
@@ -969,7 +974,7 @@ function tick(dt){
  if(moveTo(hole.x,hole.z,dt))change('release','집게 여는 중')
  break
  case 'release':
- g.close=Math.max(0,1-g.t*3);jaws=jaws.map(a=>Math.max(-.095,a-dt*.95))
+ g.close=Math.max(0,1-g.t*3);jaws=jaws.map(a=>Math.max(openJaw,a-dt*1.18))
  if(g.t>.1)releaseToy()
  if(g.t>1.1){
   if(!g.scored){tone(330);tone(247,.21,.15);toast('아쉬워요! 다시 도전해 보세요')}

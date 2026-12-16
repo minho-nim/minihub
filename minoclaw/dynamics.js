@@ -48,7 +48,7 @@ export function separate(a,b){
 }
 // Each arm has its own travel limit. Test the curved jaw against the padded
 // head and body. The deepest contact limits the motor, including bystanders.
-export function contact(arm,angle,origin,scale,toys){
+export function contact(arm,angle,origin,scale,toys,deepest=false){
  let best=null,upper=null,depth=0
  const points=armPath.map((_,j)=>{
   const [x,y,z]=fingerPoint(arm,angle,j)
@@ -56,7 +56,7 @@ export function contact(arm,angle,origin,scale,toys){
  })
  for(const t of toys){
   if(!t.rig||t.chute||Math.abs(t.x-origin.x)>1.5*t.size+scale||Math.abs(t.z-origin.z)>1.5*t.size+scale)continue
-  const candidate=armContact(t,points,scale)
+  const candidate=armContact(t,points,scale,deepest)
   if(candidate?.upperOnly){if(!upper||candidate.depth>upper.depth)upper=candidate;continue}
   if(candidate&&candidate.depth>depth){best=candidate;depth=candidate.depth}
  }
@@ -103,4 +103,51 @@ export function gripFor(t,hits,x,z,sliding=false,scale=1){
 export function slipRate(capacity,mass,accelY,lateral,moving=false){
  const load=referenceKg*mass*Math.hypot(Math.max(0,9.81+accelY),lateral)
  return (moving?load-capacity:Math.max(0,load-capacity))/(referenceKg*mass*metre)
+}
+
+// A grip can be supported at the tip while another part of the same
+// finger is buried deeper. Use the actual deepest overlap for travel.
+export const openJaw=-.21
+export function limitJaw(i,angle,origin,scale,toys){
+ const excess=a=>{
+  const hit=contact(i,a,origin,scale,toys,true)
+  return hit?hit.depth-compressionLimit*hit.t.size:0
+ }
+ let depth=excess(angle)
+ if(depth<=0)return angle
+ // A neighbour may obstruct the fully open pose. Stop at the first clear
+ // position, not at a later angle on the other side of that neighbour.
+ let hi=angle
+ while(hi>openJaw){
+  let lo=Math.max(openJaw,hi-.035)
+  const next=excess(lo)
+  if(next<=0){
+   for(let k=0;k<5;k++){
+    const mid=(lo+hi)/2
+    if(excess(mid)>0)hi=mid
+    else lo=mid
+   }
+   return lo
+  }
+  if(next>=depth)return hi
+  depth=next;hi=lo
+ }
+ return hi
+}
+
+// Remove only the overlap beyond the compressible fabric. A resting prize
+// slides along the floor instead of being forced down through it.
+export function separateJaw(hit){
+ const {t,nx,ny,nz}=hit
+ const gap=hit.depth-compressionLimit*t.size
+ if(gap<=0)return
+ const horizontal=nx*nx+nz*nz
+ if(ny<0&&t.y<=t.rest+.02){
+  const k=Math.min(.045*t.size/Math.max(.01,Math.sqrt(horizontal)),gap/Math.max(.04,horizontal))
+  t.x+=nx*k;t.z+=nz*k
+ }else{
+  t.x+=nx*gap;t.y+=ny*gap;t.z+=nz*gap
+ }
+ const into=Math.min(0,nx*t.vx+ny*t.vy+nz*t.vz)
+ t.vx-=nx*into;t.vy-=ny*into;t.vz-=nz*into
 }

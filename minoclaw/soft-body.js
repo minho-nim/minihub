@@ -130,7 +130,7 @@ export function flex(t,dt,lift){
 export function latches(t,hits){
  return hits.some(h=>h?.t===t&&h.hook)
 }
-export function armContact(t,points,scale){
+export function armContact(t,points,scale,deepest=false){
  const {parts}=t.rig,tip=.036*scale
  let best=null,under=null,brace=null,upper=null
  for(let j=1;j<points.length;j++){
@@ -141,9 +141,10 @@ export function armContact(t,points,scale){
    const u=clamp((x*dx+y*dy+z*dz)/len,0,1)
    const rx=x-dx*u,ry=y-dy*u,rz=z-dz*u
    const r=p.r*t.size+tip,d2=rx*rx+ry*ry+rz*rz
-   if(d2>=r*r||d2<1e-10)continue
-   const d=Math.sqrt(d2),depth=r-d
-   const hit={t,p,depth,nx:rx/d,ny:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
+   if(d2>=r*r)continue
+   const d=Math.max(1e-8,Math.sqrt(d2)),depth=r-d
+   const hit={t,p,depth,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
+   if(deepest){if(!best||depth>best.depth)best=hit;continue}
    // Loads along the proximal link deform the top, but only contact
    // below the joint can close a cradle under the prize.
    if(j<=2&&hit.ny<0){
