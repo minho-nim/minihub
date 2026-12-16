@@ -1,3 +1,4 @@
+import {stuffing,compress,radiusAlong} from './stuffing.js'
 import {keepsakes} from './keepsakes.js'
 // Positions and radii use the same local coordinates as the sewn panels.
 // Mass fractions, stiffness, stretch and nap are gameplay estimates.
@@ -148,8 +149,16 @@ export function rigToy(t){
  // Keep the central pair and substantial outer panels. Loose trim can fold.
  const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105)||p.kind==='shell'||(p.kind==='tail'||p.kind==='earTip')&&p.r>=.14)
  // Feet support a seated plush. Soft ears and bows bend under a stack.
+ // Ear tips and the outer half of long ears flex about the roots.
+ const ears=parts.filter(p=>p.kind==='ear'||p.kind==='earTip')
+ for(const p of ears){
+  const arm=p.rest.distanceTo(p.parent?.rest||center)
+  p.bend=clamp((arm-.38)*1.65,0,1)
+  if(p.kind==='earTip')p.bend=Math.max(.68,p.bend)
+ }
  const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
- t.rig={parts,panels,supports,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ t.fill=stuffing()
+ t.rig={parts,panels,supports,ears,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
 export function pose(t){
@@ -157,20 +166,25 @@ export function pose(t){
  q.copy(t.obj.quaternion)
  down.set(0,-1,0).applyQuaternion(q)
  com.copy(center).applyQuaternion(q).multiplyScalar(t.size)
- let weight=0
+ let weight=0,ceiling=-Infinity
  for(const p of parts){
   p.world.copy(p.rest).add(p.delta).applyQuaternion(q).multiplyScalar(t.size)
+  if(t.fill)p.world.multiply(t.fill)
+  ceiling=Math.max(ceiling,p.world.y+p.r*t.size*1.11)
   weight+=p.m
  }
+ t.rig.ceiling=ceiling
  if(t.rig.awake&&weight>0){
   tmp.set(0,0,0)
   for(const p of parts)tmp.addScaledVector(p.delta,p.m/weight)
   com.addScaledVector(tmp.applyQuaternion(q),t.size)
  }
+ if(t.fill)com.multiply(t.fill)
 }
 const tmp=new Vector3(),tmpJoint=new Vector3(),inv=new Quaternion()
 export function impact(t,speed){
  if(speed<2)return
+ compress(t,0,1,0,Math.min(.19,speed*.023))
  const {parts,q}=t.rig
  const up=tmp.set(0,1,0).applyQuaternion(inv.copy(q).invert())
  for(const p of parts){
@@ -183,6 +197,7 @@ export function impact(t,speed){
 export function press(h,force){
  const {t,p}=h
  if(!p)return
+ compress(t,h.nx,h.ny,h.nz,force*.077)
  tmp.set(h.nx,h.ny,h.nz).applyQuaternion(inv.copy(t.rig.q).invert())
  p.load.addScaledVector(tmp,force)
  t.rig.awake=true
@@ -201,27 +216,33 @@ export function flex(t,dt,lift){
   const strain=Math.min(1,force/1.6)
   p.settle=(p.settle||0)+(strain-(p.settle||0))*(1-Math.exp(-dt/(force?.14:.32)))
   const recovery=265/(1+3*p.delta.length()*(1.35-p.k)+.82*p.settle)
-  const stiffness=(p.load.lengthSq()?420:recovery)*p.k*density
-  const damping=Math.exp(-1.28*Math.sqrt(stiffness)*dt)
+  const bend=p.bend||0
+  const stiffness=(p.load.lengthSq()?420:recovery)*p.k*density*(1-.44*bend)
+  const damping=Math.exp(-(1.28-.31*bend)*Math.sqrt(stiffness)*dt)
   if(p.parent){
-   const spring=tmpJoint.copy(p.parent.delta).sub(p.delta).multiplyScalar(145*dt)
+   const spring=tmpJoint.copy(p.parent.delta).sub(p.delta).multiplyScalar((145-72*bend)*dt)
    p.v.add(spring)
    p.parent.v.addScaledVector(spring,-p.m/p.parent.m)
   }
   p.v.addScaledVector(p.delta,-stiffness*dt).addScaledVector(p.load,dt*12)
   if(lift)p.v.addScaledVector(localDown,dt*(1-p.k)*8)
   // Light ears and accessories lag behind changes in body rotation.
-  const lag=dt*(1-p.k)*(t.spin||0)*7
+  const lag=dt*(1-p.k)*(t.spin||0)*(7+6*bend)
   p.v.x+=lag*p.rest.y;p.v.y-=lag*p.rest.x
+  if(bend){
+   // Rotate in the local frame so a forward tumble also bends the tips.
+   const lagX=dt*bend*(t.pitchSpeed||0)*5
+   p.v.y+=lagX*p.rest.z;p.v.z-=lagX*p.rest.y
+  }
   p.v.multiplyScalar(damping)
-  p.delta.addScaledVector(p.v,dt).clampLength(0,Math.min(.107,.55*p.r))
+  p.delta.addScaledVector(p.v,dt).clampLength(0,Math.min(.107,.55*p.r)+.086*bend)
   p.load.set(0,0,0)
   motion+=p.v.lengthSq()+p.delta.lengthSq()+.00001*p.settle*p.settle
  }
  // Bound relative travel at the neck and seams. The stuffing can still
  // compress, but a pull on the wrist cannot unseat the shoulder.
  if(rig.joined)for(const p of parts)if(p.parent){
-  const max=p.kind==='body'?.039:Math.min(.058,p.r*.39)
+  const max=p.kind==='body'?.039:Math.min(.058,p.r*.39)+.084*(p.bend||0)
   const d=p.delta.distanceTo(p.parent.delta)
   if(d>max){
    const retain=max/d
@@ -240,20 +261,35 @@ export function latches(t,hits){
 }
 // Thin seams run out of stuffing sooner than the torso.
 export const padding=p=>p?Math.min(.087,p.r*.42):.087
+/**
+ * @typedef {{t:any, p:any, x:number, y:number, z:number, nx:number, ny:number, nz:number,
+ * depth:number, segment:number, hook:boolean, rubber?:boolean, excess?:number,
+ * squeezeN?:number, limitN?:number, joint?:string, seat?:number, wrap?:number,
+ * upper?:JawHit, upperOnly?:boolean}} JawHit
+ */
+/** @returns {JawHit|null} */
 export function armContact(t,points,scale,deepest=false){
- const {parts}=t.rig,tip=.036*scale
+ const {parts,ceiling}=t.rig
+ const top=t.y+ceiling
  let best=null,under=null,brace=null,upper=null,limb=null
  for(let j=1;j<points.length;j++){
   const a=points[j-1],b=points[j]
+  const rubber=j===5,tip=(rubber?.067:.036)*scale
+  if(Math.min(a[1],b[1])>top+tip)continue
   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=dx*dx+dy*dy+dz*dz
   for(const p of parts){
    const x=t.x+p.world.x-a[0],y=t.y+p.world.y-a[1],z=t.z+p.world.z-a[2]
    const u=len?clamp((x*dx+y*dy+z*dz)/len,0,1):0
    const rx=x-dx*u,ry=y-dy*u,rz=z-dz*u
-   const r=p.r*t.size+tip,d2=rx*rx+ry*ry+rz*rz
-   if(d2>=r*r)continue
-   const d=Math.max(1e-8,Math.sqrt(d2)),depth=r-d
-   const hit={t,p,depth,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
+   const r=p.r*t.size,d2=rx*rx+ry*ry+rz*rz
+   if(d2>=(1.11*r+tip)**2)continue
+   const d=Math.max(1e-8,Math.sqrt(d2))
+   // The outer rubber yields first. Once flattened, the metal core
+   // limits further travel against the thickest part of the fabric.
+   const overlap=r*(d===1e-8?1:radiusAlong(t,rx/d,ry/d,rz/d))+tip-d
+   const depth=rubber?Math.max(overlap*.44,overlap-.031*scale):overlap
+   if(depth<=0)continue
+   const hit={t,p,depth,rubber,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
    if(deepest){
     hit.excess=depth-padding(p)*t.size
     if(!best||hit.excess>best.excess)best=hit
@@ -387,6 +423,33 @@ export function deform(t){
  }
 }
 
+// Long ears also touch while the torso is still. Resolve only the
+// strongest neighbour pad per ear segment so overlapping samples do
+// not multiply the force. Apply once per tick, outside solver passes.
+export function brushEars(t,other){
+ if(!t.rig.ears?.length)return
+ const x=t.x-other.x,y=t.y-other.y,z=t.z-other.z
+ const sum=t.size+other.size
+ if(x*x+y*y+z*z>sum*sum)return
+ for(const p of t.rig.ears){
+  if(!p.bend)continue
+  let best=.012*t.size,nx=0,ny=0,nz=0
+  const ax=x+p.world.x,ay=y+p.world.y,az=z+p.world.z
+  for(const q of other.rig.panels){
+   const r=p.r*t.size+q.r*other.size
+   const dx=ax-q.world.x,dy=ay-q.world.y,dz=az-q.world.z
+   const d2=dx*dx+dy*dy+dz*dz
+   if(r<=best||d2<1e-9||d2>=(r-best)**2)continue
+   const d=Math.sqrt(d2)
+   best=r-d;nx=dx/d;ny=dy/d;nz=dz/d
+  }
+  if(!nx&&!ny&&!nz)continue
+  const speed=Math.max(0,(other.vx-t.vx)*nx+(other.vy-t.vy)*ny+(other.vz-t.vz)*nz)
+  const load=Math.min(1.65,(best/t.size*9+.14*speed)*p.bend)
+  press({t,p,nx,ny,nz},load)
+ }
+}
+
 // Local pressure from a moving neighbour. The coarse core still prevents
 // tunnelling when two bodies fall together between integration steps.
 export function fabricContact(a,b,dt){
@@ -449,8 +512,14 @@ export function separateCores(a,b){
   }
   if(!p||!q)continue
   const x=a.x-b.x+p.world.x-q.world.x,y=a.y-b.y+p.world.y-q.world.y,z=a.z-b.z+p.world.z-q.world.z
-  const d=Math.hypot(x,y,z),limit=.96*(p.r*a.size+q.r*b.size)
+  const d2=x*x+y*y+z*z,r=p.r*a.size+q.r*b.size
+  if(d2>=(1.07*r)**2)continue
+  const d=Math.sqrt(d2),l=d||1
+  const limit=.96*(p.r*a.size*radiusAlong(a,x/l,y/l,z/l)+q.r*b.size*radiusAlong(b,x/l,y/l,z/l))
   if(d>=limit)continue
+  const strain=(limit-d)/r
+  compress(a,x/l,y/l,z/l,strain)
+  compress(b,x/l,y/l,z/l,strain)
   const share=b.mass/(a.mass+b.mass),gap=(limit-d)*.65
   // Do not force either body below the deck.
   const grounded=a.y<=a.rest+.01&&b.y<=b.rest+.01
@@ -472,4 +541,43 @@ export function separateCores(a,b){
  const share=b.mass/(a.mass+b.mass)
  a.x+=share*shift*x;b.x-=(1-share)*shift*x
  a.z+=share*shift*z;b.z-=(1-share)*shift*z
+}
+
+// World-aligned compression must follow gravity even for a sideways plush.
+// Scale the rotated basis, keeping the centre of the toy in place.
+export function placePlush(t){
+ const {obj,fill}=t
+ obj.matrixAutoUpdate=false
+ obj.position.set(t.x,t.y,t.z)
+ obj.scale.setScalar(t.size)
+ obj.updateMatrix()
+ const e=obj.matrix.elements
+ for(let i=0;i<12;i+=4){
+  e[i]*=fill.x;e[i+1]*=fill.y;e[i+2]*=fill.z
+ }
+}
+
+// Replay includes the turn, bulk compression and local seam deflections.
+// Keep the live state in full precision when temporarily showing an old pose.
+/** @returns {[any,number,number,number,number,number,number,number,number,number,Float32Array|Float64Array|null]} */
+export function capturePose(t,live=false){
+ const r=t.obj.rotation,{x,y,z}=t.fill
+ let offsets=null
+ if(t.rig.awake){
+  offsets=new (live?Float64Array:Float32Array)(t.rig.parts.length*3)
+  for(let i=0;i<t.rig.parts.length;i++)t.rig.parts[i].delta.toArray(offsets,i*3)
+ }
+ return [t,t.x,t.y,t.z,r.x,r.y,r.z,x,y,z,offsets]
+}
+export function applyPose([t,x,y,z,pitch,yaw,roll,sx,sy,sz,offsets]){
+ Object.assign(t,{x,y,z})
+ t.obj.rotation.set(pitch,yaw,roll)
+ Object.assign(t.fill,{x:sx,y:sy,z:sz})
+ t.rig.awake=!!offsets
+ for(let i=0;i<t.rig.parts.length;i++){
+  const d=t.rig.parts[i].delta
+  if(offsets)d.fromArray(offsets,i*3)
+  else d.set(0,0,0)
+ }
+ pose(t)
 }

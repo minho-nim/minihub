@@ -1,8 +1,10 @@
+import {winCaption} from './attempts.js'
 import {GIFEncoder,quantize,applyPalette} from 'gifenc'
 
 // Consume only the rendered game canvas. No account data, camera
 // originals, sound, DOM overlays or server round trip are involved.
-export function gifCapture(scene){
+export function gifCapture(scene,tries=0){
+ const caption=winCaption(tries)
  const surface=document.createElement('canvas')
  const ratio=Math.min(1,448/Math.max(scene.clientWidth,scene.clientHeight))
  const w=surface.width=Math.round(scene.clientWidth*ratio)
@@ -13,6 +15,20 @@ export function gifCapture(scene){
   add(delay){
    ctx.fillStyle='#152333';ctx.fillRect(0,0,w,h)
    ctx.drawImage(scene,0,0,w,h)
+   // Burn the caption into the GIF itself, including its still preview.
+   if(caption){
+    ctx.save()
+    const size=Math.max(12,Math.min(18,Math.round(w/21)))
+    ctx.font='600 '+size+'px kr,system-ui,sans-serif'
+    const width=Math.min(w-16,Math.ceil(ctx.measureText(caption).width)+34)
+    const left=(w-width)/2
+    ctx.fillStyle='rgba(11,25,44,.94)'
+    ctx.beginPath();ctx.roundRect(left,10,width,size+18,18);ctx.fill()
+    ctx.strokeStyle='#76ecff';ctx.lineWidth=1.5;ctx.stroke()
+    ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.textAlign='center'
+    ctx.fillText(caption,w/2,20+size/2,width-18)
+    ctx.restore()
+   }
    const pixels=ctx.getImageData(0,0,w,h).data
    const palette=quantize(pixels,192,{format:'rgb444'})
    const indexed=applyPalette(pixels,palette,'rgb444')
@@ -20,12 +36,12 @@ export function gifCapture(scene){
   },
   finish(){
    gif.finish()
-   return new File([gif.bytes()],'MinoClaw-replay.gif',{type:'image/gif'})
+   return new File([gif.bytes()],caption?'MinoClaw-'+tries+'-tries.gif':'MinoClaw-replay.gif',{type:'image/gif'})
   }
  }
 }
 
-export function previewGif(file,show){
+export function previewGif(file,show,tries=0){
  const shareData={files:[file]}
  const canShare=navigator.canShare?.(shareData)
  show('<section id="gifPreview"><h2>뽑기 다시보기</h2><img alt="방금 플레이한 뽑기 장면"><div id="gifActions">'+
@@ -38,7 +54,12 @@ export function previewGif(file,show){
  const image=preview.querySelector('img')
  const status=preview.querySelector('#copyStatus')
  const url=URL.createObjectURL(file)
- image.src=url;link.href=url
+ image.src=url;link.href=url;link.download=file.name
+ const caption=winCaption(tries)
+ if(caption){
+  preview.querySelector('h2').textContent=caption
+  image.alt=caption+' 뽑기 다시보기'
+ }
  const reader=new FileReader()
  reader.readAsDataURL(file)
  const message='복사했어요. 대화창에 붙여넣으세요. 움직임이 보이지 않으면 GIF 파일을 첨부하세요.'
