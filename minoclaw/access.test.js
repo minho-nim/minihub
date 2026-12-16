@@ -6,6 +6,7 @@ import { build } from 'esbuild'
 // 실제 서버 함수를 같은 메모리 DB에서 실행한다.
 const {outputFiles} = await build({
   stdin:{resolveDir:process.cwd(),contents:`
+    export { readings } from './src/sky'
     export { onRequest as studio } from './functions/api/studio'
     export { onRequest as plush } from './functions/api/plush'
     export { onRequest as progress } from './functions/api/progress'
@@ -18,7 +19,7 @@ const {outputFiles} = await build({
   `},
   platform:'node',format:'esm',bundle:true,write:false
 })
-const {studio,plush,progress,gate,login,logout,record,loginIdHandler,sha256Hex,sessionFinish} =
+const {readings,studio,plush,progress,gate,login,logout,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
@@ -188,4 +189,10 @@ test('전신 만들기는 세션에 해당하는 키만 쓰고 선택한 확대 
   assert.equal((await run('C',{...base,reference:png(384)})).status,200)
   assert.equal((await run('C',{...base,reference:png(384),previous:png(512),detail:png(256),instructions:'귀 끝만 둥글게'})).status,200)
   assert.deepEqual(keys,['test-c','test-d','test-c','test-c','test-c'])
+})
+
+test('체험용 서울 날씨에는 현재 및 그 이후의 숫자 예보만 담는다',()=>{
+ const current={time:900,weather_code:53,cloud_cover:71,precipitation:.25}
+ const hourly={time:[0,3600,7200,10800],weather_code:[1,61,0,'<script>'],cloud_cover:[2,92,0,10],precipitation:[0,3,0,0]}
+ assert.deepEqual(readings({current,hourly}),[[900,53,71,1],[3600,61,92,3],[7200,0,0,0]])
 })

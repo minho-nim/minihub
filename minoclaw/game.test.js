@@ -891,3 +891,86 @@ test('다시 채운 앞줄은 누운 자세가 섞이고, 같은 순서로 채�
  assert.ok(row.some(r=>r[2]<-1)&&row.some(r=>r[2]>1))
  assert.ok(row.some(r=>r[3]<-1.2)&&row.some(r=>r[3]>-.6))
 })
+
+import {startStick,direction} from './joystick.js'
+import {distanceAssist,guardJaws} from './dynamics.js'
+import {slideStack,delivered} from './pile.js'
+import {lightAt,weatherAt} from './sky.js'
+import {referenceIds} from './prize-patterns.js'
+
+test('삼면도로 바꾼 다섯 자리와 새 세 자리, 기존 수집과 스캔 번호 이전',async()=>{
+ const {rotation,stockAdditions,restoreIds,prizeName}=await import('./lineup.js')
+ const {styles}=await import('./plush-styles.js')
+ const all=styles.map(s=>s[0]).concat(stockAdditions)
+ assert.equal(new Set(all).size,30)
+ assert.deepEqual([...rotation].sort((a,b)=>a-b),Array.from({length:30},(_,i)=>i))
+ assert.deepEqual(referenceIds.map(i=>all[i]),['치이카와','하치와레','우사기','마이멜로디','쿠로미','헬로키티 · 분홍 멜빵','잠만보','피카츄'])
+ assert.deepEqual(restoreIds([{id:26},{id:27}],27,30),[{id:26},{id:30}])
+ assert.equal(prizeName('우사기 · 꽃목걸이'),all[2])
+ assert.equal(prizeName(all[4]),all[4])
+ for(const id of referenceIds){
+  const pic=sharp('stock/portraits/'+id+'.webp')
+  const {width,height,hasAlpha}=await pic.metadata()
+  assert.deepEqual([width,height,hasAlpha],[512,512,true])
+  assert.ok(patternFor(id,true).length>=6)
+ }
+})
+test('레버에 엄지가 닿은 곳을 중립으로 삼고 네 방향에 미세한 축 흔들림을 더하지 않는다',()=>{
+ const box={left:20,top:200,width:120,height:120}
+ const pad=startStick(box,81,242,true)
+ assert.deepEqual(direction(pad,81,242),[0,0])
+ assert.deepEqual(direction(pad,122,244),[1,0])
+ assert.deepEqual(direction(pad,40,240),[-1,0])
+ assert.deepEqual(direction(pad,83,282),[0,1])
+ assert.deepEqual(direction(pad,78,202),[0,-1])
+ assert.deepEqual(direction(startStick(box,80,210,true),80,210),[0,-1])
+})
+test('세 받침이 움직이면 위 인형이 미끄러지며 수평 운동량은 보존된다',()=>{
+ const base=[1,2,3].map(mass=>({mass,vx:4,vz:-3}))
+ const top={mass:.7,vx:0,vz:0,burden:0,bearing:base[0],second:base[1],third:base[2],share:.3,thirdShare:.2}
+ slideStack(top,new Set(),.01)
+ assert.ok(top.vx>0&&top.vx<4&&top.vz<0&&base.every(b=>b.vx<4))
+ for(const key of ['vx','vz'])assert.ok(Math.abs([top,...base].reduce((p,t)=>p+t.mass*t[key],0)-(key==='vx'?24:-18))<1e-8)
+})
+test('집게가 기울어져도 유리 밖으로 가지 않고 배출구 모서리에서 하강을 멈춘다',()=>{
+ const g={x:wallX-.3,z:wallZ-.3,wx:1,wz:1,sx:0,sz:0,y:5,turn:.35,tipPitch:.05,tipBank:-.08}
+ const jaws=[openJaw,openJaw,openJaw]
+ guardJaws(g,1,jaws)
+ const h=headPose(g,1)
+ for(let i=0;i<3;i++)for(let j=0;j<6;j++){
+  const [x,,z]=fingerPoint(i,openJaw,j,g.turn,h)
+  assert.ok(Math.abs(x+h.x)<wallX-.07&&Math.abs(z+h.z)<wallZ-.07)
+ }
+ Object.assign(g,{x:lipX,z:lipZ,y:3.4,turn:0,sx:0,sz:0})
+ assert.equal(guardJaws(g,1,jaws),true)
+ assert.ok(g.y>3.4)
+})
+test('집게의 기울기는 충격 후 제자리로 돌아온다',()=>{
+ const g={x:0,y:5,z:0,sx:0,sz:0,wx:0,wz:0,pitchRate:2,bankRate:-2,phase:'aim'}
+ swingStep(g,.01,1,travel(1))
+ assert.ok(g.tipPitch>0&&g.tipBank<0)
+ for(let i=0;i<180;i++)swingStep(g,.01,1,travel(1))
+ assert.ok(Math.max(Math.abs(g.tipPitch),Math.abs(g.tipBank))<.001)
+})
+test('먼 인형의 운반 보정과 배출구 바닥까지 낙하한 뒤 획득',()=>{
+ assert.equal(distanceAssist(hole.x,hole.z),0)
+ assert.ok(distanceAssist(lipX+3,lipZ)>0&&distanceAssist(lipX+3,lipZ)<1)
+ assert.equal(distanceAssist(lipX+5,lipZ),1)
+ const t={chute:true,size:1,y:1,rig:{parts:[{r:.4,world:{y:1}}]}}
+ assert.equal(delivered(t,3),false)
+ t.y=-.51
+ assert.equal(delivered(t,3),true)
+ t.rig.parts[0].world.y=3.2
+ assert.equal(delivered(t,3),false)
+})
+test('서울의 계절별 일출과 시간별 예보, 날씨가 오래되면 시간만 적용',()=>{
+ const kst=(month,hour)=>Date.parse('2026-'+month+'-16T'+hour+':00:00+09:00')
+ assert.ok(lightAt(kst('06','06')).day>lightAt(kst('12','06')).day)
+ assert.equal(lightAt(kst('12','23')).day,0)
+ assert.equal(lightAt(kst('12','12')).day,1)
+ const forecast=[[0,65,90,5],[3600,73,85,1],[7200,45,99,0]]
+ assert.equal(weatherAt(forecast,0).fall,'rain')
+ assert.equal(weatherAt(forecast,3600000).fall,'snow')
+ assert.equal(weatherAt(forecast,7200000).fog,true)
+ assert.equal(weatherAt(forecast,10800000).cloud,0)
+})

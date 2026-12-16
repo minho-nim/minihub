@@ -1,3 +1,4 @@
+import {referenceIds,prizeStitches} from './prize-patterns.js'
 import {pattern as cut,embroider,hasCut,sections,station} from './sewn-patterns.js'
 import {sizes,headX} from './panel-sizes.js'
 import {embroidery,photoStyles} from './photo-plush.js'
@@ -8,7 +9,7 @@ const pi=Math.PI
 // Static studio renders retain full detail. The game uses these meshes only inside the cabinet.
 const cabinet=typeof document!=='undefined'&&!!document.getElementById('scene')
 const fabrics=['#fffaf0','#fffaf0','#ffe59d',...photoStyles.map(r=>'#'+r[1].toString(16).padStart(6,'0'))]
-const faceIndex=id=>id<6?id%3:id-3
+const faceIndex=id=>referenceIds.includes(id)?24+referenceIds.indexOf(id):id<6?id%3:id-3
 // Sample the supplied pile and stitching only on the forward head panel.
 // UV coordinates follow the actual sewn head, so there is no mirrored face on the back.
 const swatches=new Map()
@@ -57,7 +58,8 @@ const makeSkin=(kind,belly=false)=>{
  const line=(color,width,draw)=>{
   c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.beginPath();draw();c.stroke()
  }
- if(belly&&kind===23){
+ if(kind>=24)prizeStitches(referenceIds[kind-24],c,ellipse,belly)
+ else if(belly&&kind===23){
   c.fillStyle='#f4a7b7'
   c.fillRect(0,0,1024,144)
   c.fill(new Path2D('M86 100H426L321 274L256 180L191 274Z'))
@@ -320,7 +322,7 @@ export function sewExtra(parent,id){
  fabrics[kind]=fabrics[key];faces[kind]=faces[key]
  const face=new T.Mesh(id>=16&&id<=21?puppy:head,faces[kind])
  face.scale.set(...h.slice(0,3));face.position.set(0,h[3],headZ)
- const jacket=id===22||id===23||id===7||id===8||id===9||id===26
+ const jacket=id===28||id===29||id===22||id===23||id===7||id===8||id===9||id===26
  if(jacket&&!torsos[kind]){
   torsos[kind]=new T.MeshPhongMaterial({...makeSkin(kind,true),vertexColors:true,shininess:4,specular:0x131112})
   torsos[kind].onBeforeCompile=faces[0].onBeforeCompile
@@ -547,14 +549,41 @@ const patterns=new Map(), decor=new Map(), fibers=new Map()
 function pattern(part,side=1){
  const key=side<0?part+'Left':part
  if(patterns.has(key))return patterns.get(key)
- const n=part==='foxEar'?(cabinet?20:56):part==='ruff'?(cabinet?24:48):part==='plume'?(cabinet?16:48):Object.hasOwn(sections,part)?(cabinet?14:32):part==='star'||part==='heart'||part==='patch'||part==='muzzle'?(cabinet?20:60):part==='bead'?(cabinet?6:12):(cabinet?12:32)
- const rows=part==='earEnd'?(cabinet?18:48):part==='plume'||part==='sock'?(cabinet?10:30):n/2+(cabinet?1:4)
+ const n=part==='pleats'?(cabinet?48:96):part==='foxEar'?(cabinet?20:56):part==='ruff'?(cabinet?24:48):part==='plume'?(cabinet?16:48):Object.hasOwn(sections,part)?(cabinet?14:32):part==='star'||part==='heart'||part==='patch'||part==='muzzle'?(cabinet?20:60):part==='bead'?(cabinet?6:12):(cabinet?12:32)
+ const rows=part==='pleats'?(cabinet?12:40):part==='earEnd'?(cabinet?18:48):part==='plume'||part==='sock'?(cabinet?10:30):n/2+(cabinet?1:4)
+ if(part==='loop'){
+  const ring=new T.TorusGeometry(.78,.18,6,20)
+  ring.setAttribute('color',new T.Float32BufferAttribute(new Array(ring.attributes.position.count*3).fill(1),3))
+  patterns.set(key,ring)
+  return ring
+ }
  const geo=new T.SphereGeometry(1,part==='earEnd'?(cabinet?12:24):n,rows),p=geo.attributes.position
  if(part.startsWith('earPatch-'))geo.scale(-1,1,1)
  const colors=[]
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   let width=1,depth=1,tint=1
+  if(part==='pleats'){
+   const angle=Math.atan2(x,z)
+   const fold=Math.cos(12*angle)
+   const r=Math.hypot(x,z)||1
+   const panel=Math.min(1,Math.sqrt(Math.max(0,1-y*y))*2.35)
+   const width=panel*(.82-.19*y+.056*fold)
+   const shade=(.92+.11*fold)*(y>-.88?1:.85)
+   const check=Math.abs(Math.sin(12*angle))<.23||Math.abs(Math.sin(5.8*y))<.21
+   p.setXYZ(i,x/r*width,y+.076*fold,z/r*width)
+   colors.push(shade*(check?1.43:1),shade*(check?1.53:1),shade*(check?1.24:1))
+   continue
+  }
+  if(part==='joker'||part==='pointEar'||part==='bolt'){
+   const r=Math.hypot(x,z)||1
+   const square=v=>Math.sign(v)*Math.pow(Math.abs(v),.46)
+   const w=part==='joker'?1-Math.abs(y):part==='bolt'?Math.min(1,2.9*(1-Math.abs(y))):Math.pow(r,1.4)*(1-.2*y)
+   p.setXYZ(i,square(x/r)*w,y,z/r*Math.pow(w,.62))
+   if(part==='pointEar'&&y>.46)colors.push(.166,.084,.081)
+   else colors.push(.98,.96,.94)
+   continue
+  }
   if(part==='earEnd'){
    // Run the rings across the ear. Each section has one shared crown
    // and a scalloped lower edge, with the middle lobe hanging lowest.
@@ -858,7 +887,7 @@ export function finish(parent,id){
    geo.dispose()
   }
   if(id>=16&&id<=21)careLabel(vertices,normals,colors,indices,1,true,true)
-  else if(id<6)careLabel(vertices,normals,colors,indices,id%2?1:-1)
+  else if(id<6&&!hasCut(id))careLabel(vertices,normals,colors,indices,id%2?1:-1)
   else if(id<=11&&!hasCut(id))careLabel(vertices,normals,colors,indices,id===11?1:-1,true)
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))

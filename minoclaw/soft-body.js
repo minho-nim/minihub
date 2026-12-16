@@ -66,7 +66,7 @@ function sewnPattern(k){
 }
 import {pattern,hasCut,balance} from './sewn-patterns.js'
 // Dressed patterns include accessory pads. Use the matching cut for plain stock toys.
-export function patternFor(id,stockCut=false){
+export function patternFor(id,stockCut=id<6){
  if(id>=15||(stockCut&&hasCut(id))){
   const {head,headZ,body,pads}=pattern(id)
   return [part('head',0,head[3],headZ,(head[0]+head[1])/2,.51,1),

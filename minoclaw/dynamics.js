@@ -2,7 +2,7 @@ import {supported} from './pile.js'
 import {armContact,latches,padding} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
 // See docs/grip-calibration.md for measured proxies and model assumptions.
-import {metre,gravity} from "./cabinet.js"
+import {metre,gravity,wallX,wallZ,lipX,lipZ,frontRail} from "./cabinet.js"
 export {metre,gravity}
 export const referenceKg=.15
 // Cromptons X-Factor, manual p. 11. These are controller units, not newtons.
@@ -233,6 +233,11 @@ export function brakeForDrop(g){
 export function swingStep(g,dt,scale,bounds,grips=null){
  // The suspended mass lengthens the pendulum. An off-axis load pulls
  // the combined centre of mass back underneath the carriage.
+ // Damped compliance of the universal joint under a one-sided push.
+ g.pitchRate=((g.pitchRate||0)-64*(g.tipPitch||0)*dt)/(1+dt*9)
+ g.bankRate=((g.bankRate||0)-64*(g.tipBank||0)*dt)/(1+dt*9)
+ g.tipPitch=Math.max(-.16,Math.min(.16,(g.tipPitch||0)+g.pitchRate*dt))
+ g.tipBank=Math.max(-.16,Math.min(.16,(g.tipBank||0)+g.bankRate*dt))
  const length=6.66-g.y+1.04*scale
  let mass=2.4*scale*scale,drop=0,dx=0,dz=0
  if(grips?.size)for(const [t,hold] of grips){
@@ -274,13 +279,17 @@ export function swingContact(g,hit,force,dt,scale){
 
 // The cable takes the vertical force. Return the horizontal impulse
 // and its moment about the hanging head, including tangential drag.
-export function jawPush(g,origin,hit,dvx,dvz,scale,motor){
+export function jawPush(g,origin,hit,dvx,dvz,scale,motor,dvy=0){
  const {t}=hit
  const ratio=t.mass/(2.4*scale*scale)
  t.vx+=dvx;t.vz+=dvz
  g.wx-=ratio*dvx;g.wz-=ratio*dvz
  const torque=(hit.x-origin.x)*dvz-(hit.z-origin.z)*dvx
- g.twist+=ratio*torque/(motor.inertia*scale*scale)
+ const k=ratio/(motor.inertia*scale*scale)
+ g.twist+=k*torque
+ const height=hit.y-origin.y
+ g.pitchRate=(g.pitchRate||0)+k*((hit.z-origin.z)*dvy-height*dvz)*.36
+ g.bankRate=(g.bankRate||0)+k*(height*dvx-(hit.x-origin.x)*dvy)*.36
 }
 
 // Relative velocity changes wind the suspension. Cross product preserves
@@ -293,7 +302,7 @@ export function steerCable(g,vx,vz){
 export function headPose(g,scale){
  const length=6.66-g.y+1.04*scale
  return {turn:g.turn,x:g.x+g.sx,y:g.y,z:g.z+g.sz,
-  pitch:-Math.atan2(g.sz,length)*.63,bank:Math.atan2(g.sx,length)*.63}
+  pitch:(g.tipPitch||0)-Math.atan2(g.sz,length)*.63,bank:(g.tipBank||0)+Math.atan2(g.sx,length)*.63}
 }
 
 // Use the actual last motion of the fabric. Only the part of downward
@@ -473,4 +482,61 @@ export function landingRoll(t,normalX,normalZ,speed,base=null){
  t.pitchSpeed=(t.pitchSpeed||0)+vz/radius
  const tip=Math.min(3,speed*.35)
  t.spin-=normalX*tip;t.pitchSpeed+=normalZ*tip
+}
+
+// The curved fingers are .14 wide. Expand the acrylic by half that
+// width plus the small bow between control points of the metal strip.
+function railClearance(a,b,minX,maxX,minZ,maxZ,top){
+ let lo=0,hi=1
+ for(const axis of [0,2]){
+  const min=axis===0?minX:minZ,max=axis===0?maxX:maxZ
+  const d=b[axis]-a[axis]
+  if(Math.abs(d)<1e-9){
+   if(a[axis]<min||a[axis]>max)return 0
+   continue
+  }
+  const u=(min-a[axis])/d,v=(max-a[axis])/d
+  lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v))
+  if(lo>hi)return 0
+ }
+ const dy=b[1]-a[1]
+ return top-a[1]-dy*(dy<0?hi:lo)
+}
+export function guardJaws(g,scale,jaws){
+ const pad=.113*scale+.02,outerX=wallX-pad,outerZ=wallZ-pad
+ let stopped=false
+ // Correcting swing changes the pitch of the head too.
+ for(let pass=0;pass<4;pass++){
+  const origin=headPose(g,scale)
+  let dx=0,dz=0,lift=0
+  for(let arm=0;arm<jaws.length;arm++){
+   const points=armPoints(arm,jaws[arm],origin,scale)
+   for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i]
+    if(Math.abs(b[0]+dx)>outerX)dx=Math.sign(b[0])*outerX-b[0]
+    if(Math.abs(b[2]+dz)>outerZ)dz=Math.sign(b[2])*outerZ-b[2]
+    if(Math.min(a[1],b[1])>2.94+pad)continue
+    if(Math.max(a[2],b[2])>=frontRail-pad)
+     lift=Math.max(lift,railClearance(a,b,-wallX,wallX,frontRail-pad,frontRail+pad,2.742+pad))
+    if(Math.min(a[0],b[0])>lipX+pad||Math.max(a[2],b[2])<lipZ-pad)continue
+    lift=Math.max(lift,
+     railClearance(a,b,lipX-pad,lipX+pad,lipZ-pad,wallZ,2.934+pad),
+     railClearance(a,b,-wallX,lipX+pad,lipZ-pad,lipZ+pad,2.934+pad))
+   }
+  }
+  if(Math.max(Math.abs(dx),Math.abs(dz),lift)<1e-6)break
+  g.sx+=dx;g.sz+=dz
+  if(dx*g.wx<0)g.wx*=-.11
+  if(dz*g.wz<0)g.wz*=-.11
+  if(lift>0){g.y+=lift;stopped=true}
+ }
+ return stopped
+}
+
+// Clearance from the two inner edges, not distance from the chute centre.
+// A long carry gets modest extra motor current, never a contact-free grab.
+export function distanceAssist(x,z){
+ const gap=Math.hypot(Math.max(0,x-lipX),Math.max(0,lipZ-z))
+ const u=Math.min(1,Math.max(0,(gap-1.75)/3.25))
+ return u*u*(3-2*u)
 }

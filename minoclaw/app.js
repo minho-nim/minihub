@@ -1,12 +1,14 @@
+import {startStick,direction} from './joystick.js'
+import {gifCapture,previewGif} from './replay-gif.js'
 import release from './version.json' with {type:'json'}
-import {firstLoad,restoreIds,trialIds} from './lineup.js'
+import {prizeName,rotation,restoreIds,trialIds} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
-import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {jawDrive,motors,windCable,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,probeDescent,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
-import {scatter,deckHeight,stackHeight,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
+import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
+import {jawDrive,motors,windCable,distanceAssist,guardJaws,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,probeDescent,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
+import {delivered,slideStack,scatter,deckHeight,stackHeight,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -34,6 +36,15 @@ if(trial){
  button.textContent='로그인'
  button.setAttribute('aria-label','체험 종료 후 로그인')
  document.querySelector('.logo').textContent='미노클로 체험'
+ const reset=document.createElement('button')
+ reset.id='resetTrial';reset.textContent='초기화'
+ reset.setAttribute('aria-label','체험판 초기화')
+ button.after(reset)
+ reset.onclick=()=>{
+  show('<h2>체험을 처음부터 시작할까요?</h2><p>체험 중 모은 인형과 포인트, 현재 배치와 다시보기가 사라져요. 로그인 계정 기록은 그대로예요.</p><button id="resetNow">체험 초기화</button>','취소')
+  $('resetNow').onclick=()=>location.reload()
+  $('close').focus()
+ }
 }
 const canvas=$('scene')
 arcade($('sky'))
@@ -98,7 +109,15 @@ for(let x of [-2.85,2.85])for(let z of [-1.65,1.65]){
  cyl(shell,chrome,x,-4.13,z,.29,.12)
 }
 box(shell,trim,0,-3.99,0,6.9,.45,4.6,.11)
-box(shell,enamel,0,-1.04,0,6.94,5.59,4.62,.08)
+// Four strips form an open rectangular shaft through each deck layer.
+function aroundChute(material,y,w,h,d){
+ const a=(hole.x-.79)/widthFactor,b=(hole.x+.79)/widthFactor
+ const c=(hole.z-.75)/depthFactor,e=(hole.z+.75)/depthFactor
+ for(const [l,r,back,front] of [[-w/2,a,-d/2,d/2],[b,w/2,-d/2,d/2],[a,b,-d/2,c],[a,b,e,d/2]]){
+  box(shell,material,(l+r)/2,y,(back+front)/2,r-l,h,front-back,0)
+ }
+}
+aroundChute(enamel,-1.04,6.94,5.59,4.62)
 box(shell,graphite,0,-1.57,2.31,6.58,4.09,.052,.03)
 // Clear-coated access door with a brushed finish and a shadow below the console.
 const finish=texture(768,512,(ctx,w,h)=>{
@@ -130,9 +149,9 @@ const vents=texture(384,240,(ctx,w,h)=>{
 plane(shell,vents,1.97,-2.68,2.388,1.48,.89,.87)
 cyl(shell,chrome,.71,-1.42,2.406,.105,.076).rotation.x=pi/2
 box(shell,graphite,.71,-1.42,2.45,.026,.104,.022,0)
-box(shell,white,0,1.83,0,7.08,.38,4.74,.06)
+aroundChute(white,1.83,7.08,.38,4.74)
 const floor=2.05
-box(shell,0xacc7d8,0,1.98,0,6.6,.13,4.35)
+aroundChute(0xacc7d8,1.98,6.6,.13,4.35)
 // Smoked rear mirror with a diffuse tint like the cabinet in the reference photos.
 const mirror=new Reflector(new T.PlaneGeometry(6.57,5.39),{
  textureWidth:256,textureHeight:256,multisample:0,
@@ -238,7 +257,11 @@ const push=cyl(deck,0xe73219,1.27,.4,0,.374,.19)
 cyl(push,0xff4a2a,0,.094,0,.326,.02)
 const slot=group(deck,0,.29,0);box(slot,graphite,0,0,0,.83,.1,.5);box(slot,dark,0,.06,0,.61,.04,.12)
 const token=cyl(slot,0xffc024,0,.38,0,.24,.08);token.rotation.x=pi/2
-box(machine,dark,hole.x,floor,hole.z,1.64,.05,1.56)
+box(machine,dark,hole.x,floor-4.25,hole.z,1.64,.05,1.56)
+for(const side of [-1,1]){
+ box(machine,graphite,hole.x+side*.79,floor-2.13,hole.z,.018,4.23,1.5,0)
+ box(machine,graphite,hole.x,floor-2.13,hole.z+side*.75,1.58,4.23,.018,0)
+}
 for(let i of [-1,1]){
 box(machine,white,hole.x+i*.83,2.16,hole.z,.084,.23,1.64)
 box(machine,white,hole.x,2.16,hole.z+i*.78,1.69,.23,.084)
@@ -321,7 +344,11 @@ const plushStyle=window.claw?icons[0]:null
 const state=trial?null:window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
 const won=trial?[]:state?.won||safeRead(localStorage[storageKey('minoclaw')]||'[]')||[]
 let lighting=state?.lighting??0,skins=state?.skins??[0]
-const collection=new Map(state?.collection||[])
+const collection=new Map()
+for(const [oldName,count] of state?.collection||[]){
+ const name=prizeName(oldName)
+ collection.set(name,(collection.get(name)||0)+count)
+}
 if(state){
  points=state.points;owned=state.owned;selected=state.selected
 }
@@ -332,16 +359,21 @@ if(!state?.collection)for(const i of won){
  if(i>=9&&scan)collection.set(scan[0],(collection.get(scan[0])||0)+1)
 }
 const oldShelf=trial?null:safeRead(localStorage.getItem(storageKey('display1')))
-const shelves=restoreShelves(collection,state?.shelves,oldShelf)
+const shelves=restoreShelves(collection,state?.shelves,Array.isArray(oldShelf)?oldShelf.map(prizeName):oldShelf)
 const snapshot=()=>({shelves:shelfOrder(collection,shelves),points,owned,selected,lighting,skins,collection:[...collection]})
 if(window.claw&&(!window.claw.progress.initial&&(state||won.length)||!state?.shelves&&oldShelf&&collection.size))window.claw.progress.save(snapshot())
 
-const boardKey=i=>storageKey('minoPile3-'+i)
+const boardKey=i=>storageKey('minoPile4-'+i)
 const saved=new Map()
 if(!trial)for(const i of owned){
  const current=localStorage.getItem(boardKey(i))
- const previous=current===null?localStorage.getItem(storageKey('minoPile2-'+i)):null
- const rows=current!==null?safeRead(current):restoreIds(safeRead(previous??localStorage.getItem(storageKey('minoPile1-'+i))),previous!==null?15:6,scanStart)
+ let rows=safeRead(current)
+ if(current===null)for(const [version,count] of [[3,27],[2,15],[1,6]]){
+  const savedBoard=localStorage.getItem(storageKey('minoPile'+version+'-'+i))
+  if(savedBoard===null)continue
+  rows=restoreIds(safeRead(savedBoard),count,scanStart)
+  break
+ }
  if(!validLayout(rows,machines[i].size,types.length))continue
  try{
   for(const row of rows)if(row.id>=scanStart)row.model=await rebuild(designs[row.id-scanStart])
@@ -365,7 +397,7 @@ function loadBoard(){
  }
  saved.delete(selected)
 }
-const lineup=trial?[6,1,7,3,8,0,4,2,5]:[...firstLoad,...stock.slice(firstLoad.length).map((_,i)=>firstLoad.length+i)]
+const lineup=trial?[6,1,7,3,8,0,4,2,5]:[...rotation,...stock.slice(rotation.length).map((_,i)=>rotation.length+i)]
 let cycle=0
 function addPlush(x,z,size,roll,yaw,index,row){
  const id=row?.id??lineup[(index+selected+cycle)%stock.length],item=stock[id]||row
@@ -482,8 +514,8 @@ for(const x of [hole.x-.82,lipX]){
 }
 box(machine,acrylic,hole.x,2.51,lipZ,1.64,.81,.028)
 box(machine,chrome,hole.x,2.92,lipZ,1.64,.026,.03)
-box(machine,acrylic,0,2.43,2.01*depthFactor,6.33*widthFactor,.6,.02)
-box(machine,chrome,0,2.73,2.01*depthFactor,6.33*widthFactor,.021,.022)
+box(machine,acrylic,0,2.43,frontRail,6.33*widthFactor,.6,.02)
+box(machine,chrome,0,2.73,frontRail,6.33*widthFactor,.021,.022)
 const claw=group(machine)
 // Wound actuator, stamped flanges and fasteners. Hinge axes stay on the contact model.
 const steel=new T.MeshPhongMaterial({color:0x7c7473,envMap:studio,reflectivity:.58,combine:T.MixOperation,specular:0xf6ede5,shininess:72})
@@ -656,7 +688,7 @@ function frame(){
  camera.updateProjectionMatrix()
  batchBalls();renderer.render(scene,camera);dirty=false
 }
-const g={turn:0,twist:0,phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
+const g={turn:0,twist:0,tipPitch:0,tipBank:0,pitchRate:0,bankRate:0,blocked:0,phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
 let clack,ac,mute=false,motor,volume,notice,winch,wire
 const coinHTML=$('coin').innerHTML
 function enableSound(){
@@ -690,7 +722,7 @@ $('sound').onclick=()=>{enableSound();mute=!mute;soundIcon();tone(550)}
 function toast(s){clearTimeout(notice);$('toast').textContent=s;$('toast').hidden=false;notice=setTimeout(()=>$('toast').hidden=true,1800)}
 const keys=new Set(),touch=new Map(),dirs=[[0,-1],[-1,0],[1,0],[0,1]]
 const pad=/** @type {HTMLElement} */(document.querySelector('.pad')),knob=pad.querySelector('i')
-function stop(){knob.style.transform='';keys.clear();touch.clear();g.vx=g.vz=0;stick.rotation.set(0,0,0)}
+function stop(){pointer=null;knob.style.transform='';keys.clear();touch.clear();g.vx=g.vz=0;stick.rotation.set(0,0,0)}
 function change(phase,msg){
  if(clack&&!mute&&['close','raise','carry','release'].includes(phase)){
   const click=ac.createBufferSource(),gain=ac.createGain()
@@ -712,19 +744,21 @@ function change(phase,msg){
 // Keep one short, in-memory take. Render transforms only, never replay
 // physics, API requests, points, collection events or the coin timer.
 let loss="",lossTime=0
-let playing=false,elapsed=0,sample=0,before
+let playing=false,elapsed=0,sample=0,before,capture=null,gifIndex=0
 const frames=[],retired=[]
 function clearReplay(){
  for(const t of retired.splice(0))disposePrize(t)
- frames.length=0;sample=0;loss='';lossTime=0;$('replay').hidden=true
+ frames.length=0;sample=0;$('gif').hidden=true;loss='';lossTime=0;$('replay').hidden=true
 }
 function recordFrame(){
  if(frames.length>=600)return
- frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,jaws:[...jaws],
+ frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,tipPitch:g.tipPitch,tipBank:g.tipBank,jaws:[...jaws],
   poses:toys.map(t=>[t,t.x,t.y,t.z,t.obj.rotation.x,t.obj.rotation.z,t.squeeze||0])})
 }
 function playback(active){
  playing=active
+ $('gif').hidden=active||!frames.length
+ if(!active)capture=null
  $('coin').disabled=$('machines').disabled=$('studio').disabled=active
  $('coin').innerHTML=active?'0.5배 재생 중':coinHTML
  $('coin').classList.toggle('live',active)
@@ -739,10 +773,12 @@ function playback(active){
  }
 }
 function playFrame(dt){
- elapsed+=dt*.5
- const f=frames[Math.floor(elapsed/.02)]
+ // Encode fixed simulation times irrespective of device refresh rate.
+ if(capture)elapsed=gifIndex*.02
+ else elapsed+=dt*.5
+ const f=frames[capture?gifIndex:Math.floor(elapsed/.02)]
  if(!f)return playback(false)
- const caption=loss&&elapsed>=lossTime&&elapsed<lossTime+.85?loss:'0.5배 재생 중'
+ const caption=capture?'GIF 만드는 중 '+Math.round(100*gifIndex/frames.length)+'%':loss&&elapsed>=lossTime&&elapsed<lossTime+.85?loss:'0.5배 재생 중'
  if($('coin').textContent!==caption)$('coin').textContent=caption
  const live={...g},anglesNow=jaws,original=toys.splice(0)
  const restore=[]
@@ -762,6 +798,25 @@ function playFrame(dt){
  }
  for(const t of original)if(!t.obj.parent)machine.add(t.obj,t.shadow)
  toys.splice(0,toys.length,...original);Object.assign(g,live);jaws=anglesNow
+ if(capture){
+  try{
+   const last=gifIndex===frames.length-1
+   capture.add(last?600:120)
+   if(last){
+    const file=capture.finish()
+    playback(false)
+    previewGif(file,show)
+   }else gifIndex=Math.min(frames.length-1,gifIndex+6)
+  }catch{
+   playback(false);toast('GIF를 만들지 못했어요. 다시 시도해 주세요.')
+  }
+ }
+}
+$('gif').onclick=()=>{
+ if(!frames.length||g.phase!=='idle'||playing)return
+ capture=gifCapture(canvas);gifIndex=0
+ playback(true)
+ $('replay').textContent='만들기 취소'
 }
 $('replay').onclick=()=>{if(frames.length&&g.phase==='idle')playback(!playing)}
 $('side').onclick=()=>{
@@ -942,6 +997,7 @@ function versionInfo(){
   ${trial?'':`<details><summary>뽑기 시뮬레이션 결과</summary>
    <p>기계 ${machines}종에서 총 ${attempts}회 중 ${wins}회 성공했어요. 실제 결과는 인형 배치와 조준에 따라 달라져요. 실기기 프레임은 아직 확인하지 못했어요.</p>
   </details>`}
+  <p>서울 날씨 제공 · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo</a></p>
   <button id="backToHelp">게임 방법으로 돌아가기</button>
  </section>`,'닫기')
  $('release').querySelector('img').src=portraits[trial?16:15]
@@ -980,21 +1036,25 @@ window.onkeydown=e=>{
  if(e.code==='Escape'&&g.phase==='aim')$('pause').click()
 }
 window.onkeyup=e=>keys.delete(keyMap[e.code])
-let pointer=null
+let pointer=null,stickOrigin
 function steer(e){
  if(pointer!==e.pointerId||g.phase!=='aim'||g.paused)return
- const rect=pad.getBoundingClientRect(),x=e.clientX-rect.left-rect.width/2,z=e.clientY-rect.top-rect.height/2
- const r=Math.hypot(x,z),mag=clamp((r/rect.width-.055)/.25,0,1)/Math.max(1,r)
- touch.set(pointer,[x*mag,z*mag])
+ touch.set(pointer,direction(stickOrigin,e.clientX,e.clientY))
 }
 pad.addEventListener('pointerdown',e=>{
  if(pointer!==null)return
  if(g.phase==='idle')return toast('코인을 넣고 시작하세요.')
  if(g.phase!=='aim'||g.paused||playing)return
+ e.preventDefault()
+ stickOrigin=startStick(pad.getBoundingClientRect(),e.clientX,e.clientY,e.pointerType==='touch')
  pointer=e.pointerId;pad.setPointerCapture(pointer);steer(e)
 })
 pad.addEventListener('pointermove',steer)
-pad.addEventListener('lostpointercapture',e=>{if(e.pointerId===pointer){touch.delete(pointer);pointer=null}})
+for(const event of /** @type {const} */ (['pointerup','pointercancel','lostpointercapture'])){
+ pad.addEventListener(event,e=>{
+  if(e.pointerId===pointer){touch.delete(pointer);pointer=null}
+ })
+}
 const viewTouches=new Map(),ray=new T.Raycaster()
 function pinch(){const [a,b]=[...viewTouches.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 canvas.onpointerdown=e=>{
@@ -1020,7 +1080,9 @@ canvas.onpointermove=e=>{
  }
  dirty=true
 }
-canvas.onlostpointercapture=e=>{viewTouches.delete(e.pointerId);touch.delete(e.pointerId)}
+for(const event of /** @type {const} */ (['pointerup','pointercancel','lostpointercapture'])){
+ canvas.addEventListener(event,e=>{viewTouches.delete(e.pointerId);touch.delete(e.pointerId)})
+}
 canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.75,2.35);dirty=true}
 $('reset').onclick=()=>{yaw=homeYaw;pitch=homePitch;zoom=1;dirty=true}
 if(navigator.maxTouchPoints)$('zoom').textContent='두 손가락으로 확대'
@@ -1115,7 +1177,7 @@ function engage(dt){
   const rx=hit.x-p.x,rz=hit.z-p.z
   const grip=Math.min(1,depth/(compressionLimit*t.size))*t.friction
   const drag=twist*grip*dt*3
-  jawPush(g,p,hit,nx*dv*push*s+rz*drag,nz*dv*push*s-rx*drag,s,motors[selected])
+  jawPush(g,p,hit,nx*dv*push*s+rz*drag,nz*dv*push*s-rx*drag,s,motors[selected],Math.min(0,ny)*dv)
   t.squeeze=Math.max(t.squeeze||0,Math.min(.16,depth/t.size))
   return hit
  })
@@ -1136,7 +1198,7 @@ function grab(){
   const anchors=hits.filter(h=>h?.t===t)
   const joint=hangingJoint(anchors)
   const supports=joint?anchors.filter(h=>h.joint===joint.joint):anchors
-  grips.set(t,{joint:joint?.joint,parts:supports.map(h=>h.p),initialCount:anchors.length,x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
+  grips.set(t,{assist:distanceAssist(t.x,t.z),joint:joint?.joint,parts:supports.map(h=>h.p),initialCount:anchors.length,x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
   t.vx=t.vy=t.vz=0
   t.rig.pivot=new T.Vector3()
   for(const h of supports)t.rig.pivot.add(new T.Vector3(h.x-t.x,h.y-t.y,h.z-t.z))
@@ -1220,9 +1282,10 @@ function physics(dt){
   else t.spin*=Math.exp(-dt*.4)
   t.squeeze=(t.squeeze||0)*Math.exp(-dt*10/t.friction)
   pose(t)
-  if(t.chute&&t.y<floor-.27)collect(t)
+  if(delivered(t,floor))collect(t)
  }
  pileLoads(toys,g.held,grips.size===2?[...grips.keys()][1]:null)
+ for(const t of toys)if(!t.chute&&t.bearing)slideStack(t,grips,dt)
  const free=g.held?toys.filter(t=>!grips.has(t)):toys
  for(let pass=0;pass<3;pass++){
   for(let i=0;i<toys.length;i++)for(let j=i+1;j<toys.length;j++){
@@ -1246,6 +1309,17 @@ function physics(dt){
     if(d>.001&&overlap>0){
      const impulse=overlap*.18/d
      other.x+=dx*impulse;other.z+=dz*impulse
+     if(!pass){
+      // Push along the contact normal only while the carried toy closes
+      // the gap. A retreating plush should never drag its neighbour.
+      const approach=((h.vx-other.vx)*dx+(h.vz-other.vz)*dz)/d
+      if(approach>0){
+       const kick=Math.min(approach,overlap/dt)*.74*h.mass/(h.mass+other.mass+other.burden)
+       other.vx+=kick*dx/d;other.vz+=kick*dz/d
+       g.wx-=kick*dx/d*other.mass/(2.4*scale()**2+h.mass)
+       g.wz-=kick*dz/d*other.mass/(2.4*scale()**2+h.mass)
+      }
+     }
      other.vy+=Math.max(0,dy)*impulse*liftSpeed
      other.squeeze=Math.max(other.squeeze||0,Math.min(.1,overlap))
      if(other.bearing!==h)grips.get(h).speed+=Math.max(0,dy/d)*overlap*dt*8
@@ -1289,6 +1363,7 @@ function tick(dt){
  if(g.phase==='aim')aim(dt)
  const omega2=swingStep(g,dt,scale(),bounds[selected],grips)
  if((g.phase==='raise'||g.phase==='carry')&&!g.held)jaws=jaws.map(a=>Math.max(opening(),a-dt*(g.phase==='carry'?5:2)))
+ if(g.phase!=='aim')guardJaws(g,scale(),jaws)
  const lastLift=liftSpeed
  if(g.phase==='raise'){
   // A jammed upper link loads the winch until the obstruction yields.
@@ -1326,7 +1401,7 @@ function tick(dt){
    const other=carried.find(b=>b!==t&&grips.has(b))
    const moving=hold.speed>0
    hold.force=gripFor(t,hits,p.x,p.z,moving,s,other)
-   const support=profile().power*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
+   const support=profile().power*(1+hold.assist*(carry<0?.18:.44))*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
    const eccentric=Math.hypot(hold.x+t.balanceX,hold.z+t.balanceZ)
    const spinLoad=metre*g.twist*g.twist*eccentric
    const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),Math.hypot(lateral,spinLoad),moving)
@@ -1358,7 +1433,7 @@ function tick(dt){
   stopY=g.y
  }else g.blocked=0
  g.y=Math.min(g.y,Math.max(stopY,next))
- if(g.y<=stopY){tone(155);change('close','집는 중')}
+ if(guardJaws(g,s,jaws)||g.y<=stopY){tone(155);change('close','집는 중')}
  break
  }
  case 'close':
@@ -1380,11 +1455,12 @@ function tick(dt){
   if(!g.scored){tone(330);tone(247,.21,.15);toast(loss||'인형을 잡지 못했어요')}
   if(!toys.length)fill()
   g.time=40;g.wx=g.wz=g.sx=g.sz=0
-  change('idle');$('replay').hidden=!frames.length
+  change('idle');$('gif').hidden=$('replay').hidden=!frames.length
  }
  break
  }
  physics(dt)
+ guardJaws(g,scale(),jaws)
  if(g.phase==='idle')saveBoard()
  if(g.phase!=='idle'&&g.phase!=='aim'&&++sample%2===0)recordFrame()
 }
@@ -1412,7 +1488,7 @@ function draw(){
  const c=(toy.squeeze||0)*.52,k=toy.size
  toy.obj.scale.set(k*(1-c),k*(1+c*.58),k*(1-c*.48))
  toy.obj.position.set(toy.x,toy.y,toy.z)
- toy.shadow.position.set(toy.x,2.064,toy.z);toy.shadow.material.opacity=clamp(.93-(toy.y-toy.rest)*.34,.12,.93)
+ toy.shadow.position.set(toy.x,2.064,toy.z);toy.shadow.material.opacity=toy.y<floor?0:clamp(.93-(toy.y-toy.rest)*.34,.12,.93)
  }
  updateClock()
  frame()
