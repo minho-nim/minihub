@@ -46,6 +46,11 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
     return gate(ctx)
   }
   const asset=()=>request('game.js',()=>new Response('game'))
+  const preview=()=>request('preview',()=>new Response('gallery'))
+  const redirect=await preview()
+  assert.equal(redirect.status,302)
+  assert.equal(redirect.headers.get('location'),'/signin?view=preview')
+  assert.equal((await request('preview.html',()=>assert.fail())).status,302)
   const trial=await request('try',()=>new Response('trial'))
   assert.equal(trial.status,200)
   assert.match(trial.headers.get('content-security-policy'),/connect-src 'none'/)
@@ -66,6 +71,9 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   assert.equal(response.status,200)
   cookie=response.headers.get('set-cookie').split(';')[0]
   assert.equal((await asset()).status,200)
+  const page=await preview()
+  assert.equal(page.status,200)
+  assert.match(page.headers.get('cache-control'),/private, no-store/)
   const credentials={id:'tester',password:crypto.randomUUID()}
   assert.equal((await request('api/login-id',loginIdHandler('minoclaw'),credentials,'PUT')).status,200)
   assert.equal((await request('api/login',login,credentials)).status,200)

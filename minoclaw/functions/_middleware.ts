@@ -14,7 +14,7 @@ export async function onRequest(ctx: Context) {
     const auth = await requireSession(ctx, 'minoclaw');
     if (auth instanceof Response) {
       if (!api && auth.status === 401)
-        return new Response(null, { status: 302, headers: { location: '/signin', 'cache-control': 'no-store' } });
+        return new Response(null, { status: 302, headers: { location: pathname === '/preview' ? '/signin?view=preview' : '/signin', 'cache-control': 'no-store' } });
       return auth;
     }
     if (!USERS.includes(auth.session.user))
