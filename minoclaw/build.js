@@ -9,6 +9,7 @@ const stockNames=[...styles.map(([name])=>name),...additions]
 const portraitIds=stockNames.map((_,i)=>i)
 import artwork from './stock/art.json' with {type:'json'}
 const stockPlugin=(items,trial)=>({name:'stock',setup(b){
+ if(trial)b.onLoad({filter:/cloth[/\\]20\.webp$/},()=>({contents:"export default ''"}))
  if(trial)b.onLoad({filter:/props\.js$/},()=>({contents:"export function dress(){}"}))
  b.onLoad({filter:/portraits\.json$/},()=>({
   contents:JSON.stringify(portraitIds.map(id=>trial&&!trialIds.includes(id)?null:

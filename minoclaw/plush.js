@@ -1,8 +1,11 @@
+import {hasCut} from './sewn-patterns.js'
 import {dressPhoto} from './photo-plush.js'
-import {sew,finish,stuffed,sweep} from './tailoring.js'
+import {sewExtra,sew,finish,stuffed,sweep} from './tailoring.js'
 import {styles} from './plush-styles.js'
 export {styles}
 export function buildPlush(parent,id){
+ parent.userData.patternId=id
+ if(hasCut(id)){sewExtra(parent,id);return}
  const [,fur,ear]=styles[id]
  const dot=(...args)=>stuffed(parent,...args)
  const bunny=id%3===2,cat=id%3===1
