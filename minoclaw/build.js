@@ -4,14 +4,14 @@ import { build } from 'esbuild'
 import {pack} from './stock/pack.js'
 const stock=await pack('stock')
 import {styles} from './plush-styles.js'
-import {additions} from './lineup.js'
+import {additions,trialIds} from './lineup.js'
 const stockNames=[...styles.map(([name])=>name),...additions]
 const portraitIds=stockNames.map((_,i)=>i)
 import artwork from './stock/art.json' with {type:'json'}
 const stockPlugin=(items,trial)=>({name:'stock',setup(b){
  if(trial)b.onLoad({filter:/props\.js$/},()=>({contents:"export function dress(){}"}))
  b.onLoad({filter:/portraits\.json$/},()=>({
-  contents:JSON.stringify(portraitIds.slice(0,trial?6:portraitIds.length).map(id=>
+  contents:JSON.stringify(portraitIds.map(id=>trial&&!trialIds.includes(id)?null:
    'data:image/webp;base64,'+readFileSync('stock/portraits/'+id+'.webp','base64'))),loader:'json'
  }))
  b.onLoad({filter:/art\.json$/},()=>({

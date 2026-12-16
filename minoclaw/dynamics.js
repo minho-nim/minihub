@@ -39,7 +39,16 @@ export function separate(a,b){
  const push=(limit-d)*.48,ratio=b.mass/(a.mass+b.mass)
  const vx=a.vx-b.vx,vy=(a.vy??0)-(b.vy??0),vz=a.vz-b.vz
  const speed=vx*nx+vy*ny+vz*nz
- const impulse=Math.max(0,-1.08*speed)
+ // The impact direction supplies the rolling moment. Near the centre
+ // the soft filling dissipates the impact before the next support pass.
+ const top=ny>0?a:b,base=top===a?b:a
+ const landed=top.falling&&Math.abs(ny)>.45&&speed< -1.5
+ if(landed){
+  const sign=ny>0?1:-1
+  landingRoll(top,nx*sign,nz*sign,-speed,base)
+  top.falling=false
+ }
+ const impulse=Math.max(0,-(landed?1.01:1.08)*speed)
  const tangent=Math.hypot(vx-speed*nx,vy-speed*ny,vz-speed*nz)
  const nap=Math.sqrt((a.friction??1)*(b.friction??1))
  const friction=tangent<=cloth.static*nap*impulse?1:cloth.kinetic*nap*impulse/tangent
@@ -333,4 +342,45 @@ export function windCable(g,motor,load,dt){
   g.turn=Math.sign(g.turn)*.85
   if(g.turn*g.twist>0)g.twist*=-.14
  }
+}
+
+// The pickup pulse covers the lift and the carriage taking up slack.
+// Return travel then unloads the coil. Long hauls keep a little more
+// current, but pressure still comes entirely from live jaw contacts.
+export function haulSupport(distance,remaining,rise,carry,slip,pair){
+ const reach=Math.min(1,distance/6.4)
+ const travel=Math.max(0,distance-remaining)
+ const fade=Math.min(1,travel/(.38+.29*distance))
+ const pickup=1.54*(1-.25*slip)
+ const retain=pickupSupport(arcadePower(rise,carry),slip,pair,1)+.06+.17*reach
+ return pickup+(retain-pickup)*fade*fade*(3-2*fade)
+}
+
+// A single obstructed tip can displace a loose neighbour for a short
+// time. Never drive through a blocked surface or keep pushing indefinitely.
+export function easeBlock(hit,dt){
+ const t=hit.t,side=Math.hypot(hit.nx,hit.nz)
+ const force=Math.min(.18,side)*dt*45/(t.mass+(t.burden||0))
+ t.vx+=hit.nx*force;t.vz+=hit.nz*force
+ t.spin-=hit.nx*force*.6/t.size
+ t.squeeze=Math.max(t.squeeze||0,Math.min(.11,hit.depth/t.size))
+}
+
+// Friction at a landing converts tangential translation into rotation.
+// Apply once on impact, not on every iteration of the overlap solver.
+export function landingRoll(t,normalX,normalZ,speed,base=null){
+ const radius=.64*t.size
+ const grip=Math.min(.35,(t.friction??1)*speed*.048)
+ const fraction=base?base.mass/(base.mass+t.mass):1
+ const vx=(t.vx-(base?.vx||0)+radius*t.spin)*grip*fraction
+ const vz=(t.vz-(base?.vz||0)-radius*(t.pitchSpeed||0))*grip*fraction
+ if(base){
+  base.vx+=vx*t.mass/base.mass
+  base.vz+=vz*t.mass/base.mass
+ }
+ t.vx-=vx;t.vz-=vz
+ t.spin-=vx/radius
+ t.pitchSpeed=(t.pitchSpeed||0)+vz/radius
+ const tip=Math.min(3,speed*.35)
+ t.spin-=normalX*tip;t.pitchSpeed+=normalZ*tip
 }

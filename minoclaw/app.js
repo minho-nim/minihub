@@ -1,10 +1,10 @@
-import {firstLoad,restoreIds} from './lineup.js'
+import {firstLoad,restoreIds,trialIds} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {jawDrive,motors,windCable,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,pickupSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
+import {jawDrive,motors,windCable,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,easeBlock,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
 import {glass as hitGlass,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -18,8 +18,8 @@ import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 const trial=document.body.hasAttribute('data-trial')
-const stock=trial?allStock.slice(0,6):allStock
-;(trial?Promise.resolve():prepareStock()).then(start).catch(error=>{
+const stock=trial?trialIds.map(i=>allStock[i]):allStock
+;prepareStock(stock).then(start).catch(error=>{
  console.error(error)
  $('coin').disabled=true
  $('coin').textContent='인형 로딩 실패'
@@ -334,7 +334,7 @@ function loadBoard(){
  }
  saved.delete(selected)
 }
-const lineup=trial?stock.map((_,i)=>i):[...firstLoad,...stock.slice(firstLoad.length).map((_,i)=>firstLoad.length+i)]
+const lineup=trial?[6,1,7,3,8,0,4,2,5]:[...firstLoad,...stock.slice(firstLoad.length).map((_,i)=>firstLoad.length+i)]
 let cycle=0
 function addPlush(x,z,size,roll,yaw,index,row){
  const id=row?.id??lineup[(index+selected+cycle)%stock.length],item=stock[id]||row
@@ -645,6 +645,7 @@ function change(phase,msg){
   gain.gain.value=.24;click.connect(gain).connect(ac.destination);click.start()
  }
  if(['close','raise','release','idle'].includes(phase)){tone(132,.055);tone(71,.09,.036)}
+ if(phase==='lower')g.blocked=0
  g.phase=phase;g.t=0
  $('studio').disabled=$('machines').disabled=phase!=='idle'
  $('focus').hidden=false
@@ -826,7 +827,7 @@ $('studio').onclick=()=>{
 $('machines').onclick=()=>{
  if(g.phase!=='idle')return
  if(trial){
-  show('<h2>봉제인형 기계</h2><p>체험에서는 이 기계로 인형 6종을 모을 수 있어요.</p><div class="shop"><button id="arrange">인형 재배치</button><button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
+  show('<h2>봉제인형 기계</h2><p>체험에서는 이 기계로 가나디 3종을 포함한 인형 9종을 모을 수 있어요.</p><div class="shop"><button id="arrange">인형 재배치</button><button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
   return
  }
  show('<h2>기계 선택</h2><div class="shop"><button id="arrange">기계 열기 · 인형 재배치</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p><div class="shop">'+machines.map((m,i)=>{
@@ -964,7 +965,7 @@ function aim(dt){
 }
 function moveTo(x,z,dt){
  const dx=x-g.x,dz=z-g.z,dist=Math.hypot(dx,dz)
- const speed=Math.min(2.65,Math.sqrt(11*dist),g.t*7)/Math.max(.001,dist)
+ const speed=Math.min(g.held?1.98:2.65,Math.sqrt(11*dist),g.t*7)/Math.max(.001,dist)
  const vx=dx*speed,vz=dz*speed
  g.wx-=(vx-g.vx)*.34;g.wz-=(vz-g.vz)*.34
  g.x+=vx*dt;g.z+=vz*dt;g.vx=vx;g.vz=vz
@@ -1069,7 +1070,7 @@ function grab(){
   t.rig.omega=0;t.rig.tilt=0;t.pitchSpeed=0
  }
  g.held=grips.keys().next().value||null
- liftSpeed=0;liftStart=g.y
+ liftSpeed=0;liftStart=g.y;g.haul=Math.hypot(g.x-hole.x,g.z-hole.z)
 }
 function releaseToy(t){
  const hold=grips.get(t)
@@ -1084,6 +1085,7 @@ function releaseToy(t){
  // Use the measured travel of the fabric, including rotation about the
  // grip point. Falling off a stationary tip must not inherit motor speed.
  letGo(t,hold)
+ t.falling=true
 }
 function physics(dt){
  const p=origin()
@@ -1111,6 +1113,7 @@ function physics(dt){
    t.x=p.x+hold.x+r.start.x-pivot.x;t.z=p.z+hold.z+r.start.z-pivot.z
    t.y=Math.max(t.rest,p.y+hold.y+r.start.y-pivot.y-hold.slip)
    t.vx=(t.x-oldX)/dt;t.vy=(t.y-oldY)/dt;t.vz=(t.z-oldZ)/dt
+   t.falling=false
    flex(t,dt,true)
    t.squeeze=clamp(hold.force*.032,.035,.145)
    continue
@@ -1167,6 +1170,7 @@ function physics(dt){
   }
   for(const t of toys){
    if(grips.has(t))continue
+   if(t.bearing)t.falling=false
    clearChuteWall(t)
    const edge=wallX-.57*t.size,side=wallZ-.54*t.size
    hitGlass(t,'x',edge);hitGlass(t,'z',side)
@@ -1176,6 +1180,8 @@ function physics(dt){
    }else rim(t)
    if(t.chute){t.x=clamp(t.x,hole.x-.45,hole.x+.45);t.z=clamp(t.z,hole.z-.41,hole.z+.41);continue}
    if(t.y<t.rest){
+    if(t.falling&&t.vy< -2)landingRoll(t,0,0,-t.vy)
+    t.falling=false
     impact(t,-t.vy)
     t.squeeze=Math.max(t.squeeze,Math.min(.15,-t.vy*.006))
     t.y=t.rest;t.vy=t.vy< -2?-t.vy*.12:0
@@ -1214,7 +1220,7 @@ function tick(dt){
  if(g.held&&(g.phase==='carry'||g.phase==='raise')){
   const carry=g.phase==='carry'?g.t:-1
   const rise=(g.y-liftStart)/Math.max(.001,6.03-liftStart)
-  const current=arcadePower(rise,carry)
+  const remaining=Math.hypot(g.x-hole.x,g.z-hole.z)
   const carried=[...grips.keys()],p=origin(),s=scale()
   for(const t of carried)pose(t)
   // Keep winding a joint-bearing finger as compressed fabric gives way.
@@ -1222,13 +1228,13 @@ function tick(dt){
   jaws=jaws.map((angle,i)=>{
    const joint=hits[i]?.joint
    const follow=joint&&grips.get(hits[i].t)?.joint===joint
-   return limitJaw(i,follow?Math.min(.185,angle+dt*.84):angle,p,s,carried,angle)
+   return limitJaw(i,Math.min(.185,angle+dt*(follow?.84:.22)),p,s,carried,angle)
   })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
    if(h?.upperOnly){press(h,pressure(h,s)*.4);return null}
    jawDrive(motor,hits[i],h,dt,s)
-   if(h)press(h,h.squeezeN*current)
+   if(h)press(h,h.squeezeN)
    return h
   })
   const lateral=omega2*metre*Math.hypot(g.sx,g.sz)
@@ -1236,11 +1242,11 @@ function tick(dt){
    const other=carried.find(b=>b!==t&&grips.has(b))
    const moving=hold.speed>0
    hold.force=gripFor(t,hits,p.x,p.z,moving,s,other)
-   const support=profile().power*pickupSupport(current,hold.slip/t.size,braced(t,other,hits),carry>=0?1:rise)
+   const support=profile().power*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
    const eccentric=Math.hypot(hold.x+t.rig.com.x,hold.z+t.rig.com.z)
    const spinLoad=metre*g.twist*g.twist*eccentric
    const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),Math.hypot(lateral,spinLoad),moving)
-   hold.speed=Math.max(0,hold.speed+dt*accel)
+   hold.speed=Math.max(0,hold.speed+dt*accel)/(1+dt*8)
    const clearance=Math.max(0,g.y+hold.y-t.rest+liftSpeed*dt)
    if(hold.slip+hold.speed*dt>clearance)hold.speed=Math.min(hold.speed,liftSpeed)
    hold.slip=Math.min(clearance,hold.slip+dt*hold.speed)
@@ -1256,10 +1262,19 @@ function tick(dt){
   if(r<.82*t.size)stopY=Math.max(stopY,t.y+1.14*s-.22*r*r/t.size)
  }
  const travelY=2.65*dt,next=Math.min(g.y,Math.max(stopY,g.y-travelY))
+ let obstruction=null,blocked=0
  // Probe the next 10 ms before moving the motor onto a blocked tip.
  for(let i=0;i<3;i++){
   const h=contact(i,jaws[i],{...p,y:next},s,toys,true)
-  if(h&&h.ny<-.65&&(h.excess??h.depth-compressionLimit*h.t.size)>0)stopY=g.y
+  if(h&&h.ny<-.65&&(h.excess??h.depth-compressionLimit*h.t.size)>0){obstruction=h;blocked++}
+ }
+ if(blocked&&stopY<g.y){
+  g.blocked+=dt
+  if(blocked===1&&g.blocked<.21){
+   easeBlock(obstruction,dt)
+   break
+  }
+  stopY=g.y
  }
  g.y=Math.min(g.y,Math.max(stopY,next))
  if(g.y<=stopY){tone(155);change('close','집는 중')}

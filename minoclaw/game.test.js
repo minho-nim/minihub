@@ -593,3 +593,41 @@ test('기본 인형 27종이 순환하고 기존 배치에서 스캔 인형만 �
   assert.ok(!alpha.some((x,i)=>x>65&&(i%512<8||i%512>=504||i<4096||i>=512*504)))
  }
 })
+
+import {haulSupport,easeBlock,landingRoll} from './dynamics.js'
+import {cushionLanding} from './pile.js'
+import {trialIds,additions} from './lineup.js'
+test('체험은 기존 여섯 인형과 기본·딸기·빨간 후드 가나디만 넣는다',()=>{
+ assert.deepEqual(trialIds.slice(0,6),[0,1,2,3,4,5])
+ assert.deepEqual(trialIds.slice(6).map(i=>additions[i-15]),['가나디','딸기 가나디','빨간 후드 가나디'])
+})
+test('상승 내내 힘을 유지하고 이동 중 감쇠한다. 장거리 복귀의 유지력이 더 크다',()=>{
+ const support=(d,r,t)=>haulSupport(d,r,1,t,0,false)
+ assert.equal(support(3,3,-1),support(3,3,0))
+ assert.ok(support(3,3,0)>support(3,2,.7))
+ assert.ok(support(6,0,3)>support(2,0,1))
+ assert.ok(slipRate(1.6*support(3,3,-1),1,1.6,0)===0)
+ assert.ok(slipRate(1.6*support(3,1,1),1,0,0)>0)
+ assert.ok(slipRate(0*support(6,6,-1),1,0,0)>0)
+})
+test('한 발에 걸린 인형은 옆으로 밀리고 위에 하중이 있으면 덜 밀린다',()=>{
+ const push=burden=>{
+  const t={vx:0,vz:0,mass:1,spin:0,size:1,burden}
+  easeBlock({t,nx:.4,nz:0,depth:.12},.01)
+  return t.vx
+ }
+ assert.ok(push(0)>push(1)&&push(1)>0)
+})
+test('중앙에 떨어지면 받치고, 빗나간 착지는 굴러간다',()=>{
+ const base={mass:1,size:1,x:0,z:0,y:3,vx:0,vy:0,vz:0,spin:0}
+ const top={...base,x:.09,y:4.22,previousY:4.32,vy:-10,vx:1.9,falling:true}
+ assert.equal(cushionLanding({...top,x:.55},base),false)
+ assert.equal(cushionLanding({...top,vx:7},base),false)
+ pileLoads([base,top],null)
+ assert.equal(top.bearing,base)
+ assert.equal(top.vy,base.vy)
+ assert.ok(Math.abs(top.vx+base.vx-1.9)<1e-8)
+ const loose={...base,vx:1.8,vz:-1.2}
+ landingRoll(loose,.4,-.4,9)
+ assert.ok(loose.vx>0&&loose.vx<1.8&&loose.spin<0&&loose.pitchSpeed<0)
+})
