@@ -1,3 +1,4 @@
+import artwork from './stock/art.json' with {type:'json'}
 import records from './sanrio.json' with {type:'json'}
 import {labels} from './sanrio-picks.js'
 const norm=v=>v.normalize('NFKC').toLowerCase().replace(/[\s.'’_-]/g,'')
@@ -12,6 +13,8 @@ import species from './species.json' with {type:'json'}
 import {picks} from './picks.js'
 import {lookup} from './dex.js'
 import candidates from './stock/candidates.json' with {type:'json'}
+import directory from './stock/directory.json' with {type:'json'}
+const sources=new Map(directory.map(item=>[item.series+'|'+item.name,item]))
 const saved=new Map(candidates.map(row=>[row.name,row]))
 const terms={Reptile:'파충류형',Beast:'짐승형',Mammal:'포유류형',Child:'성장기',Vaccine:'백신',Data:'데이터',Free:'프리'}
 const translate=list=>list.map(value=>terms[value]||value).join(' · ')
@@ -20,10 +23,12 @@ for(const [series,names] of Object.entries(picks)){
  for(const aliases of names)catalog.push({series,name:aliases.split('|')[0],key:norm(aliases)})
 }
 for(const row of catalog){
+ const source=sources.get(row.series+'|'+row.name)
+ if(source)row.key+='|'+norm([source.en,source.ja].join('|'))
  const meta=saved.get(row.name)
- if(meta&&!row.en){
-  row.en=meta.sourceName
-  row.key+='|'+norm(row.en)
+ if(meta){
+  row.en??=meta.sourceName
+  row.key+='|'+norm(meta.sourceName)
  }
 }
 // Prize plush lines, not sales rankings. See docs/plush-sources.md.
@@ -46,6 +51,13 @@ export function openCatalog(node,back){
   const title=document.createElement('strong'),detail=document.createElement('small')
   title.textContent=r.name
   detail.textContent=[r.series,r.en,r.ja,r.year&&r.year+'년 데뷔'].filter(Boolean).join(' · ')
+  if(artwork[r.name]){
+   const img=new Image()
+   img.alt=r.name+' 원화'
+   img.src=artwork[r.name]
+   img.style.cssText='display:block;width:112px;height:90px;object-fit:contain;background:white;border-radius:8px;margin:0 auto 8px'
+   box.append(img)
+  }
   box.append(title,detail)
   const meta=saved.get(r.name)
   if(meta){
@@ -57,6 +69,14 @@ export function openCatalog(node,back){
    source.href=meta.endpoint;source.target='_blank';source.rel='noopener noreferrer'
    box.append(info,source)
    return
+  }
+  const entry=sources.get(r.series+'|'+r.name)
+  if(entry){
+   const a=document.createElement('a'),note=document.createElement('small')
+   note.textContent=entry.note
+   a.href=entry.link;a.rel='noopener noreferrer';a.target='_blank'
+   a.textContent=entry.provider+(entry.kind==='series'?' 작품 정보':entry.kind==='product'?' 상품 정보':' 프로필')+' ↗'
+   box.append(note,a)
   }
   if(r.link){
    const a=document.createElement('a')

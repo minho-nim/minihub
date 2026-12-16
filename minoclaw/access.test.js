@@ -85,6 +85,12 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   assert.deepEqual((await (await request('api/progress',progress)).json()).state,state)
   assert.equal((await put({...save,revision:1})).status,200)
   assert.equal((await put({...save,revision:1})).status,409)
+  const shelfState={...state,shelves:[0,-1,-1,-1,0,...Array(15).fill(-1)]}
+  for(const shelves of [[1,-1,-1,-1,-1,-1],[0,0,0,-1,-1,-1],[0],['0',-1,-1,-1,-1,-1]]){
+    assert.equal((await put({...save,revision:2,state:{...state,shelves:shelves.length===6?shelves.concat(Array(14).fill(-1)):shelves}})).status,400)
+  }
+  assert.equal((await put({...save,revision:2,state:shelfState})).status,200)
+  assert.deepEqual((await (await request('api/progress',progress)).json()).state,shelfState)
   const path='api/studio?user=C&id='+crypto.randomUUID()
   const design={name:'인형',amount:.071,rank:1,volume:1,src:'data:image/webp;base64,YQ==',mask:'data:image/png;base64,Yg=='}
   assert.equal((await request(path,studio,{...design,mask:'https://example.test'},'PUT')).status,400)
@@ -140,7 +146,15 @@ test('전신 만들기는 세션에 해당하는 키만 쓰고 선택한 확대 
   t.mock.method(globalThis,'fetch',async(url,init)=>{
     keys.push(init.headers['x-goog-api-key'])
     const body=JSON.parse(init.body)
-    assert.equal(body.contents[0].parts.length,keys.length===3?4:3)
+    assert.equal(body.contents[0].parts.length,[3,3,4,4,6][keys.length-1])
+    if(keys.length===5){
+      const parts=body.contents[0].parts
+      assert.deepEqual(parts.slice(0,5).map(part=>part.inline_data.data),[png(512),png(384),png(384),png(256),png(512)])
+      assert.match(parts.at(-1).text,/3번 이미지는 캐릭터 원화/)
+      assert.match(parts.at(-1).text,/1번 원본이 우선이다/)
+      assert.match(parts.at(-1).text,/5번 이미지는 수정할 이전 시안/)
+      assert.match(parts.at(-1).text,/귀 끝만 둥글게/)
+    }
     const prompt=body.contents[0].parts.at(-1).text
     assert.ok(prompt.includes(keys.length===3?'평면 그림':'실물 인형'))
     assert.ok(body.generationConfig.responseModalities.includes('IMAGE'))
@@ -159,5 +173,10 @@ test('전신 만들기는 세션에 해당하는 키만 쓰고 선택한 확대 
   assert.equal((await run('C',{...base,detail:png(512)})).status,400)
   assert.equal((await run('C',{...base,sourceKind:'invalid'})).status,400)
   assert.equal((await run('C',{...base,sourceKind:'drawing',detail:png(256)})).status,200)
-  assert.deepEqual(keys,['test-c','test-d','test-c'])
+  assert.equal((await run('C',{...base,reference:png(256)})).status,400)
+  assert.equal((await run('C',{...base,previous:png(512)})).status,400)
+  assert.equal((await run('C',{...base,instructions:'가'.repeat(361)})).status,400)
+  assert.equal((await run('C',{...base,reference:png(384)})).status,200)
+  assert.equal((await run('C',{...base,reference:png(384),previous:png(512),detail:png(256),instructions:'귀 끝만 둥글게'})).status,200)
+  assert.deepEqual(keys,['test-c','test-d','test-c','test-c','test-c'])
 })

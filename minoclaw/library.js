@@ -1,3 +1,4 @@
+import {square} from './scan-review.js'
 import {storageKey} from './storage.js'
 
 async function request(url,method='GET',data=undefined){
@@ -44,7 +45,7 @@ export function library(root,designs,place,restore){
     const canvas=document.createElement('canvas')
     canvas.width=canvas.height=512
     const c=canvas.getContext('2d');c.drawImage(img,0,0,512,512)
-    const {image}=await request('/api/plush','POST',{forUser:account,views:true,subject:canvas.toDataURL().split(',')[1],style:restore.style.split(',')[1]})
+    const {image}=await request('/api/plush','POST',{forUser:account,views:true,subject:canvas.toDataURL().split(',')[1],style:await square(restore.style,384)})
     const result=new Image();result.src='data:'+image.mimeType+';base64,'+image.data
     await result.decode()
     const factor=Math.min(1,1200/result.width,1200/result.height)

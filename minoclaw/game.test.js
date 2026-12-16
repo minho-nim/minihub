@@ -178,10 +178,10 @@ test('놓친 인형의 옆면은 바닥 아래로 밀리지 않고 집게에서 
  separateJaw({t,depth:compressionLimit+.03,nx:.8,ny:-.6,nz:0})
  assert.ok(t.x>0&&t.y===1&&t.vx> -1)
 })
-test('API 정보 6종은 도감 한글·영문 검색과 연결된다',()=>{
- assert.equal(search('','saved').length,6)
+test('API 정보 41종은 도감 한글·영문 검색과 연결된다',()=>{
+ assert.equal(search('','saved').length,41)
  for(const m of metadata){
-  assert.equal(search(m.sourceName,'saved')[0].name,m.name)
+  assert.ok(search(m.sourceName,'saved').some(row=>row.name===m.name))
   assert.ok(m.endpoint.endsWith('/'+m.id))
   assert.ok(m.types.length>0)
   assert.ok(m.provider==='pokeapi'?m.heightM>0&&m.weightKg>0:m.levels.length&&m.attributes.length)
@@ -470,4 +470,22 @@ test('발목이 계속 받쳐지면 무게중심이 발 아래로 돌아가고 �
  }
  assert.ok(swing('foot')<-.5)
  assert.ok(swing(null)>-.5)
+})
+
+import {restoreShelves,putPrize,shelfOrder} from './gallery.js'
+test('진열장은 수집한 종류를 채우고 기존 배치와 보관한 빈자리를 유지한다',()=>{
+ const prizes=new Map([['A',2],['B',1],['C',1],['D',1],['E',1],['F',1]])
+ const slots=restoreShelves(prizes,null,['B','A','A','A','품절',null])
+ assert.deepEqual(slots.slice(0,6),['B','A','A','C','D','E'])
+ assert.equal(slots[6],'F')
+ slots[1]=null
+ assert.deepEqual(restoreShelves(prizes,shelfOrder(prizes,slots),null),slots)
+ putPrize(slots,'G')
+ assert.equal(slots[1],'G')
+ const newSlots=restoreShelves(prizes,null,null)
+ putPrize(newSlots,'G')
+ assert.equal(newSlots.length,20)
+ assert.equal(newSlots[6],'G')
+ for(let i=7;i<21;i++)putPrize(newSlots,String(i))
+ assert.equal(newSlots.length,40);assert.equal(newSlots[20],'20')
 })

@@ -8,7 +8,7 @@
  * @param {'propSize'|'width'|'depth'|'volume'|'toyname'} id
  * @returns {HTMLInputElement} */
 /** @overload
- * @param {'studio'|'machines'|'coin'|'undo'} id
+ * @param {'zoomLess'|'zoomMore'|'shelfEdit'|'previous'|'next'|'clearSlot'|'addShelf'|'studio'|'machines'|'coin'|'undo'} id
  * @returns {HTMLButtonElement} */
 /** @overload
  * @param {string} id
