@@ -53,6 +53,8 @@ writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('t
   writeFileSync('dist/index.html',readFileSync('index.html','utf8')
     .replace('<body>', '<body hidden>').replace('src="game.js"', 'src="/boot.js"'))
   const preview=readFileSync('src/preview.html','utf8')
-  writeFileSync('dist/preview.html',preview.replace('preview.jpg','data:image/jpeg;base64,'+readFileSync('src/preview.jpg','base64')))
+  cpSync('src/samples','dist/samples',{recursive:true})
+  cpSync('stock/portraits','dist/portraits',{recursive:true})
+  writeFileSync('dist/preview.html',preview.replace('/*stockNames*/[]',JSON.stringify(styles.map(([name])=>name))))
   writeFileSync('dist/_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]}))
 }

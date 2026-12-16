@@ -35,7 +35,7 @@ export function gallery(show,trial,collection,images,slots,saveGame){
  <div class="between" id="pages"><button id="previous" aria-label="이전 진열장">‹</button><strong id="page"></strong><button id="next" aria-label="다음 진열장">›</button></div>
  <p id="guide" role="status"></p><div id="reserve"></div>
  <div class="between" id="shelfActions"><button id="clearSlot">보관함으로</button><button id="addShelf">진열장 추가</button></div>
- ${!trial&&window.claw?'<a href="/preview" target="_blank" rel="noopener noreferrer" style="display:block;color:#9ddaff;padding:14px">인형 시안 13종 보기 ↗</a>':''}
+ ${!trial&&window.claw?'<a href="/preview" target="_blank" rel="noopener noreferrer" style="display:block;color:#9ddaff;padding:14px">전체 인형 시안 보기 ↗</a>':''}
  <small id="saved"></small></div>`,'닫기')
  const viewport=$('shelfWindow'),shelf=$('shelves')
  let zoom=1,pinch=null,suppressUntil=0

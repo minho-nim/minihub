@@ -560,3 +560,14 @@ test('무거운 짐을 들면 와이어가 느리게 풀리고 양방향 모두 
  for(let i=0;i<900;i++)windCable(loaded,motors[0],2,.01)
  assert.ok(Math.abs(loaded.turn)<.01)
 })
+
+test('전체 시안의 신규 인형 14종은 모두 내용이 있는 개별 확대 이미지다',async()=>{
+ const {default:sharp}=await import('sharp')
+ for(let i=0;i<14;i++){
+  const image=sharp('src/samples/'+i+'.webp')
+  const {width,height,hasAlpha}=await image.metadata()
+  assert.deepEqual([width,height,hasAlpha],[640,640,true])
+  const {channels}=await image.stats()
+  assert.ok(channels[3].mean>24&&channels[3].mean<230,'시안 '+i)
+ }
+})

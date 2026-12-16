@@ -558,7 +558,7 @@ function batchBalls(){
   b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true
  }
 }
-let focus=0,inside=false
+let focus=0,inside=false,viewChosen=false
 const homeYaw=.258,homePitch=.105
 let yaw=homeYaw,pitch=homePitch,zoom=1,dirty=true
 let quality=1,slow=0,fast=0,viewHeight=14.38
@@ -638,8 +638,8 @@ function change(phase,msg){
  if(['close','raise','release','idle'].includes(phase)){tone(132,.055);tone(71,.09,.036)}
  g.phase=phase;g.t=0
  $('studio').disabled=$('machines').disabled=phase!=='idle'
- $('focus').hidden=$('side').hidden=phase==='idle'
- if(phase==='idle')inside=false
+ $('focus').hidden=false
+ $('side').hidden=phase==='idle'
  $('coin').disabled=phase!=='idle'
  $('coin').classList.toggle('live',phase!=='idle')
  $('coin').innerHTML=msg||coinHTML
@@ -755,7 +755,8 @@ function insert(){
  window.claw?.record('play')
  enableSound();tone(910);tone(1450,.28,.1)
  $('toast').hidden=true
- inside=true;zoom=1;$('focus').textContent='전체 보기'
+ if(!viewChosen){inside=true;viewChosen=true}
+ $('focus').textContent=inside?'전체 보기':'내부 보기'
  g.time=40;g.scored=false;g.wins=0;last=performance.now();acc=0
  change('aim','조준 중')
 }
@@ -764,14 +765,24 @@ function drop(){
  if(g.phase==='idle')return toast('코인을 넣고 시작하세요.')
  if(g.phase!=='aim')return
  tone(220);tone(115,.14,.055)
+ // Capture the last velocity before cutting drive. The cable can still swing.
  brakeForDrop(g);stop()
+ pointer=null
+ for(const [id,input] of viewTouches)if(input.stick)viewTouches.delete(id)
  change('lower','집게 하강 중');recordFrame()
 }
 $('focus').onclick=()=>{
- inside=!inside;zoom=1;dirty=true
+ viewChosen=true;inside=!inside;zoom=1;dirty=true
  $('focus').textContent=inside?'전체 보기':'내부 보기'
 }
-$('drop').onclick=drop;$('coin').onclick=insert
+// A second touch need not generate a click while the stick has capture.
+$('drop').onpointerdown=e=>{
+ if(e.button!==0||g.phase!=='aim')return
+ e.preventDefault()
+ drop()
+}
+$('drop').onclick=e=>{if(e.detail===0||g.phase==='idle')drop()}
+$('coin').onclick=insert
 function show(html,btn='계속하기'){
  stop();g.paused=true;viewTouches.clear()
  $('content').innerHTML=html;$('close').textContent=btn;if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0
@@ -872,7 +883,7 @@ window.onblur=blur;document.onvisibilitychange=()=>{if(document.hidden)blur()}
 const keyMap={ArrowUp:0,ArrowLeft:1,ArrowRight:2,ArrowDown:3,KeyW:0,KeyA:1,KeyD:2,KeyS:3}
 window.onkeydown=e=>{
  if(g.paused||playing)return
- if(e.code in keyMap){e.preventDefault();keys.add(keyMap[e.code]);if(!e.repeat&&g.phase==='idle')toast('코인을 넣고 시작하세요')}
+ if(e.code in keyMap){e.preventDefault();if(!e.repeat&&g.phase==='aim')keys.add(keyMap[e.code]);if(!e.repeat&&g.phase==='idle')toast('코인을 넣고 시작하세요')}
  if(e.code==='Space'||e.code==='Enter'){
  if(e.target.matches('button:focus-visible')&&e.code==='Enter')return
  e.preventDefault();if(!e.repeat)g.phase==='idle'?insert():drop()
@@ -889,7 +900,8 @@ function steer(e){
 }
 pad.addEventListener('pointerdown',e=>{
  if(pointer!==null)return
- if(g.phase!=='aim')return toast('코인을 넣고 시작하세요.')
+ if(g.phase==='idle')return toast('코인을 넣고 시작하세요.')
+ if(g.phase!=='aim'||g.paused||playing)return
  pointer=e.pointerId;pad.setPointerCapture(pointer);steer(e)
 })
 pad.addEventListener('pointermove',steer)
@@ -903,12 +915,14 @@ canvas.onpointerdown=e=>{
  if(target===push)return drop()
  if(target===slot)return insert()
  if(target===stick&&g.phase==='idle')return toast('코인을 넣고 시작하세요.')
+ if(target===stick&&(g.phase!=='aim'||g.paused||playing))return
  canvas.setPointerCapture(e.pointerId)
  viewTouches.set(e.pointerId,{x:e.clientX,y:e.clientY,stick:target===stick})
 }
 canvas.onpointermove=e=>{
  const a=viewTouches.get(e.pointerId);if(!a)return
  const x=e.clientX,y=e.clientY,dx=x-a.x,dy=y-a.y
+ if(a.stick&&(g.phase!=='aim'||g.paused||playing))return
  if(a.stick){const v=Math.hypot(dx,dy);touch.set(e.pointerId,v<4?[0,0]:[dx/Math.max(28,v),dy/Math.max(28,v)]);return}
  if(viewTouches.size===2){
  const d=pinch();Object.assign(a,{x,y});zoom=clamp(zoom*pinch()/Math.max(1,d),.75,2.35)
