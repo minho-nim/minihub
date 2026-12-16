@@ -1,3 +1,4 @@
+import {pattern as cut,embroider,hasCut} from './sewn-patterns.js'
 import {sizes,headX} from './panel-sizes.js'
 import {embroidery,photoStyles} from './photo-plush.js'
 import * as T from 'three'
@@ -8,6 +9,40 @@ const pi=Math.PI
 const cabinet=typeof document!=='undefined'&&!!document.getElementById('scene')
 const fabrics=['#fffaf0','#fffaf0','#ffe59d',...photoStyles.map(r=>'#'+r[1].toString(16).padStart(6,'0'))]
 const faceIndex=id=>id<6?id%3:id-3
+// Sample the supplied pile and stitching only on the forward head panel.
+// UV coordinates follow the actual sewn head, so there is no mirrored face on the back.
+const swatches=new Map()
+let velour
+function brushedFabric(){
+ if(!velour){
+  // A seamless, unlit patch of real pile from below the eyes. Reuse across the suits.
+  const pixels=swatches.get(16),tile=new Uint8Array(64*64*4)
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+   const k=(y*64+x)*4
+   const grain=pixels[((123+y)*512+227+x)*4+1]
+   tile[k]=tile[k+1]=tile[k+2]=Math.max(120,Math.min(255,231+(grain-223)*1.5))
+   tile[k+3]=255
+  }
+  const map=new T.DataTexture(tile,64,64)
+  map.wrapS=map.wrapT=T.MirroredRepeatWrapping
+  map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  velour=details.clone();velour.map=map;velour.onBeforeCompile=details.onBeforeCompile
+  velour.emissive.setRGB(.045,.033,.028)
+ }
+ return velour
+}
+export async function loadStitches(id,src){
+ if(id!==16&&id!==20)return
+ const photo=new Image()
+ photo.src=src
+ await photo.decode()
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=512
+ const c=canvas.getContext('2d')
+ c.drawImage(photo,0,0,512,512)
+ swatches.set(id,c.getImageData(0,0,512,512).data)
+}
 const makeSkin=(kind,belly=false)=>{
  const canvas=document.createElement('canvas')
  const factor=cabinet?(belly?.5:1):1.5
@@ -22,7 +57,8 @@ const makeSkin=(kind,belly=false)=>{
  const line=(color,width,draw)=>{
   c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.beginPath();draw();c.stroke()
  }
- if(belly){
+ if(kind>=12)embroider(kind+3,c,ellipse,line)
+ else if(belly){
   const k=kind-3
   const shades=['#fff9ee','#b9d580','#fff5dd','#ffe6ad','#f9dda1','#195291','#fff9f5','#ffca34','#ab8ade']
   const bib=new Path2D([
@@ -125,7 +161,8 @@ const makeSkin=(kind,belly=false)=>{
    line('#693f2311',10,trace);line('#59352830',3,trace)
    c.save();c.translate(2,0);c.setLineDash([3,2]);line('#fffcec91',1.8,trace);c.restore()
   }
-  if(!belly&&kind<8){
+  if(kind===6&&!belly){join(256,0,512);join(768,0,512)}
+  else if(!belly&&kind<8){
    join(256,0,kind===5?123:kind===7?182:155)
    join(256,kind===6?391:360,512)
   }
@@ -135,6 +172,24 @@ const makeSkin=(kind,belly=false)=>{
  // short fibres from shimmering when the camera pulls back.
  const w=canvas.width,h=canvas.height
  const pix=c.getImageData(0,0,w,h),data=pix.data
+ const sample=kind>=13&&kind<=18?swatches.get(kind===17?20:16):null
+ if(kind>=13&&kind<=18&&!sample)throw Error('가나디 자수 원본을 불러오지 못했어요.')
+ if(sample){
+  for(let row=0;row<h;row++){
+   const t=Math.PI*row/h,y=Math.cos(t),width=Math.sin(t)*(1-.06*y+.08*y*y)
+   // Align the eyes, nose and mouth independently with the turn sheet.
+   const v=y*(1.05-.05*y*y)
+   const sy=Math.round(v>.3?86-(v-.3)*86:v>0?130-v*147:v>-.438?130-v*217:225-(v+.438)*121)
+   for(let col=0;col<w/2;col++){
+    const x=-Math.cos(2*Math.PI*col/w)*width
+    const weight=1-T.MathUtils.smoothstep(x*x+y*y,.56,.85)
+    if(weight<=0)continue
+    const sx=Math.round(259+x*(v>0?136:127)-Math.sign(x)*Math.exp(-((Math.abs(x)-.5)**2)*130)*((Math.abs(x)-.5)*34)),from=(sy*512+sx)*4,to=(row*w+col)*4
+    if(sample[from+3]<245||data[to+1]<100)continue
+    for(let k=0;k<3;k++)data[to+k]+=(sample[from+k]*(k===0?1.047:k===1?1.094:1.109)-data[to+k])*weight
+   }
+  }
+ }
  const relief=new Uint8Array(w*h)
  let seed=178
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)-.5
@@ -202,6 +257,56 @@ const head=panel(true),body=panel(false)
 const faces=fabrics.map((_,i)=>new T.MeshPhongMaterial({...makeSkin(i),vertexColors:true,shininess:6,specular:0x151010}))
 const cloth=new T.MeshPhongMaterial({color:0xfffaf3,vertexColors:true,shininess:5,specular:0x100f0e})
 const torsos=fabrics.map((color,i)=>i>=3?new T.MeshPhongMaterial({...makeSkin(i,true),vertexColors:true,shininess:5,specular:0x100f0e}):Object.assign(cloth.clone(),{color:new T.Color(color)}))
+// Rounded crown and a fuller lower cheek, matched to the six plush portraits.
+const puppy=head.clone()
+const points=puppy.attributes.position
+for(let i=0;i<points.count;i++){
+ const x=points.getX(i),y=points.getY(i),z=points.getZ(i)
+ points.setXYZ(i,x*(1+.055*y+.106*y*y),y,z*(1+.12*y*y))
+}
+puppy.computeVertexNormals()
+export function sewExtra(parent,id){
+ const {head:h,body:b,fur,suit,pieces}=cut(id)
+ const kind=faceIndex(id)
+ const shared=[17,18,21].includes(id)?16:id===25?24:id
+ const key=faceIndex(shared)
+ if(!faces[key]){
+  fabrics[key]='#'+fur.toString(16).padStart(6,'0')
+  faces[key]=new T.MeshPhongMaterial({...makeSkin(key),vertexColors:true,shininess:5,specular:0x151010})
+  faces[key].onBeforeCompile=faces[0].onBeforeCompile
+ }
+ fabrics[kind]=fabrics[key];faces[kind]=faces[key]
+ const face=new T.Mesh(id>=16&&id<=21?puppy:head,faces[kind])
+ face.scale.set(...h.slice(0,3));face.position.set(0,h[3],.025)
+ const torso=new T.Mesh(body,details)
+ torso.userData.tint=new T.Color(suit)
+ torso.scale.set(...b.slice(0,3));torso.position.y=b[3]
+ parent.add(face,torso)
+ if(!decor.has(id)){
+  if(id===8||id===9){
+   const flame=id===9
+   sweep(parent,fur,[[0,-.433,-.12,0],[0,-.517,-.418,.149],[0,-.61,-.683,.118],
+    [flame?.047:0,-.537,-.86,.096],[flame?.075:0,-.368,-.947,.069],[flame?.086:0,flame?-.26:-.319,flame?-.957:-1.129,0]])
+   if(flame)sweep(parent,0xffe69a,[[0,-.598,-.276,0],[0,-.659,-.432,.062],[0,-.712,-.68,.056],[.05,-.605,-.892,.044],[.075,-.387,-.997,0]])
+  }
+  // Follow the surface of the stuffed tail with one continuous embroidered curl.
+  if(id===23||id===24||id===25){
+   const large=id===23
+   for(const side of large?[-1,1]:[-1]){
+    const path=Array.from({length:24},(_,i)=>{
+     const t=i*.385,r=.1+.029*i
+     return [(large?.512:0)+(large?.349:.185)*r*Math.sin(t),
+      (large?-.27:-.55)+(large?.359:.185)*r*Math.cos(t),
+      (large?-.435:-.299)+side*(large?.242:.162)*Math.sqrt(1-r*r),
+      i===0||i===23?0:large?.036:.022]
+    })
+    sweep(parent,large?0xd1af71:0xe6dacc,path,.65)
+   }
+  }
+  for(const p of pieces)stuffed(parent,p.color,p.x,p.y,p.z,p.w,p.h,p.d,p.shape).rotation.z=p.angle
+ }
+ finish(parent,id)
+}
 export function sew(parent,id){
  const kind=faceIndex(id)
  const face=new T.Mesh(head,faces[kind])
@@ -222,7 +327,7 @@ export function sew(parent,id){
  parent.add(face,torso)
 }
 export function shadePlush(centers,jawShadows,jawSpan){
- for(const material of [...faces,...torsos,details]){
+ for(const material of new Set([...faces,...torsos,details].filter(Boolean))){
   material.onBeforeCompile=shader=>{
    shader.uniforms.centers={value:centers}
    shader.uniforms.jaws={value:jawShadows}
@@ -289,7 +394,7 @@ function shadeJoins(objects){
   if(mesh===objects[0]){
    // Stuffing swells behind the embroidered muzzle, with a small dart under the chin.
    const kind=faces.indexOf(mesh.material)
-   const depth=[.084,.104,.249,.177,.144,.01,.046,.052,.054][kind-3]??.056
+   const depth=kind>=13&&kind<=18?.136:[.084,.104,.249,.357,.144,.01,.046,.052,.054][kind-3]??.056
    for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
     if(z<=0)continue
@@ -339,7 +444,12 @@ function pattern(part){
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   let width=1,depth=1,tint=1
-  if(part==='berry'){
+  if(part==='cap'){
+   const flat=t=>Math.sign(t)*Math.pow(Math.abs(t),.24)
+   p.setXYZ(i,flat(x),flat(y),flat(z))
+   colors.push(1,1,1)
+   continue
+  }else if(part==='berry'){
    width=depth=1+.29*y
   }else if(part==='heart'){
    const notch=Math.exp(-x*x*15)*Math.max(0,y)
@@ -466,7 +576,7 @@ function pile(parts,kind){
 }
 // A folded fabric care label at the side seam. Bake it into the details
 // mesh so a full machine needs no extra draw calls or texture lookups.
-function careLabel(vertices,normals,colors,indices,side,small=false){
+function careLabel(vertices,normals,colors,indices,side,small=false,tag=false){
  const rows=cabinet?12:32,cols=cabinet?4:10
  for(const face of [-1,1]){
   const offset=vertices.length/3
@@ -475,11 +585,13 @@ function careLabel(vertices,normals,colors,indices,side,small=false){
    const x=(small?.323:.393)+.32*Math.sin(bend)+.038*(u-.5)
    const y=-.58-.195*(1-Math.cos(bend))+(small?.107:.036)*(u-.5)
    const z=(small?.045:.095)+(small?.117:.154)*(u-.5)+.04*t
-   vertices.push(side*x,y,z)
+   if(tag)vertices.push(.337+.102*u-.066*t,-.483-.207*t-.029*u,.008+.031*t)
+   else vertices.push(side*x,y,z)
    const tilt=.195/.32*Math.tan(bend)
    const gain=face/Math.hypot(1,tilt,.24)
-   normals.push(gain*side*tilt,gain,-.24*gain)
-   const printed=i>1&&i<cols-1&&((j>13&&j<23&&j%3===0)||(j===10&&i<7))
+   if(tag)normals.push(0,0,-face)
+   else normals.push(gain*side*tilt,gain,-.24*gain)
+   const printed=tag?i>0&&i<cols&&j%3===1:i>1&&i<cols-1&&((j>13&&j<23&&j%3===0)||(j===10&&i<7))
    const shade=printed?.14:j===26?.61:.93
    colors.push(shade,shade*.975,shade*.91)
    if(i===cols||j===rows)continue
@@ -492,7 +604,7 @@ function careLabel(vertices,normals,colors,indices,side,small=false){
 export function finish(parent,id){
  const parts=parent.children.filter(item=>item.material===details)
  if(!decor.has(id)){
-  const vertices=[],normals=[],colors=[],indices=[]
+  const vertices=[],normals=[],colors=[],indices=[],uv=[]
   parent.children.forEach(o=>o.updateMatrix())
   {
    const meshes=parent.children.filter(o=>o.isMesh)
@@ -503,6 +615,10 @@ export function finish(parent,id){
   for(const o of parts){
    const geo=o.geometry.clone().applyMatrix4(o.matrix)
    const offset=vertices.length/3,c=o.userData.tint
+   if(hasCut(id)){
+    const source=o.geometry.attributes.uv
+    for(let i=0;i<source.count;i++)uv.push(source.getX(i)*o.scale.x*18,source.getY(i)*o.scale.y*10)
+   }
    vertices.push(...geo.attributes.position.array)
    normals.push(...geo.attributes.normal.array)
    for(const i of geo.index.array)indices.push(offset+i)
@@ -510,24 +626,28 @@ export function finish(parent,id){
    for(let i=0;i<rgb.count;i++)colors.push(rgb.getX(i)*c.r,rgb.getY(i)*c.g,rgb.getZ(i)*c.b)
    geo.dispose()
   }
-  if(id<6)careLabel(vertices,normals,colors,indices,id%2?1:-1)
-  else if(id<=11&&id!==7)careLabel(vertices,normals,colors,indices,id===11?1:-1,true)
+  if(id>=16&&id<=21)careLabel(vertices,normals,colors,indices,1,true,true)
+  else if(id<6)careLabel(vertices,normals,colors,indices,id%2?1:-1)
+  else if(id<=11&&!hasCut(id))careLabel(vertices,normals,colors,indices,id===11?1:-1,true)
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setIndex(indices)
+  if(hasCut(id))while(uv.length<vertices.length/3*2)uv.push(0,0)
+  if(hasCut(id))geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   decor.set(id,geo)
  }
  panels.get(id).forEach((geometry,i)=>parent.children.filter(o=>o.isMesh)[i].geometry=geometry)
  for(const o of parts)if(o.userData.temporary)o.geometry.dispose()
  parent.remove(...parts)
- parent.add(new T.Mesh(decor.get(id),details))
+ parent.add(new T.Mesh(decor.get(id),hasCut(id)&&swatches.has(16)?brushedFabric():details))
  if(!cabinet)parent.add(new T.LineSegments(fibers.get(id),strands))
 }
 
 // Shape a closed panel around a curved centreline with varying cross sections.
 export function sweep(parent,color,points,depth=1){
+ const rear=points.every(p=>Math.abs(p[0])<.1)
  const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)),false,'catmullrom')
  const radii=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(p[3],0,0)),false,'catmullrom')
  const item=stuffed(parent,color,0,0,0,1)
@@ -536,7 +656,9 @@ export function sweep(parent,color,points,depth=1){
  for(let i=0;i<pos.count;i++){
   const t=Math.acos(-pos.getY(i))/Math.PI
   const center=curve.getPoint(t),axis=curve.getTangent(t)
-  const across=new T.Vector3(axis.y,-axis.x,0).normalize()
+  // A rear-facing tail bends in the YZ plane. Keep its cross section
+  // continuous at the lowest point where the tangent is parallel to Z.
+  const across=rear?new T.Vector3(0,axis.z,-axis.y).normalize():new T.Vector3(axis.y,-axis.x,0).normalize()
   const out=new T.Vector3().crossVectors(across,axis)
   const angle=Math.atan2(pos.getZ(i),pos.getX(i)),r=radii.getPoint(t).x
   center.addScaledVector(across,r*Math.cos(angle)).addScaledVector(out,depth*r*Math.sin(angle))

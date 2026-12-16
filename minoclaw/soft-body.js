@@ -64,7 +64,15 @@ function sewnPattern(k){
  if(k===6)add('bow',-.383,.639,.475,.148)
  return parts
 }
-export function patternFor(id){
+import {pattern,hasCut} from './sewn-patterns.js'
+// Dressed patterns include accessory pads. Use the matching cut for plain stock toys.
+export function patternFor(id,stockCut=false){
+ if(id>=15||(stockCut&&hasCut(id))){
+  const {head,body,pads}=pattern(id)
+  return [part('head',0,head[3],.025,(head[0]+head[1])/2,.51,1),
+   part('body',0,body[3],0,(body[0]+body[1])/2,.31,.86),
+   ...pads.map(([kind,x,y,z,r])=>part(kind,x,y,z,r,kind==='foot'?.027:.015,kind==='earTip'?.42:.64))]
+ }
  if(sizes[id-6])return sewnPattern(id-6)
  const bunny=id%3===2,cat=id%3===1
  const parts=[part('head',0,.214,0,.654,.55,1),part('body',0,-.38,0,.455,.29,.86)]
@@ -111,12 +119,12 @@ export function scanParts(solid,height,lift,n,volume,amount){
  return parts
 }
 export function rigToy(t){
- const parts=t.obj.userData.pads||patternFor(t.id)
+ const parts=t.obj.userData.pads||patternFor(t.obj.userData.patternId??t.id,t.obj.userData.patternId!=null)
  // Estimated nap of short velour, brushed pile and smooth plush.
  t.friction=t.obj.userData.pads?1:[1,.96,1.08][t.id%3]??1
  // Infer packing density from mass and sewn volume, with a bounded
  // correction for hollow shapes and stuffing around the shoulder seams.
- const profile=t.obj.userData.pads?null:sizes[t.id-6]
+ const profile=t.obj.userData.pads?null:sizes[(t.obj.userData.patternId??t.id)-6]
  const volume=profile?(profile[0]**2*profile[1]*.905+profile[3]**2*profile[4]*.98)/.302:1
  const density=clamp(t.mass/(t.size/.93)**2/Math.sqrt(volume),.68,1.35)
  // Bind secondary masses to the nearest part of the core.

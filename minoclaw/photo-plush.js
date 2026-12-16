@@ -3,7 +3,7 @@ import {sanrioFace,sanrioSuit} from './sanrio-plush.js'
 // Six patterns based on the supplied arcade and plush photographs.
 export const photoStyles=[
  ['치비몬',0x54b5e1,0xffffff,.84],['테리어몬',0xfff9ea,0xbddd7b,.97],
- ['브이몬',0x135292,0xffeacd,1.07],['파이리',0xff853d,0xffedc8,1],
+ ['브이몬',0x20659c,0xffeacd,1.07],['파이리',0xff853d,0xffedc8,1],
  ['꼬부기',0x86c9dc,0xffe7ac,1.12],['헬로키티',0xfff9f4,0xee2944,.95],
  ['마이멜로디',0xff94b7,0xffd6de,.97],['포차코',0xfffcf6,0xffc542,1.02],
  ['쿠로미',0x352d44,0xa68add,.99]
@@ -21,7 +21,7 @@ export function embroidery(k,c,ellipse,line){
   fill('M176 121L256 170L336 121L256 221Z','#ffcf34')
  }
  for(const s of [-1,1]){
-  const x=256+s*[82,73,83,94,92,86][k],y=[264,244,254,247,244,287][k]
+  const x=256+s*[82,73,83,107,92,86][k],y=[264,244,254,232,244,287][k]
   if(k===5){
    ellipse(x,y,11,16,ink)
    for(let j=-1;j<=1;j++)line(ink,4.6,()=>{c.moveTo(256+s*(128+Math.abs(j)*4),y+16+21*j);c.lineTo(256+s*(184-Math.abs(j)*5),y+16+34*j)})
@@ -57,23 +57,15 @@ export function embroidery(k,c,ellipse,line){
   path('M212 318Q226 345 256 318Q286 345 300 318')
  }else if(k===1){
   ellipse(256,285,11,6,ink)
-  fill('M225 308Q256 383 287 308Z','#fa8292')
-  path('M225 308Q256 383 287 308M216 303Q232 316 256 301Q280 316 296 303',ink,5)
+
+  path('M216 303Q232 316 256 301Q280 316 296 303',ink,5)
  }else if(k===2){
   path('M142 308Q155 326 181 338L195 329L221 348L255 336L288 352L310 332L331 339L367 309')
  }else if(k===3||k===4){
   if(k===3){
-   const smile='M126 291Q156 305 256 307Q356 305 386 291Q335 379 256 376Q177 379 126 291Z'
-   fill(smile,'#703545')
-   c.save();c.clip(new Path2D(smile))
-   ellipse(263,372,82,36,'#f69594')
-   for(const x of [175,337]){
-    const tooth='M'+(x-15)+' 302 l15 20 15 -20Z'
-    fill(tooth,white);path(tooth,ink,2.6)
-   }
-   c.restore();path(smile,ink,4.7)
+   path('M103 308Q129 331 183 323Q225 320 256 336Q287 320 329 323Q383 331 409 308',ink,5)
   }else path('M107 300 Q122 315 185 310 Q221 308 256 331 Q291 308 327 310 Q390 315 405 300',ink,4)
-  for(const s of [-1,1])ellipse(256+s*19,k===3?282:295,1.9,3,ink,.45*s)
+  for(const s of [-1,1])ellipse(256+s*(k===3?29:19),k===3?293:295,2.7,6,ink,.53*s)
  }else{ellipse(256,312,15,10,ink);ellipse(256,312,12,7,'#ffcd49')}
 }
 export function dressPhoto(k,dot,sweep){

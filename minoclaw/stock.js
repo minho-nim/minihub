@@ -1,5 +1,7 @@
-import {additions,renewed} from './lineup.js'
-import portraits from './stock/portraits.json' with {type:'json'}
+import {loadStitches} from './tailoring.js'
+import pile from './stock/cloth/16.webp'
+import tears from './stock/cloth/20.webp'
+import {additions} from './lineup.js'
 import * as T from 'three'
 import approved from './stock/approved.json' with {type:'json'}
 import {inflate} from './workshop.js'
@@ -8,9 +10,10 @@ import {styles} from './plush.js'
 // Existing cabinet outfits keep their meshes and collection names.
 export const legacyCount=styles.length
 export const stock=[...styles.map(([name,fur,,mass],id)=>({
- name,fur,mass,reward:[10,10,15,10,15,15][id]??15,src:renewed.includes(id)?portraits[id]:null,model:null
-})),...additions.map((name,i)=>({name,src:portraits[legacyCount+i],fur:0xffffff,reward:15,mass:1,model:null})),...approved.map(item=>({...item,fur:0xffffff,mass:1,model:null}))]
+ name,fur,mass,reward:[10,10,15,10,15,15][id]??15,patternId:id,src:null,model:null
+})),...additions.map((name,i)=>({name,patternId:legacyCount+i,src:null,fur:0xffffff,reward:15,mass:1,model:null})),...approved.map(item=>({...item,fur:0xffffff,mass:1,model:null}))]
 export async function prepareStock(items=stock){
+ await Promise.all([loadStitches(16,pile),tears&&loadStitches(20,tears)])
  const blank=document.createElement('canvas')
  const names=new Set()
  for(const item of items){

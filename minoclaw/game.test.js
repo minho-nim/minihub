@@ -596,7 +596,7 @@ test('기본 인형 27종이 순환하고 기존 배치에서 스캔 인형만 �
 
 import {haulSupport,easeBlock,landingRoll} from './dynamics.js'
 import {cushionLanding} from './pile.js'
-import {trialIds,additions} from './lineup.js'
+import {trialIds,additions,firstLoad} from './lineup.js'
 test('체험은 기존 여섯 인형과 기본·딸기·빨간 후드 가나디만 넣는다',()=>{
  assert.deepEqual(trialIds.slice(0,6),[0,1,2,3,4,5])
  assert.deepEqual(trialIds.slice(6).map(i=>additions[i-15]),['가나디','딸기 가나디','빨간 후드 가나디'])
@@ -630,4 +630,25 @@ test('중앙에 떨어지면 받치고, 빗나간 착지는 굴러간다',()=>{
  const loose={...base,vx:1.8,vz:-1.2}
  landingRoll(loose,.4,-.4,9)
  assert.ok(loose.vx>0&&loose.vx<1.8&&loose.spin<0&&loose.pitchSpeed<0)
+})
+
+test('기본 27종의 입체 패턴과 체험판 고유 번호로 만든 충돌 부위가 일치한다',()=>{
+ for(const id of firstLoad){
+  const parts=patternFor(id,true)
+  assert.deepEqual(parts.slice(0,2).map(p=>p.kind),['head','body'])
+  assert.ok(parts.every(p=>p.r>0&&p.rest.toArray().every(Number.isFinite)))
+  assert.ok(parts.some(p=>p.rest.z>0))
+  if([7,8,9].includes(id))assert.ok(!parts.some(p=>p.kind==='trim'))
+  if(id>=15){
+   assert.ok(parts.some(p=>p.kind==='ear'))
+   assert.ok(parts.some(p=>p.kind==='tail'&&p.rest.z<0))
+   assert.ok(parts.filter(p=>p.kind==='foot').length>=2)
+  }
+ }
+ for(const [id,patternId] of trialIds.entries()){
+  const t={obj:new Group(),id,size:.93,mass:1}
+  t.obj.userData.patternId=patternId
+  rigToy(t)
+  assert.deepEqual(t.rig.parts.map(p=>p.rest),patternFor(patternId).map(p=>p.rest))
+ }
 })

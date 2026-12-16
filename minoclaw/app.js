@@ -183,9 +183,9 @@ function sign(txt,x,y,z,w,h,color){
  c.font='900 151px Arial, sans-serif';c.lineWidth=5;c.textAlign='center';c.letterSpacing='7px'
  c.fillStyle=c.strokeStyle=color;c.strokeText(txt,0,0,967);c.fillText(txt,0,0,967)
  })
- plane(shell,map,x,y,z,w,h)
+ return plane(shell,map,x,y,z,w,h)
 }
-sign('MINOCLAW',0,8.01,2.46,4.4,.67,'#edfcff')
+const marquee=sign('MINOCLAW',0,8.01,2.46,4.4,.67,'#edfcff')
 sign('PRIZE',-1.31,-1.16,2.58,2.05,.35,'#ecfaff')
 box(shell,chrome,-1.31,-1.61,2.39,3.34,2.07,.17,.105)
 box(shell,graphite,-1.31,-1.61,2.49,3.17,1.93,.14,.09)
@@ -285,7 +285,7 @@ const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
 const jawTips=angles.map(()=>new T.Vector4(0,-20,0,1))
 const jawSpans=angles.map(()=>new T.Vector3())
 shadePlush(heads,jawTips,jawSpans)
-const icons=types.map((_,id)=>id<scanStart?(stock[id].model?stock[id].src:portraits[id]):designs[id-scanStart].src)
+const icons=types.map((_,id)=>id<scanStart?(stock[id].model?stock[id].src:portraits[stock[id].patternId]):designs[id-scanStart].src)
 const plushStyle=window.claw?icons[0]:null
 const state=trial?null:window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
 const won=trial?[]:state?.won||safeRead(localStorage[storageKey('minoclaw')]||'[]')||[]
@@ -339,7 +339,7 @@ let cycle=0
 function addPlush(x,z,size,roll,yaw,index,row){
  const id=row?.id??lineup[(index+selected+cycle)%stock.length],item=stock[id]||row
  const obj=row?.model?row.model:item.model?instance(item.model):new T.Group()
- if(!item.model)buildPlush(obj,id)
+ if(!item.model)buildPlush(obj,item.patternId)
  machine.add(obj)
  obj.scale.setScalar(size);obj.rotation.order='YXZ'
  const centered=Math.abs(x)<.01
@@ -581,6 +581,9 @@ function resize(){
 }
 new ResizeObserver(resize).observe(canvas);resize()
 function frame(){
+ marquee.material.opacity=1-T.MathUtils.smoothstep(focus,.36,.77)
+ marquee.visible=marquee.material.opacity>0
+ canvas.classList.toggle('closeup',focus>.32||zoom>1.15)
  const sideText=Math.abs(yaw)>1.3?'정면 보기':'측면 보기'
  if($('side').textContent!==sideText)$('side').textContent=sideText
  const mobile=canvas.clientWidth<760&&canvas.clientHeight>canvas.clientWidth
