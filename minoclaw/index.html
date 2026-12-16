@@ -185,7 +185,7 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
  #view{min-height:0}
 }
 @media(max-width:360px){.top strong{font-size:18px}.top{padding:0 2px}}
-#props button{height:80px;flex-direction:column;font-size:12px;gap:2px}#props i{width:52px;height:52px;background-size:200% 200%}#dress{width:min(100%,36dvh)}#clearPaws{font-size:12px}#modes button{padding:0;font-size:12px}#make{background:#ffc34d;color:#171717}#dressBtn{background:#454f53}
+#props{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}#props button{height:72px;padding:0;flex-direction:column;font-size:12px;gap:2px}#props i{width:52px;height:52px;background-size:200% 200%}#dress{width:min(100%,36dvh)}#clearPaws{font-size:12px}#modes button{padding:0;font-size:12px}#make{background:#ffc34d;color:#171717}#dressBtn{background:#454f53}
 .pad{width:126px;height:126px;touch-action:none;cursor:grab;border-radius:50%;display:grid;place-items:center;grid-template:1fr/1fr;background:radial-gradient(circle,#111 26%,#383a3c 28%,#17191b 56%,#8a9091 58%,#e3e6e5 61%,#414345 64%,#111 67%,transparent 68%)}
 .pad:before{inset:10%;border:1px dashed #adb2b388;border-radius:50%;background:none}
 .pad i{margin:0;grid-area:1/1;width:59px;height:59px;background:radial-gradient(circle at 35% 25%,white 1%,#ff9084 10%,#ff3821 29%,#c21810 65%,#7b130f 90%);box-shadow:0 7px 0 #730b09,0 12px 9px #0009;pointer-events:none}

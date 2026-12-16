@@ -1,5 +1,5 @@
 import {supported} from './pile.js'
-import {armContact,latches} from './soft-body.js'
+import {armContact,latches,padding} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
 // See docs/grip-calibration.md for measured proxies and model assumptions.
 export const metre=.98/6.7, gravity=9.81/metre
@@ -16,7 +16,7 @@ export const jaw=Object.freeze({static:.27,kinetic:.24})
 // Estimate the peak normal force for a symmetric, friction-only 150 g grasp.
 // The rated drive is reached at 8.7% indentation of the size parameter.
 export const peakN=referenceKg*9.81/(3*jaw.static)
-export const compressionLimit=.087
+export const compressionLimit=padding(null)
 export const normalForce=(strain,scale=1)=>peakN*scale**2*Math.min(1,Math.max(0,strain/compressionLimit))
 export const angles=[0,1,2].map(i=>Math.PI/2+i*2*Math.PI/3+.25)
 export const armPath=[[0,0],[.32,-.25],[.47,-.55],[.45,-.92],[.275,-1.21],[.105,-1.32]]
@@ -66,7 +66,7 @@ export function contact(arm,angle,origin,scale,toys,deepest=false){
   if(!t.rig||t.chute||Math.abs(t.x-origin.x)>1.5*t.size+scale||Math.abs(t.z-origin.z)>1.5*t.size+scale)continue
   const candidate=armContact(t,points,scale,deepest)
   if(candidate?.upperOnly){if(!upper||candidate.depth>upper.depth)upper=candidate;continue}
-  if(candidate&&candidate.depth>depth){best=candidate;depth=candidate.depth}
+  if(candidate&&(deepest?(!best||candidate.excess>best.excess):candidate.depth>depth)){best=candidate;depth=candidate.depth}
  }
  if(toys.every(t=>t.rig))return best||upper
  for(let j=2;j<armPath.length;j++){
@@ -130,10 +130,18 @@ export function slipRate(capacity,mass,accelY,lateral,moving=false){
 // A grip can be supported at the tip while another part of the same
 // finger is buried deeper. Use the actual deepest overlap for travel.
 export const openJaw=-.35
-export function limitJaw(i,angle,origin,scale,toys){
+export function limitJaw(i,angle,origin,scale,toys,previous=angle){
  const excess=a=>{
   const hit=contact(i,a,origin,scale,toys,true)
-  return hit?hit.depth-compressionLimit*hit.t.size:0
+  return hit?(hit.excess??hit.depth-compressionLimit*hit.t.size):0
+ }
+ // Walk from the previous opening to avoid skipping a thin protrusion.
+ if(angle>previous){
+  const steps=Math.ceil((angle-previous)/.024)
+  for(let k=1;k<steps;k++){
+   const probe=previous+(angle-previous)*k/steps
+   if(excess(probe)>0){angle=probe;break}
+  }
  }
  let depth=excess(angle)
  if(depth<=0)return angle
@@ -161,7 +169,7 @@ export function limitJaw(i,angle,origin,scale,toys){
 // slides along the floor instead of being forced down through it.
 export function separateJaw(hit){
  const {t,nx,ny,nz}=hit
- const gap=hit.depth-compressionLimit*t.size
+ const gap=hit.excess??hit.depth-compressionLimit*t.size
  if(gap<=0)return
  const horizontal=nx*nx+nz*nz
  if(ny<0&&t.y<=t.rest+.02){

@@ -1,3 +1,4 @@
+import {sizes,headX} from './panel-sizes.js'
 import {embroidery,photoStyles} from './photo-plush.js'
 import * as T from 'three'
 
@@ -207,18 +208,12 @@ export function sew(parent,id){
  const torso=new T.Mesh(body,torsos[kind])
  torso.position.y=-.38;torso.scale.set(.49,.482,.443)
  if(id>=6){
-  const [w,h,y,tw,th,ty]=[
-   [.664,.569,.278,.409,.474,-.328],[.492,.427,.252,.376,.441,-.381],
-   [.532,.47,.346,.391,.49,-.305],[.517,.507,.35,.459,.518,-.314],
-   [.602,.509,.316,.498,.485,-.324],[.734,.566,.278,.421,.401,-.414],
-   [.686,.536,.236,.39,.377,-.401],[.668,.553,.266,.426,.397,-.391],
-   [.682,.534,.241,.397,.382,-.398]
-  ][id-6]
+  const [w,h,y,tw,th,ty]=sizes[id-6]
   face.scale.set(w,h,w*.905);face.position.y=y
   face.rotation.z=[-.073,-.121,.108,-.105,.065,-.045,.05,-.052,.032][id-6]
   face.position.z=.102
   if(id<=11){
-   face.position.x=[.035,.052,-.042,.049,-.044,-.01][id-6]
+   face.position.x=headX[id-6]
    face.rotation.x=[-.036,.02,-.049,-.047,.123,.071][id-6]
   }
   torso.scale.set(tw,th,tw*.98);torso.position.y=ty

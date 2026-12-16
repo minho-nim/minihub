@@ -983,7 +983,7 @@ function engage(dt){
   const prior=hits[i]
   const caught=closing&&prior?.joint&&prior.seat>.38
   const wanted=closing?Math.min(.185,angle+dt*(caught?.16:1.12)):opening()
-  jaws[i]=limitJaw(i,wanted,p,s,toys)
+  jaws[i]=limitJaw(i,wanted,p,s,toys,angle)
   const hit=contact(i,jaws[i],p,s,toys)
   if(!hit)return null
   pressRim(hit.t,hit,dt)
@@ -1123,7 +1123,7 @@ function physics(dt){
    else if(g.phase==='raise'||g.phase==='carry'){
     if(grips.has(a)&&grips.has(b))continue
     const h=grips.has(a)?a:b,other=h===a?b:a
-    if(other.bearing===h&&ride(other,h,pass===0?dt:0,gravity))continue
+    if(!other.second&&other.bearing===h&&ride(other,h,pass===0?dt:0,gravity))continue
     const dx=other.x-h.x,dz=other.z-h.z,dy=other.y-h.y
     const d=Math.hypot(dx,dy,dz),overlap=.62*(other.size+h.size)-d
     if(d>.001&&overlap>0){
@@ -1196,7 +1196,7 @@ function tick(dt){
   jaws=jaws.map((angle,i)=>{
    const joint=hits[i]?.joint
    const follow=joint&&grips.get(hits[i].t)?.joint===joint
-   return limitJaw(i,follow?Math.min(.185,angle+dt*.84):angle,p,s,carried)
+   return limitJaw(i,follow?Math.min(.185,angle+dt*.84):angle,p,s,carried,angle)
   })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
@@ -1230,7 +1230,7 @@ function tick(dt){
  // Probe the next 10 ms before moving the motor onto a blocked tip.
  for(let i=0;i<3;i++){
   const h=contact(i,jaws[i],{...p,y:next},s,toys,true)
-  if(h&&h.ny<-.65&&h.depth>compressionLimit*h.t.size+travelY)stopY=g.y
+  if(h&&h.ny<-.65&&(h.excess??h.depth-compressionLimit*h.t.size)>0)stopY=g.y
  }
  g.y=Math.min(g.y,Math.max(stopY,next))
  if(g.y<=stopY){tone(155);change('close','집는 중')}

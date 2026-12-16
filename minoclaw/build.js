@@ -7,6 +7,7 @@ import {styles} from './plush-styles.js'
 const portraitIds=styles.map((_,i)=>i)
 import artwork from './stock/art.json' with {type:'json'}
 const stockPlugin=(items,trial)=>({name:'stock',setup(b){
+ if(trial)b.onLoad({filter:/props\.js$/},()=>({contents:"export function dress(){}"}))
  b.onLoad({filter:/portraits\.json$/},()=>({
   contents:JSON.stringify(portraitIds.slice(0,trial?6:portraitIds.length).map(id=>
    'data:image/webp;base64,'+readFileSync('stock/portraits/'+id+'.webp','base64'))),loader:'json'
@@ -23,7 +24,7 @@ await import("./export-list.js")
 import {copyFileSync as copy} from 'node:fs'
 import {createRequire} from 'node:module'
 const req=createRequire(import.meta.url)
-const game=(items,trial=false)=>({loader:{'.png':'dataurl'},plugins:[stockPlugin(items,trial)],entryPoints:['app.js'],bundle:true,minify:true})
+const game=(items,trial=false)=>({loader:{'.png':'dataurl','.webp':'dataurl'},plugins:[stockPlugin(items,trial)],entryPoints:['app.js'],bundle:true,minify:true})
 await build({...game(stock),outfile:'dist/game.js'})
 copy('version.json','dist/version.json')
 copy('index.html','dist/index.html')
