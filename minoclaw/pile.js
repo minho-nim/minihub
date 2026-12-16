@@ -118,6 +118,7 @@ export function cushionLanding(top,base){
 export function pileLoads(toys,held,partner=null){
  const levels=toys.filter(t=>!t.chute).sort((a,b)=>b.y-a.y)
  for(const t of levels){
+  t.lastSecond=t.second;t.lastThird=t.third
   t.burden=0;t.supportY=null;t.lastBearing=t.bearing;t.bearing=null;t.second=null;t.share=0;t.third=null;t.thirdShare=0
   t.balanceX=t.rig?.com.x||0;t.balanceZ=t.rig?.com.z||0
  }
@@ -143,9 +144,17 @@ export function pileLoads(toys,held,partner=null){
   const b=top.bearing
   if(!b){
    // The last contact is a pivot only while the fabric is still touching.
-   const pivot=top.lastBearing
-   if(pivot)top.falling=true
-   if(pivot&&!pivot.chute&&levels.includes(pivot)){
+   if(!top.lastBearing)continue
+   top.falling=true
+   // A bridge can lose either end. Pick the surviving contact nearest
+   // the loaded centre, independent of which toy was listed first.
+   let pivot=null,bestArm=Infinity
+   for(const support of [top.lastBearing,top.lastSecond,top.lastThird]){
+    if(!support||support.chute||!near.includes(support))continue
+    const arm=Math.hypot(top.x+top.balanceX-support.x,top.z+top.balanceZ-support.z)
+    if(arm<bestArm){pivot=support;bestArm=arm}
+   }
+   if(pivot){
     const x=top.x-pivot.x,z=top.z-pivot.z,y=top.y-pivot.y
     const r=Math.min(top.size,pivot.size)
     const lever=x+top.balanceX,depth=z+top.balanceZ
@@ -172,6 +181,7 @@ export function pileLoads(toys,held,partner=null){
   if(top.third)distribute(top,top.third,load*top.thirdShare)
   if(top.second)distribute(top,top.second,load*top.share)
  }
+ return levels
 }
 
 // A stack that moves with the lifted prize resists acceleration. When the
@@ -183,7 +193,8 @@ export function ride(top,base,dt,gravity){
  top.y=base.y+height
  top.vy=base.vy
  const dx=base.vx-top.vx,dz=base.vz-top.vz
- const friction=Math.min(1,.62*gravity*dt/Math.max(.001,Math.hypot(dx,dz)))
+ const nap=Math.sqrt((top.friction??1)*(base.friction??1))
+ const friction=Math.min(1,.62*nap*gravity*dt/Math.max(.001,Math.hypot(dx,dz)))
  top.vx+=dx*friction;top.vz+=dz*friction
  return true
 }
@@ -205,9 +216,8 @@ export function supported(a,b,x,y,z){
  if(top.second&&(base===top.bearing||base===top.second||base===top.third)){
   const u=top.share,v=top.thirdShare||0
   const velocity=k=>top.bearing[k]*(1-u-v)+top.second[k]*u+(top.third?.[k]??0)*v
-  top.y=top.bridgeY
+  top.y+=Math.max(-.05*radius,Math.min(.05*radius,top.bridgeY-top.y))
   top.vy=Math.max(top.vy,velocity('vy'))
-  top.spin*=.92
   base.squeeze=Math.max(base.squeeze||0,Math.min(.08,base.burden/base.mass*.024))
   return true
  }
@@ -217,13 +227,15 @@ export function supported(a,b,x,y,z){
  const height=(top.bearing===base?top.supportY:null)??stackHeight(top,base)
  if(Math.abs(y)>height+.005)return false
  const load=Math.min(.065,.024*(top.mass+(top.burden||0))/base.mass)
- top.y=base.y+height-load*radius
+ // A deep overlap is relieved in short increments, never by teleporting
+ // an entire layer to full height in a single solver pass.
+ const target=base.y+height-load*radius
+ top.y+=Math.max(-.045*radius,Math.min(.045*radius,target-top.y))
  const speed=top.vy-base.vy
  if(speed<0){
   const transfer=Math.min(.45,top.mass/(base.mass+top.mass))
   if(base.y>base.rest+.01)base.vy+=speed*transfer
   top.vy=base.vy
-  top.spin*=.9
  }
  base.squeeze=Math.max(base.squeeze||0,load)
  return true
@@ -380,25 +392,49 @@ export function pressRim(t,h,dt){
  else{t.vz+=dv;t.pitchSpeed=(t.pitchSpeed||0)+dv/t.size}
 }
 
-// Friction is one impulse per physical step, independent of the number
-// of overlap passes. Each supporting toy takes its share of the recoil.
+// A flat patch of cloth resists slip at its contact point. Opposite
+// motions under a bridge can cancel linear force but still turn the toy.
 export function slideStack(top,grips,dt){
  const a=top.bearing,b=top.second,c=top.third
- if(!a||grips.has(top)||!b&&grips.has(a))return
- const v=top.thirdShare||0,u=top.share||0,w=1-u-v
- const dx=a.vx*w+(b?.vx||0)*u+(c?.vx||0)*v-top.vx
- const dz=a.vz*w+(b?.vz||0)*u+(c?.vz||0)*v-top.vz
- const speed=Math.hypot(dx,dz)
- if(speed<1e-6)return
- const invA=grips.has(a)?0:w/a.mass,invB=b&&!grips.has(b)?u/b.mass:0,invC=c&&!grips.has(c)?v/c.mass:0
- const needed=1/(1/top.mass+w*invA+u*invB+v*invC)
- const cap=.53*gravity*dt*(top.mass+top.burden)*(top.friction??1)
- const impulse=Math.min(needed,cap/speed)
- const px=dx*impulse,pz=dz*impulse
- top.vx+=px/top.mass;top.vz+=pz/top.mass
- a.vx-=px*invA;a.vz-=pz*invA
- if(b){b.vx-=px*invB;b.vz-=pz*invB}
- if(c){c.vx-=px*invC;c.vz-=pz*invC}
+ if(!a||grips.has(top)||(!b&&grips.has(a))||dt<=0)return
+ const u=top.share||0,v=top.thirdShare||0
+ const size=top.size||1,inv=1/top.mass
+ const inertia=inv/(.55*size*size)
+ const spin=top.spin||0,pitch=top.pitchSpeed||0,yaw=top.yawSpeed||0
+ let px=0,pz=0,twist=0
+ function patch(base,weight){
+  if(!base||base.chute||weight<=0)return
+  const fixed=grips.has(base)
+  const free=fixed?0:1/base.mass
+  const x=b?((base.x??0)-(top.x??0))*.66:0,z=b?((base.z??0)-(top.z??0))*.66:0
+  const h=.42*(base.size||size)
+  // Include the rolling motion of the fabric above the support centre.
+  const dx=base.vx-(base.spin||0)*h-top.vx-spin*.4*size-yaw*z
+  const dz=base.vz+(base.pitchSpeed||0)*h-top.vz+pitch*.4*size+yaw*x
+  const speed=Math.hypot(dx,dz)
+  if(speed<1e-5)return
+  const nap=Math.sqrt((top.friction??1)*(base.friction??1))
+  const normal=gravity*dt*(top.mass+(top.burden||0))
+  const lever=(z*dx-x*dz)/speed
+  const stop=speed/(inv+weight*free+lever*lever*inertia)
+  const force=stop<=.67*nap*normal?stop:.51*nap*normal
+  const fx=dx*weight*force/speed,fz=dz*weight*force/speed
+  px+=fx;pz+=fz;twist+=z*fx-x*fz
+  if(free){base.vx-=fx*free;base.vz-=fz*free}
+ }
+ patch(a,1-u-v);patch(b,u);patch(c,v)
+ top.vx+=px*inv;top.vz+=pz*inv
+ if(twist)top.yawSpeed=Math.max(-3,Math.min(3,yaw+twist*inertia))
+ // Rolling losses depend on time in contact, not solver iteration count.
+ if(spin)top.spin*=Math.exp(-dt*18)
+}
+
+// Resolve bottom-up so a shove reaches a second or third layer in this
+// tick. pileLoads has already accumulated their weight top-down.
+export function settleStack(levels,grips,dt){
+ for(let i=levels.length-1;i>=0;i--){
+  if(levels[i].bearing)slideStack(levels[i],grips,dt)
+ }
 }
 
 // The prize must clear the deck with its whole silhouette. Keep it

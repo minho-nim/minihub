@@ -1048,3 +1048,46 @@ test('참고 윤곽은 여덟 인형의 삼면도와 캔버스 크기가 일치�
   assert.deepEqual([width,height],[1344,448])
  }
 })
+
+import {settleStack} from './pile.js'
+test('두 받침이 반대로 밀리면 위 인형은 제자리에서 회전하고 양쪽에 반작용이 생긴다',()=>{
+ for(const direction of [1,-1]){
+  const a=cushion(3,-.65),b=cushion(3,.65),t=cushion(4.09)
+  a.vz=direction;b.vz=-direction
+  settleStack(pileLoads([a,t,b],null),new Set(),.01)
+  assert.ok(t.yawSpeed*direction>0)
+  assert.ok(Math.abs(t.vz)<1e-8&&Math.abs(a.vz)<1&&Math.abs(a.vz+b.vz)<1e-8)
+ }
+})
+test('양쪽 받침 중 어느 쪽을 빼도 남은 쪽을 축으로 한 번만 기운다',()=>{
+ for(const sign of [1,-1]){
+  const a=cushion(3,-.65),b=cushion(3,.65),t=cushion(4.09)
+  pileLoads([a,b,t],null)
+  const pivot=sign>0?a:b
+  pileLoads([t,pivot],null)
+  assert.ok(t.falling&&t.vx*sign>0&&t.spin*sign<0)
+  assert.ok(Math.abs(t.vx+pivot.vx)<1e-9)
+  const spin=t.spin
+  pileLoads([t,pivot],null)
+  assert.equal(t.spin,spin)
+ }
+})
+test('밑에서 민 힘은 그 틱에 세 층까지 전해지고 거친 받침이 더 잘 끌고 간다',()=>{
+ function run(friction){
+  const a=cushion(3),b=cushion(4.24),c=cushion(5.48)
+  a.vx=4;a.friction=friction
+  settleStack(pileLoads([c,a,b],null),new Set(),.01)
+  assert.ok(c.vx>0&&b.vx>=c.vx)
+  assert.ok(Math.abs(a.vx+b.vx+c.vx-4)<1e-8)
+  return b.vx+c.vx
+ }
+ assert.ok(run(1.4)>run(.6))
+})
+test('회전하는 받침과 깊게 겹친 인형은 천이 움직이는 쪽으로 밀리며 조금씩 분리된다',()=>{
+ const a=cushion(3),t=cushion(3.9)
+ a.spin=2
+ settleStack(pileLoads([a,t],null),new Set(),.01)
+ assert.ok(t.vx<0&&a.vx>0)
+ assert.ok(supported(t,a,0,.9,0))
+ assert.ok(t.y>3.9&&t.y<=3.946)
+})
