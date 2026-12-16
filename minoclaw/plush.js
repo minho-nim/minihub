@@ -6,10 +6,7 @@ export const styles=[
  ['우사기 · 꽃목걸이',0xffe8a7,0xffdc88,1.09],
  ['치이카와 · 분홍 리본',0xfff4ed,0xfff4ed,.92],
  ['하치와레 · 꽃목걸이',0xfffcf5,0x86b6dc,1.02],
- ['우사기 · 파란 리본',0xffedb8,0xffdf96,1.08],
- ['크림색 잠자는 인형 · 데이지',0xffe8b6,0xffcb91,.97],
- ['분홍 늘어진 귀 인형 · 하늘 리본',0xffc8d6,0xec849f,1.04],
- ['하늘색 귀 인형 · 꽃목걸이',0xeffbff,0x62bde8,.98]
+ ['우사기 · 파란 리본',0xffedb8,0xffdf96,1.08]
 ]
 export function buildPlush(parent,id){
  const [,fur,ear]=styles[id]

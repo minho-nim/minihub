@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "stock:check": "node stock/check.js",
     "build": "node build.js",
     "test": "node --test game.test.js access.test.js",
     "typecheck": "tsc && tsc -p tsconfig.web.json",
@@ -17,8 +18,9 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "sharp": "0.35.5",
     "typescript": "5.9.3",
     "wrangler": "4.159.0"
   },
-  "version": "0.16.0"
+  "version": "0.16.1"
 }

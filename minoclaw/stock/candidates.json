@@ -1,0 +1,44 @@
+[
+  {
+    "provider": "pokeapi",
+    "id": 25,
+    "name": "피카츄",
+    "sourceName": "pikachu",
+    "hasImage": true
+  },
+  {
+    "provider": "pokeapi",
+    "id": 7,
+    "name": "꼬부기",
+    "sourceName": "squirtle",
+    "hasImage": true
+  },
+  {
+    "provider": "pokeapi",
+    "id": 133,
+    "name": "이브이",
+    "sourceName": "eevee",
+    "hasImage": true
+  },
+  {
+    "provider": "digi-api",
+    "id": 1,
+    "name": "아구몬",
+    "sourceName": "Agumon",
+    "hasImage": true
+  },
+  {
+    "provider": "digi-api",
+    "id": 16,
+    "name": "파피몬",
+    "sourceName": "Gabumon",
+    "hasImage": true
+  },
+  {
+    "provider": "digi-api",
+    "id": 98,
+    "name": "파닥몬",
+    "sourceName": "Patamon",
+    "hasImage": true
+  }
+]
