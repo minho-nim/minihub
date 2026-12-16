@@ -57,9 +57,10 @@ export function pileLoads(toys,held,partner=null){
    if(pivot&&!pivot.chute&&levels.includes(pivot)){
     const x=top.x-pivot.x,z=top.z-pivot.z,y=top.y-pivot.y
     const r=Math.min(top.size,pivot.size)
-    const lever=x+top.balanceX
-    if(y>.7*r&&y<1.3*Math.sqrt(top.size*pivot.size)&&Math.hypot(x,z)<.85*r&&Math.abs(lever)>.44*r){
-     top.spin-=Math.sign(lever)*Math.min(1.8,3*(Math.abs(lever)/r-.44))
+    const lever=x+top.balanceX,depth=z+top.balanceZ
+    if(y>.7*r&&y<1.3*Math.sqrt(top.size*pivot.size)&&Math.hypot(x,z)<.85*r&&Math.hypot(lever,depth)>.44*r){
+     if(Math.abs(depth)>.44*r)top.pitchSpeed=(top.pitchSpeed||0)+Math.sign(depth)*Math.min(1.8,3*(Math.abs(depth)/r-.44))
+     if(Math.abs(lever)>.44*r)top.spin-=Math.sign(lever)*Math.min(1.8,3*(Math.abs(lever)/r-.44))
     }
    }
    continue
@@ -140,7 +141,10 @@ export function tug(hit,origin,travel,dt){
  const inward=(dx*hit.nx+dz*hit.nz)/d
  if(!hit.hook&&inward<.4)return
  const grip=Math.min(1,hit.depth/(.065*t.size))*(hit.hook?1:.58)
- const pull=Math.max(0,travel/dt-(t.vx*dx+t.vz*dz)/d)*grip/Math.max(1,t.mass)
+ const pull=Math.max(0,travel/dt-(t.vx*dx+t.vz*dz)/d)*grip/Math.max(1,t.mass+(t.burden||0))
+ const lever=(hit.y-t.y)/t.size
+ // Off-axis contacts roll the toy. The side of the pivot sets the sign.
+ t.pitchSpeed=Math.max(-5,Math.min(5,(t.pitchSpeed||0)+lever*pull*dz/(d*t.size)))
  t.vx+=pull*dx/d;t.vz+=pull*dz/d
  t.spin+=Math.max(-.25,Math.min(.25,(t.y-hit.y)*pull*dx/(d*t.size**2)))
 }
@@ -199,4 +203,37 @@ export function clearChuteWall(t){
   const inbound=Math.min(0,t.vx*nx+t.vz*nz)
   t.vx-=nx*inbound;t.vz-=nz*inbound
  }
+}
+
+// At the glass the plush compresses and loses energy. A tangential
+// component survives so the player can use the wall as a guide.
+export function glass(t,axis,limit){
+ const side=Math.sign(t[axis])
+ if(Math.abs(t[axis])<=limit)return
+ t[axis]=side*limit
+ const v='v'+axis,speed=t[v]*side
+ if(speed<=0)return
+ const friction=t.friction??1
+ t[v]=-side*Math.max(0,speed-.35)*.18
+ const tangent=axis==='x'?'vz':'vx'
+ t[tangent]*=1-Math.min(.24,speed*.07*friction)
+ t.squeeze=Math.max(t.squeeze||0,Math.min(.135,speed*.027))
+ if(speed>.45){
+  const torque=side*Math.min(2,speed*.31)*(t.vy<0?1:-1)
+  if(axis==='x')t.spin-=torque
+  else t.pitchSpeed=(t.pitchSpeed||0)+torque
+ }
+}
+
+// Resolve a real downward jaw force about the nearer edge of the chute.
+// A push on the outside must not award a prize.
+export function pressRim(t,h,dt){
+ const x=lipX-t.x,z=t.z-lipZ
+ if(t.chute||Math.min(x,z)<0||Math.abs(t.y-2.92-.66*t.size)>.1*t.size||h.ny>=0)return
+ const side=x<z,lever=side?lipX-h.x:h.z-lipZ
+ if(lever<=0)return
+ const push=Math.min(1,h.depth/(.08*t.size))*(-h.ny)*Math.min(1,lever/t.size)
+ const dv=push*dt*19/(t.mass+(t.burden||0))
+ if(side){t.vx-=dv;t.spin+=dv/t.size}
+ else{t.vz+=dv;t.pitchSpeed=(t.pitchSpeed||0)+dv/t.size}
 }

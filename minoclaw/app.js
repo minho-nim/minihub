@@ -2,8 +2,8 @@ import {gallery} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,pickupSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
-import {clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
+import {headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,pickupSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
+import {glass as hitGlass,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -405,12 +405,13 @@ const up=new T.Vector3(0,1,0),span=new T.Vector3()
 const cable=cyl(machine,chrome,0,0,0,.016,1)
 const helix=new T.CatmullRomCurve3(Array.from({length:281},(_,i)=>new T.Vector3(.09*cos(i*pi/7)+.25*sin(pi*i/280),i/280,.09*sin(i*pi/7))))
 const spring=mesh(machine,new T.TubeGeometry(helix,350,.024,6,false),graphite)
-function suspend(x,y,z,size){
- const length=span.set(-g.sx,6.61-y-.34*size,-g.sz).length()
- cable.position.set(x,y+.34*size,z).addScaledVector(span,.5)
+function suspend(size){
+ cable.position.set(0,.34*size,0).applyQuaternion(claw.quaternion).add(claw.position)
+ const length=span.set(g.x,6.61,g.z).sub(cable.position).length()
+ cable.position.addScaledVector(span,.5)
  cable.scale.y=length
  cable.quaternion.setFromUnitVectors(up,span.normalize())
- spring.position.set(x+.21*size,y+.19*size,z)
+ spring.position.set(.21*size,.19*size,0).applyQuaternion(claw.quaternion).add(claw.position)
  spring.scale.y=span.set(g.x+.3,6.61,g.z).sub(spring.position).length()
  spring.quaternion.setFromUnitVectors(up,span.normalize())
 }
@@ -521,10 +522,10 @@ const batches=[sphere,smallSphere].map(geo=>{
  return inst
 })
 function batchBalls(){
- const k=scale(),p=claw.position
+ const k=scale(),p=claw.position,headPoseNow=origin()
  for(let i=0;i<3;i++){
-  const [x,y,z]=fingerPoint(i,jaws[i],armPath.length-1,g.turn)
-  const [u,v,w]=fingerPoint(i,jaws[i],2,g.turn)
+  const [x,y,z]=fingerPoint(i,jaws[i],armPath.length-1,g.turn,headPoseNow)
+  const [u,v,w]=fingerPoint(i,jaws[i],2,g.turn,headPoseNow)
   jawTips[i].set(p.x+x*k,p.y+y*k,p.z+z*k,k)
   jawSpans[i].set(u-x,v-y,w-z).multiplyScalar(k)
  }
@@ -919,8 +920,7 @@ function aim(dt){
  g.x=clamp(g.x+g.vx*dt,-bounds[selected].x,bounds[selected].x);g.z=clamp(g.z+g.vz*dt,-bounds[selected].z,bounds[selected].z)
  if(Math.abs(g.x)===bounds[selected].x&&g.vx*g.x>0)g.vx=0
  if(Math.abs(g.z)===bounds[selected].z&&g.vz*g.z>0)g.vz=0
- g.twist+=(g.vx-vx)*.48-(g.vz-vz)*.27
- g.wx-=(g.vx-vx)*.55;g.wz-=(g.vz-vz)*.55
+ steerCable(g,vx,vz)
  const before=Math.ceil(g.time)
  g.time=Math.max(0,g.time-dt)
  if(g.time<=5&&before!==Math.ceil(g.time))tone(850)
@@ -954,7 +954,7 @@ function collect(toy){
  saveGame()
  ;[523,659,784,1046].forEach((f,i)=>tone(f,.4,i*.11))
 }
-const origin=()=>({turn:g.turn,x:g.x+g.sx,y:g.y,z:g.z+g.sz})
+const origin=()=>headPose(g,scale())
 /** @returns {number} */
 const opening=()=>selected===0?openJaw:-.21
 let jaws=angles.map(opening),hits=[],liftSpeed=0,liftStart=0
@@ -968,6 +968,7 @@ function engage(dt){
   jaws[i]=limitJaw(i,wanted,p,s,toys)
   const hit=contact(i,jaws[i],p,s,toys)
   if(!hit)return null
+  pressRim(hit.t,hit,dt)
   if(hit.upperOnly){
    const force=pressure(hit,s)*.4
    press(hit,force)
@@ -1019,7 +1020,7 @@ function grab(){
   t.rig.pivot.applyQuaternion(t.rig.q.clone().invert())
   t.rig.angle=t.obj.rotation.z
   t.rig.pitch=t.obj.rotation.x
-  t.rig.omega=0;t.rig.tilt=0
+  t.rig.omega=0;t.rig.tilt=0;t.pitchSpeed=0
  }
  g.held=grips.keys().next().value||null
  liftSpeed=0;liftStart=g.y
@@ -1036,8 +1037,7 @@ function releaseToy(t){
  }
  // Use the measured travel of the fabric, including rotation about the
  // grip point. Falling off a stationary tip must not inherit motor speed.
- t.spin=clamp(t.rig.omega+hold.x*2+g.wx,-4,4)
- t.roll=t.obj.rotation.z
+ letGo(t,hold)
 }
 function physics(dt){
  const p=origin()
@@ -1053,8 +1053,9 @@ function physics(dt){
    const moment=r.inertia*t.size*t.size+lever.lengthSq()
    const count=hits.filter(h=>h?.t===t).length
    const stiffness=grips.size===2?720:count>=3?360:count===2?95:20
-   r.omega+=dt*(-gravity*lever.x/moment-stiffness*(t.obj.rotation.z-r.angle)-18*r.omega)
-   r.tilt+=dt*(gravity*lever.z/moment-stiffness*(t.obj.rotation.x-r.pitch)-18*r.tilt)
+   const restoring=gravity/(6.66-g.y+1.04*scale())
+   r.omega+=dt*((-gravity*lever.x-restoring*g.sx*lever.y)/moment-stiffness*(t.obj.rotation.z-r.angle)-18*r.omega)
+   r.tilt+=dt*((gravity*lever.z+restoring*g.sz*lever.y)/moment-stiffness*(t.obj.rotation.x-r.pitch)-18*r.tilt)
    t.obj.rotation.z=clamp(t.obj.rotation.z+dt*r.omega,r.angle-.97,r.angle+.97)
    t.obj.rotation.x=clamp(t.obj.rotation.x+dt*r.tilt,r.pitch-.69,r.pitch+.69)
    pivot.copy(r.pivot).applyQuaternion(t.obj.quaternion)
@@ -1070,11 +1071,18 @@ function physics(dt){
   const drag=Math.exp(-dt*(t.y<=t.rest+.02?14:.24))
   t.x+=t.vx*dt;t.z+=t.vz*dt;t.vx*=drag;t.vz*=drag
   t.previousY=t.y;t.vy-=gravity*dt;t.y+=t.vy*dt
-  t.obj.rotation.z+=(t.roll-t.obj.rotation.z)*dt*7
   t.roll+=t.spin*dt
+  // A free toy turns immediately. Dampen the pose only on a support.
+  if(t.y>t.rest+.02&&!t.bearing)t.obj.rotation.z=t.roll
+  else t.obj.rotation.z+=(t.roll-t.obj.rotation.z)*dt*7
+  if(t.pitchSpeed){
+   t.obj.rotation.x+=t.pitchSpeed*dt
+   t.pitchSpeed*=Math.exp(-dt*(t.y<=t.rest+.02||t.bearing?12:.55))
+   if(Math.abs(t.pitchSpeed)<.01)t.pitchSpeed=0
+  }
   if(t.y<=t.rest+.01)t.spin*=Math.exp(-dt*5)
   else t.spin*=Math.exp(-dt*.4)
-  t.squeeze=(t.squeeze||0)*Math.exp(-dt*10)
+  t.squeeze=(t.squeeze||0)*Math.exp(-dt*10/t.friction)
   if(t.chute&&t.y<floor-.27)collect(t)
  }
  pileLoads(toys,g.held,grips.size===2?[...grips.keys()][1]:null)
@@ -1112,7 +1120,7 @@ function physics(dt){
    if(grips.has(t))continue
    clearChuteWall(t)
    const edge=wallX-.57*t.size,side=wallZ-.54*t.size
-   t.x=clamp(t.x,-edge,edge);t.z=clamp(t.z,-side,side)
+   hitGlass(t,'x',edge);hitGlass(t,'z',side)
    if(organizing&&t.x<lipX&&t.z>lipZ&&t.y<2.92+.66*t.size&&!t.chute){
     if(lipX-t.x<t.z-lipZ)t.x=lipX+.002
     else t.z=lipZ-.002
@@ -1136,7 +1144,7 @@ loadBoard()
 function tick(dt){
  g.t+=dt
  g.twist-=(7*g.turn+1.8*g.twist)*dt
- g.turn=clamp(g.turn+g.twist*dt,-.5,.5)
+ g.turn=clamp(g.turn+g.twist*dt,-.85,.85)
  if(g.phase==='aim')aim(dt)
  const omega2=swingStep(g,dt,scale(),bounds[selected])
  if(g.phase==='raise'&&!g.held)jaws=jaws.map(a=>Math.max(opening(),a-dt*2))
@@ -1225,10 +1233,11 @@ function tick(dt){
  if(g.phase!=='idle'&&g.phase!=='aim'&&++sample%2===0)recordFrame()
 }
 function draw(){
- claw.rotation.y=g.turn
+ const head=origin()
+ claw.rotation.set(head.pitch,g.turn,head.bank,'XZY')
  const shake=(g.phase==='release'||g.phase==='carry')?.017*Math.exp(-18*g.t)*sin(95*g.t):0
  rail.position.z=g.z+shake;cart.position.x=g.x+shake;claw.position.set(g.x+g.sx,g.y,g.z+g.sz)
- suspend(claw.position.x,g.y,claw.position.z,scale())
+ suspend(scale())
  claw.scale.setScalar(scale());fingers.forEach((a,i)=>a.rotation.x=jaws[i])
  push.position.y=g.phase==='lower'&&g.t<.26?.29:.4
  token.visible=g.phase==='idle'||(g.phase==='aim'&&g.t<.22)
