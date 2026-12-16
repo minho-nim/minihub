@@ -23,6 +23,31 @@ function bridge(top,near){
   top.bridgeY=(left+right)/2-.015*top.size
  }
 }
+// A stable triangle carries the vertical reaction at three contact points.
+// Barycentric weights conserve total load and both horizontal moments.
+function tripod(top,near){
+ const x=top.x+top.balanceX,z=top.z+top.balanceZ
+ const height=b=>{
+  const r=.635*(top.size+b.size)
+  return b.y+Math.sqrt(Math.max(0,r*r-(b.x-top.x)**2-(b.z-top.z)**2))
+ }
+ let margin=.025
+ for(let i=0;i<near.length-2;i++)for(let j=i+1;j<near.length-1;j++)for(let k=j+1;k<near.length;k++){
+  const a=near[i],b=near[j],c=near[k]
+  const bx=b.x-a.x,bz=b.z-a.z,cx=c.x-a.x,cz=c.z-a.z
+  const area=bx*cz-bz*cx
+  if(Math.abs(area)<.32*top.size**2)continue
+  const u=((x-a.x)*cz-(z-a.z)*cx)/area
+  const v=(bx*(z-a.z)-bz*(x-a.x))/area
+  const score=Math.min(u,v,1-u-v)
+  if(score<=margin)continue
+  const ha=height(a),hb=height(b),hc=height(c)
+  if(Math.max(Math.abs(top.y-ha),Math.abs(top.y-hb),Math.abs(top.y-hc))>.095*top.size)continue
+  margin=score
+  top.bearing=a;top.second=b;top.third=c;top.share=u;top.thirdShare=v
+  top.bridgeY=ha*(1-u-v)+hb*u+hc*v-.015*top.size
+ }
+}
 function distribute(top,b,load){
  b.burden+=load
  const fraction=load/(b.mass+b.burden)
@@ -32,7 +57,7 @@ function distribute(top,b,load){
 export function pileLoads(toys,held,partner=null){
  const levels=toys.filter(t=>!t.chute).sort((a,b)=>b.y-a.y)
  for(const t of levels){
-  t.burden=0;t.lastBearing=t.bearing;t.bearing=null;t.second=null;t.share=0
+  t.burden=0;t.lastBearing=t.bearing;t.bearing=null;t.second=null;t.share=0;t.third=null;t.thirdShare=0
   t.balanceX=t.rig?.com.x||0;t.balanceZ=t.rig?.com.z||0
  }
  for(let i=0;i<levels.length;i++){
@@ -49,6 +74,7 @@ export function pileLoads(toys,held,partner=null){
    if(d<=1.04**2)near.push(base)
    if(d<best&&d<=.44**2){best=d;top.bearing=base}
   }
+  if(near.length>=3)tripod(top,near)
   if(!top.bearing&&near.length>1)bridge(top,near)
   const b=top.bearing
   if(!b){
@@ -66,7 +92,8 @@ export function pileLoads(toys,held,partner=null){
    continue
   }
   const load=top.mass+top.burden
-  distribute(top,b,load*(1-top.share))
+  distribute(top,b,load*(1-top.share-top.thirdShare))
+  if(top.third)distribute(top,top.third,load*top.thirdShare)
   if(top.second)distribute(top,top.second,load*top.share)
  }
 }
@@ -99,12 +126,13 @@ export function supported(a,b,x,y,z){
  const radius=Math.min(top.size,base.size)
  const sign=y>0?1:-1
  if(Math.abs(y)<.85*radius)return false
- if(top.second&&(base===top.bearing||base===top.second)){
-  const u=top.share,a=top.bearing,b=top.second
+ if(top.second&&(base===top.bearing||base===top.second||base===top.third)){
+  const u=top.share,v=top.thirdShare||0
+  const velocity=k=>top.bearing[k]*(1-u-v)+top.second[k]*u+(top.third?.[k]??0)*v
   top.y=top.bridgeY
-  top.vy=Math.max(top.vy,a.vy*(1-u)+b.vy*u)
+  top.vy=Math.max(top.vy,velocity('vy'))
   const f=.14*(top.friction??1)
-  for(const k of ['vx','vz'])top[k]+=(a[k]*(1-u)+b[k]*u-top[k])*f
+  for(const k of ['vx','vz'])top[k]+=(velocity(k)-top[k])*f
   top.spin*=.92
   base.squeeze=Math.max(base.squeeze||0,Math.min(.08,base.burden/base.mass*.024))
   return true

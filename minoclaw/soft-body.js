@@ -5,15 +5,69 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 function part(kind,x,y,z,r,m,k){
  return {kind,rest:new Vector3(x,y,z),r,m,k,delta:new Vector3(),v:new Vector3(),world:new Vector3(),load:new Vector3()}
 }
+import {sizes,headX} from './panel-sizes.js'
+// Sample the sewn curves in photo-plush and sanrio-plush. Split mass
+// among samples so a long ear does not weigh more just for having more pads.
+function sewnPattern(k){
+ const [w,h,y,tw,th,ty]=sizes[k]
+ const parts=[part('head',headX[k],y,.102,(w+h)/2,.51,1),part('body',0,ty,0,(tw+th)/2,.31,.86)]
+ const add=(kind,x,y,z,r,m=.012,stiffness=.6)=>parts.push(part(kind,x,y,z,r,m,stiffness))
+ for(const s of [-1,1]){
+  const ear=(x,y,z,r)=>add('ear',s*x,y,z,r)
+  const tip=(x,y,z,r)=>add('earTip',s*x,y,z,r,.006,.4)
+  const arm=(x,y,z,r)=>add('arm',s*x,y,z,r,.018,.69)
+  if(k===0){ear(.42,.59,-.15,.18);tip(.67,.66,-.23,.15);arm(.44,-.31,.12,.18)}
+  if(k===1){
+   ear(.64,.25,-.08,.15);ear(.755+s*.045,-.06,s<0?.035:-.025,.18)
+   tip(.787+s*.081,-.37+s*.037,s<0?.27:.076,.2)
+   tip(.78+s*.105,-.56+s*.05,s<0?.55:.22,.19)
+   tip(.74+s*.13,-.74+s*.06,s<0?.83:.31,.125)
+   arm(.47,-.31+s*.06,.15,.14)
+  }
+  if(k===2){
+   ear(.25,.69,-.21,.135);tip(.48,.77,-.28,.103)
+   arm(.46,s>0?-.2:-.32,.11,.155);arm(s>0?.655:.533,s>0?.045:-.307,.28,.19)
+  }
+  if(k===3||k===4){
+   const raised=k===3&&s<0
+   arm(.42,raised?-.18:-.24,.14,.15)
+   arm(raised?.67:k===3?.59:.49,raised?-.07:-.38,.22,.15)
+  }
+  if(k===5){ear(.494,.693,-.012,.216);add('bow',.384+s*.157,.65-s*.055,.495,.166)}
+  if(k===6){
+   ear(.4,.69,-.06,.19)
+   if(s<0)tip(.38,.98,-.074,.18)
+   else {tip(.66,.74,.022,.18);tip(.82,.57,.11,.154);tip(.85,.39,.17,.109)}
+  }
+  if(k===7){ear(.62,.42,-.01,.12);ear(.76,.18,.02,.16);tip(.8,-.05,.105,.18)}
+  if(k===8){ear(.463,.59,-.09,.23);tip(.663,.806,-.095,.14);tip(.798,1.012,-.083,.094)}
+  if(k>=5){
+   arm(.406,-.343,.14,.145);arm(k===5?.337:.48,-.46,.34,.147)
+   if(k===6||k===8)add('bow',s*.1,-.316,.405,.099)
+  }
+  const [x,fy,z,r]=[[.217,-.75,.105,.19],[.29,-.69,.24,.19],[.29+s*.025,-.69,.165,.23],
+   [.374,-.715,.328,.21],[.374,-.715,.167,.21],[.227,-.725,.276,.21]][k]||[.251,-.695,.259,.22]
+  add('foot',s*x,fy,z,r,.032,.78)
+ }
+ const tails=[
+  [[.407,-.515,-.287,.09],[.56,-.41,-.28,.103],[.716,-.305,-.27,.114]],
+  [],[[.387,-.268,-.298,.124],[.57,-.36,-.34,.1],[.733,-.35,-.35,.08]],
+  [[.44,-.669,-.29,.139],[.63,-.64,-.3,.116],[.81,-.54,-.3,.092],[.9,-.36,-.27,.112],[.934,-.134,-.23,.157],[.97,.035,-.25,.096]],
+  [[.378,-.644,-.266,.118],[.605,-.681,-.249,.143],[.835,-.485,-.229,.237]]
+ ]
+ for(const [x,y,z,r] of tails[k]||[])add('tail',x,y,z,r,.009,.54)
+ if(k===1)add('trim',0,.76,0,.11)
+ if(k===4)add('shell',0,-.245,-.269,.386,.09,1)
+ if(k===5)add('trim',0,-.492,.491,.219,.046)
+ if(k===6)add('bow',-.383,.639,.475,.148)
+ return parts
+}
 export function patternFor(id){
- const bunny=id%3===2&&id!==8,cat=id%3===1
+ if(sizes[id-6])return sewnPattern(id-6)
+ const bunny=id%3===2,cat=id%3===1
  const parts=[part('head',0,.214,0,.654,.55,1),part('body',0,-.38,0,.455,.29,.86)]
  for(const side of [-1,1]){
-  if(id===7){
-   parts.push(part('ear',side*.55,.601,.052,.167,.016,.55),
-    part('ear',side*.698,.266,.052,.15,.012,.41))
-  }else if(id===8)parts.push(part('ear',side*.49,.625,-.04,.18,.019,.62))
-  else parts.push(part('ear',side*(bunny?.225:.435),bunny?.79:.694,-.035,bunny?.151:cat?.185:.16,.019,.62))
+  parts.push(part('ear',side*(bunny?.225:.435),bunny?.79:.694,-.035,bunny?.151:cat?.185:.16,.019,.62))
   if(bunny)parts.push(part('ear',side*.28,1.085,-.025,.144,.014,.47))
   parts.push(part('arm',side*.421,-.409,.249,.16,.025,.69),
    part('foot',side*.238,-.719,.203,.183,.032,.78))
@@ -71,7 +125,7 @@ export function rigToy(t){
  if(t.center)center.set(t.center[0],t.center[1],center.z)
  const inertia=parts.reduce((s,p)=>s+p.m*(p.rest.distanceToSquared(center)+.4*p.r*p.r)/weight,0)
  // Keep the central pair and substantial outer panels. Loose trim can fold.
- const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105))
+ const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105)||p.kind==='shell'||(p.kind==='tail'||p.kind==='earTip')&&p.r>=.14)
  t.rig={parts,panels,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
@@ -145,6 +199,8 @@ export function flex(t,dt,lift){
 export function latches(t,hits){
  return hits.some(h=>h?.t===t&&h.hook)
 }
+// Thin seams run out of stuffing sooner than the torso.
+export const padding=p=>p?Math.min(.087,p.r*.42):.087
 export function armContact(t,points,scale,deepest=false){
  const {parts}=t.rig,tip=.036*scale
  let best=null,under=null,brace=null,upper=null,limb=null
@@ -159,7 +215,11 @@ export function armContact(t,points,scale,deepest=false){
    if(d2>=r*r)continue
    const d=Math.max(1e-8,Math.sqrt(d2)),depth=r-d
    const hit={t,p,depth,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
-   if(deepest){if(!best||depth>best.depth)best=hit;continue}
+   if(deepest){
+    hit.excess=depth-padding(p)*t.size
+    if(!best||hit.excess>best.excess)best=hit
+    continue
+   }
    // Loads along the proximal link deform the top, but only contact
    // below the joint can close a cradle under the prize.
    if(j<=2&&hit.ny<0){
@@ -170,13 +230,14 @@ export function armContact(t,points,scale,deepest=false){
    if(j>=points.length-2&&hit.ny>.23&&(!under||hit.ny*depth>under.ny*under.depth))under=hit
    // A bent tip can sit behind a small ankle without also touching
    // the torso. A glancing hit on the outside of the toe still slips.
-   if(j===points.length-1&&p.parent&&(p.kind==='foot'||p.kind==='arm')&&hit.ny>.38&&depth>.14*p.r*t.size){
+   const loose=p.kind==='ear'||p.kind==='earTip'||p.kind==='tail'
+   if(j===points.length-1&&p.parent&&(loose||p.kind==='foot'||p.kind==='arm')&&hit.ny>(loose?.52:.38)&&depth>(loose?.19:.14)*p.r*t.size){
     const reach=p.world.clone().sub(p.parent.world).normalize()
     const inside=reach.x*hit.nx+reach.y*hit.ny+reach.z*hit.nz
     if(inside>-.2&&(!limb||hit.ny*depth>limb.ny*limb.depth)){
      limb=hit
-     limb.hook=true;limb.joint=p.kind
-     limb.seat=clamp(depth/(p.r*t.size)*2.6+.25*inside,0,1)
+     limb.hook=true;limb.joint=p.kind==='earTip'?'ear':p.kind
+     limb.seat=clamp(depth/(p.r*t.size)*2.6+.25*inside,0,loose?.78:1)
     }
    }
    if(j<points.length-1&&(!brace||depth>brace.depth))brace=hit
@@ -306,7 +367,7 @@ export function fabricContact(a,b,dt){
 // Centred spheres miss a head that leans away from the torso. Resolve
 // persistent core overlap even after both toys stop moving.
 export function separateCores(a,b){
- if(!a.rig||!b.rig||a.bearing===b||b.bearing===a||a.second===b||b.second===a)return
+ if(!a.rig||!b.rig||a.bearing===b||b.bearing===a||a.second===b||b.second===a||a.third===b||b.third===a)return
  const range=a.size+b.size
  const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
  if(dx*dx+dy*dy+dz*dz>range*range)return

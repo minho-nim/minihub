@@ -8,3 +8,4 @@ interface Window {
     account(panel: HTMLElement): void
   }
 }
+declare module '*.webp' { const src: string; export default src }

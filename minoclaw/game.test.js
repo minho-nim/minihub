@@ -489,3 +489,41 @@ test('진열장은 수집한 종류를 채우고 기존 배치와 보관한 빈�
  for(let i=7;i<21;i++)putPrize(newSlots,String(i))
  assert.equal(newSlots.length,40);assert.equal(newSlots[20],'20')
 })
+
+test('새 인형의 재단선에 따라 귀, 꼬리, 등껍질과 장식 접점이 달라진다',()=>{
+ for(let id=6;id<=14;id++){
+  const parts=patternFor(id)
+  assert.equal(parts.some(p=>p.kind==='tail'),[6,8,9,10].includes(id))
+  assert.equal(parts.some(p=>p.kind==='shell'),id===10)
+  assert.equal(parts.some(p=>p.kind==='ear'),id!==9&&id!==10)
+  assert.equal(parts.some(p=>p.kind==='bow'),[11,12,14].includes(id))
+  assert.ok(!parts.some(p=>p.kind==='collar'))
+  assert.ok(parts.every(p=>Number.isFinite(p.rest.length())&&p.r>0))
+ }
+ assert.ok(patternFor(7).some(p=>p.kind==='earTip'&&p.rest.z>.7))
+})
+test('늘어진 귀와 꼬리 아래의 걸림은 압축 한계에서 멈추고 지렛점이 된다',()=>{
+ for(const [id,i,j,arm,kind] of [[7,-13,8,0,'ear'],[9,9,-12,2,'tail'],[10,9,-3,2,'tail']]){
+  const t=plush(id,0)
+  const o={x:i*.08,y:Math.max(.82,1.14-.22*(i*i+j*j)*.0064/t.size),z:j*.08}
+  const a=limitJaw(arm,.185,o,1,[t],openJaw)
+  const hit=contact(arm,a,o,1,[t])
+  assert.equal(hangingJoint([hit])?.joint,kind)
+  assert.ok(contact(arm,a,o,1,[t],true).excess<=1e-6)
+  assert.equal(contact(arm,a,{...o,y:4},1,[t]),null)
+ }
+})
+test('세 받침에 나뉜 하중은 무게중심을 따르고 받침을 빼면 사라진다',()=>{
+ const base=(x,z)=>({x,z,y:0,vx:0,vy:0,vz:0,spin:0,mass:1,size:1})
+ const a=base(-.7,-.4),b=base(.7,-.4),c=base(0,.8)
+ const top={...base(0,0),y:.98,mass:3,rig:{com:{x:.14,z:0}}}
+ pileLoads([a,top,b,c],null)
+ assert.equal(top.third,c)
+ assert.ok(Math.abs(a.burden+b.burden+c.burden-3)<1e-8)
+ assert.ok(Math.abs((b.burden-a.burden)*.7-.14*3)<1e-8)
+ assert.ok(supported(top,c,0,.98,-.8))
+ pileLoads([a,b,top],null)
+ assert.equal(top.third,null)
+ assert.equal(top.bearing,null)
+ assert.equal(a.burden+b.burden,0)
+})
