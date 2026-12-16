@@ -56,6 +56,8 @@ export function scanParts(solid,height,lift,n,volume,amount){
 }
 export function rigToy(t){
  const parts=t.obj.userData.pads||patternFor(t.id)
+ // Estimated nap of short velour, brushed pile and smooth plush.
+ t.friction=t.obj.userData.pads?1:[1,.96,1.08][t.id%3]??1
  const density=clamp(t.mass/(t.size/.93)**2,.68,1.35)
  // Bind secondary masses to the nearest part of the core.
  for(const p of parts){
@@ -76,7 +78,16 @@ export function pose(t){
  q.copy(t.obj.quaternion)
  down.set(0,-1,0).applyQuaternion(q)
  com.copy(center).applyQuaternion(q).multiplyScalar(t.size)
- for(const p of parts)p.world.copy(p.rest).add(p.delta).applyQuaternion(q).multiplyScalar(t.size)
+ let weight=0
+ for(const p of parts){
+  p.world.copy(p.rest).add(p.delta).applyQuaternion(q).multiplyScalar(t.size)
+  weight+=p.m
+ }
+ if(t.rig.awake&&weight>0){
+  tmp.set(0,0,0)
+  for(const p of parts)tmp.addScaledVector(p.delta,p.m/weight)
+  com.addScaledVector(tmp.applyQuaternion(q),t.size)
+ }
 }
 const tmp=new Vector3(),tmpJoint=new Vector3(),inv=new Quaternion()
 export function impact(t,speed){
@@ -104,7 +115,7 @@ export function flex(t,dt,lift){
  let motion=0
  const localDown=tmp.set(0,-1,0).applyQuaternion(inv.copy(rig.q).invert())
  for(const p of parts){
-  const stiffness=420*p.k*density
+  const stiffness=(p.load.lengthSq()?420:265)*p.k*density
   const damping=Math.exp(-1.28*Math.sqrt(stiffness)*dt)
   if(p.parent){
    const spring=tmpJoint.copy(p.parent.delta).sub(p.delta).multiplyScalar(145*dt)
@@ -219,4 +230,43 @@ export function deform(t){
   }
   attr.needsUpdate=true
  }
+}
+
+// Local pressure from a moving neighbour. The coarse core still prevents
+// tunnelling when two bodies fall together between integration steps.
+export function fabricContact(a,b,dt){
+ const x=a.x-b.x,y=a.y-b.y,z=a.z-b.z
+ const span=a.size+b.size
+ if(x*x+y*y+z*z>span*span||!a.rig||!b.rig)return
+ const vx=a.vx-b.vx,vy=a.vy-b.vy,vz=a.vz-b.vz
+ if(vx*vx+vy*vy+vz*vz<.08&&Math.abs(a.spin-b.spin)<.4)return
+ let best=.018*span,padA,padB,nx,ny,nz
+ for(const p of a.rig.parts){
+  if(p.r<.13)continue
+  for(const q of b.rig.parts){
+   if(q.r<.13)continue
+   const r=p.r*a.size+q.r*b.size
+   const dx=x+p.world.x-q.world.x,dy=y+p.world.y-q.world.y,dz=z+p.world.z-q.world.z
+   const d2=dx*dx+dy*dy+dz*dz
+   if(d2>=(r-best)**2||d2<1e-6)continue
+   const d=Math.sqrt(d2)
+   if(r-d<=best)continue
+   best=r-d;padA=p;padB=q;nx=dx/d;ny=dy/d;nz=dz/d
+  }
+ }
+ if(!padA)return
+ const speed=Math.max(0,-(nx*vx+ny*vy+nz*vz))
+ if(speed<.05)return
+ const force=Math.min(2.6,best*9/span+speed*.14)
+ press({t:a,p:padA,nx,ny,nz},force)
+ press({t:b,p:padB,nx:-nx,ny:-ny,nz:-nz},force)
+ const impulse=Math.min(speed*.65,force*dt*22)
+ const kick=(t,p,sign)=>{
+  const dv=sign*impulse/(t.mass*(1/a.mass+1/b.mass))
+  t.vx+=nx*dv;t.vy+=ny*dv;t.vz+=nz*dv
+  const lever=(p.world.x-t.rig.com.x)*ny-(p.world.y-t.rig.com.y)*nx
+  t.spin=clamp(t.spin+lever*dv*.38/(t.rig.inertia*t.size**2),-4,4)
+ }
+ kick(a,padA,1);kick(b,padB,-1)
+ return [padA.kind,padB.kind]
 }

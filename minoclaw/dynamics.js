@@ -36,7 +36,8 @@ export function separate(a,b){
  const speed=vx*nx+vy*ny+vz*nz
  const impulse=Math.max(0,-1.08*speed)
  const tangent=Math.hypot(vx-speed*nx,vy-speed*ny,vz-speed*nz)
- const friction=tangent<=cloth.static*impulse?1:cloth.kinetic*impulse/tangent
+ const nap=Math.sqrt((a.friction??1)*(b.friction??1))
+ const friction=tangent<=cloth.static*nap*impulse?1:cloth.kinetic*nap*impulse/tangent
  for(const [k,n] of Object.entries({x:nx,y:ny,z:nz})){
   const v='v'+k
   const dv=n*impulse-((a[v]??0)-(b[v]??0)-n*speed)*friction
@@ -84,22 +85,32 @@ export function pressure(h,scale){
  const stiffness=h.p?h.p.k*h.t.rig.density:1
  return normalForce(h.depth*stiffness/h.t.size,scale)
 }
-export function gripFor(t,hits,x,z,sliding=false,scale=1){
+// Two light prizes can brace one another between opposing tips. A lone
+// side contact can never support a prize once its neighbour falls away.
+export function braced(t,other,hits){
+ if(!other||other===t||Math.hypot(t.x-other.x,t.y-other.y,t.z-other.z)>.69*(t.size+other.size))return false
+ return hits.some(a=>a?.t===t&&a.ny>.2&&hits.some(b=>b?.t===other&&b.ny>.2&&(a.nx*b.nx+a.nz*b.nz<-.12||Math.min(a.ny,b.ny)>.62)))
+}
+export function gripFor(t,hits,x,z,sliding=false,scale=1,other=null){
  let capacity=0,count=0,balanceX=0,balanceZ=0
+ const pair=braced(t,other,hits)
  const mu=sliding?jaw.kinetic:jaw.static
  for(const h of hits){
   if(!h||h.upperOnly||h.t!==t)continue
   count++
-  const force=pressure(h,scale)
+  // Shoulder of a curved tip can support compressed fabric from below
+  // even after the side contact has stopped squeezing it.
+  const seat=pair&&h.ny>.45?normalForce(h.depth/t.size+.055*h.ny,scale):0
+  const force=Math.max(seat,pressure(h,scale))
   // Fabric pile resists motion against its local nap more than with it.
-  const drag=mu*(1+.08*(t.rig?.down.y||0))
+  const drag=mu*(t.friction??1)*(1+.08*(t.rig?.down.y||0))
   // Upward normal support plus the vertical component of Coulomb friction.
   capacity+=force*(h.ny+drag*Math.sqrt(Math.max(0,1-h.ny*h.ny)))
   balanceX+=h.nx;balanceZ+=h.nz
  }
- if(count<2&&!latches(t,hits))return 0
+ if(count<2&&!latches(t,hits)&&!pair)return 0
  const [cx,cy]=t.center||[0,.1]
- const offset=t.rig?Math.hypot(t.x-x+t.rig.com.x,t.z-z+t.rig.com.z)/t.size:Math.hypot(t.x-x+t.size*(cx*Math.cos(t.roll)-cy*Math.sin(t.roll)),t.z-z)/t.size
+ const offset=t.rig?Math.hypot(t.x-x+t.rig.com.x,t.z-z+t.rig.com.z)/t.size:Math.hypot(t.x-x+t.size*(cx*Math.cos(t.roll??0)-cy*Math.sin(t.roll??0)),t.z-z)/t.size
  return Math.max(0,capacity)/(1+offset*.85+Math.hypot(balanceX,balanceZ)*.19)
 }
 export function slipRate(capacity,mass,accelY,lateral,moving=false){
@@ -109,7 +120,7 @@ export function slipRate(capacity,mass,accelY,lateral,moving=false){
 
 // A grip can be supported at the tip while another part of the same
 // finger is buried deeper. Use the actual deepest overlap for travel.
-export const openJaw=-.21
+export const openJaw=-.35
 export function limitJaw(i,angle,origin,scale,toys){
  const excess=a=>{
   const hit=contact(i,a,origin,scale,toys,true)
