@@ -5,13 +5,22 @@ import {separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,met
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
-import {styles,buildPlush} from './plush.js'
+import {buildPlush} from './plush.js'
+import {stock,prepareStock,instance,references} from './stock.js'
 import {openCatalog} from './catalog.js'
 import {studio as openStudio,loadDesigns} from './workshop.js'
 
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+prepareStock().then(start).catch(error=>{
+ console.error(error)
+ $('coin').disabled=true
+ $('coin').textContent='인형 로딩 실패'
+ $('toast').hidden=false
+ $('toast').textContent='인형을 불러오지 못했어요. 새로고침해 주세요.'
+})
+function start(){
 const trial=document.body.hasAttribute('data-trial')
 if(trial){
  const button=$('studio')
@@ -234,7 +243,7 @@ const reflectedLights=texture(512,512,(ctx,w,h)=>{
 })
 plane(shell,reflectedLights,0,4.74,2.155,6.4,5.35,.19)
 // Preserve scan IDs starting at 9, including in legacy offline saves.
-const types=new Array(styles.length)
+const types=new Array(stock.length)
 const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
 const colors=[0,0x9257ff,0xff5573,0x08e9a7]
 const machines=[
@@ -243,9 +252,9 @@ const machines=[
  {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,rows:[4,4,3],accent:0xff7851},
  {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,rows:[8,8,8,6],accent:0x38eac7}
 ]
-const rewards=new Array(styles.length)
+const rewards=new Array(stock.length)
 const scanStart=types.length,designs=trial?[]:loadDesigns()
-styles.forEach(([name,fur],i)=>{types[i]=[name,fur,'봉제인형'];rewards[i]=[10,10,15,10,15,15,10,15,10][i]})
+stock.forEach(({name,fur,reward},i)=>{types[i]=[name,fur,'봉제인형'];rewards[i]=reward})
 function register(d){
  const baseName=d.name.replace(/[<>&"'\x00-\x1f]/g,'').slice(0,40)||'사진 인형'
  let safeName=baseName,copy=1
@@ -271,8 +280,8 @@ function portrait(id,size=128){
  renderer.setSize(size,size,false);renderer.render(room,cam)
  return canvas.toDataURL('image/png')
 }
-const plushStyle=window.claw?portrait(0,384):null
-const icons=types.map((_,id)=>id<scanStart?portrait(id):designs[id-scanStart].src)
+const plushStyle=window.claw?references[0]:null
+const icons=types.map((_,id)=>id<scanStart?(stock[id].src||portrait(id)):designs[id-scanStart].src)
 const state=trial?null:window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
 const won=trial?[]:state?.won||safeRead(localStorage[storageKey('minoclaw')]||'[]')||[]
 let lighting=state?.lighting??0,skins=state?.skins??[0]
@@ -282,20 +291,24 @@ if(state){
 }
 if(!state?.collection)for(const i of won){
  if(!state)points+=[10,10,15,20,30,50,20,30,15][i]||rewards[i]||0
- if(i>=scanStart&&types[i])collection.set(types[i][0],(collection.get(types[i][0])||0)+1)
+ // Legacy numeric saves place the first scanned prize at 9.
+ const scan=types[scanStart+i-9]
+ if(i>=9&&scan)collection.set(scan[0],(collection.get(scan[0])||0)+1)
 }
 const snapshot=()=>({points,owned,selected,lighting,skins,collection:[...collection]})
 if(window.claw&&!window.claw.progress.initial&&(state||won.length))window.claw.progress.save(snapshot())
 
 function addPlush(x,z,size,roll,yaw,index,row){
- const obj=group(machine),id=(index*5+selected)%styles.length
- buildPlush(obj,id)
+ const id=(index+selected)%stock.length,item=stock[id]
+ const obj=item.model?instance(item.model):new T.Group()
+ if(!item.model)buildPlush(obj,id)
+ machine.add(obj)
  obj.scale.setScalar(size);obj.rotation.order='YXZ'
  const centered=Math.abs(x)<.01
  roll*=centered?.58:.85
  obj.rotation.set(-.10-.20*Math.abs(sin(index*1.3)),yaw*(centered?.67:1.13),roll)
  const rest=floor+size*(.9-.09*Math.abs(sin(roll)))
- toys.push({obj,id,index,spin:0,mass:Number(styles[id][3])*(size/.93)**2,size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
+ toys.push({obj,id,index,spin:0,center:obj.userData.center,mass:Number(item.mass)*(size/.93)**2,size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
  rigToy(toys.at(-1))
 }
 function fill(){
@@ -650,7 +663,7 @@ $('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣
 $('book').onclick=$('tray').onclick=()=>{
  const entries=new Map()
  types.forEach(([name,_,rank],i)=>entries.set(name,{rank,src:icons[i]}))
- for(const name of collection.keys())if(!entries.has(name))entries.set(name,{rank:'다른 기기에서 수집',src:''})
+ for(const name of collection.keys())if(!entries.has(name))entries.set(name,{rank:'보관 인형',src:''})
  show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="dexLink">캐릭터 이름 찾기　›</button><div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':trial?'체험 기록은 새로고침하거나 체험을 끝내면 사라져요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
  for(const [name,{rank,src}] of entries){
   const n=collection.get(name)||0
@@ -1015,3 +1028,4 @@ function loop(now){
 }
 document.fonts.ready.then(()=>dirty=true)
 draw();requestAnimationFrame(loop)
+}

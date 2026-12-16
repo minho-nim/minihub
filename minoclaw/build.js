@@ -1,11 +1,16 @@
 import {mkdirSync} from 'node:fs'
 mkdirSync('dist',{recursive:true})
 import { build } from 'esbuild'
+import {pack} from './stock/pack.js'
+const stock=await pack('stock')
+const stockPlugin={name:'stock',setup(b){
+ b.onLoad({filter:/stock[/\\]approved\.json$/},()=>({contents:JSON.stringify(stock),loader:'json'}))
+}}
 await import("./export-list.js")
 import {copyFileSync as copy} from 'node:fs'
 import {createRequire} from 'node:module'
 const req=createRequire(import.meta.url)
-await build({loader:{'.png':'dataurl'},entryPoints:['app.js'],outfile:'dist/game.js',bundle:true,minify:true})
+await build({loader:{'.png':'dataurl'},plugins:[stockPlugin],entryPoints:['app.js'],outfile:'dist/game.js',bundle:true,minify:true})
 copy('version.json','dist/version.json')
 copy('index.html','dist/index.html')
 for(const lang of ['korean']) copy(req.resolve('@fontsource/noto-sans-kr/files/noto-sans-kr-'+lang+'-600-normal.woff2'),'dist/'+lang+'.woff2')

@@ -134,3 +134,29 @@ test('사진에서 추가한 늘어진 귀와 둥근 귀의 집게 접점을 구
  assert.equal(ears(8).length,2)
  assert.ok(ears(8).every(p=>p.rest.y<.7))
 })
+
+import {pack} from './stock/pack.js'
+import {mkdtemp,writeFile,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import sharp from 'sharp'
+test('기본 인형 묶음은 로컬 투명 PNG만 읽고 중복과 외부 경로를 거부한다',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'claw-stock-'))
+ t.after(()=>rm(root,{recursive:true,force:true}))
+ const item={provider:'pokeapi',id:99999,name:'시험용 원단',file:'pokeapi-99999.png'}
+ const manifest=rows=>writeFile(join(root,'approved.json'),JSON.stringify(rows))
+ await manifest([])
+ assert.deepEqual(await pack(root),[])
+ await manifest([{...item,file:'../file.png'}])
+ await assert.rejects(pack(root),/정보 오류/)
+ await manifest([item])
+ const shape=sharp({create:{width:256,height:256,channels:4,background:'#ff5353'}})
+ await shape.clone().png().toFile(join(root,item.file))
+ await assert.rejects(pack(root),/여백/)
+ await shape.extend({top:25,left:25,bottom:25,right:25,background:'#00000000'}).png().toFile(join(root,item.file))
+ const [result]=await pack(root)
+ assert.match(result.src,/^data:image\/png;base64,/)
+ assert.equal(result.reward,10)
+ await manifest([item,item])
+ await assert.rejects(pack(root),/정보 오류/)
+})

@@ -139,7 +139,7 @@ function panel(head){
  return geo
 }
 const head=panel(true),body=panel(false)
-const faces=fabrics.map((_,i)=>new T.MeshPhongMaterial({...makeSkin(i),vertexColors:true,shininess:6,specular:0x151010}))
+const faces=fabrics.slice(0,3).map((_,i)=>new T.MeshPhongMaterial({...makeSkin(i),vertexColors:true,shininess:6,specular:0x151010}))
 const cloth=new T.MeshPhongMaterial({color:0xfffaf3,vertexColors:true,shininess:5,specular:0x100f0e})
 const torsos=fabrics.map(color=>{const m=cloth.clone();m.color.set(color);return m})
 export function sew(parent,id){
