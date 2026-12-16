@@ -33,6 +33,14 @@ dialog{width:min(96vw,640px);max-height:96dvh;padding:13px;border:none;border-ra
 dialog::backdrop{background:#030609da}
 h2{font-size:18px;margin:0}
 #crop{margin:12px auto;width:min(100%,63dvh)}
+#photos{grid-template-columns:repeat(5,minmax(0,1fr))}
+#photos .tile,#crop.photo{overflow:hidden;background:#e7dfd3}
+#photos img{aspect-ratio:1;object-fit:contain}
+#photos .tile{background:#252c35}
+#photos .tile::before,#crop.photo::before{display:none}
+#crop.photo{width:fit-content}
+#crop.photo img{aspect-ratio:auto;width:auto;max-width:100%;max-height:63dvh}
+@media(max-width:700px){#photos{grid-template-columns:repeat(2,minmax(0,1fr))}#photos button{font-size:14px}}
 </style>
 </head>
 <body>
@@ -41,7 +49,9 @@ h2{font-size:18px;margin:0}
 <h1>전체 인형 시안 <span id="total"></span></h1>
 <p>인형을 눌러 크게 보고 이전·다음으로 비교해 보세요.</p>
 <p id="error" hidden role="alert">일부 사진을 열지 못했어요. <a href="/preview">다시 불러오기</a></p>
-<h2 class="group">새 시안 <small id="freshCount"></small></h2>
+<h2 class="group">실사풍 봉제인형 <small id="photoCount"></small></h2>
+<div class="grid" id="photos"></div>
+<h2 class="group">기존 모델 시안 <small id="freshCount"></small></h2>
 <div class="grid" id="fresh"></div>
 <h2 class="group">게임 속 인형 <small id="stockCount"></small></h2>
 <div class="grid" id="stock"></div>
@@ -55,7 +65,13 @@ h2{font-size:18px;margin:0}
 const freshNames=['메타몽 피카츄','웃는 피카츄','지우 모자 피카츄','먹고자','이브이','파이리 · 앉은 자세','시나모롤','졸업 시나모롤','가나디','나비넥타이 가나디','딸기 가나디','빨간 후드 가나디','눈물 가나디','잠만보']
 const order=[0,1,2,13,4,5,3,6,7,8,9,10,11,12]
 const stock=/*stockNames*/[]
-const toys=[...order.map(i=>[freshNames[i],'/samples/'+i+'.webp']),...stock.map((name,i)=>[name,'/portraits/'+i+'.webp'])]
+const photos=[
+ ['가나디','ganadi'],['딸기 가나디','berry'],['파이리','charmander'],['잠만보','snorlax'],
+ ['튜브 가나디','swim'],['안경 가나디','glasses'],['이브이','eevee'],['브이몬','veemon'],
+ ['로프몬','lopmon'],['테리어몬','terriermon']
+]
+document.querySelector('#photoCount').textContent=photos.length+'종'
+const toys=[...photos.map(([name,id])=>[name,'/samples/'+id+'.webp']),...order.map(i=>[freshNames[i],'/samples/'+i+'.webp']),...stock.map((name,i)=>[name,'/portraits/'+i+'.webp'])]
 const dialog=document.querySelector('dialog')
 document.querySelector('#total').textContent=toys.length+'종'
 document.querySelector('#stockCount').textContent=stock.length+'종'
@@ -66,6 +82,7 @@ function show(i){
  const [name,url]=toys[index]
  document.querySelector('#name').textContent=name
  document.querySelector('output').textContent=(index+1)+' / '+toys.length
+ document.querySelector('#crop').classList.toggle('photo',index<photos.length)
  document.querySelector('#crop img').src=url
  if(!dialog.open)dialog.showModal()
 }
@@ -80,7 +97,7 @@ toys.forEach(([name,url],i)=>{
  tile.append(img)
  button.append(tile,name)
  button.onclick=()=>show(i)
- document.querySelector(i<order.length?'#fresh':'#stock').append(button)
+ document.querySelector(i<photos.length?'#photos':i<photos.length+order.length?'#fresh':'#stock').append(button)
 })
 document.querySelector('#close').onclick=()=>dialog.close()
 document.querySelector('#prev').onclick=()=>show(index-1)
