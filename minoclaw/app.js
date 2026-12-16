@@ -1,7 +1,7 @@
 import {arcade} from './arcade.js'
 import {fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,powerRatio,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
+import {braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,arcadeSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
 import {pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -252,10 +252,10 @@ const types=new Array(stock.length)
 const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
 const colors=[0,0x9257ff,0xff5573,0x08e9a7]
 const machines=[
- {name:'봉제인형',hint:'기본 3발 집게',cost:0,size:.93,speed:1.75,power:1,decay:1,rows:[5,5,4],accent:0x148fff},
- {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,power:1.08,decay:.94,rows:[7,7,7,5],accent:0xd582ff},
- {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:1.04,decay:1.03,rows:[4,4,3],accent:0xff7851},
- {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.1,decay:.92,rows:[8,8,8,6],accent:0x38eac7}
+ {name:'봉제인형',hint:'기본 3발 집게',cost:0,size:.93,speed:1.75,power:1,rows:[5,5,4],accent:0x148fff},
+ {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,power:1.08,rows:[7,7,7,5],accent:0xd582ff},
+ {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:1.04,rows:[4,4,3],accent:0xff7851},
+ {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.1,rows:[8,8,8,6],accent:0x38eac7}
 ]
 const rewards=new Array(stock.length)
 const scanStart=types.length,designs=trial?[]:loadDesigns()
@@ -954,7 +954,7 @@ function collect(toy){
 const origin=()=>({turn:g.turn,x:g.x+g.sx,y:g.y,z:g.z+g.sz})
 /** @returns {number} */
 const opening=()=>selected===0?openJaw:-.21
-let jaws=angles.map(opening),hits=[],liftSpeed=0,gripTime=0
+let jaws=angles.map(opening),hits=[],liftSpeed=0,liftStart=0
 const grips=new Map()
 function engage(dt){
  const p=origin(),s=scale()
@@ -1018,7 +1018,7 @@ function grab(){
   t.rig.omega=0;t.rig.tilt=0
  }
  g.held=grips.keys().next().value||null
- liftSpeed=gripTime=0
+ liftSpeed=0;liftStart=g.y
 }
 function releaseToy(t){
  const hold=grips.get(t)
@@ -1151,23 +1151,25 @@ function tick(dt){
  }
  else liftSpeed=0
  if(g.held&&(g.phase==='carry'||g.phase==='raise')){
+  const carry=g.phase==='carry'?g.t:-1
+  const rise=(g.y-liftStart)/Math.max(.001,6.03-liftStart)
+  const current=arcadePower(rise,carry)
   const carried=[...grips.keys()],p=origin(),s=scale()
   for(const t of carried)pose(t)
   jaws=jaws.map((angle,i)=>limitJaw(i,angle,p,s,carried))
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
    if(h?.upperOnly){press(h,pressure(h,s)*.4);return null}
-   if(h)press(h,pressure(h,s)*powerRatio(gripTime))
+   if(h)press(h,pressure(h,s)*current)
    return h
   })
   const lateral=omega2*metre*Math.hypot(g.sx,g.sz)
-  gripTime+=dt
   for(const [t,hold] of grips){
    const other=carried.find(b=>b!==t&&grips.has(b))
    const moving=hold.speed>0
    hold.force=gripFor(t,hits,p.x,p.z,moving,s,other)
-   const support=profile().power*powerRatio(gripTime*profile().decay)*(1-.45*hold.slip/t.size)
-   const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt,lateral,moving)
+   const support=profile().power*arcadeSupport(current,hold.slip/t.size,braced(t,other,hits))
+   const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),lateral,moving)
    hold.speed=Math.max(0,hold.speed+dt*accel)
    const clearance=Math.max(0,g.y+hold.y-t.rest+liftSpeed*dt)
    if(hold.slip+hold.speed*dt>clearance)hold.speed=Math.min(hold.speed,liftSpeed)
