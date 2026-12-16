@@ -11,9 +11,20 @@ export const catalog=records.filter(r=>Object.hasOwn(labels,r.slug)).map(r=>{
 import species from './species.json' with {type:'json'}
 import {picks} from './picks.js'
 import {lookup} from './dex.js'
+import candidates from './stock/candidates.json' with {type:'json'}
+const saved=new Map(candidates.map(row=>[row.name,row]))
+const terms={Reptile:'파충류형',Beast:'짐승형',Mammal:'포유류형',Child:'성장기',Vaccine:'백신',Data:'데이터',Free:'프리'}
+const translate=list=>list.map(value=>terms[value]||value).join(' · ')
 for(const [id,name,en,types] of /** @type {[number,string,string,string][]} */(species))catalog.push({id,name,en,types,series:'포켓몬',key:norm(name+'|'+en)})
 for(const [series,names] of Object.entries(picks)){
  for(const aliases of names)catalog.push({series,name:aliases.split('|')[0],key:norm(aliases)})
+}
+for(const row of catalog){
+ const meta=saved.get(row.name)
+ if(meta&&!row.en){
+  row.en=meta.sourceName
+  row.key+='|'+norm(row.en)
+ }
 }
 // Prize plush lines, not sales rankings. See docs/plush-sources.md.
 const plush=['흰둥이','피카츄','아구몬','꼬부기','치이카와','파닥몬','부리부리대마왕','잠만보','우파','고라파덕','망나뇽','테일몬','짱구','하치와레','우사기','파피몬','이브이']
@@ -22,10 +33,10 @@ catalog.sort((a,b)=>(priority.get(a.name)??999)-(priority.get(b.name)??999))
 export const series=[...new Set(catalog.map(r=>r.series))]
 export function search(value,group=''){
  const q=norm(value).replace(/^#/,'').replace(/^(모동숲|동숲)$/,'동물의숲')
- return catalog.filter(r=>(!group||r.series===group)&&(r.key.includes(q)||norm(r.series).includes(q)||(r.types&&Number(q)===r.id)))
+ return catalog.filter(r=>(!group||r.series===group||(group==="saved"&&saved.has(r.name)))&&(r.key.includes(q)||norm(r.series).includes(q)||(r.types&&Number(q)===r.id)))
 }
 export function openCatalog(node,back){
- node.innerHTML='<h2>봉제인형 이름 찾기</h2><div class="dex san"><select aria-label="작품 선택"><option value="">전체 작품</option></select><input type="search" placeholder="이름, 작품명, 포켓몬 번호" aria-label="캐릭터 검색"><section aria-live="polite"></section><div class="results"></div><small id="matches"></small><button id="back">인형 도감으로</button></div>'
+ node.innerHTML='<h2>봉제인형 이름 찾기</h2><div class="dex san"><select aria-label="작품 선택"><option value="">전체 작품</option><option value="saved">저장된 API 정보 ('+candidates.length+'종)</option></select><input type="search" placeholder="이름, 작품명, 포켓몬 번호" aria-label="캐릭터 검색"><section aria-live="polite"></section><div class="results"></div><small id="matches"></small><button id="back">인형 도감으로</button></div>'
  const list=node.querySelector('.results'),box=node.querySelector('section'),input=node.querySelector('input'),select=node.querySelector('select')
  for(const group of series)select.add(new Option(group,group))
  function pick(r){
@@ -36,6 +47,17 @@ export function openCatalog(node,back){
   title.textContent=r.name
   detail.textContent=[r.series,r.en,r.ja,r.year&&r.year+'년 데뷔'].filter(Boolean).join(' · ')
   box.append(title,detail)
+  const meta=saved.get(r.name)
+  if(meta){
+   const info=document.createElement('small'),source=document.createElement('a')
+   const pokemon=meta.provider==='pokeapi'
+   info.textContent=pokemon?[r.types,meta.heightM+' m',meta.weightKg+' kg'].join(' · '):
+    [translate(meta.levels),translate(meta.types),translate(meta.attributes)].join(' / ')
+   source.textContent=(pokemon?'PokéAPI':'Digi-API')+' #'+meta.id+' ↗'
+   source.href=meta.endpoint;source.target='_blank';source.rel='noopener noreferrer'
+   box.append(info,source)
+   return
+  }
   if(r.link){
    const a=document.createElement('a')
    a.href=r.link;a.rel='noopener noreferrer';a.target='_blank';a.textContent='공식 프로필 ↗';box.append(a)

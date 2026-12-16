@@ -160,3 +160,30 @@ test('기본 인형 묶음은 로컬 투명 PNG만 읽고 중복과 외부 경�
  await manifest([item,item])
  await assert.rejects(pack(root),/정보 오류/)
 })
+
+import {limitJaw,separateJaw,openJaw,compressionLimit} from './dynamics.js'
+import metadata from './stock/candidates.json' with {type:'json'}
+test('집게가 닫힐 때 끝의 걸림과 별개로 가장 깊게 닿은 부위에서 멈춘다',()=>{
+ const t=plush(0,0),o={x:0,y:1.14,z:0}
+ for(const i of [0,1,2]){
+  const depth=a=>contact(i,a,o,1,[t],true)?.depth??0
+  assert.ok(depth(.185)>compressionLimit*t.size)
+  const angle=limitJaw(i,.185,o,1,[t])
+  assert.ok(angle>=openJaw&&angle<.185)
+  assert.ok(depth(angle)<=compressionLimit*t.size+1e-6)
+ }
+})
+test('놓친 인형의 옆면은 바닥 아래로 밀리지 않고 집게에서 벗어난다',()=>{
+ const t={size:1,x:0,y:1,z:0,rest:1,vx:-1,vy:0,vz:0}
+ separateJaw({t,depth:compressionLimit+.03,nx:.8,ny:-.6,nz:0})
+ assert.ok(t.x>0&&t.y===1&&t.vx> -1)
+})
+test('API 정보 6종은 도감 한글·영문 검색과 연결된다',()=>{
+ assert.equal(search('','saved').length,6)
+ for(const m of metadata){
+  assert.equal(search(m.sourceName,'saved')[0].name,m.name)
+  assert.ok(m.endpoint.endsWith('/'+m.id))
+  assert.ok(m.types.length>0)
+  assert.ok(m.provider==='pokeapi'?m.heightM>0&&m.weightKg>0:m.levels.length&&m.attributes.length)
+ }
+})

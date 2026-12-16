@@ -4,41 +4,93 @@
     "id": 25,
     "name": "피카츄",
     "sourceName": "pikachu",
-    "hasImage": true
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/25",
+    "hasImage": true,
+    "types": [
+      "electric"
+    ],
+    "heightM": 0.4,
+    "weightKg": 6
   },
   {
     "provider": "pokeapi",
     "id": 7,
     "name": "꼬부기",
     "sourceName": "squirtle",
-    "hasImage": true
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/7",
+    "hasImage": true,
+    "types": [
+      "water"
+    ],
+    "heightM": 0.5,
+    "weightKg": 9
   },
   {
     "provider": "pokeapi",
     "id": 133,
     "name": "이브이",
     "sourceName": "eevee",
-    "hasImage": true
+    "endpoint": "https://pokeapi.co/api/v2/pokemon/133",
+    "hasImage": true,
+    "types": [
+      "normal"
+    ],
+    "heightM": 0.3,
+    "weightKg": 6.5
   },
   {
     "provider": "digi-api",
     "id": 1,
     "name": "아구몬",
     "sourceName": "Agumon",
-    "hasImage": true
+    "endpoint": "https://digi-api.com/api/v1/digimon/1",
+    "hasImage": true,
+    "types": [
+      "Reptile"
+    ],
+    "levels": [
+      "Child"
+    ],
+    "attributes": [
+      "Vaccine"
+    ]
   },
   {
     "provider": "digi-api",
     "id": 16,
     "name": "파피몬",
     "sourceName": "Gabumon",
-    "hasImage": true
+    "endpoint": "https://digi-api.com/api/v1/digimon/16",
+    "hasImage": true,
+    "types": [
+      "Reptile",
+      "Beast"
+    ],
+    "levels": [
+      "Child"
+    ],
+    "attributes": [
+      "Data",
+      "Vaccine"
+    ]
   },
   {
     "provider": "digi-api",
     "id": 98,
     "name": "파닥몬",
     "sourceName": "Patamon",
-    "hasImage": true
+    "endpoint": "https://digi-api.com/api/v1/digimon/98",
+    "hasImage": true,
+    "types": [
+      "Mammal"
+    ],
+    "levels": [
+      "Child"
+    ],
+    "attributes": [
+      "Data",
+      "Free",
+      "Vaccine"
+    ]
   }
 ]
