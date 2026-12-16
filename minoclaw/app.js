@@ -1,7 +1,7 @@
 import {arcade} from './arcade.js'
 import {rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {separate,slipRate,angles,armPath,contact,gripFor,gravity,metre,drive,powerRatio,pressure,referenceKg,compressionLimit} from './dynamics.js'
+import {separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,powerRatio,pressure,referenceKg,compressionLimit} from './dynamics.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -254,7 +254,9 @@ const scale=()=>profile().size/.93
 const bounds=machines.map(m=>travel(m.size/.93))
 const toys=[],racks=new Map()
 const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
-shadePlush(heads)
+const jawTips=angles.map(()=>new T.Vector4(0,-20,0,1))
+const jawSpans=angles.map(()=>new T.Vector3())
+shadePlush(heads,jawTips,jawSpans)
 function portrait(id,size=128){
  const room=new T.Scene(),cam=new T.OrthographicCamera(-1.12,1.12,1.19,-1.05,.1,20)
  lights(room);cam.position.z=4
@@ -445,9 +447,19 @@ const batches=[sphere,smallSphere].map(geo=>{
  return inst
 })
 function batchBalls(){
+ const k=scale(),p=claw.position
+ for(let i=0;i<3;i++){
+  const [x,y,z]=fingerPoint(i,jaws[i],armPath.length-1)
+  const [u,v,w]=fingerPoint(i,jaws[i],2)
+  jawTips[i].set(p.x+x*k,p.y+y*k,p.z+z*k,k)
+  jawSpans[i].set(u-x,v-y,w-z).multiplyScalar(k)
+ }
  for(let i=0;i<heads.length;i++){
  const t=toys[i]
- if(t)heads[i].set(t.x,t.y+.2*t.size,t.z,.62*t.size)
+ if(t){
+  const head=t.rig.parts[0]?.world
+  heads[i].set(t.x+(head?.x??0),t.y+(head?.y??0),t.z+(head?.z??0),.62*t.size)
+ }
  else heads[i].set(0,-20,0,0)
  }
  machine.updateMatrixWorld(true)
@@ -464,7 +476,8 @@ function batchBalls(){
  for(const b of batches){b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true}
 }
 let focus=0,inside=false
-let yaw=-.229,pitch=.105,zoom=1,dirty=true
+const homeYaw=.258,homePitch=.105
+let yaw=homeYaw,pitch=homePitch,zoom=1,dirty=true
 let quality=1,slow=0,viewHeight=14.38
 function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight
@@ -689,7 +702,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onlostpointercapture=e=>{viewTouches.delete(e.pointerId);touch.delete(e.pointerId)}
 canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.75,2.35);dirty=true}
-$('reset').onclick=()=>{yaw=-.229;pitch=.105;zoom=1;dirty=true}
+$('reset').onclick=()=>{yaw=homeYaw;pitch=homePitch;zoom=1;dirty=true}
 if(navigator.maxTouchPoints)$('zoom').textContent='두 손가락으로 확대'
 // Fixed steps keep grip timing and impacts independent of rendering speed.
 function aim(dt){
