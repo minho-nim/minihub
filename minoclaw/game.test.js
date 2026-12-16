@@ -446,3 +446,28 @@ test('받침을 앞쪽으로 벗어난 윗인형은 앞으로 넘어지고 하�
  b.z=.65;pileLoads([a,b],null)
  assert.ok(b.pitchSpeed>0&&!b.bearing)
 })
+
+import {turnHeld,hangingJoint} from './dynamics.js'
+test('팔 안쪽, 목 아래와 발목에 깊이 걸린 끝이 지지점이 된다',()=>{
+ for(const [kind,roll,i,j,angle] of [['arm',0,-2,6,.05],['neck',1.15,-5,0,.18],['foot',1.15,9,-4,-.12]]){
+  const t=plush(1,roll)
+  const o={x:i*.07,y:1.14-.22*(i*i+j*j)*.0049/.93,z:j*.07}
+  const hits=[0,1,2].map(k=>contact(k,angle,o,1,[t])).filter(Boolean)
+  const h=hangingJoint(hits)
+  assert.equal(h?.joint,kind)
+  assert.ok(gripFor(t,hits,o.x,o.z)>1.2)
+  assert.equal(hangingJoint([{...h,seat:.1}]),null)
+ }
+})
+test('발목이 계속 받쳐지면 무게중심이 발 아래로 돌아가고 몸통 고정은 유지된다',()=>{
+ const swing=hinge=>{
+  const t=plush(1,0),r=t.rig
+  Object.assign(r,{omega:0,tilt:0,angle:0,pitch:0})
+  const foot=r.parts.find(p=>p.kind==='foot')
+  const lever=r.center.clone().sub(foot.rest).multiplyScalar(t.size)
+  for(let i=0;i<140;i++)turnHeld(t,lever.clone().applyQuaternion(t.obj.quaternion),1,false,hinge,{y:5,sx:0,sz:0},1,.01)
+  return lever.applyQuaternion(t.obj.quaternion).y
+ }
+ assert.ok(swing('foot')<-.5)
+ assert.ok(swing(null)>-.5)
+})

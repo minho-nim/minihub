@@ -2,20 +2,22 @@ import {gallery} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,pickupSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
+import {turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,pickupSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
 import {glass as hitGlass,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
 import {buildPlush} from './plush.js'
-import {stock,prepareStock,instance,references} from './stock.js'
+import {stock as allStock,prepareStock,instance,references} from './stock.js'
 import {openCatalog} from './catalog.js'
 import {studio as openStudio,loadDesigns,rebuild} from './workshop.js'
 
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-prepareStock().then(start).catch(error=>{
+const trial=document.body.hasAttribute('data-trial')
+const stock=trial?allStock.slice(0,6):allStock
+;(trial?Promise.resolve():prepareStock()).then(start).catch(error=>{
  console.error(error)
  $('coin').disabled=true
  $('coin').textContent='인형 로딩 실패'
@@ -23,7 +25,6 @@ prepareStock().then(start).catch(error=>{
  $('toast').textContent='인형을 불러오지 못했어요. 새로고침해 주세요.'
 })
 async function start(){
-const trial=document.body.hasAttribute('data-trial')
 if(trial){
  const button=$('studio')
  button.textContent='로그인'
@@ -258,6 +259,7 @@ const machines=[
  {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:1.04,rows:[4,4,3],accent:0xff7851},
  {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.1,rows:[8,8,8,6],accent:0x38eac7}
 ]
+if(trial)machines.length=1
 const rewards=new Array(stock.length)
 const scanStart=types.length,designs=trial?[]:loadDesigns()
 stock.forEach(({name,fur,reward},i)=>{types[i]=[name,fur,'봉제인형'];rewards[i]=reward})
@@ -796,6 +798,10 @@ $('studio').onclick=()=>{
 }
 $('machines').onclick=()=>{
  if(g.phase!=='idle')return
+ if(trial){
+  show('<h2>봉제인형 기계</h2><p>체험에서는 이 기계로 인형 6종을 모을 수 있어요.</p><div class="shop"><button id="arrange">인형 재배치</button><button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
+  return
+ }
  show('<h2>기계 선택</h2><div class="shop"><button id="arrange">기계 열기 · 인형 재배치</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p><div class="shop">'+machines.map((m,i)=>{
  const own=owned.includes(i)
  return '<button data-i="'+i+'" class="'+(i===selected?'active':'')+'" '+(i===selected||(!own&&m.cost>points)?'disabled':'')+'><span>'+m.name+'<small>'+m.hint+'</small></span><em>'+(i===selected?'사용 중':own?'선택':m.cost+' P 구매')+'</em></button>'
@@ -804,11 +810,11 @@ $('machines').onclick=()=>{
 $('content').onclick=e=>{
  if(!(e.target instanceof Element))return
  if(e.target.id==='arrange'&&g.phase==='idle')return arrange()
- if(e.target.id==='dexLink'){
+ if(!trial&&e.target.id==='dexLink'){
   openCatalog($('content'),$('book').onclick);$('modal').scrollTop=0;return
  }
  const light=e.target.closest('[data-light]')
- if(g.phase==='idle'&&light instanceof HTMLButtonElement&&!light.disabled){
+ if(!trial&&g.phase==='idle'&&light instanceof HTMLButtonElement&&!light.disabled){
   const i=Number(light.dataset.light),cost=Number(themes[i][1])
   if(!skins.includes(i)){if(points<cost)return;skins.push(i);points-=cost}
   lighting=i;refresh();saveGame();dirty=true;$('machines').click();return
@@ -819,7 +825,7 @@ $('content').onclick=e=>{
   fill();saveBoard();refresh();saveGame();$('modal').close();return
  }
  const btn=e.target.closest('[data-i]')
- if(!(btn instanceof HTMLButtonElement)||btn.disabled||g.phase!=='idle')return
+ if(trial||!(btn instanceof HTMLButtonElement)||btn.disabled||g.phase!=='idle')return
  const id=Number(btn.dataset.i),model=machines[id]
  if(!owned.includes(id)){
  if(points<model.cost)return
@@ -835,13 +841,13 @@ $('content').onclick=e=>{
  refresh();saveGame();$('modal').close();$('reset').click()
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
-$('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 기계와 조명을 구매하거나 인형을 다시 채울 수 있어요.</p>','확인');window.claw?.account($('content'))}
+$('help').onclick=()=>{show('<h2>미노클로 게임 방법</h2><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 '+(trial?'인형을 재배치하거나':'기계와 조명을 구매하거나')+' 인형을 다시 채울 수 있어요.</p>','확인');window.claw?.account($('content'))}
 $('tray').onclick=()=>gallery(show,trial,collection,new Map(types.map(([name],i)=>[name,icons[i]])))
 $('book').onclick=()=>{
  const entries=new Map()
  types.forEach(([name,_,rank],i)=>entries.set(name,{rank,src:icons[i]}))
  for(const name of collection.keys())if(!entries.has(name))entries.set(name,{rank:'보관 인형',src:''})
- show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="displayLink">수집 전시실　›</button><button id="dexLink">캐릭터 이름 찾기　›</button><div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':trial?'체험 기록은 새로고침하거나 체험을 끝내면 사라져요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
+ show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="displayLink">수집 전시실　›</button>'+(trial?'':'<button id="dexLink">캐릭터 이름 찾기　›</button>')+'<div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':trial?'체험 기록은 새로고침하거나 체험을 끝내면 사라져요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
  $('displayLink').onclick=()=>$('tray').click()
  for(const [name,{rank,src}] of entries){
   const n=collection.get(name)||0
@@ -964,7 +970,11 @@ function engage(dt){
  const previous=[...jaws]
  hits=jaws.map((angle,i)=>{
   const closing=g.phase==='close'
-  const wanted=closing?Math.min(.185,angle+dt*1.12):opening()
+  // A loaded tip slows at the seam instead of sweeping through the
+  // entire ankle before the other fingers have closed.
+  const prior=hits[i]
+  const caught=closing&&prior?.joint&&prior.seat>.38
+  const wanted=closing?Math.min(.185,angle+dt*(caught?.16:1.12)):opening()
   jaws[i]=limitJaw(i,wanted,p,s,toys)
   const hit=contact(i,jaws[i],p,s,toys)
   if(!hit)return null
@@ -984,10 +994,12 @@ function engage(dt){
   press(hit,force)
   if(hit.upper)press(hit.upper,pressure(hit.upper,s)*.4)
   if(!closing)swingContact(g,hit,force,dt,s)
+  const seated=closing&&hit.joint&&hit.seat>.38
   const torque=(hit.x-t.x-t.rig.com.x)*ny-(hit.y-t.y-t.rig.com.y)*nx
   t.spin=clamp(t.spin+torque*force*dt/(t.rig.inertia*t.size*t.size*metre*referenceKg*t.mass)*.07,-3,3)
   const dv=force*dt/(metre*referenceKg*t.mass)
-  t.vx+=nx*dv*.24*s;t.vz+=nz*dv*.24*s;t.vy+=Math.min(0,ny)*dv
+  const push=seated?.04:.24
+  t.vx+=nx*dv*push*s;t.vz+=nz*dv*push*s;t.vy+=Math.min(0,ny)*dv
   // Tangential travel of the rotating jaw drags a caught seam.
   const rx=hit.x-p.x,rz=hit.z-p.z
   const grip=Math.min(1,depth/(compressionLimit*t.size))*t.friction
@@ -1011,11 +1023,13 @@ function grab(){
  grips.clear()
  for(const {t,force} of candidates.slice(0,2)){
   const anchors=hits.filter(h=>h?.t===t)
-  grips.set(t,{x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
+  const joint=hangingJoint(anchors)
+  const supports=joint?anchors.filter(h=>h.joint===joint.joint):anchors
+  grips.set(t,{joint:joint?.joint,parts:supports.map(h=>h.p),x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
   t.vx=t.vy=t.vz=0
   t.rig.pivot=new T.Vector3()
-  for(const h of anchors)t.rig.pivot.add(new T.Vector3(h.x-t.x,h.y-t.y,h.z-t.z))
-  t.rig.pivot.multiplyScalar(1/anchors.length)
+  for(const h of supports)t.rig.pivot.add(new T.Vector3(h.x-t.x,h.y-t.y,h.z-t.z))
+  t.rig.pivot.multiplyScalar(1/supports.length)
   t.rig.start=t.rig.pivot.clone()
   t.rig.pivot.applyQuaternion(t.rig.q.clone().invert())
   t.rig.angle=t.obj.rotation.z
@@ -1050,14 +1064,17 @@ function physics(dt){
    const r=t.rig
    const pivot=r.pivot.clone().applyQuaternion(r.q)
    const lever=r.com.clone().sub(pivot)
-   const moment=r.inertia*t.size*t.size+lever.lengthSq()
-   const count=hits.filter(h=>h?.t===t).length
-   const stiffness=grips.size===2?720:count>=3?360:count===2?95:20
-   const restoring=gravity/(6.66-g.y+1.04*scale())
-   r.omega+=dt*((-gravity*lever.x-restoring*g.sx*lever.y)/moment-stiffness*(t.obj.rotation.z-r.angle)-18*r.omega)
-   r.tilt+=dt*((gravity*lever.z+restoring*g.sz*lever.y)/moment-stiffness*(t.obj.rotation.x-r.pitch)-18*r.tilt)
-   t.obj.rotation.z=clamp(t.obj.rotation.z+dt*r.omega,r.angle-.97,r.angle+.97)
-   t.obj.rotation.x=clamp(t.obj.rotation.x+dt*r.tilt,r.pitch-.69,r.pitch+.69)
+   const contacts=hits.filter(h=>h?.t===t)
+   const hinge=hold.joint&&contacts.some(h=>hold.parts.includes(h.p)&&h.ny>0)?hold.joint:null
+   turnHeld(t,lever,contacts.length,grips.size===2,hinge,g,scale(),dt)
+   if(hinge&&t.y<=t.rest+.02){
+    // The deck supports the torso until the winch has taken up the slack.
+    r.omega*=.48;r.tilt*=.48
+   }
+   if(hinge){
+    // The caught panel stretches towards the finger and recovers on release.
+    for(const part of hold.parts)press({t,p:part,nx:0,ny:1,nz:0},Math.min(1.25,hold.force/hold.parts.length))
+   }
    pivot.copy(r.pivot).applyQuaternion(t.obj.quaternion)
    t.x=p.x+hold.x+r.start.x-pivot.x;t.z=p.z+hold.z+r.start.z-pivot.z
    t.y=Math.max(t.rest,p.y+hold.y+r.start.y-pivot.y-hold.slip)
@@ -1166,7 +1183,13 @@ function tick(dt){
   const current=arcadePower(rise,carry)
   const carried=[...grips.keys()],p=origin(),s=scale()
   for(const t of carried)pose(t)
-  jaws=jaws.map((angle,i)=>limitJaw(i,angle,p,s,carried))
+  // Keep winding a joint-bearing finger as compressed fabric gives way.
+  // The same collision limit still stops the motor at the padded surface.
+  jaws=jaws.map((angle,i)=>{
+   const joint=hits[i]?.joint
+   const follow=joint&&grips.get(hits[i].t)?.joint===joint
+   return limitJaw(i,follow?Math.min(.185,angle+dt*.84):angle,p,s,carried)
+  })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
    if(h?.upperOnly){press(h,pressure(h,s)*.4);return null}

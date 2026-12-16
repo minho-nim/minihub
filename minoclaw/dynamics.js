@@ -107,11 +107,14 @@ export function gripFor(t,hits,x,z,sliding=false,scale=1,other=null){
   // even after the side contact has stopped squeezing it.
   const seat=pair&&h.ny>.45?normalForce(h.depth/t.size+.055*h.ny,scale):0
   const attachment=h.wrap?normalForce(.055*h.wrap,scale):0
-  const force=Math.max(seat,pressure(h,scale),attachment)
+  const joint=h.joint?normalForce(.087*h.seat,scale):0
+  const force=Math.max(seat,pressure(h,scale),attachment,joint)
   // Fabric pile resists motion against its local nap more than with it.
   const drag=mu*(h.p?.kind==='bow'?.86:h.p?.kind==='collar'?.92:1)*(t.friction??1)*(1+.08*(t.rig?.down.y||0))
   // Upward normal support plus the vertical component of Coulomb friction.
   capacity+=force*(h.ny+drag*Math.sqrt(Math.max(0,1-h.ny*h.ny)))
+  // The return bend holds the far side of the joint as the finger rises.
+  if(h.joint)capacity+=joint*h.seat*(h.joint==='foot'?.46:h.joint==='arm'?.32:.18)
   balanceX+=h.nx;balanceZ+=h.nz
  }
  if(count<2&&!latches(t,hits)&&!pair)return 0
@@ -268,4 +271,26 @@ export function letGo(t,hold){
  t.spin=Math.max(-6,Math.min(6,r.omega-dx*speed/moment))
  t.pitchSpeed=Math.max(-5,Math.min(5,r.tilt+dz*speed/moment))
  t.roll=t.obj.rotation.z
+}
+
+// A single supporting joint acts as a hinge. Other fingers resting on
+// top of the plush should not pin its centre to the original posture.
+export function hangingJoint(anchors){
+ const seats=anchors.filter(h=>h.joint&&h.seat>=.32)
+ if(!seats.length||anchors.some(h=>!h.joint&&h.ny>.48&&h.depth>.032*h.t.size))return null
+ return seats.sort((a,b)=>b.seat-a.seat)[0]
+}
+
+export function turnHeld(t,lever,count,pair,hinge,g,scale,dt){
+ const r=t.rig,moment=r.inertia*t.size*t.size+lever.lengthSq()
+ const loose=hinge&&!pair
+ const stiffness=pair?720:loose?(hinge==='neck'?12:1.6):count>=3?360:count===2?95:20
+ const drag=loose?6:18
+ const restoring=gravity/(6.66-g.y+1.04*scale)
+ const rotation=t.obj.rotation
+ r.omega+=dt*((-gravity*lever.x-restoring*g.sx*lever.y)/moment-stiffness*(rotation.z-r.angle)-drag*r.omega)
+ r.tilt+=dt*((gravity*lever.z+restoring*g.sz*lever.y)/moment-stiffness*(rotation.x-r.pitch)-drag*r.tilt)
+ const rollLimit=loose?Math.PI:.97,pitchLimit=loose?Math.PI:.69
+ rotation.z=Math.max(r.angle-rollLimit,Math.min(r.angle+rollLimit,rotation.z+dt*r.omega))
+ rotation.x=Math.max(r.pitch-pitchLimit,Math.min(r.pitch+pitchLimit,rotation.x+dt*r.tilt))
 }

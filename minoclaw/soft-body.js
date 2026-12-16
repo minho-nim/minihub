@@ -147,7 +147,7 @@ export function latches(t,hits){
 }
 export function armContact(t,points,scale,deepest=false){
  const {parts}=t.rig,tip=.036*scale
- let best=null,under=null,brace=null,upper=null
+ let best=null,under=null,brace=null,upper=null,limb=null
  for(let j=1;j<points.length;j++){
   const a=points[j-1],b=points[j]
   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=dx*dx+dy*dy+dz*dz
@@ -168,6 +168,17 @@ export function armContact(t,points,scale,deepest=false){
    }
    if(!best||depth>best.depth)best=hit
    if(j>=points.length-2&&hit.ny>.23&&(!under||hit.ny*depth>under.ny*under.depth))under=hit
+   // A bent tip can sit behind a small ankle without also touching
+   // the torso. A glancing hit on the outside of the toe still slips.
+   if(j===points.length-1&&p.parent&&(p.kind==='foot'||p.kind==='arm')&&hit.ny>.38&&depth>.14*p.r*t.size){
+    const reach=p.world.clone().sub(p.parent.world).normalize()
+    const inside=reach.x*hit.nx+reach.y*hit.ny+reach.z*hit.nz
+    if(inside>-.2&&(!limb||hit.ny*depth>limb.ny*limb.depth)){
+     limb=hit
+     limb.hook=true;limb.joint=p.kind
+     limb.seat=clamp(depth/(p.r*t.size)*2.6+.25*inside,0,1)
+    }
+   }
    if(j<points.length-1&&(!brace||depth>brace.depth))brace=hit
   }
  }
@@ -177,6 +188,16 @@ export function armContact(t,points,scale,deepest=false){
   // A ribbon or raised trim folds out of a shallow grip. A curved
   // fingertip seated beneath it can carry load up to its attachment.
   under.hook=true
+  // Measure the actual seat before borrowing pressure from the brace.
+  const kind=under.p.kind
+  if(kind==='foot'||kind==='arm'||(kind==='head'&&brace.p.kind==='body')){
+   const bite=under.depth/(under.p.r*t.size)
+   const minimum=kind==='head'?.038:.1
+   if(bite>=minimum&&under.ny>.38){
+    under.joint=kind==='head'?'neck':kind
+    under.seat=clamp((bite-minimum)*3+under.ny*.52,0,1)
+   }
+  }
   if(['collar','bow','trim'].includes(under.p.kind)){
    under.wrap=clamp(under.depth/(under.p.r*t.size)*under.ny,0,1)
   }
@@ -185,6 +206,7 @@ export function armContact(t,points,scale,deepest=false){
   best=under
  }
  if(under&&under.depth>.55*best.depth)best=under
+ if(limb&&limb.depth>=.65*best.depth)best=limb
  if(best)best.upper=upper
  else if(upper)return {...upper,upperOnly:true}
  return best

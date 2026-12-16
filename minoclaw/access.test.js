@@ -141,6 +141,8 @@ test('전신 만들기는 세션에 해당하는 키만 쓰고 선택한 확대 
     keys.push(init.headers['x-goog-api-key'])
     const body=JSON.parse(init.body)
     assert.equal(body.contents[0].parts.length,keys.length===3?4:3)
+    const prompt=body.contents[0].parts.at(-1).text
+    assert.ok(prompt.includes(keys.length===3?'평면 그림':'실물 인형'))
     assert.ok(body.generationConfig.responseModalities.includes('IMAGE'))
     return Response.json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:'sample'}}]}}]})
   })
@@ -155,6 +157,7 @@ test('전신 만들기는 세션에 해당하는 키만 쓰고 선택한 확대 
   }
   const base={forUser:'C',subject:png(512),style:png(384)}
   assert.equal((await run('C',{...base,detail:png(512)})).status,400)
-  assert.equal((await run('C',{...base,detail:png(256)})).status,200)
+  assert.equal((await run('C',{...base,sourceKind:'invalid'})).status,400)
+  assert.equal((await run('C',{...base,sourceKind:'drawing',detail:png(256)})).status,200)
   assert.deepEqual(keys,['test-c','test-d','test-c'])
 })
