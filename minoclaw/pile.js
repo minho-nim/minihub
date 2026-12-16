@@ -140,7 +140,8 @@ export function tug(hit,origin,travel,dt){
  if(d<.01)return
  const inward=(dx*hit.nx+dz*hit.nz)/d
  if(!hit.hook&&inward<.4)return
- const grip=Math.min(1,hit.depth/(.065*t.size))*(hit.hook?1:.58)
+ const limb=hit.p?.kind==='foot'||hit.p?.kind==='arm'
+ const grip=Math.min(1,hit.depth/(.065*t.size))*(hit.joint?1:hit.hook?.86:limb?.68:.58)
  const pull=Math.max(0,travel/dt-(t.vx*dx+t.vz*dz)/d)*grip/Math.max(1,t.mass+(t.burden||0))
  const lever=(hit.y-t.y)/t.size
  // Off-axis contacts roll the toy. The side of the pivot sets the sign.
