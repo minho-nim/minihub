@@ -191,3 +191,41 @@ export function pickupSupport(current,slipFraction,cradled,rise){
  const pickup=1.18*(1-.25*slipFraction)
  return pickup*(1-fade)+retain*fade
 }
+
+// Horizontal displacement from the carriage, in cabinet units. The line
+// length changes every step as the winch pays out. Damping is a game fit.
+export function brakeForDrop(g){
+ g.wx+=g.vx*.55
+ g.wz+=g.vz*.55
+ g.vx=g.vz=0
+}
+export function swingStep(g,dt,scale,bounds){
+ const omega2=gravity/(6.66-g.y+1.04*scale)
+ const descending=g.phase==='lower'||g.phase==='close'
+ const damping=descending?1.25:3.1
+ g.wx-=(omega2*g.sx+damping*g.wx)*dt
+ g.wz-=(omega2*g.sz+damping*g.wz)*dt
+ g.sx+=g.wx*dt;g.sz+=g.wz*dt
+ if(descending||g.phase==='aim'){
+  // The open fingers have only the remaining travel to swing into.
+  const x=Math.max(-bounds.x,Math.min(bounds.x,g.x+g.sx))
+  const z=Math.max(-bounds.z,Math.min(bounds.z,g.z+g.sz))
+  if(x!==g.x+g.sx){g.sx=x-g.x;g.wx*=-.12}
+  if(z!==g.z+g.sz){g.sz=z-g.z;g.wz*=-.12}
+ }
+ return omega2
+}
+
+// Transfer the approaching component only. A retreating finger cannot pull
+// through empty space. The impulse slows the suspended claw in return.
+export function swingContact(g,hit,force,dt,scale){
+ const {t,nx,nz}=hit
+ const toward=g.wx*nx+g.wz*nz
+ if(toward<=0||force<=0)return
+ const speed=toward-t.vx*nx-t.vz*nz
+ if(speed<=0)return
+ const ratio=t.mass/(2.4*scale*scale)
+ const dv=Math.min(speed/(1+ratio),force*dt/(metre*referenceKg*t.mass)*.35)
+ t.vx+=nx*dv;t.vz+=nz*dv
+ g.wx-=nx*dv*ratio;g.wz-=nz*dv*ratio
+}

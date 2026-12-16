@@ -2,7 +2,7 @@ import {gallery} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,pickupSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
+import {brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,pickupSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
 import {clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -754,7 +754,7 @@ function drop(){
  if(g.phase==='idle')return toast('코인을 넣고 시작하세요.')
  if(g.phase!=='aim')return
  tone(220);tone(115,.14,.055)
- g.wx+=g.vx*.4;g.wz+=g.vz*.4;stop()
+ brakeForDrop(g);stop()
  change('lower','집게 하강 중');recordFrame()
 }
 $('focus').onclick=()=>{
@@ -982,6 +982,7 @@ function engage(dt){
   const force=pressure(hit,s)
   press(hit,force)
   if(hit.upper)press(hit.upper,pressure(hit.upper,s)*.4)
+  if(!closing)swingContact(g,hit,force,dt,s)
   const torque=(hit.x-t.x-t.rig.com.x)*ny-(hit.y-t.y-t.rig.com.y)*nx
   t.spin=clamp(t.spin+torque*force*dt/(t.rig.inertia*t.size*t.size*metre*referenceKg*t.mass)*.07,-3,3)
   const dv=force*dt/(metre*referenceKg*t.mass)
@@ -1137,10 +1138,7 @@ function tick(dt){
  g.twist-=(7*g.turn+1.8*g.twist)*dt
  g.turn=clamp(g.turn+g.twist*dt,-.5,.5)
  if(g.phase==='aim')aim(dt)
- const omega2=gravity/(6.66-g.y+1.04*scale())
- for(const [s,v] of [['sx','wx'],['sz','wz']]){
- g[v]-=(omega2*g[s]+3.1*g[v])*dt;g[s]+=g[v]*dt
- }
+ const omega2=swingStep(g,dt,scale(),bounds[selected])
  if(g.phase==='raise'&&!g.held)jaws=jaws.map(a=>Math.max(opening(),a-dt*2))
  const lastLift=liftSpeed
  if(g.phase==='raise'){
