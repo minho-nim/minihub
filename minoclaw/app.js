@@ -1,13 +1,13 @@
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,arcadeSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
+import {braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,pickupSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
 import {clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
-import {buildPlush,trialStyles} from './plush.js'
-import {stock as accountStock,legacyCount,prepareStock,instance,references} from './stock.js'
+import {buildPlush} from './plush.js'
+import {stock,prepareStock,instance,references} from './stock.js'
 import {openCatalog} from './catalog.js'
 import {studio as openStudio,loadDesigns,rebuild} from './workshop.js'
 
@@ -23,11 +23,6 @@ prepareStock().then(start).catch(error=>{
 })
 async function start(){
 const trial=document.body.hasAttribute('data-trial')
-const stock=trial?[
- ...accountStock.slice(0,legacyCount),
- ...trialStyles.map(([name,fur,,mass])=>({name,fur,mass,reward:15,src:null,model:null})),
- ...accountStock.slice(legacyCount)
-]:accountStock
 if(trial){
  const button=$('studio')
  button.textContent='로그인'
@@ -1174,7 +1169,7 @@ function tick(dt){
    const other=carried.find(b=>b!==t&&grips.has(b))
    const moving=hold.speed>0
    hold.force=gripFor(t,hits,p.x,p.z,moving,s,other)
-   const support=profile().power*arcadeSupport(current,hold.slip/t.size,braced(t,other,hits))
+   const support=profile().power*pickupSupport(current,hold.slip/t.size,braced(t,other,hits),carry>=0?1:rise)
    const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),lateral,moving)
    hold.speed=Math.max(0,hold.speed+dt*accel)
    const clearance=Math.max(0,g.y+hold.y-t.rest+liftSpeed*dt)

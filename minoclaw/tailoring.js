@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Surface coordinates follow the darts on a sewn plush. The front is at u=.25.
 const pi=Math.PI
-const fabrics=['#fffaf0','#fffaf0','#ffe59d','#ffe8b6','#fff1da','#fff5e9']
+const fabrics=['#fffaf0','#fffaf0','#ffe59d','#ffe8b6','#ffc8d6','#effbff']
 const faceIndex=id=>id<6?id%3:id-3
 const makeSkin=(kind)=>{
  const canvas=document.createElement('canvas')
@@ -16,12 +16,6 @@ const makeSkin=(kind)=>{
  }
  const line=(color,width,draw)=>{
   c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.beginPath();draw();c.stroke()
- }
- if(kind===5){
-  c.fillStyle='#968887'
-  c.beginPath();c.moveTo(0,0);c.lineTo(1024,0);c.lineTo(1024,228);c.lineTo(450,228)
-  c.bezierCurveTo(366,228,313,158,256,163)
-  c.bezierCurveTo(198,157,160,228,0,228);c.fill()
  }
  if(kind===1){
   c.fillStyle='#81b4df'
@@ -71,10 +65,6 @@ const makeSkin=(kind)=>{
   line('#fff3e9',3,()=>{c.moveTo(x-5,y+11);c.quadraticCurveTo(x,y+15,x+5,y+11)})
   const brow=256+side*59
   line(ink,5.4,()=>{c.moveTo(brow-13,217+side*2);c.quadraticCurveTo(brow,213,brow+12,218-side*2)})
- }
- if(kind===4){
-  ellipse(256,287,14,10,ink)
-  line(ink,4,()=>{c.moveTo(256,291);c.lineTo(256,300)})
  }
  if(kind===5)ellipse(256,279,10,7,ink)
  if(kind===2||kind===4){
@@ -149,7 +139,7 @@ function panel(head){
  return geo
 }
 const head=panel(true),body=panel(false)
-const faces=fabrics.slice(0,document.body.hasAttribute('data-trial')?6:3).map((_,i)=>new T.MeshPhongMaterial({...makeSkin(i),vertexColors:true,shininess:6,specular:0x151010}))
+const faces=fabrics.slice(0,3).map((_,i)=>new T.MeshPhongMaterial({...makeSkin(i),vertexColors:true,shininess:6,specular:0x151010}))
 const cloth=new T.MeshPhongMaterial({color:0xfffaf3,vertexColors:true,shininess:5,specular:0x100f0e})
 const torsos=fabrics.map(color=>{const m=cloth.clone();m.color.set(color);return m})
 export function sew(parent,id){
@@ -220,12 +210,6 @@ function pattern(part){
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   let width=1,depth=1,tint=1
-  if(part==='heart'){
-   const u=Math.abs(x)
-   p.setXYZ(i,x*(.87+.49*y),y*.86+.27*u-.39*Math.exp(-35*x*x)*Math.max(y,0)-.12*y*y,z*.92)
-   colors.push(1,1,1)
-   continue
-  }
   if(part==='cat'){
    width=1-.44*y-.08*y*y
    depth=1-.21*y

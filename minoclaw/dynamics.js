@@ -181,3 +181,13 @@ export function arcadeSupport(current,slipFraction,cradled){
  const transfer=cradled?.80:.62
  return transfer*current*(1-.45*Math.min(1,Math.max(0,slipFraction)))
 }
+
+// The initial squeeze is strongest while the cable takes up the load.
+// Fade it before the carriage travels. With no grip the lift remains zero.
+export function pickupSupport(current,slipFraction,cradled,rise){
+ const u=Math.min(1,Math.max(0,(rise-.32)/.38))
+ const fade=u*u*(3-2*u)
+ const retain=arcadeSupport(current,slipFraction,cradled)
+ const pickup=1.18*(1-.25*slipFraction)
+ return pickup*(1-fade)+retain*fade
+}

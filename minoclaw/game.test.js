@@ -336,3 +336,17 @@ test('서로 기댄 인형의 머리는 정지 상태에서도 분리된다',()=
  assert.ok(b.x-a.x>1.45)
  assert.equal(a.y+b.y,0)
 })
+
+import {pickupSupport} from './dynamics.js'
+test('초기 움켜쥠은 상승 초반 하중을 받치고 운반 전 기존 유지력으로 돌아간다',()=>{
+ const support=rise=>pickupSupport(arcadePower(rise),0,false,rise)
+ assert.equal(slipRate(1.6*support(.2),1,1.4,0),0)
+ assert.ok(slipRate(1.6*support(.8),1,0,0)>0)
+ for(let step=1;step<=100;step++){
+  assert.ok(support(step/100)<=support((step-1)/100)+1e-8)
+ }
+ for(const pair of [true,false]){
+  assert.equal(pickupSupport(.54,.1,pair,1),arcadeSupport(.54,.1,pair))
+ }
+ assert.ok(slipRate(0*support(.1),1,0,0)>0)
+})
