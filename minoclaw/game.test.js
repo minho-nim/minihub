@@ -527,3 +527,36 @@ test('세 받침에 나뉜 하중은 무게중심을 따르고 받침을 빼면 
  assert.equal(top.bearing,null)
  assert.equal(a.burden+b.burden,0)
 })
+
+import {jawDrive,motors,windCable} from './dynamics.js'
+import {keepsakes} from './keepsakes.js'
+test('기본 인형의 소품 위치와 질량이 접촉 모형에 반영된다',()=>{
+ for(const [k,[,x,y,z,r,m]] of keepsakes.entries()){
+  const parts=patternFor(k+6)
+  assert.ok(parts.some(p=>p.kind==='trim'&&p.rest.distanceTo(new Vector3(x,y,z))<1e-6&&p.r===r&&p.m===m))
+ }
+})
+test('세 발은 각각 압력을 쌓고 접촉이 끊기면 다른 인형에 힘을 넘기지 않는다',()=>{
+ const t=plush(6,0)
+ const hit=()=>({t,p:t.rig.parts[0],depth:.082,ny:.8,segment:5})
+ const a=hit(),b=hit(),c=hit(),other=hit()
+ jawDrive(motors[0],null,a,.01,1)
+ jawDrive(motors[0],a,b,.01,1)
+ jawDrive(motors[0],{...b,t:plush(6,0)},other,.01,1)
+ jawDrive(motors[2],null,c,.01,1)
+ assert.ok(b.squeezeN>a.squeezeN&&a.squeezeN>c.squeezeN)
+ assert.equal(other.squeezeN,a.squeezeN)
+ assert.ok(b.squeezeN<=b.limitN)
+})
+test('무거운 짐을 들면 와이어가 느리게 풀리고 양방향 모두 감쇠한다',()=>{
+ const g={turn:.5,twist:0,y:4},loaded={...g},left={...g,turn:-.5}
+ for(let i=0;i<30;i++){
+  windCable(g,motors[0],0,.01)
+  windCable(left,motors[0],0,.01)
+  windCable(loaded,motors[0],2,.01)
+ }
+ assert.ok(loaded.turn>g.turn)
+ assert.ok(Math.abs(left.turn+g.turn)<1e-8)
+ for(let i=0;i<900;i++)windCable(loaded,motors[0],2,.01)
+ assert.ok(Math.abs(loaded.turn)<.01)
+})

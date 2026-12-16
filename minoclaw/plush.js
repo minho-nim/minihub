@@ -17,6 +17,7 @@ export function buildPlush(parent,id){
   dot(fur,side*.421,-.409,.249,.137,.208,.157,'paw').rotation.z=-side*.51
   dot(fur,side*.238,-.719,.203,.187,.168,.22,'foot').rotation.x=.23
  }
+ // Fold-over velvet bow with a stitched border and a small centre brooch.
  if(id%2){
   const ribbon=id===3?0xf87597:id===5?0x3764bc:0x469ee6
   const knot=id===3?0xce4976:id===5?0x244a9e:0x2565b6
@@ -26,6 +27,16 @@ export function buildPlush(parent,id){
    dot(ribbon,i*.104,-.439,.442,.069,.155,.032,'cat').rotation.z=i*.58
   }
   dot(knot,0,-.32,.511,.086,.098,.068)
+  for(const s of [-1,1]){
+   for(let j=-2;j<=2;j++){
+    const a=j*.44
+    dot(0xfff7d8,s*(.152+.144*Math.cos(a)),-.318+.115*Math.sin(a),.478,.007,.017,.007).rotation.z=s*a
+   }
+  }
+  dot(0xffdc8b,0,-.322,.577,.061,.058,.021)
+  dot(id===3?0xff4970:0x7bcbfc,0,-.32,.598,.042,.041,.017)
+  dot(0xffffff,-.013,-.31,.615,.01)
+
  }else{
   for(let j=0;j<22;j++){
    const a=j*2*Math.PI/22
@@ -35,7 +46,10 @@ export function buildPlush(parent,id){
    const a=j*.427,x=.49*Math.sin(a),y=-.222-.175*Math.cos(a),z=.464*Math.cos(a)
    dot(0x77ae51,x,y,z,.112,.058,.076).rotation.z=j*.33
    if(Math.abs(j)>2||j%2&&id!==2)continue
-   for(let k=0;k<5;k++)dot(0xfffdf7,x+.072*Math.sin(k*1.257),y+.072*Math.cos(k*1.257),z+.065,.059)
+   for(let k=0;k<5;k++){
+    const a=k*1.257+.27*j
+    dot(id===2?0xfff6db:0xfffdf7,x+.07*Math.sin(a),y+.07*Math.cos(a),z+.07,.048,.072,.039).rotation.z=-a
+   }
    dot(id===4?0xff963c:0xffc444,x,y,z+.103,.051)
   }
  }

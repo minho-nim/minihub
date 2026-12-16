@@ -1,3 +1,4 @@
+import {keepsake} from './keepsakes.js'
 import {sanrioFace,sanrioSuit} from './sanrio-plush.js'
 // Six patterns based on the supplied arcade and plush photographs.
 export const photoStyles=[
@@ -76,6 +77,7 @@ export function embroidery(k,c,ellipse,line){
  }else{ellipse(256,312,15,10,ink);ellipse(256,312,12,7,'#ffcd49')}
 }
 export function dressPhoto(k,dot,sweep){
+ keepsake(k,dot,sweep)
  if(k>=6)return sanrioSuit(k,dot,sweep)
  const [,fur,accent]=photoStyles[k],ivory=0xfff8eb
  for(const s of [-1,1]){
@@ -92,7 +94,8 @@ export function dressPhoto(k,dot,sweep){
   const paw=(x,y,z,w,h,a,color=fur)=>{dot(color,s*x,y,z,w,h,w,'paw').rotation.z=s*a}
   if(k===0){
    curve(fur,[[.18,.448,-.17,0],[.39,.578,-.142,.181],[.657,.658,-.227,.155],[.849,.71+s*.06,-.294,.074],[.911,.739+s*.074,-.33,0]],.94)
-   paw(.398,-.315,.115,.144,.249,1.05+s*.33)
+   curve(fur,[[.278,-.217,.088,0],[.411,-.303,.184,.141],[.384,-.386,.367,.142],[.24,-.452,.558,.126],[.176,-.465,.587,0]])
+   paw(.239,-.452,.529,.135,.148,-s*.51)
    dot(fur,s*.217,-.751,.105,.187,.195,.229,'foot').rotation.x=.49
   }
   if(k===1){
@@ -103,12 +106,12 @@ export function dressPhoto(k,dot,sweep){
     const x=.748+j*.016,y=-.099-j*.093,z=.125+j*.034+(s<0?.024+j*.008:0)
     curve(accent,[[x-.131,y+.025,z-.026,0],[x-.083,y+.01,z+.003,.027],[x-.01,y,z+.017,.026],[x+.082,y,z+.006,0]],.52)
    }
-   paw(.372,-.278,.096,.128,.229,1.45+s*.31)
-   paw(.529,-.312+s*.083,.173,.099,.115,.98,accent)
+   curve(fur,[[.22,-.224,0,0],[.392,-.287,.135,.138],[.349,-.358,.277,.133],[.211,-.41+s*.032,s<0?.31:.426,.104],[.18,-.45,s<0?.33:.48,0]])
+   paw(.224,-.404+s*.032,s<0?.31:.502,.143,.141,-.79,accent)
    paw(.266,-.688,.205,.186,.2,.93)
    dot(accent,s*.318,-.714,.329,.144,.145,.117)
    for(let j=-1;j<=1;j++){
-    paw(.587+j*.022,-.307+s*.083+j*.044,.23,.021,.036,1.17,0x433342)
+    paw(.167+j*.013,-.398+s*.032+j*.046,s<0?.419:.608,.02,.035,-1.17,0x433342)
     paw(.32+j*.065,-.649,.431,.029,.044,.12,0x483941)
    }
   }
@@ -127,6 +130,8 @@ export function dressPhoto(k,dot,sweep){
    const turtle=k===4
    const reach=turtle?.512:.623
    if(!turtle&&s===-1){
+    dot(fur,-.662,-.022,.318,.116,.119,.08,'paw')
+    for(let j=-1;j<=1;j++)dot(ivory,-.657+j*.057,.044+j*.017,.373,.028,.051,.034,'cat').rotation.z=-.37
     curve(fur,[[.276,-.151,.021,0],[.422,-.18,.114,.143],[.634,-.103,.14,.156],[.759,-.006,.152,.089],[.8,.019,.139,0]])
     for(let j=-1;j<=1;j++)dot(fur,s*(.771+j*.048),.051-j*.064,.195,.048,.088,.052,'cat').rotation.z=-.69-j*.44
    }else{
@@ -180,6 +185,7 @@ export function dressPhoto(k,dot,sweep){
   dot(accent,.382,.65,.644,.115,.117,.081)
   // Small stuffed apple in the lap, as on the reference artwork.
   dot(0xd82735,0,-.492,.491,.245,.211,.199,'apple')
+  dot(0xff8582,-.111,-.426,.666,.022,.049,.013).rotation.z=-.43
   dot(0x6b4432,.014,-.28,.483,.021,.077,.02).rotation.z=-.28
   dot(0x448147,-.057,-.265,.483,.049,.111,.033).rotation.z=1.23
   return

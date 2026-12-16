@@ -1,3 +1,4 @@
+import {keepsakes} from './keepsakes.js'
 // Positions and radii use the same local coordinates as the sewn panels.
 // Mass fractions, stiffness, stretch and nap are gameplay estimates.
 import {Vector3, Quaternion} from 'three'
@@ -16,13 +17,13 @@ function sewnPattern(k){
   const ear=(x,y,z,r)=>add('ear',s*x,y,z,r)
   const tip=(x,y,z,r)=>add('earTip',s*x,y,z,r,.006,.4)
   const arm=(x,y,z,r)=>add('arm',s*x,y,z,r,.018,.69)
-  if(k===0){ear(.42,.59,-.15,.18);tip(.67,.66,-.23,.15);arm(.44,-.31,.12,.18)}
+  if(k===0){ear(.42,.59,-.15,.18);tip(.67,.66,-.23,.15);arm(.4,-.33,.25,.16);arm(.25,-.45,.51,.139)}
   if(k===1){
    ear(.64,.25,-.08,.15);ear(.755+s*.045,-.06,s<0?.035:-.025,.18)
    tip(.787+s*.081,-.37+s*.037,s<0?.27:.076,.2)
    tip(.78+s*.105,-.56+s*.05,s<0?.55:.22,.19)
    tip(.74+s*.13,-.74+s*.06,s<0?.83:.31,.125)
-   arm(.47,-.31+s*.06,.15,.14)
+   arm(.37,-.32,.22,.142);arm(.224,-.404+s*.032,s<0?.31:.5,.136)
   }
   if(k===2){
    ear(.25,.69,-.21,.135);tip(.48,.77,-.28,.103)
@@ -42,7 +43,7 @@ function sewnPattern(k){
   if(k===7){ear(.62,.42,-.01,.12);ear(.76,.18,.02,.16);tip(.8,-.05,.105,.18)}
   if(k===8){ear(.463,.59,-.09,.23);tip(.663,.806,-.095,.14);tip(.798,1.012,-.083,.094)}
   if(k>=5){
-   arm(.406,-.343,.14,.145);arm(k===5?.337:.48,-.46,.34,.147)
+   arm(.406,-.343,.14,.145);arm(k===5?.337:.284,-.45,k===5?.36:.5,.147)
    if(k===6||k===8)add('bow',s*.1,-.316,.405,.099)
   }
   const [x,fy,z,r]=[[.217,-.75,.105,.19],[.29,-.69,.24,.19],[.29+s*.025,-.69,.165,.23],
@@ -58,7 +59,8 @@ function sewnPattern(k){
  for(const [x,y,z,r] of tails[k]||[])add('tail',x,y,z,r,.009,.54)
  if(k===1)add('trim',0,.76,0,.11)
  if(k===4)add('shell',0,-.245,-.269,.386,.09,1)
- if(k===5)add('trim',0,-.492,.491,.219,.046)
+ const [,px,py,pz,pr,pm]=keepsakes[k]
+ add('trim',px,py,pz,pr,pm,.63)
  if(k===6)add('bow',-.383,.639,.475,.148)
  return parts
 }
@@ -112,7 +114,11 @@ export function rigToy(t){
  const parts=t.obj.userData.pads||patternFor(t.id)
  // Estimated nap of short velour, brushed pile and smooth plush.
  t.friction=t.obj.userData.pads?1:[1,.96,1.08][t.id%3]??1
- const density=clamp(t.mass/(t.size/.93)**2,.68,1.35)
+ // Infer packing density from mass and sewn volume, with a bounded
+ // correction for hollow shapes and stuffing around the shoulder seams.
+ const profile=t.obj.userData.pads?null:sizes[t.id-6]
+ const volume=profile?(profile[0]**2*profile[1]*.905+profile[3]**2*profile[4]*.98)/.302:1
+ const density=clamp(t.mass/(t.size/.93)**2/Math.sqrt(volume),.68,1.35)
  // Bind secondary masses to the nearest part of the core.
  for(const p of parts){
   const parent=parts.filter(q=>q!==p&&q.m>p.m&&['head','body','core'].includes(q.kind))
@@ -172,7 +178,12 @@ export function flex(t,dt,lift){
  const localDown=tmp.set(0,-1,0).applyQuaternion(inv.copy(rig.q).invert())
  for(const p of parts){
   // Softer stuffing regains its volume more slowly after a deep squeeze.
-  const recovery=265/(1+3*p.delta.length()*(1.35-p.k))
+  // Trapped air escapes under sustained pressure and returns more slowly
+  // on release. No permanent change to the rest shape.
+  const force=p.load.length()
+  const strain=Math.min(1,force/1.6)
+  p.settle=(p.settle||0)+(strain-(p.settle||0))*(1-Math.exp(-dt/(force?.14:.32)))
+  const recovery=265/(1+3*p.delta.length()*(1.35-p.k)+.82*p.settle)
   const stiffness=(p.load.lengthSq()?420:recovery)*p.k*density
   const damping=Math.exp(-1.28*Math.sqrt(stiffness)*dt)
   if(p.parent){
@@ -188,10 +199,10 @@ export function flex(t,dt,lift){
   p.v.multiplyScalar(damping)
   p.delta.addScaledVector(p.v,dt).clampLength(0,Math.min(.107,.55*p.r))
   p.load.set(0,0,0)
-  motion+=p.v.lengthSq()+p.delta.lengthSq()
+  motion+=p.v.lengthSq()+p.delta.lengthSq()+.00001*p.settle*p.settle
  }
  rig.awake=!!lift||motion>.000003
- if(!rig.awake)for(const p of parts){p.v.set(0,0,0);p.delta.set(0,0,0)}
+ if(!rig.awake)for(const p of parts){p.v.set(0,0,0);p.delta.set(0,0,0);p.settle=0}
 }
 // An open pad or a single contact against a smooth cheek cannot latch.
 // A returning tip may catch beneath a protrusion with a second contact
