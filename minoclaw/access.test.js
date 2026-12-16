@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 // 실제 서버 함수를 같은 메모리 DB에서 실행한다.
 const {outputFiles} = await build({
   stdin:{resolveDir:process.cwd(),contents:`
-    export { readings } from './src/sky'
+    export { readings, withSeoulSky } from './src/sky'
     export { onRequest as studio } from './functions/api/studio'
     export { onRequest as plush } from './functions/api/plush'
     export { onRequest as progress } from './functions/api/progress'
@@ -19,7 +19,7 @@ const {outputFiles} = await build({
   `},
   platform:'node',format:'esm',bundle:true,write:false
 })
-const {readings,studio,plush,progress,gate,login,logout,record,loginIdHandler,sha256Hex,sessionFinish} =
+const {readings,withSeoulSky,studio,plush,progress,gate,login,logout,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
@@ -195,4 +195,31 @@ test('체험용 서울 날씨에는 현재 및 그 이후의 숫자 예보만 �
  const current={time:900,weather_code:53,cloud_cover:71,precipitation:.25}
  const hourly={time:[0,3600,7200,10800],weather_code:[1,61,0,'<script>'],cloud_cover:[2,92,0,10],precipitation:[0,3,0,0]}
  assert.deepEqual(readings({current,hourly}),[[900,53,71,1],[3600,61,92,3],[7200,0,0,0]])
+})
+
+test('서울 예보는 Workers에서 지원하는 방식으로 요청하며 리디렉션은 따라가지 않는다',async t=>{
+ const rows={current:{time:100,weather_code:71,cloud_cover:80,precipitation:1},hourly:{time:[]}}
+ const seen=[]
+ const native=globalThis.HTMLRewriter
+ t.after(()=>{if(native)globalThis.HTMLRewriter=native;else delete globalThis.HTMLRewriter})
+ globalThis.HTMLRewriter=class {
+  on(selector,handler){this.handler=handler;return this}
+  transform(response){
+   this.handler.element({setAttribute:(key,value)=>response.headers.set(key,value)})
+   return response
+  }
+ }
+ const call=t.mock.method(globalThis,'fetch',async(url,init)=>{
+  seen.push([new URL(url).hostname,init.redirect])
+  return new Response(JSON.stringify(rows))
+ })
+ const page=()=>new Response('<div id="sky"></div>',{headers:{'content-type':'text/html'}})
+ const result=await withSeoulSky(page())
+ assert.deepEqual(seen,[['api.open-meteo.com','manual']])
+ assert.equal(result.headers.get('data-seoul'),'[[100,71,80,4]]')
+ call.mock.mockImplementation(async()=>new Response('',{status:302}))
+ const original=page()
+ assert.equal(await withSeoulSky(original),original)
+ call.mock.mockImplementation(async()=>{throw Error('offline')})
+ assert.equal(await withSeoulSky(original),original)
 })
