@@ -3,7 +3,7 @@ import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {separateCores,fabricContact,rigToy,pose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,pickupSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
+import {jawDrive,motors,windCable,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,arcadePower,pickupSupport,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,separateJaw} from './dynamics.js'
 import {glass as hitGlass,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -260,7 +260,7 @@ const machines=[
  {name:'봉제인형',hint:'기본 3발 집게',cost:0,size:.93,speed:1.75,power:1,rows:[5,5,4],accent:0x148fff},
  {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,power:1.08,rows:[7,7,7,5],accent:0xd582ff},
  {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:1.04,rows:[4,4,3],accent:0xff7851},
- {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.1,rows:[8,8,8,6],accent:0x38eac7}
+ {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.21,rows:[8,8,8,6],accent:0x38eac7}
 ]
 if(trial)machines.length=1
 const rewards=new Array(stock.length)
@@ -998,7 +998,8 @@ function engage(dt){
    return null
   }
   const {t,nx,ny,nz,depth}=hit
-  const force=pressure(hit,s)
+  jawDrive(motors[selected],prior,hit,dt,s)
+  const force=hit.squeezeN
   press(hit,force)
   if(hit.upper)press(hit.upper,pressure(hit.upper,s)*.4)
   if(!closing)swingContact(g,hit,force,dt,s)
@@ -1168,8 +1169,10 @@ function settle(){
 loadBoard()
 function tick(dt){
  g.t+=dt
- g.twist-=(7*g.turn+1.8*g.twist)*dt
- g.turn=clamp(g.turn+g.twist*dt,-.85,.85)
+ let suspended=0
+ for(const t of grips.keys())suspended+=t.mass+(t.burden||0)
+ const motor=motors[selected]
+ windCable(g,motor,suspended,dt)
  if(g.phase==='aim')aim(dt)
  const omega2=swingStep(g,dt,scale(),bounds[selected])
  if(g.phase==='raise'&&!g.held)jaws=jaws.map(a=>Math.max(opening(),a-dt*2))
@@ -1181,8 +1184,8 @@ function tick(dt){
    const h=contact(i,jaws[i],origin(),scale(),toys.filter(t=>!grips.has(t)),true)
    if(h&&h.ny>.15)drag+=h.depth/h.t.size*h.ny
   }
-  const a=14*profile().power
-  liftSpeed=Math.min(2.43/(1+drag*7),liftSpeed+a*dt,Math.sqrt(2*a*Math.max(0,6.03-g.y)))
+  const a=14*profile().power*motor.winch/(1+.083*suspended)
+  liftSpeed=Math.min(2.43*motor.winch/(1+drag*7+.027*suspended),liftSpeed+a*dt,Math.sqrt(2*a*Math.max(0,6.03-g.y)))
  }
  else liftSpeed=0
  if(g.held&&(g.phase==='carry'||g.phase==='raise')){
@@ -1201,7 +1204,8 @@ function tick(dt){
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
    if(h?.upperOnly){press(h,pressure(h,s)*.4);return null}
-   if(h)press(h,pressure(h,s)*current)
+   jawDrive(motor,hits[i],h,dt,s)
+   if(h)press(h,h.squeezeN*current)
    return h
   })
   const lateral=omega2*metre*Math.hypot(g.sx,g.sz)
@@ -1210,7 +1214,9 @@ function tick(dt){
    const moving=hold.speed>0
    hold.force=gripFor(t,hits,p.x,p.z,moving,s,other)
    const support=profile().power*pickupSupport(current,hold.slip/t.size,braced(t,other,hits),carry>=0?1:rise)
-   const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),lateral,moving)
+   const eccentric=Math.hypot(hold.x+t.rig.com.x,hold.z+t.rig.com.z)
+   const spinLoad=metre*g.twist*g.twist*eccentric
+   const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),Math.hypot(lateral,spinLoad),moving)
    hold.speed=Math.max(0,hold.speed+dt*accel)
    const clearance=Math.max(0,g.y+hold.y-t.rest+liftSpeed*dt)
    if(hold.slip+hold.speed*dt>clearance)hold.speed=Math.min(hold.speed,liftSpeed)

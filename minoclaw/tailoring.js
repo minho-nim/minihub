@@ -143,12 +143,13 @@ const makeSkin=(kind,belly=false)=>{
   const tilt=.24*Math.sin(y*.031)
   for(let x=0;x<w;x++){
    const n=y*w+x,i=n*4
-   const cloth=data[i+1]>100
+   const cloth=data[i+1]>100||data[i+2]>93||data[i]>142
    const wind=tilt+.23*Math.sin(x*.038+y*.019)
    const neighbour=nap[(x+(wind>0?1:w-1))%w]
    const tuft=nap[x]=.84*(nap[x]+(neighbour-nap[x])*Math.abs(wind))+random()
    const stitch=Math.sin((y+.36*x+Math.sin(x*.04)*2)*1.73)
-   const grain=cloth?tuft*12+random()*10:stitch*19+random()*5
+   const clump=Math.sin(.042*x+.069*y+Math.sin(.031*x)*4)*Math.sin(.091*x-.026*y)
+   const grain=cloth?tuft*16+random()*13+clump*4:stitch*24+random()*6
    relief[n]=cloth?Math.max(0,Math.min(175,80+tuft*38)):207+stitch*42
    for(let j=0;j<3;j++)data[i+j]+=grain
   }
@@ -288,7 +289,7 @@ function shadeJoins(objects){
   if(mesh===objects[0]){
    // Stuffing swells behind the embroidered muzzle, with a small dart under the chin.
    const kind=faces.indexOf(mesh.material)
-   const depth=[.084,.104,.249,.177,.144,.01,.046,.052,.054][kind-3]
+   const depth=[.084,.104,.249,.177,.144,.01,.046,.052,.054][kind-3]??.056
    for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
     if(z<=0)continue
@@ -308,7 +309,7 @@ function shadeJoins(objects){
     const crease=bib?Math.abs(x)-.5+.52*(y+.59):z+.16*x+.06*Math.sin(3*y)
     const tension=bib?Math.exp(-((y+.46)**2)*12):.54+.46*Math.abs(y)
     const dent=Math.exp(-crease*crease*145)*.061+.025*Math.exp(-((crease-.16)**2)*201)
-    const gain=1-tension*dent+.008*Math.sin(y*11+x*8)*Math.sin(z*7-x)
+    const gain=1-tension*dent+.012*Math.sin(y*11+x*8)*Math.sin(z*7-x)
     position.setXYZ(i,x*gain,Math.max(-.924,y*gain),z*gain)
    }
    geo.computeVertexNormals()
@@ -332,12 +333,33 @@ function shadeJoins(objects){
 const patterns=new Map(), decor=new Map(), fibers=new Map()
 function pattern(part){
  if(patterns.has(part))return patterns.get(part)
- const n=part==='bead'?(cabinet?6:12):(cabinet?12:32)
+ const n=part==='star'||part==='heart'||part==='patch'?(cabinet?20:60):part==='bead'?(cabinet?6:12):(cabinet?12:32)
  const geo=new T.SphereGeometry(1,n,n/2+(cabinet?1:4)),p=geo.attributes.position
  const colors=[]
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   let width=1,depth=1,tint=1
+  if(part==='berry'){
+   width=depth=1+.29*y
+  }else if(part==='heart'){
+   const notch=Math.exp(-x*x*15)*Math.max(0,y)
+   width=1+.43*y
+   p.setY(i,y-.55*notch+.17*Math.abs(x))
+   depth=1+.24*y-.19*notch
+  }else if(part==='star'||part==='patch'){
+   const edge=Math.cos(5*Math.atan2(x,y))
+   const strength=part==='star'?.245:.072
+   const gain=1+strength*(edge+.215*edge*edge)*(x*x+y*y)
+   p.setX(i,x*gain);p.setY(i,y*gain)
+   const seam=1-.17*Math.exp(-z*z*58)
+   colors.push(seam,seam,seam)
+   continue
+  }else if(part==='pouch'){
+   const square=t=>Math.sign(t)*Math.pow(Math.abs(t),.57)
+   p.setXYZ(i,square(x),square(y),z)
+   colors.push(1,1,1)
+   continue
+  }
   if(part==='apple'){
    width=1+.18*y
    depth=1+.12*y
@@ -372,7 +394,7 @@ function pattern(part){
    width-=.022*seam;tint-=.14*seam
    if(part==='cat'||part==='bunny')tint-=.26*Math.max(0,.45-y)
   }
-  p.setXYZ(i,x*width,y,z*depth)
+  p.setXYZ(i,x*width,p.getY(i),z*depth)
   const inner=part==='bunny'&&z>0?1-T.MathUtils.smoothstep((x/.49)**2+((y-.21)/.63)**2,.75,1.18):0
   colors.push(tint,tint*(1-.38*inner),tint*(1-.54*inner))
  }
@@ -408,7 +430,7 @@ function pile(parts,kind){
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  for(const o of parts){
   const {position,normal}=o.geometry.attributes,index=o.geometry.index
-  const count=o.geometry===head?5300:o.geometry===body?1400:o.scale.x>.12?350:0
+  const count=o.material===faces[kind]?12500:o.material===torsos[kind]?2600:o.scale.x>.12?620:0
   const n=new T.Vector3(),v=new T.Vector3(),tmp=new T.Vector3()
   const matrix=new T.Matrix3().getNormalMatrix(o.matrix)
   for(let j=0;j<count;j++){
@@ -422,7 +444,7 @@ function pile(parts,kind){
     v.addScaledVector(tmp.fromBufferAttribute(position,q),t)
     n.addScaledVector(tmp.fromBufferAttribute(normal,q),t)
    }
-   const headPart=o.geometry===head
+   const headPart=o.material===faces[kind]
    if(headPart&&v.z>.42&&v.y<.4&&v.y>-.48)continue
    if(headPart&&(kind===9||kind===11)&&v.z>0&&v.y<.45)continue
    if(headPart&&(kind===3||kind===5)&&v.z>0&&v.y<0)continue
@@ -472,10 +494,10 @@ export function finish(parent,id){
  if(!decor.has(id)){
   const vertices=[],normals=[],colors=[],indices=[]
   parent.children.forEach(o=>o.updateMatrix())
-  if(!cabinet)fibers.set(id,pile(parent.children.filter(o=>o.isMesh),faceIndex(id)))
-  if(id>=6){
+  {
    const meshes=parent.children.filter(o=>o.isMesh)
    shadeJoins(meshes)
+   if(!cabinet)fibers.set(id,pile(meshes,faceIndex(id)))
    panels.set(id,meshes.slice(0,2).map(o=>o.geometry))
   }
   for(const o of parts){
@@ -497,7 +519,7 @@ export function finish(parent,id){
   geo.setIndex(indices)
   decor.set(id,geo)
  }
- if(id>=6)panels.get(id).forEach((geometry,i)=>parent.children.filter(o=>o.isMesh)[i].geometry=geometry)
+ panels.get(id).forEach((geometry,i)=>parent.children.filter(o=>o.isMesh)[i].geometry=geometry)
  for(const o of parts)if(o.userData.temporary)o.geometry.dispose()
  parent.remove(...parts)
  parent.add(new T.Mesh(decor.get(id),details))

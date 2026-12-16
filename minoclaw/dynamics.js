@@ -108,7 +108,7 @@ export function gripFor(t,hits,x,z,sliding=false,scale=1,other=null){
   const seat=pair&&h.ny>.45?normalForce(h.depth/t.size+.055*h.ny,scale):0
   const attachment=h.wrap?normalForce(.055*h.wrap,scale):0
   const joint=h.joint?normalForce(.087*h.seat,scale):0
-  const force=Math.max(seat,pressure(h,scale),attachment,joint)
+  const force=Math.min(h.limitN??Infinity,Math.max(seat,h.squeezeN??pressure(h,scale),attachment,joint))
   // Fabric pile resists motion against its local nap more than with it.
   const drag=mu*(h.p?.kind==='bow'?.86:h.p?.kind==='collar'?.92:1)*(t.friction??1)*(1+.08*(t.rig?.down.y||0))
   // Upward normal support plus the vertical component of Coulomb friction.
@@ -301,4 +301,36 @@ export function turnHeld(t,lever,count,pair,hinge,g,scale,dt){
  const rollLimit=loose?Math.PI:.97,pitchLimit=loose?Math.PI:.69
  rotation.z=Math.max(r.angle-rollLimit,Math.min(r.angle+rollLimit,rotation.z+dt*r.omega))
  rotation.x=Math.max(r.pitch-pitchLimit,Math.min(r.pitch+pitchLimit,rotation.x+dt*r.tilt))
+}
+
+// Relative drive estimates for the four gear sets. The linkage resists
+// closing most at the tip, where the moment arm is longest.
+export const motors=[
+ {response:.045,torque:1,winch:1,inertia:1},
+ {response:.032,torque:1.07,winch:1.05,inertia:.84},
+ {response:.071,torque:1.12,winch:.92,inertia:1.38},
+ {response:.019,torque:1.12,winch:.91,inertia:.73}
+]
+export function jawDrive(motor,prior,hit,dt,scale){
+ if(!hit||hit.upperOnly)return
+ const arm=Math.max(.48,(hit.segment??5)/5)
+ const lever=arm*(1+.09*Math.abs(hit.ny))
+ const limit=peakN*scale**2*motor.torque/lever
+ const target=Math.min(limit,pressure(hit,scale))
+ const old=prior?.t===hit.t&&prior.p===hit.p?prior.squeezeN??0:0
+ // A broken contact cannot contribute residual pressure to the next toy.
+ hit.squeezeN=Math.min(limit,target+(old-target)*Math.exp(-dt/motor.response))
+ hit.limitN=limit
+}
+export function windCable(g,motor,load,dt){
+ const length=Math.max(.64,6.66-g.y)
+ const inertia=motor.inertia+.31*load
+ const spring=7.2/Math.sqrt(length)
+ const drag=1.7+.24*load
+ g.twist-=(spring*g.turn+drag*g.twist)*dt/inertia
+ g.turn+=g.twist*dt
+ if(Math.abs(g.turn)>.85){
+  g.turn=Math.sign(g.turn)*.85
+  if(g.turn*g.twist>0)g.twist*=-.14
+ }
 }
