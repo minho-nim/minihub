@@ -11,7 +11,7 @@ import {arcade} from './arcade.js'
 import {brushNeighbours,separateCores,fabricContact,pullAlong,rigToy,pose,drape,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,deckY as floor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
 import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,rakeTravel,hubStop,settleClose,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
-import {settleOnDeck,pileRest,delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
+import {cabinetLimit,settleOnDeck,pileRest,delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -308,9 +308,9 @@ const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
 const colors=[0,0x9257ff,0xff5573,0x08e9a7]
 const machines=[
  {name:'봉제인형',hint:'기본 3발 집게',cost:0,size:.93,speed:1.75,power:1.12,rows:[5,5,4],accent:0x148fff},
- {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,power:1.13,rows:[7,7,7,5],accent:0xd582ff},
- {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:.97,rows:[4,4,3],accent:0xff7851},
- {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.21,rows:[8,8,8,6],accent:0x38eac7}
+ {name:'미니 키링',hint:'고리 달린 인형과 소형 집게',cost:30,size:.69,speed:1.45,power:1.18,rows:[7,7,7,5],accent:0xd582ff},
+ {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:1.055,rows:[4,4,3],accent:0xff7851},
+ {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.21,rows:[9,9,9,8,7],accent:0x38eac7}
 ]
 if(trial)machines.length=1
 const attempts=attemptRuns(machines.length,trial?null:localStorage,storageKey('minoAttempts'))
@@ -332,7 +332,7 @@ const profile=()=>machines[selected]
 const scale=()=>profile().size/.93
 const bounds=machines.map(m=>travel(m.size/.93))
 const toys=[],racks=new Map()
-const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
+const heads=Array.from({length:Math.max(...machines.map(m=>cabinetLimit(m.size)))},()=>new T.Vector4(0,-20,0,0))
 const jawTips=angles.map(()=>new T.Vector4(0,-20,0,1))
 const jawSpans=angles.map(()=>new T.Vector3())
 const treadSpans=angles.map(()=>new T.Vector4())
@@ -363,18 +363,27 @@ const shelves=restoreShelves(collection,state?.shelves,Array.isArray(oldShelf)?o
 const snapshot=()=>({shelves:shelfOrder(collection,shelves),points,owned,selected,lighting,skins,collection:[...collection]})
 if(window.claw&&(!window.claw.progress.initial&&(state||won.length)||!state?.shelves&&oldShelf&&collection.size))window.claw.progress.save(snapshot())
 
-const boardKey=i=>storageKey('minoPile4-'+i)
+const boardKey=i=>storageKey('minoPile5-'+i)
 const saved=new Map()
 if(!trial)for(const i of owned){
  const current=localStorage.getItem(boardKey(i))
  let rows=safeRead(current)
- if(current===null)for(const [version,count] of [[3,27],[2,15],[1,6]]){
+ if(current===null)for(const [version,count] of [[4,30],[3,27],[2,15],[1,6]]){
   const savedBoard=localStorage.getItem(storageKey('minoPile'+version+'-'+i))
   if(savedBoard===null)continue
   rows=restoreIds(safeRead(savedBoard),count,scanStart)
   break
  }
  if(!validLayout(rows,machines[i].size,types.length))continue
+ // Version 4 and earlier never had more than 31 slots. Add only
+ // the capacity increase once, keeping earned gaps and scanned items.
+ if(current===null){
+  if(rows.length>31)continue
+  const extra=cabinetLimit(machines[i].size)-31
+  const order=pileOrder(rotation.filter(id=>!rows.some(row=>row.id===id))).order
+  const index=1+Math.max(...rows.map(row=>row.index))
+  for(let k=0;k<extra;k++)rows.push({id:order[k%order.length],index:index+k,size:machines[i].size*.96})
+ }
  try{
   for(const row of rows)if(row.id>=scanStart)row.model=await rebuild(designs[row.id-scanStart])
   saved.set(i,rows)
@@ -400,7 +409,7 @@ function loadBoard(){
  saveBoard()
  saved.delete(selected)
 }
-const lineup=trial?[6,1,7,3,8,0,4,2,5]:[...rotation,...stock.slice(rotation.length).map((_,i)=>rotation.length+i)]
+const lineup=trial?trialIds.map((_,i)=>i):[...rotation,...stock.slice(rotation.length).map((_,i)=>rotation.length+i)]
 let cycle=0
 function addPlush(x,z,size,roll,yaw,index,row){
  const id=row?.id??lineup[(index+selected+cycle)%stock.length],item=stock[id]||row
@@ -449,7 +458,7 @@ function fill(random=Math.random,rearrange=false){
   if(upper){
    // Bias the back row toward shoulders in the lower layer. Keep the
    // middle and front loose so a pull can open a gap in the pile.
-   if(selected===3||z<-.85){
+   if(z<-.85){
     const base=toys.slice(0,rows[0]).reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b)
     const lean=selected===3?.12:.23
     t.x=base.x+lean*(x-base.x)+.22*k*sin(idx*1.6+phase*.35)
@@ -470,7 +479,7 @@ function fill(random=Math.random,rearrange=false){
  const front=row===rows.length-1
  let min=front?lipX+.07+size*.76:-wallX+.04+size*.83,max=wallX-.04-size*.83
  for(let k=0;k<count;k++){
- const center=row===1&&k===Math.floor(count/2)
+ const center=selected!==3&&row===1&&k===Math.floor(count/2)
  let x=center?0:min+(max-min)*k/(count-1)
  let z=center?0:(-1.43+row*2.88/(rows.length-1))*depthFactor
  if(row===1&&count%2===0&&k<Math.floor(count/2))x=min*(1-k/(count/2))
@@ -478,7 +487,6 @@ function fill(random=Math.random,rearrange=false){
 
  if(z>lipZ&&x<lipX)continue
  if(selected===0&&front&&k===1)continue
- if(selected===3&&row===1&&k<2)continue
  slots.push({x,z,k:size*(.99+.055*sin(slots.length)),front})
  }
  })
@@ -492,13 +500,14 @@ function fill(random=Math.random,rearrange=false){
  const upperSpots=[
   [[-2.62,-1.46],[-1.18,-1.25],[.42,-1.72],[1.9,-1.14],[3,-1.59],
    [-1.25,.1],[.5,-.04],[2.38,.29],[-.6,1.43],[1.56,1.49]],
-  [[-2.7,-1.68],[-1.21,-.91],[.16,-1.67],[1.42,.19],[2.96,-.98],[.22,1.26]],
+  [[-2.7,-1.68],[-1.21,-.91],[.16,-1.67],[1.42,.19],[2.96,-.98],[.22,1.26],
+   [-2.18,-.18],[-.52,-.38],[.75,-.68],[2.09,-1.4],[2.87,.54],[-1.24,1.21],[1.45,1.4],[2.72,1.59]],
   [[-1.6,-1.48],[.06,-1.49],[1.88,-1.24],[2.76,.26],[.47,1.29]],
-  [[-3.06,-1.82],[-2.22,-1.79],[2.93,-1.63],[2.12,-1.8]]
+  [[-3.06,-1.82],[-2.22,-1.79],[2.93,-1.63],[2.12,-1.8],[-1.23,-.52],[.28,-1.38],[1.39,.15],[-.27,1.03],[2.86,.93],[1.9,1.62]]
  ]
  const spots=upperSpots[selected]
  // Older saved boards can have more slots than today's stock pattern.
- const count=rearrange?order.length-idx:Math.min(31-idx,spots.length)
+ const count=rearrange?order.length-idx:Math.min(cabinetLimit(size)-idx,spots.length)
  for(let i=0;i<count;i++){
   const [x,z]=spots[i%spots.length]
   stockToy(x,z,size*.96,true,z>1)
@@ -613,14 +622,14 @@ refresh()
 const fabric=new T.MeshPhongMaterial({specular:0x17171a,shininess:8})
 fabric.onBeforeCompile=shader=>{
  shader.uniforms.heads={value:heads}
- shader.vertexShader='uniform vec4 heads[32]; varying vec3 pos,localPos; varying float radius,ambient;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+ shader.vertexShader='uniform vec4 heads['+heads.length+']; varying vec3 pos,localPos; varying float radius,ambient;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
  #include <begin_vertex>
  pos=(instanceMatrix*vec4(position,1.)).xyz;
  localPos=position;
  radius=length(instanceMatrix[0].xyz);
  ambient=1.;
  if(pos.y>1.97 && radius>.09)
- for(int i=0;i<32;i++){
+ for(int i=0;i<${heads.length};i++){
  if(heads[i].w<=0.)break;
  vec3 delta=pos-heads[i].xyz;
  float range=heads[i].w+.55;
@@ -992,7 +1001,7 @@ $('studio').onclick=()=>{
 $('machines').onclick=()=>{
  if(g.phase!=='idle')return
  if(trial){
-  show('<h2>봉제인형 기계</h2><p>체험에서는 이 기계로 가나디 3종을 포함한 인형 9종을 모을 수 있어요.</p><div class="shop"><button id="randomize">랜덤 재배치</button><button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
+  show('<h2>봉제인형 기계</h2><p>체험에서는 이 기계로 가나디 5종을 포함한 인형 11종을 모을 수 있어요.</p><div class="shop"><button id="randomize">랜덤 재배치</button><button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
   return
  }
  show('<h2>기계 선택</h2><div class="shop"><button id="randomize">랜덤 재배치</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p><div class="shop">'+machines.map((m,i)=>{
@@ -1060,7 +1069,7 @@ function versionInfo(){
   <p>서울 날씨 제공 · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo</a></p>
   <button id="backToHelp">게임 방법으로 돌아가기</button>
  </section>`,'닫기')
- $('release').querySelector('img').src=portraits[trial?16:15]
+ $('release').querySelector('img').src=portraits[trial?35:39]
  $('backToHelp').onclick=()=>{gameHelp();$('releaseLink').focus()}
  $('release').querySelector('h2').focus({preventScroll:true})
 }

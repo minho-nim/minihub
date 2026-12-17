@@ -1,3 +1,4 @@
+import {ganadiKey,outfitKey} from './lineup.js'
 import {referenceIds,prizeCut} from './prize-patterns.js'
 // Local measures in cabinet units. One pattern drives the cut panels and grip pads.
 const milk=0xfffdf6,cream=0xffedbc,mint=0x85d5cd,blue=0x154786
@@ -70,7 +71,166 @@ export function station(cut,t){
  })
 }
 
+// The contact pads use the same rest positions as the ten Ganadi cuts.
+function wardrobePattern(key){
+ const post=key==='post',hood=key==='potato'
+ const head=post?[.485,.521,.447,.194]:hood?[.616,.638,.537,.351]:[.532,.571,.482,.351]
+ const body=post?[.368,.362,.34,-.567]:[.323,.354,.29,-.473]
+ const pieces=[],pads=[]
+ function pad(kind,x,y,z,r){
+  pads.push([kind,x,y,z,r])
+  pieces.push({kind,x,y,z,w:r,h:r,d:r,shape:'plain',angle:0,color:0xfffcf6})
+ }
+ // Head and torso axes are also used to bind the first two cabinet meshes.
+ const cores={
+  kuromi:[[.54,.434,.449,.152],[.294,.307,.263,-.432]],
+  melody:[[.518,.406,.413,.064],[.283,.284,.242,-.498]],
+  sailor:[[.629,.498,.509,.35],[.368,.33,.309,-.379]],
+  bunny:[[.632,.509,.47,.283],[.443,.389,.361,-.515]],
+  veemon:[[.491,.458,.433,.381],[.326,.344,.284,-.368]],
+  mimikyu:[[.465,.395,.414,.114],[.355,.326,.314,-.548]]
+ }
+ if(cores[key]){
+  const [head,body]=cores[key]
+  const school=['kuromi','melody','sailor'].includes(key)
+  for(const s of [-1,1]){
+   if(school){
+    const k=key==='sailor'?1.19:1,y=key==='sailor'?-.426:key==='kuromi'?-.502:-.567
+    pad('arm',s*.31*k,y+.103,.036,.098*k)
+    pad('arm',s*.417*k,y-.018,.067,.09*k)
+    pad('foot',s*.141*k,-.815,.038,.134*k)
+    if(key==='melody'){
+     for(const h of [.461,.64,.795])pad(h>.7?'earTip':'ear',s*.187,h,.001,.171)
+    }else if(key==='kuromi'){
+     pad('ear',s*.403,.469,0,.169)
+     pad('ear',s*.544,.553,0,.139)
+     pad('earTip',s*.608,.731,0,.085)
+     pad('earTip',s*.682,.89,0,.069)
+    }else pad('ear',s*.453,.734,.026,.147)
+   }else if(key==='bunny'){
+    pad('ear',s*.294,.734,.014,.119)
+    pad('ear',s*.435,.84,.083,.124)
+    pad('earTip',s*.567,.751,.197,.136)
+    pad('earTip',s*.654,.567,.274,.122)
+    pad('arm',s*.414,-.31,.093,.142)
+    pad('arm',s*.578,-.431,.163,.134)
+    pad('foot',s*.304,-.722,.295,.22)
+   }else if(key==='veemon'){
+    pad('ear',s*.362,.72,-.026,.14)
+    pad('earTip',s*.558,.88,.013,.084)
+    pad('arm',s*.363,-.232,.021,.115)
+    pad('arm',s*.53,-.38,.086,.118)
+    pad('foot',s*.293,-.622,.002,.148)
+    pad('foot',s*.319,-.868,.106,.116)
+    pad('foot',s*.331,-.875,.214,.094)
+    pad('trim',s*.483,.188,.051,.082)
+   }else{
+    pad('ear',s*.304,.451,0,.139)
+    if(s<0){
+     pad('ear',-.354,.663,-.01,.108)
+     pad('earTip',-.422,.853,.02,.091)
+    }else{
+     pad('ear',.48,.548,.042,.096)
+     pad('earTip',.665,.489,.095,.102)
+    }
+   }
+  }
+  if(school||key==='mimikyu'){
+   const r=key==='mimikyu'?.41:key==='sailor'?.347:.274
+   for(let j=0;j<9;j++){
+    const a=j*2*Math.PI/9
+    pad('skirt',r*Math.sin(a),key==='mimikyu'?-.821:-.71,r*.83*Math.cos(a),.106)
+   }
+  }
+  if(key==='kuromi'){
+   pad('tail',-.032,-.648,-.295,.054);pad('tail',-.081,-.594,-.353,.047);pad('tail',-.13,-.495,-.423,.07)
+  }else if(key==='melody'){
+   pad('tail',0,-.624,-.311,.095);pad('bow',-.263,.39,.329,.119)
+  }else if(key==='sailor'){
+   pad('tail',0,-.552,-.36,.089);pad('bow',.172,.753,.412,.163);pad('bow',.44,.626,.381,.144)
+  }else if(key==='bunny')pad('tail',0,-.7,-.375,.138)
+  else if(key==='veemon'){
+   pad('trim',0,.151,.491,.082)
+   pad('tail',0,-.495,-.296,.155)
+   pad('tail',0,-.43,-.483,.136)
+   pad('tail',0,-.311,-.61,.103)
+   pad('tail',0,-.21,-.734,.085)
+   pad('tail',0,-.164,-.844,.05)
+  }else{
+   for(const [x,y,z,r] of [[.12,-.776,-.339,.065],[.217,-.718,-.438,.059],[.266,-.62,-.517,.057],[.336,-.521,-.587,.07],[.356,-.408,-.631,.068],[.353,-.312,-.661,.088],[.47,-.243,-.702,.09],[.568,-.176,-.725,.094]])pad('tail',x,y,z,r)
+  }
+  return {head,body,headZ:0,pieces,pads,fur:0xfffcf6,suit:0xfffcf6,torsoCut:'plush'}
+ }
+ if(key==='checks'||key==='night'){
+  const night=key==='night'
+  const head=night?[.597,.457,.455,.402]:[.684,.495,.481,.354]
+  const body=night?[.403,.379,.337,-.342]:[.413,.419,.359,-.437]
+  for(const s of [-1,1]){
+   pad('ear',s*(night?.41:.485),.718,.012,.148)
+   pad('arm',s*(night?.406:.439),night?-.19:-.273,.08,.137)
+   pad('arm',s*(night?.557:.562),night?-.33:-.411,.128,.126)
+   pad('foot',s*.211,night?-.714:-.677,night?.024:.175,.168)
+   pad('foot',s*.211,night?-.866:-.776,night?.12:.461,night?.134:.212)
+  }
+  pad('tail',0,night?-.504:-.762,night?-.38:-.399,.105)
+  if(night){
+   pad('bow',-.454,.609,.302,.157)
+   pad('bow',-.201,.799,.321,.157)
+   pad('trim',.281,.708,.009,.248)
+   pad('trim',.552,.668,.057,.117)
+   pad('trim',.691,.533,.117,.088)
+   pad('trim',.721,.373,.148,.134)
+   for(let j=0;j<4;j++)pad('trim',-.557-.023*j,-.48-.13*j,.189+.081*j,.075+.017*j)
+   for(const s of [-1,1])pad('skirt',s*.315,-.589,0,.154)
+  }else{
+   pad('bow',.241,.739,.397,.198)
+   pad('bow',.575,.534,.335,.16)
+   pad('bow',.416,.639,.457,.131)
+   for(let i=0;i<10;i++){
+    const a=i*Math.PI/5
+    pad('skirt',.526*Math.cos(a),-.558,.386*Math.sin(a),.126)
+   }
+  }
+  return {head,body,headZ:0,pieces,pads,fur:0xfffcf6,suit:0xfffcf6,torsoCut:'plush'}
+ }
+ for(const s of [-1,1]){
+  pad('ear',s*(post?.429:.485),post?.608:.723,.046,.125)
+  pad('earTip',s*(post?.539:.645),post?.454:.562,.025,post?.104:.136)
+  if(post){
+   pad('arm',s*.284,-.393,.2,.111)
+   pad('arm',s*.231,-.475,.345,.103)
+   pad('foot',s*.251,-.835,.253,.145)
+  }else{
+   pad('arm',s*.357,-.354,.026,.115)
+   pad('arm',s*.432,-.487,.037,.114)
+   pad('foot',s*.184,-.774,.052,.158)
+  }
+ }
+ pad('tail',0,post?-.738:-.646,post?-.342:-.28,.115)
+ if(post){
+  pad('trim',0,.792,0,.194)
+  for(const s of [-1,1])pad('trim',s*.21,.807,.027,.135)
+  pad('trim',0,.65,.36,.106)
+  pad('trim',0,-.477,.389,.115)
+  pad('trim',-.4,-.697,.119,.144)
+ }else if(key==='tube'){
+  for(let i=0;i<12;i++){
+   const angle=i*Math.PI/6
+   pad('skirt',.463*Math.cos(angle),-.616,.417*Math.sin(angle),.144)
+  }
+ }else if(hood){
+  pad('trim',0,1.018,-.038,.196)
+ }else{
+  pad('trim',.477,-.546,.209,.137)
+  pad('trim',.154,-.656,.345,.137)
+  pad('trim',.193,-.342,.333,.097)
+  if(key==='blue')pad('trim',0,1.012,0,.192)
+ }
+ return {head,body,headZ:0,pieces,pads,fur:0xfffcf6,suit:0xfffcf6,torsoCut:'plush'}
+}
 export function pattern(id){
+ if(outfitKey(id))return wardrobePattern(outfitKey(id))
+ if(ganadiKey(id))return wardrobePattern(ganadiKey(id))
  if(referenceIds.includes(id))return prizeCut(id)
  const hood=id===19
  const dog=id>=16&&id<=21

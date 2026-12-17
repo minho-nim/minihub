@@ -5,7 +5,25 @@ export const additions=[
 ]
 // Keep the 27 original positions intact, including the 5 replacement cuts.
 export const newPrizes=['헬로키티 · 분홍 멜빵','잠만보','피카츄']
-export const stockAdditions=[...additions,...newPrizes]
+export const ganadiDesigns=[
+ ['white','기본 흰색',0xfffcf6],['brown','초코 갈색',0x865136],
+ ['pink','핑크',0xffbac4],['black','검정',0x27252e],['yellow','노랑',0xffcf60],
+ ['potato','고구마'],['tears','눈물'],['blue','하늘색 목도리'],['tube','튜브'],['post','우편배달부']
+]
+
+export const ganadiStart=30
+export const ganadiKey=id=>ganadiDesigns[id-ganadiStart]?.[0]
+export const ganadiNames=ganadiDesigns.map(([,name])=>'가나디 · '+name)
+export const outfits=[
+ ['checks','헬로키티 · 체크 리본'],['night','헬로키티 · 별 잠옷'],
+ ['kuromi','쿠로미 · 보라 교복'],['melody','마이멜로디 · 분홍 교복'],['sailor','헬로키티 · 세일러복'],
+ ['bunny','헬로키티 · 토끼옷'],['veemon','브이몬 · 파란 벨벳'],['mimikyu','따라큐']
+]
+const outfitNames=outfits.map(([,name])=>name)
+export const kittyStart=ganadiStart+ganadiNames.length
+export const outfitKey=id=>outfits[id-kittyStart]?.[0]
+export const isOutfit=id=>!!outfitKey(id)
+export const stockAdditions=[...additions,...newPrizes,...ganadiNames,...outfitNames]
 const renamed=new Map([['치이카와 · 꽃목걸이','치이카와'],['하치와레 · 파란 리본','하치와레'],['우사기 · 꽃목걸이','우사기']])
 export const prizeName=name=>renamed.get(name)??name
 export const renewed=[6,7,8,9]
@@ -14,6 +32,7 @@ export const rotation=[...firstLoad]
 rotation.splice(4,0,28)
 rotation.splice(12,0,27)
 rotation.splice(19,0,29)
+rotation.push(...[...ganadiNames,...outfitNames].map((_,i)=>ganadiStart+i))
 export function restoreIds(rows,previous,current){
  if(Array.isArray(rows))for(const row of rows){
   if(Number.isInteger(row?.id)&&row.id>=previous)row.id+=current-previous
@@ -21,8 +40,8 @@ export function restoreIds(rows,previous,current){
  return rows
 }
 
-// Public demo only. The last three slots use the same meshes as the account game.
-export const trialIds=[0,1,2,3,4,5,16,18,19]
+// Public demo only. The last five slots use the same meshes as the account game.
+export const trialIds=[0,1,2,3,4,5,16,18,19,35,38]
 
 // Shuffle stock slots, never the IDs persisted in collections or saves.
 // Each full pass includes every available prize, including the trial set.
