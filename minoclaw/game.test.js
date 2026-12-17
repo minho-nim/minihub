@@ -2219,3 +2219,63 @@ test('서로 기댄 두 볼은 정지해 있어도 양쪽이 눌리고 떨어지
  assert.equal(a.rig.surface,null)
  assert.equal(b.rig.surface,null)
 })
+
+import {rakeTravel,settleClose,hubStop} from './dynamics.js'
+test('같은 인형에 연속으로 닿아 안쪽으로 움직인 고무 끝만 천을 당긴다',()=>{
+ const o={x:.2,y:4,z:-.5,turn:.3,bank:.04,pitch:.06}
+ const t=plush(0,0),before=openJaw,after=before+.01
+ const pad=angle=>{
+  const [x,,z]=fingerPoint(1,angle,5,o.turn,o)
+  return {t,x:o.x+x,z:o.z+z,depth:.02,rubber:true,along:1}
+ }
+ const a=pad(before),b=pad(after)
+ const travel=(hit,prior)=>rakeTravel(hit,prior,1,before,after,o,1)
+ assert.ok(travel(b,a)>0&&travel(b,a)<.02)
+ assert.equal(travel(b,null),0)
+ assert.equal(travel(b,{...a,t:plush(0,0)}),0)
+ assert.equal(travel({...b,rubber:false},a),0)
+ assert.equal(travel(b,{...a,rubber:false}),0)
+ assert.equal(travel(b,{...a,traction:false}),0)
+ assert.equal(rakeTravel(b,b,1,after,after,o,1),0)
+ assert.equal(rakeTravel(a,b,1,after,before,o,1),0)
+})
+test('충돌을 막는 여유 공간만 스친 경우에는 고무가 천을 당기지 않는다',()=>{
+ const pts=[0,.1,.2,.3,.4,.6].map(x=>[x,0,0])
+ const t=plush(0,0)
+ t.size=1
+ t.rig.parts=[{world:new Vector3(),r:.25,kind:'body'}]
+ t.x=.6+.25+.045
+ const gap=armContact(t,pts,1)
+ assert.ok(gap.rubber&&gap.depth>0)
+ assert.equal(gap.traction,false)
+ t.x-=.03
+ assert.equal(armContact(t,pts,1).traction,true)
+})
+test('몸통이 얇은 방향은 보이는 폭에 닿을 때까지 집게와 떨어져 있다',()=>{
+ const t=plush(0,0)
+ t.size=1
+ t.rig.parts=[{world:new Vector3(),r:.5,kind:'body',axes:new Vector3(.5,.4,.3),local:t.obj.quaternion.clone(),reach:.5}]
+ const side=z=>armContact(t,[[-.1,0,z],[.1,0,z]],1)
+ assert.equal(side(.42),null)
+ assert.ok(side(.32))
+ assert.ok(armContact(t,[[.48,0,-.1],[.48,0,.1]],1))
+})
+test('닫힐 때 받침이 빠지면 더 내려가고 지지점이나 잡은 인형, 기계 바닥을 지킨다',()=>{
+ const g={x:0,y:4.8,z:0,turn:.1,sx:0,sz:0,wx:0,wz:0,t:.12}
+ const jaws=Array(3).fill(openJaw)
+ const t=plush(0,0)
+ const move=(hits=[],state={},toys=[])=>{
+  const step={...g,...state}
+  settleClose(step,1,jaws,toys,hits,2.05,.01)
+  return step.y
+ }
+ assert.ok(move()<g.y&&move()>g.y-.008)
+ assert.equal(move([{t},{t}]),g.y)
+ assert.equal(move([{t,hook:true}]),g.y)
+ assert.equal(move([],{pivot:{arm:1}}),g.y)
+ assert.equal(move([],{t:.4}),g.y)
+ assert.equal(move([],{y:3}),3)
+ t.y=g.y-.2
+ assert.ok(hubStop(headPose(g,1),1,[t],2.05)>g.y)
+ assert.equal(move([],{},[t]),g.y)
+})

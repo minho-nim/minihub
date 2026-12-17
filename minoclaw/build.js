@@ -1,4 +1,6 @@
 import {mkdirSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {trialDocument} from './trial-entry.js'
 mkdirSync('dist',{recursive:true})
 import { build } from 'esbuild'
 import sharp from 'sharp'
@@ -58,10 +60,17 @@ const standalone=script=>read('index.html')
 if (process.argv.includes("--offline")) {
 writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('three-license.txt')+read('font-license.txt')+read('pokeapi-license.txt')).replaceAll('--','—')+'-->')
 } else {
-  // Only this standalone document is public. Account assets still require a session.
-  const trialScript=(await build({...game([],true),write:false})).outputFiles[0].text
-  writeFileSync('dist/try.html',standalone(trialScript).replace('<body>', '<body data-trial>')
-    .replace('<title>미노클로', '<title>미노클로 체험'))
+  // Only the nine-prize build is public. A new file gets a new URL.
+  function asset(bytes,extension){
+    const digest=createHash('sha256').update(bytes).digest('hex').slice(0,20)
+    const url='/trial-'+digest+'.'+extension
+    writeFileSync('dist'+url,bytes)
+    return url
+  }
+  const trialScript=(await build({...game([],true),write:false})).outputFiles[0].contents
+  const script=asset(trialScript,'js')
+  const font=asset(readFileSync('dist/korean.woff2'),'woff2')
+  writeFileSync('dist/try.html',trialDocument(read('index.html'),script,font))
   const {cpSync}=await import('node:fs')
   cpSync('node_modules/@mediapipe/tasks-vision/wasm','dist/wasm',{recursive:true})
   const { rmSync } = await import('node:fs')

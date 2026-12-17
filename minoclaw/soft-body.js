@@ -133,6 +133,15 @@ export function rigToy(t){
  const joined=referenceIds.includes(cutId)
  const volume=distribution?distribution.volume/.17:profile?(profile[0]**2*profile[1]*.905+profile[3]**2*profile[4]*.98)/.302:1
  const density=clamp(t.mass/(t.size/.93)**2/Math.sqrt(volume),.68,1.35)
+ // A round pad is suitable for pile support. A finger passing the thin
+ // side of a face or belly must reach the sewn panel itself to load it.
+ for(const [i,p] of parts.slice(0,2).entries()){
+  const mesh=t.obj.children?.[i]
+  if(!mesh?.isMesh||!['head','body'].includes(p.kind)||mesh.position.distanceTo(p.rest)>.025)continue
+  p.axes=mesh.scale.clone()
+  p.local=mesh.quaternion.clone().invert()
+  p.reach=Math.max(p.axes.x,p.axes.y,p.axes.z,p.r)
+ }
  // Bind secondary masses to the nearest part of the core.
  for(const p of parts){
   const parent=parts.filter(q=>q!==p&&q.m>p.m&&['head','body','core'].includes(q.kind))
@@ -171,7 +180,7 @@ export function pose(t){
  for(const p of parts){
   p.world.copy(p.rest).add(p.delta).applyQuaternion(q).multiplyScalar(t.size)
   if(t.fill)p.world.multiply(t.fill)
-  ceiling=Math.max(ceiling,p.world.y+p.r*t.size*1.11)
+  ceiling=Math.max(ceiling,p.world.y+(p.reach??p.r)*t.size*1.11)
   weight+=p.m
  }
  t.rig.ceiling=ceiling
@@ -183,6 +192,14 @@ export function pose(t){
  if(t.fill)com.multiply(t.fill)
 }
 const tmp=new Vector3(),tmpJoint=new Vector3(),inv=new Quaternion()
+function contactRadius(t,p,x,y,z){
+ if(!p.axes)return p.r*t.size*radiusAlong(t,x,y,z)
+ // Transform the world-space contact normal into the axes of the cut,
+ // including the current compression and the seams' rest rotation.
+ tmp.set(x*t.fill.x,y*t.fill.y,z*t.fill.z)
+ tmp.applyQuaternion(inv.copy(t.rig.q).invert()).applyQuaternion(p.local)
+ return t.size*tmp.multiply(p.axes).length()
+}
 export function impact(t,speed){
  if(speed<2)return
  cushionImpact(t,Math.min(.19,speed*.023))
@@ -330,7 +347,7 @@ export function latches(t,hits){
 export const padding=p=>p?Math.min(.087,p.r*.42):.087
 /**
  * @typedef {{t:any, p:any, x:number, y:number, z:number, nx:number, ny:number, nz:number,
- * depth:number, segment:number, along?:number, hook:boolean, rubber?:boolean, excess?:number,
+ * depth:number, segment:number, along?:number, hook:boolean, rubber?:boolean, traction?:boolean, excess?:number,
  * squeezeN?:number, limitN?:number, joint?:string, seat?:number, wrap?:number,
  * sliding?:boolean, upper?:JawHit, upperOnly?:boolean}} JawHit
  */
@@ -349,11 +366,12 @@ export function armContact(t,points,scale,deepest=false,aiming=false){
    const u=len?clamp((x*dx+y*dy+z*dz)/len,0,1):0
    const rx=x-dx*u,ry=y-dy*u,rz=z-dz*u
    const r=p.r*t.size,d2=rx*rx+ry*ry+rz*rz
-   if(d2>=(1.11*r+tip)**2)continue
+   if(d2>=(1.11*(p.reach??p.r)*t.size+tip)**2)continue
    const d=Math.max(1e-8,Math.sqrt(d2))
    // The outer rubber yields first. Once flattened, the metal core
    // limits further travel against the thickest part of the fabric.
-   const overlap=r*(d===1e-8?1:radiusAlong(t,rx/d,ry/d,rz/d))+tip-d
+   const cloth=d===1e-8?r:contactRadius(t,p,rx/d,ry/d,rz/d)
+   const overlap=cloth+tip-d
    const depth=rubber?Math.max(overlap*.44,overlap-.031*scale):overlap
    if(depth<=0)continue
    const hit={t,p,depth,rubber,along:u,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
@@ -361,6 +379,13 @@ export function armContact(t,points,scale,deepest=false,aiming=false){
     hit.excess=aiming?overlap-.014*t.size:depth-padding(p)*t.size
     if(!best||hit.excess>best.excess)best=hit
     continue
+   }
+   // The collision capsule protects the ends of the jaw. Its round caps
+   // extend past the 0.252 sleeve and cannot drag fabric across a gap.
+   if(rubber&&len){
+    const length=Math.sqrt(len)
+    const end=Math.max(0,Math.abs((x*dx+y*dy+z*dz)/length-length/2)-.126*scale)
+    hit.traction=end<cloth
    }
    // Loads along the proximal link deform the top, but only contact
    // below the joint can close a cradle under the prize.

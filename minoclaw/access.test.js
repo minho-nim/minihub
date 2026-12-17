@@ -62,6 +62,22 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   assert.equal(trial.status,200)
   assert.match(trial.headers.get('content-security-policy'),/connect-src 'none'/)
   assert.equal(trial.headers.has('set-cookie'),false)
+  assert.match(trial.headers.get('cache-control'),/no-store/)
+  for(const [ext,type] of [['js','application/javascript'],['woff2','font/woff2']]){
+    const path='trial-0123456789abcdefabcd.'+ext
+    for(const method of ['GET','HEAD']){
+      const file=await request(path,()=>new Response(null,{headers:{'Content-Type':type}}),undefined,method)
+      assert.equal(file.status,200)
+      assert.equal(file.headers.get('cache-control'),'private, max-age=31536000, immutable')
+      assert.equal(file.headers.get('x-content-type-options'),'nosniff')
+    }
+    const fallback=await request(path,()=>new Response('private',{headers:{'Content-Type':'text/html'}}))
+    assert.equal(fallback.status,404)
+    assert.equal(await fallback.text(),'')
+    assert.equal((await request(path,()=>assert.fail(),undefined,'POST')).status,302)
+    for(const invalid of [path+'/extra',path+'.map',path.replace('012','x')])
+      assert.equal((await request(invalid,()=>assert.fail(invalid))).status,302)
+  }
   for(const path of ['api/me','api/progress','api/studio','api/plush','api/activity']){
     for(const method of ['GET','POST','PUT']){
       assert.equal((await request(path,()=>assert.fail(path),undefined,method)).status,401)
@@ -241,9 +257,42 @@ test('서울 예보는 Workers에서 지원하는 방식으로 요청하며 리�
  const result=await withSeoulSky(page())
  assert.deepEqual(seen,[['api.open-meteo.com','manual']])
  assert.equal(result.headers.get('data-seoul'),'[[100,71,80,4]]')
+ const deferred=Promise.withResolvers()
+ call.mock.mockImplementation(()=>deferred.promise)
+ let write
+ globalThis.HTMLRewriter=class {
+  on(selector,handler){assert.equal(selector,'#trialForecast');this.handler=handler;return this}
+  transform(response){
+   write=this.handler.element({setAttribute:(key,value)=>response.headers.set(key,value)})
+   return response
+  }
+ }
+ const guest=page()
+ const opened=withSeoulSky(guest,true)
+ await Promise.resolve()
+ assert.ok(write)
+ assert.equal(guest.headers.has('data-seoul'),false)
+ deferred.resolve(Response.json(rows))
+ assert.equal(await opened,guest)
+ await write
+ assert.equal(guest.headers.get('data-seoul'),'[[100,71,80,4]]')
  call.mock.mockImplementation(async()=>new Response('',{status:302}))
  const original=page()
  assert.equal(await withSeoulSky(original),original)
  call.mock.mockImplementation(async()=>{throw Error('offline')})
  assert.equal(await withSeoulSky(original),original)
+})
+
+import {readFileSync} from 'node:fs'
+import {trialDocument} from './trial-entry.js'
+test('체험판은 게임 실행 전부터 로고와 로그인·초기화를 표시한다',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8')
+ const page=trialDocument(html,'/trial-a.js','/trial-b.woff2')
+ assert.match(page,/<header inert>.*Mino<span>Claw<\/span><small>체험<\/small>/s)
+ assert.match(page,/id="studio"[^>]*>로그인<\/button><button id="resetTrial"/)
+ assert.ok(page.includes('as="script" href="/trial-a.js"'))
+ assert.ok(page.includes('url(/trial-b.woff2)'))
+ assert.ok(page.includes('<script async src="/trial-a.js"'))
+ assert.ok(page.indexOf('id="trialForecast"')>page.indexOf('<script async'))
+ assert.ok(!page.includes('src="game.js"'))
 })

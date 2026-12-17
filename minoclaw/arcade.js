@@ -2,7 +2,13 @@ import rooftop from './rooftop.webp'
 import {lightAt,weatherAt} from './sky.js'
 
 export function arcade(host){
- const forecast=JSON.parse(host.dataset.seoul||'[]')
+ // The trial starts as soon as its script is ready. Late weather only
+ // updates the background, never the game or the current pile.
+ const read=()=>JSON.parse(host.dataset.seoul||document.getElementById('trialForecast')?.dataset.seoul||'[]')
+ let forecast=read()
+ if(!forecast.length&&document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded',()=>{forecast=read();refresh()},{once:true})
+ }
  const shop=document.createElement('div')
  shop.className='rooftop'
  host.append(shop)
