@@ -1,19 +1,24 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.12",
+  "version": "0.29.13",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "시작할 때 랜덤 배치",
-      "detail": "게임을 다시 켜면 남은 인형의 위치와 자세가 바뀌어요. 플레이 중에는 다음 판에도 배치가 이어져요.",
+      "title": "휘어지는 귀와 꼬리",
+      "detail": "긴 귀와 꼬리는 바닥이나 옆 인형을 따라 휘어요. 인형이 포개지면 맞닿은 곳부터 눌려요.",
+      "trial": true
+    },
+    {
+      "title": "집게와 조준",
+      "detail": "고무 끝이 실제로 닿아야 잡을 수 있어요. 조준 중에는 멈춘 인형의 계산을 줄였어요.",
       "trial": true
     }
   ],
   "simulation": {
     "attempts": 2000,
-    "wins": 297,
+    "wins": 288,
     "machines": 4
   }
 }

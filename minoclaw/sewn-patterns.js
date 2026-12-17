@@ -158,6 +158,9 @@ export function pattern(id){
    const rabbit=id===22
    if(rabbit){
     piece(mint,s*.212,.725,-.05,.168,.414,.13,-s*.034,'mintEar','ear')
+    // The two tufts above the brow and the cuff project past the skull
+    // and sleeve. A narrow finger must stop on these patches as well.
+    pads.push(['trim',s*.198,.489,.289,.098],['arm',s*.437,-.361,.025,.078])
     piece(0xff822b,s*.212,.711,.051,.091,.265,.042,-s*.036,'flatFoot')
     for(const j of [1,3])piece(0xffdf72,s*.069*j,.503-j*.01,.339-.016*j,.096,.125,.094,-s*.11*j)
     piece(0x152746,s*.403,-.327,.016,.118,.031,.122,s*.84,'cuff')

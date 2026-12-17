@@ -10,8 +10,37 @@ export function deckHeight(t){
  const pads=t.rig.parts
  let height=t.rig.supports.length?0:t.size*(.9-.09*Math.abs(Math.sin(t.roll)))
  const scale=t.size*(t.fill?.y??1)
- for(const p of pads)height=Math.max(height,p.r*scale-p.world.y)
+ for(const p of pads)height=Math.max(height,(p.vertical??p.r*scale)-p.world.y)
  return height
+}
+
+// Tangential reaction at the patch carrying the weight. The cotton
+// resists small offsets. A single cheek cannot hold both feet aloft.
+// Use a damped change in orientation, without imparting launch velocity.
+export function settleOnDeck(t,dt){
+ if(t.bearing||t.falling||t.chute||t.y>t.rest+.012*t.size||t.vy>.12||!t.rig.supports.length)return
+ // When wedged against another toy, the side contact carries a
+ // counter-moment. Leave rotation to the pile and collision solver.
+ if(t.burden||t.rig.marks?.length)return
+ const size=t.size
+ let bottom=-Infinity
+ for(const p of t.rig.supports)bottom=Math.max(bottom,(p.vertical??p.r*size*t.fill.y)-p.world.y)
+ let x=0,z=0,sum=0
+ for(const p of t.rig.supports){
+  const gap=bottom+p.world.y-(p.vertical??p.r*size*t.fill.y)
+  const weight=Math.max(0,1-gap/(.14*size))*p.r
+  x+=weight*p.world.x;z+=weight*p.world.z;sum+=weight
+ }
+ if(!sum)return
+ const rot=t.obj.rotation
+ x=(x/sum-t.rig.com.x)/size;z=(z/sum-t.rig.com.z)/size
+ const arm=Math.hypot(x,z)
+ if(arm<.155)return
+ const step=Math.min(1.15,4.1*(arm-.155))*dt/arm
+ const c=Math.cos(rot.y),s=Math.sin(rot.y)
+ const roll=(x*c-z*s)*Math.cos(rot.x)*step
+ t.roll+=roll;rot.z+=roll
+ rot.x-=(x*s+z*c)*step
 }
 
 // Leave a loose pile toward the glass with clearance over the chute.
@@ -45,15 +74,20 @@ export function stackHeight(top,base,sloped=false){
  if(sloped)height*=Math.sqrt(ta*ba)
  const up=top.rig?.supports,down=base.rig?.supports
  if(!up?.length||!down?.length)return height
+ // A fixed centre distance leaves daylight under small or sideways
+ // plush. With a known cut only a real supporting patch sets the height.
+ height=0
  for(const p of up)for(const q of down){
   const span=(p.r*top.size+q.r*base.size)*(p.kind==='foot'||q.kind==='foot'?.84:.93)
   const y=q.world.y-p.world.y
-  const verticalScale=(ta+ba)*.5
+  const verticalScale=((p.vertical??p.r*top.size*ta)+(q.vertical??q.r*base.size*ba))/(p.r*top.size+q.r*base.size)
   if(y+span*verticalScale<=height)continue
   const x=dx+p.world.x-q.world.x,z=dz+p.world.z-q.world.z
   const vertical=span*span-(x*sx)**2-(z*sz)**2
   if(vertical>0)height=Math.max(height,y+verticalScale*Math.sqrt(vertical))
  }
+ // Fabric caught between two bodies adds only its compressed thickness.
+ if(top.bearing===base||top.lastBearing===base)height+=top.loft||0
  return height
 }
 
@@ -196,7 +230,7 @@ export function pileLoads(toys,held,partner=null){
   let best=Infinity
   for(let j=i+1;!landed&&j<levels.length;j++){
    const base=levels[j],dy=top.y-base.y,r=Math.min(top.size,base.size)
-   if(dy<.85*r||dy>top.size+base.size)continue
+   if(dy<.58*r||dy>top.size+base.size)continue
    if(Math.abs(top.x-base.x)>1.5*r||Math.abs(top.z-base.z)>1.5*r)continue
    const height=stackHeight(top,base)
    if(dy>height+.005)continue
@@ -298,7 +332,8 @@ export function supported(a,b,x,y,z){
  if(Math.abs(top.vy-base.vy)>1.5)return false
  const radius=Math.min(top.size,base.size)
  const sign=y>0?1:-1
- if(Math.abs(y)<.85*radius)return false
+ const known=top.rig?.supports?.length&&base.rig?.supports?.length
+ if(Math.abs(y)<(known ? .58 : .85)*radius)return false
  if(top.second&&(base===top.bearing||base===top.second||base===top.third)){
   const u=top.share,v=top.thirdShare||0
   const velocity=k=>top.bearing[k]*(1-u-v)+top.second[k]*u+(top.third?.[k]??0)*v
@@ -625,11 +660,31 @@ export function rockStack(top,dt=0){
  moment.x*=1-fraction;moment.z*=1-fraction
  if(Math.abs(moment.x)+Math.abs(moment.z)<.001)top.unload=null
 }
+// A single soft support yields under an off-centre load. Integrate the
+// change in lean, not a perpetual torque that would rock a settled pile.
+function leanOnSupport(t,dt){
+ if(!t.obj?.rotation||!t.rig)return
+ const base=t.bearing,r=Math.min(t.size,base.size)
+ const x=(t.x+t.balanceX-base.x)/r,z=(t.z+t.balanceZ-base.z)/r
+ const arm=Math.hypot(x,z)
+ const gain=t.second||arm<=.17?0:Math.min(.11,(arm-.17)*.42)/arm
+ const ease=1-Math.exp(-dt*Math.sqrt(t.rig.density||1)/.21)
+ const dx=(x*gain-(t.leanX||0))*ease,dz=(z*gain-(t.leanZ||0))*ease
+ t.leanX=(t.leanX||0)+dx;t.leanZ=(t.leanZ||0)+dz
+ t.roll-=dx;t.obj.rotation.x+=dz
+}
 export function settleStack(levels,grips,dt){
  for(let i=levels.length-1;i>=0;i--){
   const top=levels[i]
-  if(!top.bearing||grips.has(top)){top.unload=null;continue}
+  if(!top.bearing||grips.has(top)){
+   top.unload=null;top.leanX=top.leanZ=top.loft=top.trapped=0
+   continue
+  }
   if(dt<=0)continue
+  const loft=top.loft||0
+  top.loft=top.bearing===top.lastBearing?loft+((top.trapped||0)-loft)*(1-Math.exp(-dt/.09)):0
+  top.trapped=0
+  leanOnSupport(top,dt)
   rockStack(top,dt)
   slideStack(top,grips,dt)
   // Exactly once per tick, outside the repeated separation passes.
@@ -646,4 +701,36 @@ export function settleStack(levels,grips,dt){
 export function delivered(t,deck){
  if(!t.chute||t.y>deck-3.5)return false
  return t.rig.parts.every(p=>t.y+p.world.y+p.r*t.size<deck)
+}
+
+// Only suspend the pile during aiming, after a continuous quiet window.
+// The claw and its collision guard still run every tick. A displacement
+// by the guard, a new support or any velocity wakes the whole pile.
+export function pileRest(){
+ let elapsed=0
+ const samples=[]
+ return (toys,dt,aiming)=>{
+  if(!aiming){elapsed=0;samples.length=0;return false}
+  const asleep=elapsed>=.32
+  let quiet=samples.length===toys.length&&elapsed>0
+  samples.length=toys.length
+  for(let i=0;i<toys.length;i++){
+   const t=toys[i],p=samples[i]??={}
+   const limit=(asleep?1e-6:.016)*t.size
+   if(t.chute||t.falling||Math.abs(t.spin)+Math.abs(t.pitchSpeed||0)+Math.abs(t.yawSpeed||0)>.025||
+      Math.abs(t.vx)+Math.abs(t.vy)+Math.abs(t.vz)>.02){
+    elapsed=0;return false
+   }
+   if(p.t!==t||t.bearing!==p.base||t.second!==p.second||t.third!==p.third||
+      Math.abs(t.x-p.x)+Math.abs(t.y-p.y)+Math.abs(t.z-p.z)>limit||
+      Math.abs(t.roll-p.roll)+Math.abs(t.obj.rotation.x-p.pitch)>(asleep?1e-6:.012))quiet=false
+  }
+  if(!quiet||!asleep&&elapsed+dt>=.32)for(let i=0;i<toys.length;i++){
+   const t=toys[i],p=samples[i]
+   p.t=t;p.base=t.bearing;p.second=t.second;p.third=t.third
+   p.x=t.x;p.y=t.y;p.z=t.z;p.roll=t.roll;p.pitch=t.obj.rotation.x
+  }
+  elapsed=quiet?elapsed+dt:dt
+  return elapsed>=.32
+ }
 }
