@@ -3,15 +3,27 @@ import {segment} from './segment';
 import { api, ApiError } from '../../shared/client/api';
 import { passkeyRegister, passkeySupported, deviceName } from './passkey';
 
-const channel = new BroadcastChannel('minoclaw-session');
+let channel: BroadcastChannel | undefined;
+try { channel = new BroadcastChannel('minoclaw-session'); }
+catch { /* 탭 간 알림이 막혀 있어도 다시 화면을 열 때 세션을 확인한다. */ }
 function leave() {
   document.body.replaceChildren();
   location.replace('/signin');
 }
-channel.onmessage = leave;
+if (channel) channel.onmessage = leave;
+function bootError(error: unknown) {
+  if (error instanceof ApiError && [401, 403].includes(error.status)) return leave();
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = '게임을 불러오지 못했어요. 다시 시도';
+  retry.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:90vw;padding:16px;border-radius:12px;background:#ffca5a;color:#231b0f;font:bold 16px system-ui';
+  retry.onclick = () => location.reload();
+  document.body.replaceChildren(retry);
+  document.body.hidden = false;
+}
 async function logout() {
   await api('/api/logout', { body: {} });
-  channel.postMessage('logout');
+  channel?.postMessage('logout');
   leave();
 }
 function account(panel: HTMLElement, status:HTMLElement) {
@@ -73,9 +85,9 @@ async function boot() {
   document.querySelector('header')?.append(signOut);
   const script = document.createElement('script');
   script.src = '/game.js';
-  script.onerror = leave;
+  script.onerror = bootError;
   document.body.append(script);
   document.body.hidden = false;
 }
 window.onpageshow = e => { if (e.persisted) location.reload(); };
-boot().catch(leave);
+boot().catch(bootError);

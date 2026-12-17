@@ -1452,3 +1452,17 @@ test('아크릴 걸치기는 집게 발과 인형이 함께 턱에 닿아야 하
  assert.equal(lever(false,0).spin,0)
  assert.equal(lever(true,.3).spin,0)
 })
+
+import {replayInfo} from './attempts.js'
+test('실패한 판도 도전 횟수와 함께 저장하고 성공 횟수와 파일명을 구별한다',()=>{
+ const run=attemptRuns(1)
+ const miss=replayInfo(run.drop(0),false)
+ assert.equal(miss.caption,'1회차 · 아쉽게 실패')
+ assert.equal(miss.name,'MinoClaw-miss-1.gif')
+ run.drop(0)
+ const win=replayInfo(run.win(0),true)
+ assert.equal(win.caption,'2회 만에 뽑았어요!')
+ assert.equal(win.name,'MinoClaw-2-tries.gif')
+ assert.equal(replayInfo(0,false).caption,'')
+ assert.equal(run.drop(0),1)
+})

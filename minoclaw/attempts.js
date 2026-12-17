@@ -37,3 +37,9 @@ export function holdPower(attempt,rise,carry){
  const fade=u*u*(3-2*u)
  return attempt>=5?1.22-.28*fade:1-.28*fade
 }
+
+export function replayInfo(tries,won){
+ if(!winCaption(tries))return {caption:'',name:'MinoClaw-replay.gif'}
+ if(won)return {caption:winCaption(tries),name:'MinoClaw-'+tries+'-tries.gif'}
+ return {caption:tries+'회차 · 아쉽게 실패',name:'MinoClaw-miss-'+tries+'.gif'}
+}

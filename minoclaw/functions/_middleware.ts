@@ -2,17 +2,30 @@ import { withSeoulSky } from '../src/sky';
 import { requireSession, USERS, type Session } from '../../shared/server/auth';
 import { json, type HubContext } from '../../shared/server/d1';
 
-const open = new Set(['/signin', '/signin.js', '/signin.css', '/version.json',
+const open = new Set(['/signin.js', '/signin.css', '/version.json',
   '/icon.svg', '/icon-180.png', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest',
   '/api/login', '/api/logout', '/api/passkey/login-options', '/api/passkey/login']);
 
 export type Context = HubContext & { data: { session: Session }; next(): Promise<Response> };
 
 export async function onRequest(ctx: Context) {
-  const { pathname } = new URL(ctx.request.url);
+  const url = new URL(ctx.request.url);
+  const { pathname } = url;
+  const read = ['GET', 'HEAD'].includes(ctx.request.method);
+  const signin = read && ['/signin', '/signin/', '/signin.html'].includes(pathname);
   const api = pathname.startsWith('/api/');
-  const trial = pathname === '/try' && ['GET', 'HEAD'].includes(ctx.request.method);
-  if (!trial && !open.has(pathname)) {
+  const trial = pathname === '/try' && read;
+  // 저장한 로그인 주소로 다시 들어와도 유효한 세션이면 게임으로 돌아간다.
+  if (signin) {
+    if (ctx.request.headers.get('cookie')) {
+      const auth = await requireSession(ctx, 'minoclaw');
+      if (!(auth instanceof Response) && USERS.includes(auth.session.user)) {
+        const location = url.searchParams.get('view') === 'preview' ? '/preview' : '/';
+        return new Response(null, { status: 302, headers: { location, 'Cache-Control': 'private, no-store' } });
+      }
+      if (auth instanceof Response && auth.status !== 401) return auth;
+    }
+  } else if (!trial && !open.has(pathname)) {
     const auth = await requireSession(ctx, 'minoclaw');
     if (auth instanceof Response) {
       if (!api && auth.status === 401)

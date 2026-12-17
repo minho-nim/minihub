@@ -1,19 +1,39 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.1",
+  "version": "0.29.2",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "아크릴 옆 집게",
-      "detail": "옆면에 걸린 발만 멈추게 해서 집게가 덜 떨려요.",
+      "title": "옆에서 집기",
+      "detail": "한 발로 턱을 짚고 반대쪽 발로 인형을 당기면 무게중심에 따라 굴러가요.",
       "trial": true
+    },
+    {
+      "title": "맨 위 인형부터",
+      "detail": "겹쳐 있으면 위쪽 인형을 먼저 감싸고 천천히 들어 올려요.",
+      "trial": true
+    },
+    {
+      "title": "연속 실패 보정",
+      "detail": "같은 기계에서 4번 놓치면 다음 성공까지 더 단단히 잡아요.",
+      "trial": true
+    },
+    {
+      "title": "다시보기 저장",
+      "detail": "성공과 실패 모두 결과 화면이나 다시보기에서 GIF로 저장할 수 있어요.",
+      "trial": true
+    },
+    {
+      "title": "로그인 유지",
+      "detail": "로그인한 브라우저로 다시 오면 게임이 바로 열려요.",
+      "trial": false
     }
   ],
   "simulation": {
     "attempts": 4000,
-    "wins": 827,
+    "wins": 607,
     "machines": 4
   }
 }

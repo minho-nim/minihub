@@ -779,8 +779,8 @@ function recordFrame(){
 }
 function playback(active){
  playing=active
- $('gif').hidden=active||!frames.length
  if(!active)capture=null
+ $('gif').hidden=!!capture||!frames.length
  $('coin').disabled=$('machines').disabled=$('studio').disabled=active
  $('coin').innerHTML=active?'0.5배 재생 중':coinHTML
  $('coin').classList.toggle('live',active)
@@ -826,7 +826,7 @@ function playFrame(dt){
    if(last){
     const file=capture.finish()
     playback(false)
-    previewGif(file,show,replayTries)
+    previewGif(file,show,replayTries,g.scored)
    }else gifIndex=Math.min(frames.length-1,gifIndex+6)
   }catch{
    playback(false);toast('GIF를 만들지 못했어요. 다시 시도해 주세요.')
@@ -834,9 +834,14 @@ function playFrame(dt){
  }
 }
 $('gif').onclick=()=>{
- if(!frames.length||g.phase!=='idle'||playing)return
- capture=gifCapture(canvas,replayTries);gifIndex=0
- playback(true)
+ if(!frames.length||g.phase!=='idle'||capture||g.paused)return
+ // Saving mid-replay always starts at frame zero. Keep the original
+ // camera snapshot so cancelling or completing restores the live view.
+ try{capture=gifCapture(canvas,replayTries,g.scored)}
+ catch{toast('GIF를 만들지 못했어요. 다시 시도해 주세요.');return}
+ gifIndex=0
+ if(!playing)playback(true)
+ $('gif').hidden=true
  $('replay').textContent='만들기 취소'
 }
 $('replay').onclick=()=>{if(frames.length&&g.phase==='idle')playback(!playing)}
@@ -1519,7 +1524,7 @@ function tick(dt){
  if(g.t>.1)for(const t of grips.keys())releaseToy(t)
  if(g.t>1.1){
   if(toys.some(t=>t.chute))break
-  if(!g.scored){tone(330);tone(247,.21,.15);toast(loss||'인형을 잡지 못했어요')}
+  if(!g.scored){replayTries=g.attempt;tone(330);tone(247,.21,.15);toast(loss||'인형을 잡지 못했어요')}
   if(!toys.length)fill()
   g.time=40;g.wx=g.wz=g.sx=g.sz=0
   change('idle');$('gif').hidden=$('replay').hidden=!frames.length
