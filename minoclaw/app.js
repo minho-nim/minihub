@@ -9,7 +9,7 @@ import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {brushEars,separateCores,fabricContact,pullAlong,rigToy,pose,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
+import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -784,12 +784,13 @@ function clearReplay(){
 }
 function recordFrame(){
  if(frames.length>=600)return
+ const previous=frames.at(-1)?.poses
  frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,tipPitch:g.tipPitch,tipBank:g.tipBank,leanX:g.leanX,leanZ:g.leanZ,jaws:[...jaws],padForce:[...padForce],padBend:[...padBend],
-  poses:toys.map(t=>capturePose(t))})
+  poses:toys.map((t,i)=>capturePose(t,false,previous?.[i]))})
 }
 function playback(active){
  playing=active
- if(!active)capture=null
+ if(!active){capture?.dispose();capture=null}
  $('gif').hidden=!!capture||!frames.length
  $('coin').disabled=$('machines').disabled=$('studio').disabled=active
  $('coin').innerHTML=active?'0.5배 재생 중':coinHTML
@@ -797,9 +798,13 @@ function playback(active){
  $('replay').textContent=active?'재생 종료':'다시 보기 ×0.5'
  $('side').hidden=!active
  if(active){
-  elapsed=0;before={focus,yaw,pitch,zoom};focus=1;zoom=1
+  // Physics is paused for replay. Save each live pose once, including
+  // prizes that have already passed through the chute.
+  const poses=new Map([...toys,...retired].map(t=>[t,capturePose(t,true)]))
+  elapsed=0;before={focus,yaw,pitch,zoom,poses,frame:null};focus=1;zoom=1
  }else{
   ;({focus,yaw,pitch,zoom}=before)
+  before=null
   for(const t of retired)machine.remove(t.obj,t.shadow)
   dirty=true
  }
@@ -810,10 +815,11 @@ function playFrame(dt){
  else elapsed+=dt*.5
  const f=frames[capture?gifIndex:Math.floor(elapsed/.02)]
  if(!f)return playback(false)
+ if(!capture&&!dirty&&before.frame===f)return
+ before.frame=f
  const caption=capture?'GIF 만드는 중 '+Math.round(100*gifIndex/frames.length)+'%':loss&&elapsed>=lossTime&&elapsed<lossTime+.85?loss:'0.5배 재생 중'
  if($('coin').textContent!==caption)$('coin').textContent=caption
  const live={...g},anglesNow=jaws,forceNow=padForce,bendNow=padBend,original=toys.splice(0)
- const restore=[]
  const {poses,jaws:recorded,padForce:forces,padBend:bends,...position}=f
  Object.assign(g,position);jaws=recorded;padForce=forces;padBend=bends
  for(const t of retired)machine.remove(t.obj,t.shadow)
@@ -822,11 +828,10 @@ function playFrame(dt){
   const t=row[0]
   if(!t.obj.parent)machine.add(t.obj,t.shadow)
   toys.push(t)
-  restore.push(capturePose(t,true))
   applyPose(row)
  }
  draw()
- for(const row of restore)applyPose(row)
+ for(const row of poses)applyPose(before.poses.get(row[0]))
  for(const t of original)if(!t.obj.parent)machine.add(t.obj,t.shadow)
  toys.splice(0,toys.length,...original);Object.assign(g,live);jaws=anglesNow;padForce=forceNow;padBend=bendNow
  if(capture){
@@ -960,7 +965,7 @@ $('studio').onclick=()=>{
   const front=t=>Math.hypot(t.x,t.z-1.5)+(t.id>=scanStart?3:0)
   const spot=existing||toys.reduce((a,b)=>front(a)<front(b)?a:b)
   spot.rest=spot.y=floor+spot.size*.96
-  disposePrize(spot)
+  disposePrizeModel(spot)
   machine.remove(spot.obj)
   spot.obj=model;spot.id=id;spot.roll=0;spot.mass=model.userData.mass*(spot.size/.93)**2;spot.center=model.userData.center;spot.spin=0
   model.rotation.set(-.17,-.22,0)
@@ -1178,6 +1183,13 @@ function moveTo(x,z,dt,limit=Infinity){
  g.x=x;g.z=z;g.vx=g.vz=0;return true
 }
 function disposePrize(toy){
+ disposePrizeModel(toy)
+ // Each prize owns its shadow plane and material. The map is shared.
+ toy.shadow.geometry.dispose()
+ toy.shadow.material.dispose()
+}
+// A scan replaces the model in place and keeps the same shadow.
+function disposePrizeModel(toy){
  unbind(toy)
  if(toy.id>=scanStart){
   toy.obj.geometry.dispose()
@@ -1336,7 +1348,11 @@ function physics(dt){
    else if(contacts.length<hold.initialCount&&!hinge)trackSupport(t,contacts,dt)
    const pivot=r.pivot.clone().applyQuaternion(r.q)
    const lever=r.com.clone().sub(pivot)
-   turnHeld(t,lever,contacts.length,grips.size===2,hinge,g,scale(),dt)
+   if(t.burden>0){
+    lever.x+=t.balanceX-r.com.x
+    lever.z+=t.balanceZ-r.com.z
+   }
+   turnHeld(t,lever,contacts.length,grips.size===2,hinge,g,scale(),dt,contacts)
    if(hinge&&t.y<=t.rest+.02){
     // The deck supports the torso until the winch has taken up the slack.
     r.omega*=.48;r.tilt*=.48
@@ -1352,9 +1368,20 @@ function physics(dt){
    // Resolve the wall before deriving velocity from the constrained pose.
    t.previousY=oldY
    pose(t)
+   const wantedX=t.x,wantedZ=t.z
    clearChuteWall(t)
    containPads(t)
+   // Keep the wall correction in the hanging constraint. Otherwise the
+   // same finger tries to push the prize back through the acrylic.
+   hold.x+=t.x-wantedX;hold.z+=t.z-wantedZ
    t.vx=(t.x-oldX)/dt;t.vy=(t.y-oldY)/dt;t.vz=(t.z-oldZ)/dt
+   const v=hold.motion??={vx:0,vy:0,vz:0}
+   const follow=1-Math.exp(-dt/.045)
+   v.vx+=follow*(clamp(t.vx,-4,4)-v.vx)
+   v.vy+=follow*(clamp(t.vy,-6,4)-v.vy)
+   v.vz+=follow*(clamp(t.vz,-4,4)-v.vz)
+   if(t.x!==wantedX&&v.vx*(t.x-wantedX)<0)v.vx=0
+   if(t.z!==wantedZ&&v.vz*(t.z-wantedZ)<0)v.vz=0
    t.falling=false
    flex(t,dt,true)
    t.squeeze=clamp(hold.force*.032,.035,.145)
@@ -1399,7 +1426,10 @@ function physics(dt){
    if(dx*dx+dy*dy+dz*dz>span*span&&a.bearing!==b&&b.bearing!==a)continue
    if(!pass){brushEars(a,b);brushEars(b,a)}
    if(!grips.has(a)&&!grips.has(b)){
-    if(!pass)fabricContact(a,b,dt)
+    // Vertical load and tangential slip are already resolved by the
+    // support solver. A second oblique impact would scatter the bases.
+    if(!pass&&a.bearing!==b&&a.second!==b&&a.third!==b&&
+       b.bearing!==a&&b.second!==a&&b.third!==a)fabricContact(a,b,dt)
     separate(a,b);separateCores(a,b)
    }
    else if(g.phase==='raise'||g.phase==='carry'){
@@ -1499,7 +1529,8 @@ function tick(dt){
    const h=contact(i,jaws[i],origin(),scale(),toys.filter(t=>!grips.has(t)),true)
    if(h&&h.ny>.15)drag+=h.depth/h.t.size*h.ny
   }
-  const a=14*profile().power*motor.winch/(1+.083*suspended)*(1-.58*pickup)
+  const takeup=g.held?.32+.68*T.MathUtils.smoothstep(g.t,0,.22):1
+  const a=14*profile().power*motor.winch/(1+.083*suspended)*(1-.58*pickup)*takeup
   liftSpeed=Math.min(2.43*motor.winch/(1+drag*7+.027*suspended),liftSpeed+a*dt,Math.sqrt(2*a*Math.max(0,6.03-g.y)))
  }
  else liftSpeed=0
@@ -1516,7 +1547,10 @@ function tick(dt){
    const joint=hits[i]?.joint
    const follow=joint&&grips.get(hits[i].t)?.joint===joint
    const speed=follow?.84:.48+.25*reach
-   return rimAngle(i,angle,limitJaw(i,Math.min(.185,angle+dt*(speed+(1.12-speed)*pickup)),p,s,carried,angle),p,s)
+   // When the prize starts slipping, the unloaded finger closes faster
+   // than one blocked by cloth. Collision limits still take precedence.
+   const takeup=hits[i]?1.12:1.54
+   return rimAngle(i,angle,limitJaw(i,Math.min(.185,angle+dt*(speed+(takeup-speed)*pickup)),p,s,carried,angle),p,s)
   })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
@@ -1534,15 +1568,21 @@ function tick(dt){
    const mass=t.mass+(t.burden||0)+hold.dragMass,accelY=(liftSpeed-lastLift)*metre/dt+cableRebound(carry)
    hold.dragMass=0
    const side=Math.hypot(lateral,spinLoad)
-   const load=referenceKg*mass*Math.hypot(Math.max(0,9.81+accelY),side)
+   // Transfer the weight as the underlying stuffing rebounds. The
+   // base cannot provide support once the actual gap exceeds the nap.
+   const base=pickupFloor(t,hold)
+   const supported=pickup*(1-T.MathUtils.smoothstep(t.y-base,0,.07*t.size))
+   const loadMass=mass*(1-.7*supported)
+   const load=referenceKg*loadMass*Math.hypot(Math.max(0,9.81+accelY),side)
    fingerFriction(t,hits,hold,load/Math.max(.01,support))
    catchSeam(t,hits,hold,dt)
    const moving=hold.speed>0
    const grip=gripFor(t,hits,p.x,p.z,moving,s,other)
    hold.force=pickupForce(t,hits,grip,s,pickup)
-   const accel=slipRate(hold.force*support,mass,accelY,side,moving)
-   hold.speed=Math.max(0,hold.speed+dt*accel)/(1+dt*8)
-   const clearance=Math.max(0,g.y+hold.y-pickupFloor(t,hold)+liftSpeed*dt)
+   const accel=slipRate(hold.force*support,loadMass,accelY,side,moving)
+   const damping=8+napDamping(t,hits,grip,pickup)
+   hold.speed=Math.max(0,hold.speed+dt*accel)/(1+dt*damping)
+   const clearance=Math.max(0,g.y+hold.y-base+liftSpeed*dt)
    if(hold.slip+hold.speed*dt>clearance)hold.speed=Math.min(hold.speed,liftSpeed)
    hold.slip=Math.min(clearance,hold.slip+dt*hold.speed)
    if(!hits.some(h=>h?.t===t)||hold.slip>.32*t.size)releaseToy(t)
@@ -1689,6 +1729,9 @@ function aimMoved(){
 }
 let last=performance.now(),acc=0,submitted=false,stillTime=0
 function loop(now){
+ if(document.hidden){
+  last=now;submitted=false;requestAnimationFrame(loop);return
+ }
  let dt=Math.max(0,(now-last)/1000);last=Math.max(now,last)
  if(submitted&&!g.paused&&(g.phase!=='idle'||playing)&&!document.hidden){
   slow=dt>.033?slow+(dt>.08?2:1):Math.max(0,slow-1)

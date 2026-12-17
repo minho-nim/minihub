@@ -10,7 +10,7 @@ export function gifCapture(scene,tries=0,won=true){
  const w=surface.width=Math.round(scene.clientWidth*ratio)
  const h=surface.height=Math.round(scene.clientHeight*ratio)
  const ctx=surface.getContext('2d',{willReadFrequently:true})
- const gif=GIFEncoder()
+ let gif=GIFEncoder()
  return {
   add(delay){
    ctx.fillStyle='#152333';ctx.fillRect(0,0,w,h)
@@ -36,7 +36,11 @@ export function gifCapture(scene,tries=0,won=true){
   },
   finish(){
    gif.finish()
-   return new File([gif.bytes()],name,{type:'image/gif'})
+   return new File([gif.bytesView()],name,{type:'image/gif'})
+  },
+  dispose(){
+   gif=null
+   surface.width=surface.height=0
   }
  }
 }
@@ -67,7 +71,12 @@ export function previewGif(file,show,tries=0,won=true){
   image.alt=caption+' 뽑기 다시보기'
  }
  const reader=new FileReader()
- reader.readAsDataURL(file)
+ // A mobile share or download needs the file only. Avoid creating a
+ // second, base64-encoded copy unless the user asks to copy it.
+ function prepareCopy(){
+  if(reader.readyState===FileReader.EMPTY)reader.readAsDataURL(file)
+ }
+ if(!mobile)prepareCopy()
  const message='복사했어요. 대화창에 붙여넣으세요. 움직임이 보이지 않으면 GIF 파일을 첨부하세요.'
  // Some browsers only expose HTML and PNG to the system clipboard.
  // Embed the complete GIF in rich text so compatible apps keep all frames.
@@ -79,7 +88,9 @@ export function previewGif(file,show,tries=0,won=true){
   e.clipboardData.setData('text/html',markup())
   status.textContent=message
  }
- document.addEventListener('copy',copy)
+ const events=new AbortController()
+ const options={signal:events.signal}
+ document.addEventListener('copy',copy,options)
  const button=/** @type {HTMLButtonElement} */(preview.querySelector('#copyFile'))
  const shortcut=e=>{
   if(!modal.open||!preview.isConnected||!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||
@@ -87,9 +98,13 @@ export function previewGif(file,show,tries=0,won=true){
   e.preventDefault()
   if(!e.repeat)button.click()
  }
- document.addEventListener('keydown',shortcut)
+ document.addEventListener('keydown',shortcut,options)
  button.addEventListener('click',async()=>{
   try{
+   prepareCopy()
+   if(reader.readyState===FileReader.LOADING)
+    await new Promise(resolve=>reader.addEventListener('loadend',resolve,{once:true}))
+   if(!preview.isConnected||!modal.open)return
    if(!reader.result)throw Error()
    const formats={'text/html':new Blob([markup()],{type:'text/html'})}
    if(ClipboardItem.supports?.('image/gif'))formats['image/gif']=file
@@ -102,9 +117,9 @@ export function previewGif(file,show,tries=0,won=true){
    await navigator.clipboard.write([new ClipboardItem(formats)])
    status.textContent=message
   }catch{
-   if(!document.execCommand('copy'))status.textContent='복사를 사용할 수 없어요. '+link.textContent+'을 눌러 주세요.'
+   if(preview.isConnected&&modal.open&&!document.execCommand('copy'))status.textContent='복사를 사용할 수 없어요. '+link.textContent+'을 눌러 주세요.'
   }
- })
+ },options)
  preview.querySelector('#shareFile')?.addEventListener('click',async()=>{
   try{await navigator.share(shareData)}
   catch(e){
@@ -112,10 +127,11 @@ export function previewGif(file,show,tries=0,won=true){
    status.textContent='공유 창을 열 수 없어요. '+link.textContent+'을 눌러 주세요.'
    if(native&&preview.isConnected){preview.classList.remove('nativeSave');link.focus()}
   }
- })
+ },options)
  modal.addEventListener('close',()=>{
-  document.removeEventListener('copy',copy)
-  document.removeEventListener('keydown',shortcut)
+  events.abort()
+  if(reader.readyState===FileReader.LOADING)reader.abort()
   image.removeAttribute('src');link.removeAttribute('href');URL.revokeObjectURL(url)
+  preview.remove()
  },{once:true})
 }

@@ -128,6 +128,56 @@ export function cushionLanding(top,base){
  base.squeeze=Math.max(base.squeeze||0,Math.min(.12,down*.01))
  return true
 }
+// A fast drop crosses the support plane between ticks. Resolve the whole
+// footprint before an individual sloping flank can kick the pile apart.
+function landAcross(top,levels,index,held,partner){
+ if(!top.falling||top.vy>=-1.5||!(top.previousY>top.y))return false
+ const near=[],size=top.size
+ let highest=-Infinity
+ for(let j=index+1;j<levels.length;j++){
+  const b=levels[j],r=Math.min(size,b.size)
+  if(b===held||b===partner||b.falling||b.chute||top.vy>=b.vy-1.5||
+   top.y-b.y<.68*r||top.y-b.y>size+b.size)continue
+  const x=top.x+top.balanceX-b.x,z=top.z+top.balanceZ-b.z
+  if(x*x+z*z>(1.04*r)**2)continue
+  const h=b.y+stackHeight(top,b,true)
+  if(h<top.y-.16*size||h>top.previousY+.04*size)continue
+  near.push(b)
+  highest=Math.max(highest,h)
+ }
+ if(near.length<2||highest<top.y)return false
+ // Test the swept pose, even if the end of the step is below both pads.
+ const plane={...top,y:highest}
+ if(near.length>=3)tripod(plane,near)
+ if(!plane.bearing)bridge(plane,near)
+ if(!plane.second||plane.bridgeY<top.y-.065*size)return false
+ const u=plane.share,v=plane.thirdShare||0
+ const supports=[[plane.bearing,1-u-v],[plane.second,u]]
+ if(plane.third)supports.push([plane.third,v])
+ let vx=0,vy=0,vz=0,inverse=1/top.mass
+ for(const [b,f] of supports){
+  vx+=b.vx*f;vy+=b.vy*f;vz+=b.vz*f
+  inverse+=f*f/b.mass
+ }
+ const speed=Math.hypot(top.vx-vx,top.vz-vz),down=vy-top.vy
+ // Fast sideways throws roll off, as do landings outside the support area.
+ const nap=top.friction??1
+ if(down<=0||speed>Math.min(.7*down,Math.sqrt(.28*gravity*size*nap)))return false
+ const brake=Math.min(1,.55*nap*down/Math.max(speed,.001))
+ const ix=(top.vx-vx)*brake/inverse,iz=(top.vz-vz)*brake/inverse
+ for(const [b,f] of supports){
+  b.vx+=ix*f/b.mass;b.vz+=iz*f/b.mass
+  compress(b,0,1,0,down*.022*f*top.mass/(b.mass+top.mass*f))
+ }
+ compress(top,0,1,0,down*.013)
+ top.vx-=ix/top.mass;top.vz-=iz/top.mass
+ top.vy=vy;top.y=Math.min(top.previousY,plane.bridgeY)
+ top.spin*=.32;top.pitchSpeed=(top.pitchSpeed||0)*.32
+ top.falling=false
+ top.bearing=plane.bearing;top.second=plane.second;top.third=plane.third
+ top.share=u;top.thirdShare=v;top.bridgeY=plane.bridgeY
+ return true
+}
 export function pileLoads(toys,held,partner=null){
  const levels=toys.filter(t=>!t.chute).sort((a,b)=>b.y-a.y)
  for(const t of levels){
@@ -139,9 +189,10 @@ export function pileLoads(toys,held,partner=null){
  for(let i=0;i<levels.length;i++){
   const top=levels[i]
   if(top===held||top===partner)continue
+  const landed=landAcross(top,levels,i,held,partner)
   const near=[]
   let best=Infinity
-  for(let j=i+1;j<levels.length;j++){
+  for(let j=i+1;!landed&&j<levels.length;j++){
    const base=levels[j],dy=top.y-base.y,r=Math.min(top.size,base.size)
    if(dy<.85*r||dy>top.size+base.size)continue
    if(Math.abs(top.x-base.x)>1.5*r||Math.abs(top.z-base.z)>1.5*r)continue

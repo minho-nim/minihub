@@ -1802,3 +1802,81 @@ test('게임 영역에서만 기본 끌기와 더블탭을 막고 마우스와 �
  assert.ok(click('mouse'))
  assert.ok(click('',0))
 })
+
+import {napDamping} from './dynamics.js'
+test('빠르게 떨어진 무거운 인형은 두 받침을 옆으로 밀지 않고 그 위에 앉는다',()=>{
+ for(const mass of [.6,1,3]){
+  const a=cushion(3,-.65),b=cushion(3,.65)
+  const t={...cushion(4.01),mass,falling:true,previousY:4.18,vy:-17}
+  pileLoads([a,b,t],null)
+  assert.equal(t.falling,false)
+  assert.ok(t.bearing&&t.second)
+  assert.ok(Math.abs(a.burden-mass/2)<1e-6&&Math.abs(b.burden-mass/2)<1e-6)
+  for(let i=0;i<60;i++){
+   t.previousY=t.y
+   t.vy-=gravity*.01;t.y+=t.vy*.01
+   const levels=pileLoads([t,b,a],null)
+   settleStack(levels,new Map(),.01)
+   separate(t,a);separate(t,b)
+  }
+  assert.ok(t.y>4&&t.y<4.12)
+  assert.equal(a.x,-.65);assert.equal(b.x,.65)
+  assert.equal(a.vx,0);assert.equal(b.vx,0)
+ }
+})
+test('세 받침에 대각선으로 닿으면 하중과 수평 운동량을 보존하고, 공중에서는 잡아두지 않는다',()=>{
+ const a=cushion(3,-.65),b=cushion(3,.65),c=cushion(3)
+ a.z=b.z=-.37;c.z=.75
+ const drop={...cushion(3.92),falling:true,previousY:4.16,vy:-24,vx:1.2,vz:-.5}
+ const air={...drop,y:4.21,previousY:4.45}
+ pileLoads([a,b,c,air],null)
+ assert.equal(air.bearing,null)
+ const levels=pileLoads([a,c,drop,b],null)
+ assert.ok(drop.third)
+ assert.ok([a,b,c].every(base=>base.burden>0))
+ assert.ok(Math.abs(a.burden+b.burden+c.burden-drop.mass)<1e-9)
+ for(const [k,value] of [['vx',1.2],['vz',-.5]]){
+  assert.ok(Math.abs(levels.reduce((sum,t)=>sum+t[k]*t.mass,0)-value)<1e-9)
+ }
+})
+test('무게중심이 받침 밖이거나 수평 속도가 너무 크면 더미에 붙지 않는다',()=>{
+ for(const move of [{z:.51},{vx:9}]){
+  const t={...cushion(4.01),previousY:4.16,vy:-15,falling:true,...move}
+  pileLoads([cushion(3,-.65),cushion(3,.65),t],null)
+  assert.equal(t.bearing,null)
+  assert.ok(t.falling)
+ }
+})
+test('접촉이 끊기면 원단의 미끄럼 저항이 남지 않고 다른 인형으로 넘어가지 않는다',()=>{
+ const t=plush(1,0),a={t,rubber:true,squeezeN:1,limitN:2}
+ assert.ok(napDamping(t,[a,a],1,1)>napDamping(t,[a,a],1,.3))
+ assert.equal(napDamping(t,[a,null],1,1),0)
+ assert.equal(napDamping(t,[a,{...a,t:{}}],1,1),0)
+ assert.equal(napDamping(t,[a,a],0,1),0)
+ assert.equal(napDamping(t,[a,a],1,0),0)
+})
+test('두 발이 잡힌 방향을 축으로 매달린 인형이 더 자유롭게 기운다',()=>{
+ const turn=axis=>{
+  const t=plush(1,0),r=t.rig
+  Object.assign(r,{omega:0,tilt:0,angle:0,pitch:0})
+  const lever=r.center.clone().set(.2,-.4,.2)
+  const contacts=[-1,1].map(k=>({x:0,z:0,[axis]:k*.42}))
+  for(let i=0;i<25;i++)turnHeld(t,lever,2,false,null,{y:5,sx:0,sz:0},1,.01,contacts)
+  return t.obj.rotation
+ }
+ const across=turn('x'),along=turn('z')
+ assert.ok(across.x>along.x&&Math.abs(along.z)>Math.abs(across.z))
+})
+test('같은 솔기 위치는 다시보기에서만 공유하고 바뀐 프레임과 실제 상태는 독립이다',()=>{
+ const t=plush(1,0)
+ t.rig.awake=true
+ const d=t.rig.parts[0].delta
+ d.x=.022
+ const first=capturePose(t),next=capturePose(t,false,first)
+ assert.equal(first[10],next[10])
+ d.y=.003
+ const changed=capturePose(t,false,next)
+ assert.notEqual(changed[10],next[10])
+ assert.equal(first[10][1],0)
+ assert.notEqual(capturePose(t,true,changed)[10],changed[10])
+})
