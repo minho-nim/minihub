@@ -21,8 +21,7 @@ export function readings({current,hourly}:Forecast){
   }
   return rows
 }
-export async function withSeoulSky(response:Response){
-  if(typeof HTMLRewriter==='undefined'||!response.ok||!response.headers.get('content-type')?.includes('text/html'))return response
+async function forecast(){
   try{
     // Workers accepts manual and follow only. Reject 3xx via data.ok.
     const init:RequestInit & {cf:object}={
@@ -30,14 +29,26 @@ export async function withSeoulSky(response:Response){
       cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':900,'400-599':0}}
     }
     const data=await fetch(source,init)
-    if(!data.ok)return response
-    const rows=readings(await data.json() as Forecast)
-    if(!rows.length)return response
-    return new HTMLRewriter().on('#sky',{element(el){
-      el.setAttribute('data-seoul',JSON.stringify(rows))
-    }}).transform(response)
+    return data.ok ? readings(await data.json() as Forecast) : []
   }catch{
     // A weather outage should leave the local sun cycle and game intact.
-    return response
+    return []
   }
+}
+export async function withSeoulSky(response:Response,trial=false){
+  if(typeof HTMLRewriter==='undefined'||!response.ok||!response.headers.get('content-type')?.includes('text/html'))return response
+  const pending=forecast()
+  if(trial){
+    // The header and async game script can stream before the forecast.
+    // Await only at the last element, after all interactive markup.
+    return new HTMLRewriter().on('#trialForecast',{async element(el){
+      const rows=await pending
+      if(rows.length)el.setAttribute('data-seoul',JSON.stringify(rows))
+    }}).transform(response)
+  }
+  const rows=await pending
+  if(!rows.length)return response
+  return new HTMLRewriter().on('#sky',{element(el){
+    el.setAttribute('data-seoul',JSON.stringify(rows))
+  }}).transform(response)
 }

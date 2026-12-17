@@ -10,7 +10,7 @@ import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {brushEars,separateCores,fabricContact,pullAlong,rigToy,pose,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,deckY as floor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
+import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,rakeTravel,hubStop,settleClose,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -28,6 +28,7 @@ const trial=document.body.hasAttribute('data-trial')
 const stock=trial?trialIds.map(i=>allStock[i]):allStock
 ;prepareStock(stock).then(start).catch(error=>{
  console.error(error)
+ if(trial)$('trialStatus').textContent='인형을 불러오지 못했어요. 새로고침해 주세요.'
  $('coin').disabled=true
  $('coin').textContent='인형 로딩 실패'
  $('toast').hidden=false
@@ -35,15 +36,7 @@ const stock=trial?trialIds.map(i=>allStock[i]):allStock
 })
 async function start(){
 if(trial){
- const button=$('studio')
- button.textContent='로그인'
- button.setAttribute('aria-label','체험 종료 후 로그인')
- document.querySelector('.logo').textContent='미노클로 체험'
- const reset=document.createElement('button')
- reset.id='resetTrial';reset.textContent='초기화'
- reset.setAttribute('aria-label','체험판 초기화')
- button.after(reset)
- reset.onclick=()=>{
+ $('resetTrial').onclick=()=>{
   show('<h2>체험을 처음부터 시작할까요?</h2><p>체험 중 모은 인형과 포인트, 현재 배치와 다시보기가 사라져요. 로그인 계정 기록은 그대로예요.</p><button id="resetNow">체험 초기화</button>','취소')
   $('resetNow').onclick=()=>location.reload()
   $('close').focus()
@@ -1327,7 +1320,8 @@ function engage(dt){
  })
  if(g.phase==='close')hits.forEach((h,i)=>{
   if(!h)return
-  const travel=(jaws[i]-previous[i])*1.28*s
+  const travel=rakeTravel(h,priorHits[i],i,previous[i],jaws[i],p,s)
+  if(!travel)return
   const alone=!hits.some((other,j)=>j!==i&&other?.t===h.t)
   const lip=g.pivot?.lip&&g.pivot.arm!==i
   if(lip||alone)rollPrize(h,p,travel,dt,lip)
@@ -1641,25 +1635,13 @@ function tick(dt){
  switch(g.phase){
  case 'lower':{
  const p=origin(),s=scale()
- let stopY=floor+.38*s
- // Only the narrow hub imposes a central stop. The fingers find
- // their own depth around the actual rotated panels, including gaps.
- for(const t of toys){
-  if(t.chute||Math.hypot(t.x-p.x,t.z-p.z)>1.4*t.size)continue
-  for(const pad of t.rig.panels){
-   const r=pad.r*t.size
-   const dx=t.x+pad.world.x-p.x,dz=t.z+pad.world.z-p.z
-   const d=Math.hypot(dx,dz),gap=Math.max(0,d-.22*s)
-   // Match the visible, compressed ellipsoid under the central hub.
-   const lateral=gap?gap/d*Math.hypot(dx/t.fill.x,dz/t.fill.z):0
-   if(lateral<r)stopY=Math.max(stopY,t.y+pad.world.y+t.fill.y*Math.sqrt(r*r-lateral*lateral)+.27*s-.06*t.size)
-  }
- }
+ const stopY=hubStop(p,s,toys,floor)
  if(seatClaw(g,s,jaws,toys,floor,stopY,dt)){tone(155);change('close','집는 중')}
  motorStart=clawStep(g,s,jaws)
  break
  }
  case 'close':
+ settleClose(g,scale(),jaws,toys,hits,floor,dt)
  g.close=Math.min(1,g.t/drive.dig)
  // Let a free finger finish its stroke against a single loaded side.
  // engage() still enforces the glass, rail and cloth travel limits.
@@ -1838,4 +1820,9 @@ function loop(now){
 }
 document.fonts.ready.then(()=>dirty=true)
 draw();requestAnimationFrame(loop)
+if(trial){
+ $('trialStatus').remove()
+ document.querySelector('main').inert=false
+ document.querySelector('header').inert=false
+}
 }

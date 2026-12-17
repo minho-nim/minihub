@@ -134,6 +134,19 @@ export function finishStroke(hits,jaws){
  }
  return contact
 }
+// Only the moving rubber can rake a loose toy. A higher link still
+// transmits normal pressure but cannot borrow the tip's entire stroke.
+export function rakeTravel(hit,prior,arm,before,after,origin,s){
+ if(!hit?.rubber||hit.depth<=0||after<=before||!prior?.rubber||prior.t!==hit.t)return 0
+ if(hit.traction===false||prior.traction===false)return 0
+ const heel=fingerPoint(arm,before,4,origin.turn,origin)
+ const toe=fingerPoint(arm,before,5,origin.turn,origin)
+ const x=hit.x-origin.x,z=hit.z-origin.z
+ const dx=(heel[0]+(toe[0]-heel[0])*hit.along)*s-x
+ const dz=(heel[2]+(toe[2]-heel[2])*hit.along)*s-z
+ return Math.max(0,(x*dx+z*dz)/Math.max(.01,Math.hypot(x,z)))
+}
+
 // Each loaded pad has its own stick/slip state. A rotating toy can slide
 // past one finger while the opposite patch is stationary. Compression and
 // the normal direction set the static limit. Use a lower threshold to stick
@@ -752,7 +765,7 @@ export function probeDescent(origin,scale,jaws,toys,dt,seats=null,supports=null)
      supports[i]={arm:i,segment:hit.segment,along:hit.along,depth:hit.excess,t,normal:-hit.ny}
    }
    // Glancing pressure starts before the padding bottoms out.
-   easeBlock(hit,dt*Math.min(1,hit.depth/(.09*t.size)))
+   if(dt>0)easeBlock(hit,dt*Math.min(1,hit.depth/(.09*t.size)))
   }
  }
  return blocked
@@ -986,6 +999,37 @@ export function feelJaw(g,i,open,angle,hit,dt){
  if(!g.seated)return Math.max(open,angle-dt*.82)
  if((g.seated&(1<<i))||g.blocked<.025||hit?.ny<-.12)return angle
  return Math.min(open+.105,angle+dt*.62)
+}
+
+export function hubStop(p,s,toys,floor){
+ let stopY=floor+.38*s
+ // Only the narrow hub imposes a central stop. The fingers find
+ // their own depth around the actual rotated panels, including gaps.
+ for(const t of toys){
+  if(t.chute||Math.hypot(t.x-p.x,t.z-p.z)>1.4*t.size)continue
+  for(const pad of t.rig.panels){
+   const r=pad.r*t.size
+   const dx=t.x+pad.world.x-p.x,dz=t.z+pad.world.z-p.z
+   const d=Math.hypot(dx,dz),gap=Math.max(0,d-.22*s)
+   // Match the visible, compressed ellipsoid under the central hub.
+   const lateral=gap?gap/d*Math.hypot(dx/t.fill.x,dz/t.fill.z):0
+   if(lateral<r)stopY=Math.max(stopY,t.y+pad.world.y+t.fill.y*Math.sqrt(r*r-lateral*lateral)+.27*s-.06*t.size)
+  }
+ }
+ return stopY
+}
+
+// The winch leaves a short length of slack when the fingers start to
+// close. If the first support slips away, follow gravity into the gap.
+// A captured seam, opposing grip, glass or real support ends the descent.
+export function settleClose(g,s,jaws,toys,hits,deck,dt){
+ if(g.pivot||g.t>.31||hits.some(h=>h&&(h.hook||hits.some(k=>k&&k!==h&&k.t===h.t))))return
+ const pose=headPose(g,s)
+ const y=Math.max(hubStop(pose,s,toys,deck),g.y-dt*s*Math.min(.72,gravity*g.t))
+ if(y>=g.y)return
+ const next={...g,y}
+ if(guardJaws(next,s,jaws,null,deck)||next.sx!==g.sx||next.sz!==g.sz)return
+ if(!probeDescent(headPose(next,s),s,jaws,toys,0))g.y=y
 }
 
 // Lower the suspended head about its loaded fingers. One arm defines a
