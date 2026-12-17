@@ -599,7 +599,7 @@ test('기본 인형 27종이 순환하고 기존 배치에서 스캔 인형만 �
 
 import {haulSupport,easeBlock,landingRoll} from './dynamics.js'
 import {cushionLanding} from './pile.js'
-import {trialIds,additions,firstLoad} from './lineup.js'
+import {rotation,pileOrder,trialIds,additions,firstLoad} from './lineup.js'
 test('체험은 기존 여섯 인형과 기본·딸기·빨간 후드 가나디만 넣는다',()=>{
  assert.deepEqual(trialIds.slice(0,6),[0,1,2,3,4,5])
  assert.deepEqual(trialIds.slice(6).map(i=>additions[i-15]),['가나디','딸기 가나디','빨간 후드 가나디'])
@@ -1385,8 +1385,8 @@ test('아크릴 모서리에 고무 중간이 닿으면 그 지점을 축으로 
 })
 
 import {pickupBases,pickupFloor} from './pile.js'
-import {topGrip,pickupForce} from './dynamics.js'
-import {holdPower} from './attempts.js'
+import {topGrip,pickupForce,finishStroke} from './dynamics.js'
+import {holdPower,secureGrip,gripPower} from './attempts.js'
 test('더미에서 실제로 감싼 윗인형을 우선하고 받침이 밀려나면 원래 높이에 떠 있지 않는다',()=>{
  const top=plush(6,0),base=plush(1,0)
  top.rest=2.8;top.y=4.2;base.y=3.07;top.bearing=base
@@ -1983,4 +1983,95 @@ test('두 원단이 맞닿으면 부드러운 쪽이 더 눌리고, 서로 떨�
  assert.equal(a.rig.surface,null)
  assert.equal(b.rig.surface,null)
  assert.ok(stored[11][7]>.005)
+})
+
+function clampPair(t){
+ return [-1,1].map(sign=>({t,x:t.x+sign*.4,z:t.z,nx:-sign,ny:0,nz:0,
+  depth:.03*t.size,segment:5,rubber:true,squeezeN:.5,limitN:1}))
+}
+test('연속 실패 보정은 같은 인형을 실제로 감싸는 동안만 작용한다',()=>{
+ const a=attemptRuns(4),t=cushion(3),[left,right]=clampPair(t)
+ const power=(n,hits)=>gripPower(n,0,-1,.28,t,hits)
+ for(let i=1;i<=4;i++)assert.equal(power(a.drop(2),[left,right]),1)
+ assert.equal(power(a.drop(1),[left,right]),1)
+ for(const n of [5,6]){
+  assert.equal(a.drop(2),n)
+  assert.ok(power(n,[left,right])>1)
+  for(const hits of [[],[left],[null,right],[left,{...right,t:cushion(3)}],[left,{...right,depth:.001}],
+    [left,{...right,upperOnly:true}],[left,{...right,squeezeN:0}],[left,{...right,nx:1}],
+    [left,{...right,x:-.25}],[left,{...right,ny:-.85}]]){
+   assert.equal(power(n,hits),1)
+   assert.equal(gripPower(n,1,.5,.28,t,hits),gripPower(1,1,.5))
+  }
+  assert.equal(gripPower(n,0,-1,.28,null,[]),1)
+  assert.equal(power(n,[])*gripFor(plush(1,0),[],0,0),0)
+ }
+ assert.equal(winCaption(a.win(2)),'6회 만에 뽑았어요!')
+ assert.equal(a.drop(2),1)
+ assert.equal(a.drop(1),2)
+})
+
+import {rubberSeat} from './soft-body.js'
+test('한 발은 팔이나 발 밑을 단단히 받칠 때만 보정된다',()=>{
+ const t=cushion(3),hook={...clampPair(t)[0],ny:.68,hook:true,seat:.7,joint:'arm'}
+ for(const joint of ['arm','foot'])assert.ok(secureGrip(t,[{...hook,joint}]))
+ for(const bad of [{seat:.18},{ny:0},{joint:'ear'},{rubber:false},{hook:false},{depth:0},{squeezeN:.01}]){
+  assert.equal(secureGrip(t,[{...hook,...bad}]),false)
+ }
+})
+test('고무는 같은 천을 계속 누르고 있을 때만 눌린 모양에 따라 더 버틴다',()=>{
+ const t=plush(1,.6),p=t.rig.parts[0]
+ const [a,b]=clampPair(t).map(h=>({...h,p,depth:.06}))
+ const force=()=>gripFor(t,[a,b],0,0)
+ const before=force()
+ for(let i=0;i<30;i++){
+  pressJaw(a,1.6)
+  flex(t,.01,false)
+ }
+ assert.ok(rubberSeat(t,a)>.5&&force()>before)
+ assert.equal(rubberSeat(t,b),0)
+ for(const change of [{squeezeN:0},{depth:0},{p:t.rig.parts[1]},{rubber:false},{nx:0,nz:1}]){
+  assert.equal(rubberSeat(t,{...a,...change}),0)
+ }
+ t.rig.q.setFromAxisAngle(new Vector3(0,0,1),.6+Math.PI)
+ assert.equal(rubberSeat(t,a),0)
+ assert.ok(rubberSeat(t,b)>.5)
+})
+test('이전 받침이 빠진 자리로 조금씩 기울고 받침을 모두 잃으면 지체 없이 떨어진다',()=>{
+ const l=cushion(3,-.28),r=cushion(3,.77)
+ const m={...cushion(4.18),bearing:l,second:r,share:.3}
+ const top={...cushion(5.37),bearing:m}
+ const step=()=>settleStack([top,m,l],new Map(),.01)
+ step()
+ Object.assign(m,{lastBearing:l,lastSecond:r,lastShare:.3,second:null,share:0})
+ r.x=-2
+ step()
+ const first=-m.spin,firstAbove=top.vx
+ assert.ok(first>0&&firstAbove>0)
+ m.lastSecond=null
+ for(let i=0;i<5;i++)step()
+ assert.ok(-m.spin>first&&top.vx>firstAbove)
+ assert.ok(Math.abs(l.vx+m.vx+top.vx)<1e-8)
+ m.bearing=null
+ step()
+ assert.equal(m.unload,null)
+})
+test('첫 배치마다 인형과 자세를 섞어도 체험판과 정식판의 종류와 저장 순서는 보존된다',()=>{
+ for(const ids of [trialIds,rotation]){
+  const original=ids.slice()
+  const a=pileOrder(ids,()=>.1),b=pileOrder(ids,()=>.95)
+  assert.notDeepEqual(a.order,b.order)
+  assert.notEqual(a.phase,b.phase)
+  assert.deepEqual(ids,original)
+  assert.deepEqual(a.order.slice().sort(),original.slice().sort())
+  assert.deepEqual(a,pileOrder(ids,()=>.1))
+ }
+})
+test('닫는 시간이 끝나도 한쪽만 닿았으면 빈 발이 남은 거리만큼 닫힌다',()=>{
+ const t=cushion(3),[left,right]=clampPair(t),angles=[.12,.185,.08]
+ assert.equal(finishStroke([left,null,null],angles),true)
+ assert.equal(finishStroke([left,null,null],[.12,.185,.185]),false)
+ assert.equal(finishStroke([null,null,null],angles),false)
+ assert.equal(finishStroke([left,right,null],angles),false)
+ assert.equal(finishStroke([{...left,hook:true},null,null],angles),false)
 })

@@ -67,6 +67,7 @@ export function samePressure(a,b,epsilon=0){
 // Evaluate a smooth depression and a shallow rim of displaced stuffing.
 // The compact polynomial and its slope vanish at the edge of the patch.
 // Use the rest coordinates for both the fabric and the sewn-on details.
+export const dentProfile=u=>u>=1?0:(1-u)**2*(1-2.55*u)
 export function shapeSurface(skin,surface){
  const {source,original,mesh,inverse}=skin
  const {position,normal}=mesh.geometry.attributes
@@ -98,7 +99,7 @@ export function shapeSurface(skin,surface){
    const axial=(ax*a*tx+ay*b*ty+az*c*tz)*r*r
    const u=ax*a*a+ay*b*b+az*c*c-.5*axial*axial/(r*r)
    if(u>=1)continue
-   const edge=1-u,w=edge*edge*(1-2.55*u)
+   const edge=1-u,w=dentProfile(u)
    position.setXYZ(i,position.getX(i)+dx*w,position.getY(i)+dy*w,position.getZ(i)+dz*w)
    if(!normal)continue
    // Inverse transpose of the local deformation gradient. The fabric

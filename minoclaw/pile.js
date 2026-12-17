@@ -563,7 +563,10 @@ export function slideStack(top,grips,dt){
   const normal=gravity*dt*(top.mass+(top.burden||0))
   const lever=(z*dx-x*dz)/speed
   const stop=speed/(inv+weight*free+lever*lever*inertia)
-  const force=stop<=.67*nap*normal?stop:.51*nap*normal
+  // Stuffing between two contacts shears before the upper patch moves.
+  // Apply equal and opposite impulses, with a longer lag for soft fill.
+  const lag=base.bearing ? 1-Math.exp(-dt*Math.sqrt(base.rig?.density||1)/.044) : 1
+  const force=lag*(stop<=.67*nap*normal?stop:.51*nap*normal)
   const fx=dx*weight*force/speed,fz=dz*weight*force/speed
   px+=fx;pz+=fz;twist+=z*fx-x*fz
   if(free){base.vx-=fx*free;base.vz-=fz*free}
@@ -575,33 +578,50 @@ export function slideStack(top,grips,dt){
  if(spin)top.spin*=Math.exp(-dt*18)
 }
 
-// Resolve bottom-up so a shove reaches a second or third layer in this
-// tick. pileLoads has already accumulated their weight top-down.
-// A three-point support can become a bridge without losing its entire
-// load. A newly unsupported side settles into the gap. Pass the roll
-// upwards through slideStack before processing the layer above it.
-export function rockStack(top){
- if(!top.lastSecond||!top.bearing)return
- const prior=top.lastThird?3:2,now=top.third?3:top.second?2:1
- if(now>=prior)return
- const u=top.lastShare||0,v=top.lastThirdShare||0
- let dx=0,dz=0
- for(const [pad,weight] of [[top.lastBearing,1-u-v],[top.lastSecond,u],[top.lastThird,v]]){
-  if(!pad||pad===top.bearing||pad===top.second||pad===top.third)continue
-  dx+=(pad.x-top.x)*weight
-  dz+=(pad.z-top.z)*weight
+// A bridge losing one support rolls towards the vacated spot, even
+// when the extracted prize has already swung across to the far side.
+export function rockStack(top,dt=0){
+ const count=top.third?3:top.second?2:1
+ const prior=top.lastThird?3:top.lastSecond?2:1
+ if(!top.bearing||count>prior)top.unload=null
+ if(!top.bearing)return
+ if(count<prior){
+  const u=top.lastShare||0,v=top.lastThirdShare||0
+  let dx=0,dz=0
+  const points=top.footprint
+  for(const [pad,weight,i] of [[top.lastBearing,1-u-v,0],[top.lastSecond,u,2],[top.lastThird,v,4]]){
+   if(!pad||pad===top.bearing||pad===top.second||pad===top.third)continue
+   dx+=(points?.[i]??(pad.x-top.x))*weight
+   dz+=(points?.[i+1]??(pad.z-top.z))*weight
+  }
+  const arm=Math.hypot(dx,dz)
+  if(arm>=.02*top.size){
+   const tilt=Math.min(1.4,Math.sqrt(gravity/top.size)*arm/top.size*.48)/arm
+   top.unload={x:dx*tilt,z:dz*tilt}
+  }
  }
- const arm=Math.hypot(dx,dz)
- if(arm<.02*top.size)return
- const tilt=Math.min(1.4,Math.sqrt(gravity/top.size)*arm/top.size*.48)/arm
- top.spin-=dx*tilt
- top.pitchSpeed=(top.pitchSpeed||0)+dz*tilt
+ if(count>=2){
+  const points=top.footprint??=[]
+  points[0]=top.bearing.x-top.x;points[1]=top.bearing.z-top.z
+  points[2]=top.second.x-top.x;points[3]=top.second.z-top.z
+  if(top.third){points[4]=top.third.x-top.x;points[5]=top.third.z-top.z}
+ }
+ // Transfer the released torque over the rebound of the remaining pad.
+ // Never hold a falling prize up to wait for the layer below.
+ const moment=top.unload
+ if(!moment)return
+ const fraction=dt>0?1-Math.exp(-dt*Math.sqrt(top.rig?.density||1)/.058):1
+ top.spin-=moment.x*fraction
+ top.pitchSpeed=(top.pitchSpeed||0)+moment.z*fraction
+ moment.x*=1-fraction;moment.z*=1-fraction
+ if(Math.abs(moment.x)+Math.abs(moment.z)<.001)top.unload=null
 }
 export function settleStack(levels,grips,dt){
  for(let i=levels.length-1;i>=0;i--){
   const top=levels[i]
-  if(!top.bearing||dt<=0||grips.has(top))continue
-  rockStack(top)
+  if(!top.bearing||grips.has(top)){top.unload=null;continue}
+  if(dt<=0)continue
+  rockStack(top,dt)
   slideStack(top,grips,dt)
   // Exactly once per tick, outside the repeated separation passes.
   const weight=top.mass+(top.burden||0)

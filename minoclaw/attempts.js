@@ -29,9 +29,36 @@ export function winCaption(tries){
  return Number.isSafeInteger(tries)&&tries>0?tries+'회 만에 뽑았어요!':''
 }
 
-// Keep the initial lift strong. Reduce holding current only after the
-// prize clears the pile. Four misses give the next real grip extra current
-// until a win on this cabinet. A zero-contact grip still has zero capacity.
+// One entry per finger, rebuilt at every step. Never borrow pressure
+// from an adjacent toy, a top link or a contact from a previous frame.
+export function secureGrip(t,hits){
+ if(!t||t.chute)return false
+ const loaded=h=>h?.t===t&&!h.upperOnly&&h.segment>=3&&h.depth>=.012*t.size&&
+  h.limitN>0&&h.squeezeN>=.08*h.limitN
+ for(let i=0;i<hits.length;i++){
+  const a=hits[i]
+  if(!loaded(a))continue
+  if(a.rubber&&a.hook&&a.seat>=.52&&a.ny>.38&&(a.joint==='arm'||a.joint==='foot'))return true
+  for(let j=0;j<i;j++){
+   const b=hits[j]
+   if(!loaded(b)||Math.max(a.segment,b.segment)<4||a.ny+b.ny<-.35)continue
+   // Opposed contact normals, or two bent ends cradling the centre
+   // from below. Two fingers pushing along the same side cannot clamp.
+   const x=t.x+(t.balanceX||0),z=t.z+(t.balanceZ||0)
+   const across=(a.x-x)*(b.x-x)+(a.z-z)*(b.z-z)
+   if(across<0&&(a.nx*b.nx+a.nz*b.nz<-.08||Math.min(a.ny,b.ny)>.45))return true
+  }
+ }
+ return false
+}
+
+// Failing to make contact never earns extra force, even on a long run.
+export function gripPower(attempt,rise,carry,loss,t,hits){
+ const eligible=attempt>=5&&secureGrip(t,hits)
+ return holdPower(eligible?attempt:1,rise,carry,loss)
+}
+
+// Motor curve for an eligible grip. The game always uses gripPower().
 export function holdPower(attempt,rise,carry,loss=.28){
  const u=carry>=0?1:Math.max(0,Math.min(1,(rise-.38)/.55))
  const fade=u*u*(3-2*u)

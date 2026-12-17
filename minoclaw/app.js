@@ -1,16 +1,16 @@
 import {samePressure} from './pressure.js'
-import {attemptRuns,winCaption,holdPower} from './attempts.js'
+import {attemptRuns,winCaption,gripPower} from './attempts.js'
 import {compress,relax} from './stuffing.js'
 import {startStick,direction,protectGameSurface} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
 import release from './version.json' with {type:'json'}
-import {prizeName,rotation,restoreIds,trialIds} from './lineup.js'
+import {prizeName,rotation,restoreIds,trialIds,pileOrder} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {brushEars,separateCores,fabricContact,pullAlong,rigToy,pose,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
+import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -395,7 +395,12 @@ function saveBoard(){
 }
 function loadBoard(){
  const rows=saved.get(selected)
- if(!rows)return fill()
+ if(!rows){
+  fill()
+  // Keep the first layout across a reload even before the first coin.
+  if(!trial&&localStorage.getItem(boardKey(selected))===null)saveBoard()
+  return
+ }
  for(const row of rows){
   addPlush(row.x,row.z,row.size,row.roll,row.yaw,row.index,row)
   const t=toys.at(-1)
@@ -422,7 +427,8 @@ function addPlush(x,z,size,roll,yaw,index,row){
  toys.push({obj,id,index,spin:0,center:obj.userData.center,mass:Number(item.mass??obj.userData.mass)*(size/.93)**2*Math.min(1,size/profile().size),size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
  rigToy(toys.at(-1))
 }
-function fill(){
+function fill(random=Math.random){
+ const {order,phase}=pileOrder(lineup,random)
  if(!trial){
   const key=storageKey('minoRotation-'+selected)
   try{
@@ -434,9 +440,10 @@ function fill(){
  let idx=0
  const {size,rows}=profile()
  function stockToy(x,z,k,upper=false,front=false){
-  addPlush(x,z,k,0,0,idx,0)
+  const id=order[(idx+selected+cycle)%order.length]
+  addPlush(x,z,k,0,0,idx,{id})
   const t=toys.at(-1)
-  scatter(t,idx++,cycle,upper,front)
+  scatter(t,idx++,phase,upper,front)
   pose(t)
   t.y=t.rest=floor+deckHeight(t)
   if(upper){
@@ -445,8 +452,8 @@ function fill(){
    if(selected===3||z<-.85){
     const base=toys.slice(0,rows[0]).reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b)
     const lean=selected===3?.12:.23
-    t.x=base.x+lean*(x-base.x)+.22*k*sin(idx*1.6+cycle*.35)
-    t.z=base.z+lean*(z-base.z)+k*(.11+.18*cos(idx*2.3+cycle*.81))
+    t.x=base.x+lean*(x-base.x)+.22*k*sin(idx*1.6+phase*.35)
+    t.z=base.z+lean*(z-base.z)+k*(.11+.18*cos(idx*2.3+phase*.81))
    }
    // Drop each toy onto the first surface below it, including toys
    // straddling two neighbours. Let gravity settle it into the gaps.
@@ -1038,7 +1045,7 @@ function versionInfo(){
   <h3>이번에 달라진 점</h3>
   <dl>${notes.map(({title,detail})=>`<dt>${title}</dt><dd>${detail}</dd>`).join('')}</dl>
   <h3>뽑힐 확률</h3>
-  <p>같은 기계에서 4번 연속 놓치면 5번째부터 성공할 때까지 집는 힘이 세져요. 조준과 인형 배치에 따라 달라지며, 성공이 보장되지는 않아요.</p>
+  <p>같은 기계에서 4번 연속 놓치면 5번째부터 성공할 때까지 인형을 양쪽에서 감싸거나 팔다리 밑에 단단히 걸었을 때만 힘을 더해요. 스치거나 놓치면 보정이 꺼지고, 성공은 보장되지 않아요.</p>
   <p>정식판 기계 4종의 고정 조준 평균은 ${average}%예요.</p>
   <p>서울 날씨 제공 · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo</a></p>
   <button id="backToHelp">게임 방법으로 돌아가기</button>
@@ -1563,7 +1570,7 @@ function tick(dt){
   const lateral=omega2*metre*Math.hypot(g.sx,g.sz)
   for(const [t,hold] of grips){
    const other=carried.find(b=>b!==t&&grips.has(b))
-   const support=holdPower(g.attempt,rise,carry,motor.loss)*(1+.13*pickup)*motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
+   const support=gripPower(g.attempt,rise,carry,motor.loss,t,hits)*(1+.19*pickup)*motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
    const eccentric=Math.hypot(hold.x+t.balanceX,hold.z+t.balanceZ)
    const spinLoad=metre*g.twist*g.twist*eccentric
    const mass=t.mass+(t.burden||0)+hold.dragMass,accelY=(liftSpeed-lastLift)*metre/dt+cableRebound(carry)
@@ -1612,6 +1619,9 @@ function tick(dt){
  }
  case 'close':
  g.close=Math.min(1,g.t/drive.dig)
+ // Let a free finger finish its stroke against a single loaded side.
+ // engage() still enforces the glass, rail and cloth travel limits.
+ if(g.close===1&&g.t<drive.dig+.14&&finishStroke(hits,jaws))break
  if(g.close===1){for(const t of toys)pose(t);engage(dt);grab(dt);change('raise','들어 올리는 중')}
  break
  case 'raise':

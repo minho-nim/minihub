@@ -1,6 +1,6 @@
 import {compress,radiusAlong} from './stuffing.js'
 import {supported,containPads,clearChuteWall,pickupFloor} from './pile.js'
-import {armContact,latches,padding} from './soft-body.js'
+import {armContact,latches,padding,rubberSeat} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
 // See docs/grip-calibration.md for measured proxies and model assumptions.
 import {metre,gravity,wallX,wallZ,lipX,lipZ,frontRail,travel} from "./cabinet.js"
@@ -124,6 +124,16 @@ export function braced(t,other,hits){
  if(!other||other===t||Math.hypot(t.x-other.x,t.y-other.y,t.z-other.z)>.69*(t.size+other.size))return false
  return hits.some(a=>a?.t===t&&a.ny>.2&&hits.some(b=>b?.t===other&&b.ny>.2&&(a.nx*b.nx+a.nz*b.nz<-.12||Math.min(a.ny,b.ny)>.62)))
 }
+export function finishStroke(hits,jaws){
+ if(!jaws.some((a,i)=>!hits[i]&&a<.18))return false
+ let contact=false
+ for(const h of hits){
+  if(!h)continue
+  if(h.hook||hits.some(b=>b&&b!==h&&(b.t===h.t||braced(h.t,b.t,hits))))return false
+  contact=true
+ }
+ return contact
+}
 // Each loaded pad has its own stick/slip state. A rotating toy can slide
 // past one finger while the opposite patch is stationary. Compression and
 // the normal direction set the static limit. Use a lower threshold to stick
@@ -153,7 +163,7 @@ export function fingerFriction(t,hits,hold,load){
  }
 }
 function surfaceGrip(t,h){
- return (h.p?.kind==='bow'?.86:h.p?.kind==='collar'?.92:1)*(t.friction??1)*(1+.08*(t.rig?.down.y||0))
+ return (h.p?.kind==='bow'?.86:h.p?.kind==='collar'?.92:1)*(t.friction??1)*(1+.08*(t.rig?.down.y||0))*(1+.22*rubberSeat(t,h))
 }
 
 // Re-seat only on a new, load-bearing undercut, never on proximity. Keep
@@ -547,9 +557,9 @@ export function turnHeld(t,lever,count,pair,hinge,g,scale,dt,contacts=null){
 // Relative drive estimates for the four gear sets. The linkage resists
 // closing most at the tip, where the moment arm is longest.
 export const motors=[
- {retention:1.34,loss:.385,response:.045,torque:1,winch:1,inertia:1},
+ {retention:1.34,loss:.47,response:.045,torque:1,winch:1,inertia:1},
  {retention:1.10,response:.032,torque:1.07,winch:1.05,inertia:.84},
- {retention:1.35,loss:.58,response:.071,torque:1.12,winch:.92,inertia:1.38},
+ {retention:1.35,loss:.612,response:.071,torque:1.12,winch:.92,inertia:1.38},
  {retention:1.12,response:.019,torque:1.12,winch:.91,inertia:.73}
 ]
 export function jawDrive(motor,prior,hit,dt,scale){
