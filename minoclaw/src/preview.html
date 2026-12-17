@@ -50,19 +50,36 @@ h2{font-size:18px;margin:0}
 .pick input{position:absolute;opacity:0;width:100%;height:100%;cursor:pointer}
 #tools{justify-content:start;font-size:14px;flex-wrap:wrap}
 @media(max-width:760px){#grid{grid-template-columns:1fr}.bar,nav{font-size:14px}.bar{gap:4px;margin:10px 0}.bar nav{width:100%}.bar button{flex:1;padding:0 4px}.label{font-size:15px}h1{font-size:21px}#tools{gap:6px}#tools>*{padding:0 9px}}
+
+.bar nav{flex-wrap:wrap;justify-content:flex-start}
+.bar nav button{white-space:nowrap}
+#grid{align-items:start}
+#grid button{align-self:start}
+#grid .label{flex-wrap:wrap}
+#grid button:focus-visible{outline-offset:2px}
+#grid .note,#crop .note{display:block;font:500 14px/1.55 Claw,system-ui,sans-serif;padding:12px 16px;color:#33485c;background:white;word-break:keep-all}
+#grid .api,#crop .api{display:flex;align-items:center;justify-content:center;gap:12px;background:white;padding:5px 12px;font-size:13px;color:#415a70}
+.api img{max-width:40%;object-fit:contain;width:124px;height:110px}
+.sheet.frontOnly{overflow:hidden}
+.sheet.frontOnly img{width:300%;max-width:none;aspect-ratio:3}
+#grid[data-mode=ganadi] button{border-top:3px solid #98deff}
+#grid .label small{margin-left:auto}
+#grid .note strong,#crop .note strong{color:#a53b23}
+@media(max-width:760px){.bar nav{display:grid;grid-template-columns:repeat(3,1fr)}.bar nav button{font-size:13px;padding:0 2px}.guides{gap:6px 12px;font-size:13px}.guides label{gap:3px}.label{padding:9px 12px}small{font-size:11px}}
 </style>
 </head>
 <body>
 <main>
 <header><b><img src="/icon.svg" width="42" height="42" alt="">MINOCLAW</b><a href="/">게임으로 ›</a></header>
 <h1>인형 시안 <span id="total"></span></h1>
-<p>인형을 누르면 크게 보거나 내 삼면도와 비교할 수 있어요.</p>
+<p>인형을 눌러 확대하거나 원본 사진을 나란히 놓고 보세요. 가나디 새 시안은 뽑기와 도감에 들어가지 않아요.</p>
 <div class="bar">
-<nav aria-label="인형 분류"><button data-set="new"></button><button data-set="old"></button><button data-set="all"></button></nav>
+<nav aria-label="인형 분류"><button data-set="latest"></button><button data-set="ganadi"></button><button data-set="review"></button><button data-set="new"></button><button data-set="old"></button><button data-set="all"></button></nav>
 <div class="guides">
 <label><input type="checkbox" id="trace">참고 윤곽 겹치기</label>
 <label><input type="checkbox" id="compare">수정 전 함께 보기</label>
 </div></div>
+<p id="context"></p>
 <p id="legend" hidden>빨간 선은 보내주신 삼면도에서 주요 윤곽을 손으로 옮긴 근사선이에요. 방향마다 높이와 좌우 중심을 맞췄어요.</p>
 <p id="error" hidden role="alert">일부 사진을 열지 못했어요. <a href="/preview">다시 불러오기</a></p>
 <div id="grid"></div>
@@ -82,17 +99,61 @@ h2{font-size:18px;margin:0}
 const stock=/*stockNames*/[]
 const revised=[0,1,2,12,14,27,28,29]
 const existing=stock.map((_,i)=>i).filter(i=>!revised.includes(i))
-const sets={new:revised,old:existing,all:[...revised,...existing]}
+const samples={white:'기본 흰색',brown:'초코 갈색',pink:'핑크',black:'검정',yellow:'노랑',potato:'고구마',tears:'눈물',blue:'하늘색 목도리',tube:'튜브'}
+const latest=[16,24,29,17,18,19,20,21,25]
+const priority=[29,28,15,22,23,27,16,24]
+const ids=stock.map((_,i)=>i)
+const sets={latest,ganadi:Object.keys(samples),review:[...priority,...ids.filter(i=>!priority.includes(i))],new:revised,old:existing,all:ids}
+const widths={0:[1,1,1],1:[2,-1,3],2:[0,3,0],12:[-1,0,0],14:[0,-1,-1],27:[1,1,1],28:[-1,-3,-8],29:[-1,1,-1]}
+const drawings=['Chibimon','Terriermon','V-mon','4','7','mv-hellokitty']
+const notes=[
+ '정면에서 양팔이 짧고 턱에 가려 어깨 시작점이 높아 보여요. 팔 안쪽 곡선을 더 길게 이을 수 있어요.',
+ '옆에서 팔 끝과 배의 경계가 희미해요. 뒤쪽 파란 꼬리의 밑동에 주름을 더할 수 있어요.',
+ '귀 밑동이 두 갈래로 바로 갈라져요. 옆에서 귀가 겹쳐 보일 때 두께를 더 확인해야 해요.',
+ '리본 양옆의 손과 발이 한 줄에 겹쳐 보여요. 옆에서 팔꿈치와 발등 사이를 구분할 여지가 있어요.',
+ '목걸이가 어깨와 손을 가려요. 팔이 꽃을 지나 몸통에 이어지는 부분을 먼저 확인하세요.',
+ '리본 아래 팔과 발등이 맞붙어 보여요. 손끝 자수와 발등 주름을 구분하면 좋겠어요.',
+ '딸기 위로 모이는 손이 둥글어요. 옆에서 어깨를 더 감싸고 손끝이 과일 표면을 따르게 할 수 있어요.',
+ '긴 귀 뒤로 팔이 가려져요. 귀가 접혀도 초록 안감과 끝의 세 갈래가 한 덩어리로 움직여야 해요.',
+ '옆에서 어깨 위 볼 장식과 팔이 한 줄로 보여요. 무릎과 발목 경계도 함께 살펴보세요.',
+ '꼬리 무게가 실리는 엉덩이와 허벅지 사이가 가늘어요. 어깨가 목으로 이어지는 폭도 좁아요.',
+ '옆에서 팔과 등껍질, 꼬리가 가까워요. 손목이 가방끈에 묻히지 않도록 확인이 필요해요.',
+ '사과가 양손 안쪽을 가려요. 옆에서 빨간 소매와 흰 손 사이의 깊은 경계를 줄일 수 있어요.',
+ '사진보다 목깃이 얇고 중앙이 벌어져요. 턱 아래 두 깃이 포개지는 두께를 보완할 수 있어요.',
+ '공 뒤로 두 손이 사라져요. 옆에서 손끝이 공을 감싸는 곡선과 어깨를 함께 확인하세요.',
+ '흰 손과 보라색 소매 경계가 곧게 끊겨요. 옆에서 치마와 허벅지가 만나는 주름이 부족해요.',
+ '목털 아래에서 두 앞다리가 곧장 시작해요. 어깨에서 앞발로 좁아지는 곡선과 뒷다리 경계를 보완할 수 있어요.',
+ '배 양쪽의 짙은 자국을 줄였어요. 팔 뿌리와 짧은 다리의 모양은 그대로예요.',
+ '나비넥타이 아래 흰 털을 밝게 했어요. 턱과 리본이 맞닿는 자리는 그대로예요.',
+ '딸기옷과 씨앗은 그대로 두고 흰 털만 밝혔어요. 소매와 어깨가 만나는 곡선은 그대로예요.',
+ '빨간 후드와 노란 옷은 유지했어요. 옆에서 후드가 볼을 감싸는 선이 곧아 보여요.',
+ '눈물 자수와 얼굴형은 유지했어요. 배 중앙과 옆구리의 명암 차이를 줄였어요.',
+ '분홍 옷의 색과 윤곽은 유지했어요. 다리와 옷단이 만나는 경계는 그대로예요.',
+ '옆에서 검은 소맷단 바로 아래 손이 작게 달려 보여요. 소매 안까지 손목이 이어지는 느낌을 살릴 수 있어요.',
+ '손이 소맷단에 비해 가늘고 등 뒤 꼬리 뿌리가 좁아요. 손목과 꼬리 밑동이 우선이에요.',
+ '흰 몸통을 덮던 얼룩 같은 음영을 줄였어요. 긴 귀와 나선 꼬리, 짧은 팔의 모양은 그대로예요.',
+ '검은 가운과 학사모는 유지했어요. 옆에서 귀가 가운 소매와 겹치는 위치를 확인하세요.',
+ '분홍 귀 끝이 손을 가려요. 접혔을 때 갈색 귀와 분홍 끝의 연결, 턱 밑 목깃을 확인하세요.',
+ '사진보다 어깨가 턱 아래로 깊게 들어가요. 멜빵 옆 소매와 손목의 각진 경계가 눈에 띄어요.',
+ '뒷면에서 팔이 몸통에 묻혀 폭이 좁아요. 사진처럼 어깨부터 팔꿈치까지 바깥으로 이어질 여지가 있어요.',
+ '턱과 가슴이 만나는 곳의 음영을 완화했어요. 옆에서 팔이 가슴에 붙는 부분과 꼬리의 각은 더 다듬을 수 있어요.'
+]
 const $=s=>document.querySelector(s)
 const dialog=$('dialog'), compare=$('#compare'),trace=$('#trace')
-let index=0, mode='new', front=false, localURL
-$('#total').textContent=stock.length+'종'
+const nameOf=id=>typeof id==='string'?'가나디 · '+samples[id]:stock[id]
+let index=0, mode=Object.hasOwn(sets,location.hash.slice(1))?location.hash.slice(1):'latest', front=false, localURL
+$('#total').textContent='게임 '+stock.length+'종 · 새 시안 '+sets.ganadi.length+'종'
 const buttons=[...document.querySelectorAll('[data-set]')]
 for(const b of buttons){
  const key=b.dataset.set
- b.textContent=({new:'수정한 인형',old:'기존 인형',all:'전체'})[key]+' '+sets[key].length
- b.onclick=()=>render(key)
+ b.textContent=({latest:'최근 수정',ganadi:'가나디 시안',review:'연결부',new:'삼면도',old:'기존 인형',all:'전체'})[key]+' '+sets[key].length
+ b.onclick=()=>{if(location.hash==='#'+key)render(key);else location.hash=key}
 }
+window.addEventListener('hashchange',()=>{
+ if(dialog.open)dialog.close()
+ const key=location.hash.slice(1)
+ render(Object.hasOwn(sets,key)?key:'latest')
+})
 function node(type,text,cls=''){
  const el=document.createElement(type)
  el.textContent=text
@@ -102,7 +163,8 @@ function node(type,text,cls=''){
 function addSheet(box,id,portrait=false){
  function image(src,overlay=false){
   const wrap=node('span','','sheet'),img=new Image()
-  img.alt=''
+  img.alt=nameOf(id)+(portrait?' 정면':' 삼면도')
+  if(portrait)wrap.classList.add('frontOnly')
   img.onerror=()=>{$('#error').hidden=false}
   img.src=src
   wrap.append(img)
@@ -111,32 +173,82 @@ function addSheet(box,id,portrait=false){
    guide.className='ref'
    guide.alt='참고 삼면도 윤곽'
    guide.onerror=img.onerror
-   guide.src='/turns/ref-'+id+'.svg'
+   const ref=typeof id==='string'?'ganadi-'+(['blue','potato','tube'].includes(id)?id:'standard'):id
+   guide.src='/turns/ref-'+ref+'.svg'
    wrap.append(guide)
   }
   box.append(wrap)
  }
- if(portrait){image('/portraits/'+id+'.webp');return}
- if(compare.checked&&revised.includes(id)){
-  box.append(node('em','수정 전 · 0.28.1'))
-  image('/turns/prev-'+id+'.webp')
-  box.append(node('em','수정 후 · 0.28.2'))
+ const draft=typeof id==='string',updated=latest.includes(id)
+ const sheet=key=>'/turns/'+key+'.webp'
+ if(draft){
+  if(compare.checked){
+   box.append(node('em','기존 · '+stock[id==='tears'?20:16]))
+   image(sheet(id==='tears'?20:16))
+  }
+  box.append(node('em','새 시안 · '+samples[id]))
+  image(sheet('ganadi-'+id),!portrait)
+ }else{
+  if(mode==='review'&&(drawings[id-6]||id===16||id===20)){
+   const cloth=id===16||id===20
+   const art=node('span','','api'),img=new Image()
+   img.src=cloth?sheet('cloth-'+id):'/turns/'+drawings[id-6]+'.png'
+   img.alt=stock[id]+' 참고 그림'
+   img.onerror=()=>{$('#error').hidden=false}
+   art.append(img,node('span',cloth?'가나디 · 기존 자수 원본':(id<9?'Digi-API':id<11?'PokéAPI':'산리오')+' · 참고 그림'))
+   box.append(art)
+  }
+  if(compare.checked&&updated&&mode!=='new'){
+   box.append(node('em','수정 전 · 0.29.13'))
+   image(sheet('v13-'+id))
+   box.append(node('em','수정 후 · 0.29.14'))
+  }else if(compare.checked&&revised.includes(id)){
+   box.append(node('em','수정 전 · 0.28.1'))
+   image(sheet('prev-'+id))
+   box.append(node('em','수정 후 · 0.28.2'))
+   if(updated){image(sheet('v13-'+id));box.append(node('em','음영 수정 · 0.29.14'))}
+  }
+  image(sheet(id),revised.includes(id)&&!portrait)
  }
- image('/turns/'+id+'.webp',revised.includes(id))
- const key=node('footer','')
- for(const angle of ['정면','왼쪽 옆면','뒷면'])key.append(node('span',angle))
- box.append(key)
+ if(!portrait){
+  const key=node('footer','')
+  for(const angle of ['정면','왼쪽 옆면','뒷면'])key.append(node('span',angle))
+  box.append(key)
+ }
+ if(mode==='review'&&widths[id]){
+  const diff=widths[id].map(v=>(v>0?'+':'')+v+'%')
+  box.append(node('em','삼면도 폭 차이 · 정면 '+diff[0]+' / 옆면 '+diff[1]+' / 뒤 '+diff[2]))
+ }
+ if(!draft&&['latest','review','new'].includes(mode)){
+  const note=node('span','','note')
+  if(mode==='review'&&priority.includes(id)&&!updated)note.append(node('strong','먼저 검토  '))
+  note.append(notes[id])
+  box.append(note)
+ }
 }
 function render(which){
+ if(mode!==which||!$('#grid').childElementCount){
+  compare.checked=['new','latest'].includes(which)
+  trace.checked=which==='new'
+ }
  mode=which
  for(const b of buttons)b.setAttribute('aria-pressed',b.dataset.set===mode)
-
- $('.guides').style.display=mode==='old'?'none':''
- $('#legend').hidden=!trace.checked||mode==='old'
+ const lines=mode!=='old'
+ trace.parentElement.style.display=lines?'':'none'
+ $('#legend').hidden=!trace.checked||!lines
+ $('#context').textContent=({
+  latest:'가나디 6종과 시나모롤 2종은 같은 모양으로 흰 털만 조정했어요. 피카츄는 턱 아래 음영을 다듬었어요.',
+  ganadi:'보내주신 아홉 가지 삼면도를 보고 만든 별도 모델이에요. 비교를 켜면 기존 가나디가 위에 나와요. 목도리 6종은 같은 기본 윤곽을 써요.',
+  review:'기본 인형 30종의 연결부를 확인해 보세요. 참고 그림 6종, 가나디 자수 원본 2종, 삼면도 윤곽 8종을 구분했어요. 폭 차이는 0.28.3 때 높이를 맞춰 잰 근삿값이에요.',
+  new:'기존 삼면도 비교 8종이에요. 피카츄는 최근 음영 수정본까지 세 단계를 보여줘요.',
+  old:'기존 의상과 모델 22종이에요.',all:'게임에 들어간 인형을 도감 순서로 보여줘요.'
+ })[mode]
+ $('#grid').dataset.mode=mode
  $('#grid').replaceChildren(...sets[which].map((id,i)=>{
   const card=node('button','')
-  const title=node('span',stock[id],'label')
-  title.append(node('small',revised.includes(id)?'0.28.2  ↗':'기존  ↗'))
+  const title=node('span',nameOf(id),'label')
+  const badge=typeof id==='string'?'시안':latest.includes(id)?'0.29.14':revised.includes(id)?'0.28.2':'기존'
+  title.append(node('small',badge+'  ↗'))
   card.append(title)
   addSheet(card,id)
   card.onclick=()=>show(i)
@@ -155,13 +267,14 @@ function show(i){
  if(index!==i)clearFile()
  index=(i+ids.length)%ids.length
  const id=ids[index],crop=$('#crop')
- $('#name').textContent=stock[id]
+ $('#name').textContent=nameOf(id)
  $('output').textContent=(index+1)+' / '+ids.length
  $('#front').textContent=front?'삼면도':'정면 크게'
  crop.classList.toggle('front',front)
  crop.replaceChildren()
  addSheet(crop,id,front)
  if(!dialog.open)dialog.showModal()
+ dialog.scrollTop=0
 }
 $('#upload').onchange=e=>{
  const file=e.target.files[0]

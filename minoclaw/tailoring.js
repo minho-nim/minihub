@@ -45,6 +45,8 @@ export async function loadStitches(id,src){
  c.drawImage(photo,0,0,512,512)
  swatches.set(id,c.getImageData(0,0,512,512).data)
 }
+// Only the natural fleece is neutral. Keep dark stitching and coloured clothing.
+const whiteFleece=id=>(id>=16&&id<=21)||id===24||id===25
 const makeSkin=(kind,belly=false)=>{
  const canvas=document.createElement('canvas')
  const factor=cabinet?(belly?.5:1):1.5
@@ -223,7 +225,12 @@ const makeSkin=(kind,belly=false)=>{
     for(let k=0;k<3;k++){
      const fur=sample[clean+k]
      const shade=fur+(sample[from+k]-fur)*mask
-     data[to+k]+=(shade*(k===0?1.047:k===1?1.094:1.109)-data[to+k])*weight
+     // The reference includes the illumination of the original muzzle.
+     // Retain the dark embroidery, remove the second shadow on light pile.
+     const fiber=T.MathUtils.smoothstep(sample[from+1],97,185)
+     const thread=shade*(k===0?1.047:k===1?1.094:1.109)
+     const neutral=249+(shade-217)*.36
+     data[to+k]+=(T.MathUtils.lerp(thread,neutral,fiber)-data[to+k])*weight
     }
    }
   }
@@ -242,7 +249,8 @@ const makeSkin=(kind,belly=false)=>{
    const tuft=nap[x]=.84*(nap[x]+(neighbour-nap[x])*Math.abs(wind))+random()
    const stitch=Math.sin((y+.36*x+Math.sin(x*.04)*2)*1.73)
    const clump=Math.sin(.042*x+.069*y+Math.sin(.031*x)*4)*Math.sin(.091*x-.026*y)
-   const grain=cloth?tuft*16+random()*13+clump*4:stitch*24+random()*6
+   const clean=whiteFleece(kind+3)&&Math.min(data[i],data[i+1],data[i+2])>186
+   const grain=cloth?(tuft*16+random()*13+clump*4)*(clean?.59:1):stitch*24+random()*6
    relief[n]=cloth?Math.max(0,Math.min(175,80+tuft*38)):207+stitch*42
    for(let j=0;j<3;j++)data[i+j]+=grain
   }
@@ -326,7 +334,7 @@ export function sewExtra(parent,id){
  const shared=[17,18,21].includes(id)?16:id===25?24:id
  const key=faceIndex(shared)
  if(!faces[key]){
-  fabrics[key]='#'+fur.toString(16).padStart(6,'0')
+  fabrics[key]=whiteFleece(id)?'#ffffff':'#'+fur.toString(16).padStart(6,'0')
   faces[key]=new T.MeshPhongMaterial({...makeSkin(key),vertexColors:true,shininess:5,specular:0x151010})
   faces[key].onBeforeCompile=faces[0].onBeforeCompile
  }
@@ -403,6 +411,8 @@ export function sewExtra(parent,id){
    if(p.kind==='ear'||p.kind==='earTip'||p.shape.startsWith('earPatch')||
       (id===22&&p.color===0xff822b))part.userData.seam=1
    else if(p.kind==='tail')part.userData.seam=2
+   else if(p.kind==='arm'||p.shape==='cuff')part.userData.seam=3
+   else if(p.kind==='foot')part.userData.seam=4
    if(p.shape==='claw')part.rotation.x=-.79
    if(p.shape==='sleevedPaw'||p.shape==='rabbitEar'){
     // Use one unbroken surface from shoulder through cuff to paw.
@@ -424,6 +434,7 @@ export function sewExtra(parent,id){
      thread.position.set(.118*Math.sin(angle),0,.122*Math.cos(angle)).applyEuler(part.rotation).add(part.position)
      thread.rotation.set(0,angle,p.angle,'ZYX')
      thread.userData.thread=true
+     thread.userData.seam=3
     }
    }
    if(p.shape==='sock'||p.shape==='plume'||p.shape==='ankle'){
@@ -661,6 +672,10 @@ function shadeJoins(objects,id){
  for(const mesh of objects){
   const geo=mesh.geometry.clone(),{position,color}=geo.attributes
   mesh.geometry=geo
+  const tint=mesh.userData.tint
+  const white=whiteFleece(id)&&(mesh===objects[0]||tint?.getHex()===0xfffcf4||tint?.getHex()===0xfffdf6)
+  if(white&&tint)mesh.userData.tint=new T.Color(0xffffff)
+  const collar=id===29&&(mesh===objects[0]||mesh===objects[1])
   if(mesh===objects[0]){
    // Stuffing swells behind the embroidered muzzle, with a small dart under the chin.
    const kind=faces.indexOf(mesh.material)
@@ -699,7 +714,16 @@ function shadeJoins(objects,id){
     const d=local.lengthSq()
     if(d>4)continue
     const gap=Math.max(0,Math.sqrt(d)-1)*pad.radius
-    light*=1-(ref?.29:.43)*Math.exp(-gap*(ref?26:17))
+    const neck=collar&&(pad.mesh===objects[0]||pad.mesh===objects[1])
+    light*=1-(neck?.092:white?.19:ref?.29:.43)*Math.exp(-gap*(white?35:ref?26:17))
+   }
+   if(white){
+    // The generic bear pattern darkens both hips, the sternum and
+    // shoulder sockets before they even touch a neighbouring piece.
+    const grain=1+(color.getX(i)-1)*(mesh===objects[1]?.09:.31)
+    const value=Math.max(.76,light)*grain*(mesh===objects[0]?1.025:1.105)
+    color.setXYZ(i,value,value,value*1.035)
+    continue
    }
    const gain=Math.max(ref?.47:.29,light)
    color.setXYZ(i,color.getX(i)*gain,color.getY(i)*gain,color.getZ(i)*gain)
@@ -1039,6 +1063,20 @@ export function finish(parent,id){
    const meshes=parent.children.filter(o=>o.isMesh)
    shadeJoins(meshes,id)
    if(!cabinet)fibers.set(id,pile(meshes,faceIndex(id)))
+   // Only blend the light after sampling the nap. Changing normals
+   // before pile() would move the short fibres along the silhouette.
+   if(id===29)for(const mesh of meshes.slice(0,2)){
+    const {position,normal}=mesh.geometry.attributes
+    const n=new T.Vector3()
+    for(let i=0;i<position.count;i++){
+     const y=position.getY(i)*mesh.scale.y+mesh.position.y
+     const blend=.78*Math.exp(-(((y+.146)/.101)**2))
+     n.fromBufferAttribute(normal,i)
+     n.y*=1-blend
+     n.normalize()
+     normal.setXYZ(i,n.x,n.y,n.z)
+    }
+   }
    panels.set(id,meshes.slice(0,2).map(o=>o.geometry))
   }
   for(const o of parts){

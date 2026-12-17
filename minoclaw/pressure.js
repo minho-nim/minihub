@@ -1,3 +1,5 @@
+import {Vector3,Quaternion} from 'three'
+const offset=new Vector3(),orientation=new Quaternion()
 // A contact lives on a piece of cloth, in its unrotated, unscaled rest
 // frame. Opposing fingers can load the same panel without cancelling out.
 const capacity=5
@@ -51,7 +53,15 @@ export function stepPressure(rig,dt){
  const out=rig.surface=rig.pressureBuffer
  for(let i=0;i<marks.length;i++){
   const {p,width,normal:n,depth}=marks[i],j=i*stride
-  out[j]=p.rest.x-n.x*p.r;out[j+1]=p.rest.y-n.y*p.r;out[j+2]=p.rest.z-n.z*p.r
+  // A rotated ellipsoid touches along its support vector, which
+  // generally isn't parallel to the pressure normal. Use the same
+  // axes as contactRadius, expressed here in the rest pose.
+  offset.copy(n)
+  if(p.axes){
+   offset.applyQuaternion(p.local).multiply(p.axes).normalize()
+    .multiply(p.axes).applyQuaternion(orientation.copy(p.local).invert())
+  }else offset.multiplyScalar(p.r)
+  out[j]=p.rest.x-offset.x;out[j+1]=p.rest.y-offset.y;out[j+2]=p.rest.z-offset.z
   out[j+3]=width
   out[j+4]=n.x;out[j+5]=n.y;out[j+6]=n.z;out[j+7]=depth
  }
@@ -105,7 +115,12 @@ export function shapeSurface(skin,surface){
    const u=ax*a*a+ay*b*b+az*c*c-.5*axial*axial/(r*r)
    if(u>=1)continue
    const edge=1-u,w=dentProfile(u)
-   position.setXYZ(i,position.getX(i)+dx*w,position.getY(i)+dy*w,position.getZ(i)+dz*w)
+   // Stuffing spreads beside the indentation. The centre and the seam
+   // outside the contact patch stay fixed in the tangential plane.
+   const spread=.46*depth/r*edge*edge
+   position.setXYZ(i,position.getX(i)+dx*w+(a-axial*tx)*spread,
+    position.getY(i)+dy*w+(b-axial*ty)*spread,
+    position.getZ(i)+dz*w+(c-axial*tz)*spread)
    // Reuse the local indentation for the contact shadow. Overlapping
    // samples use the darkest contribution, never a darkening multiplier.
    if(color){

@@ -83,6 +83,11 @@ writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('t
   rmSync('dist/samples',{recursive:true,force:true})
   cpSync('stock/portraits','dist/portraits',{recursive:true})
   cpSync('stock/turns','dist/turns',{recursive:true})
+  for(const id of [16,20])copy('stock/cloth/'+id+'.webp','dist/turns/cloth-'+id+'.webp')
+  for(const url of Object.values(artwork)){
+   const file=new URL(url).pathname.split('/').pop()
+   copy('stock/art/'+file,'dist/turns/'+file)
+  }
   writeFileSync('dist/preview.html',preview.replace('/*stockNames*/[]',JSON.stringify(stockNames)))
   writeFileSync('dist/_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]}))
 }
