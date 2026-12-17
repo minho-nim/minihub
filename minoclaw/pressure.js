@@ -1,0 +1,117 @@
+// A contact lives on a piece of cloth, in its unrotated, unscaled rest
+// frame. Opposing fingers can load the same panel without cancelling out.
+const capacity=5
+export const stride=8
+export function indent(rig,p,inward,force,reach,jaw=false){
+ if(force<=0||reach<=0||inward.lengthSq()<.5)return
+ const width=Math.min(jaw ? .38 : .54,p.r*(jaw ? .65 : 1.1)+.068)
+ const strength=force/(force+(jaw ? .72 : .51)*rig.density*p.k)
+ const goal=Math.min(reach,width*.23*strength,p.r*.24)
+ if(goal<.0006)return
+ const marks=rig.marks??=[]
+ let match,weakest,best=.87
+ for(const m of marks){
+  const alignment=m.normal.dot(inward)
+  if(m.p===p&&m.jaw===jaw&&alignment>best){match=m;best=alignment}
+  if(!weakest||Math.max(m.target,m.depth)<Math.max(weakest.target,weakest.depth))weakest=m
+ }
+ if(!match){
+  if(marks.length===capacity){
+   if(goal<=Math.max(weakest.target,weakest.depth))return
+   marks.splice(marks.indexOf(weakest),1)
+  }
+  match={p,jaw,width,normal:inward.clone().normalize(),next:inward.clone(),depth:0,target:0,memory:0}
+  marks.push(match)
+ }
+ // Several collision passes can see the same patch in one step.
+ if(goal<=match.target)return
+ match.target=goal
+ match.next.copy(inward).normalize()
+}
+
+// The outer nap gives quickly. Sustained pressure slowly expels air from
+// the stuffing and takes longer to recover than a brief brush.
+export function stepPressure(rig,dt){
+ const marks=rig.marks
+ if(!marks?.length)return
+ for(let i=marks.length-1;i>=0;i--){
+  const m=marks[i]
+  if(m.target)m.normal.lerp(m.next,.62).normalize()
+  const hold=m.target/(m.width*.23)
+  m.memory+=(hold-m.memory)*(1-Math.exp(-dt/(hold>m.memory ? .18 : .35)))
+  const goal=m.target*(.78+.22*m.memory)
+  const time=goal>m.depth ? .026 : (.070+.235*m.memory)/Math.sqrt(rig.density)
+  m.depth+=(goal-m.depth)*(1-Math.exp(-dt/time))
+  if(!m.target&&m.depth<.00045)marks.splice(i,1)
+  m.target=0
+ }
+ if(!marks.length){rig.surface=null;return}
+ const count=marks.length*stride
+ if(rig.pressureBuffer?.length!==count)rig.pressureBuffer=new Float32Array(count)
+ const out=rig.surface=rig.pressureBuffer
+ for(let i=0;i<marks.length;i++){
+  const {p,width,normal:n,depth}=marks[i],j=i*stride
+  out[j]=p.rest.x-n.x*p.r;out[j+1]=p.rest.y-n.y*p.r;out[j+2]=p.rest.z-n.z*p.r
+  out[j+3]=width
+  out[j+4]=n.x;out[j+5]=n.y;out[j+6]=n.z;out[j+7]=depth
+ }
+}
+
+export function samePressure(a,b,epsilon=0){
+ if(a===b||(!a&&!b))return true
+ if(!a||!b||a.length!==b.length)return false
+ for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>epsilon)return false
+ return true
+}
+
+// Evaluate a smooth depression and a shallow rim of displaced stuffing.
+// The compact polynomial and its slope vanish at the edge of the patch.
+// Use the rest coordinates for both the fabric and the sewn-on details.
+export function shapeSurface(skin,surface){
+ const {source,original,mesh,inverse}=skin
+ const {position,normal}=mesh.geometry.attributes
+ if(skin.bent&&normal){
+  normal.array.set(original.attributes.normal.array)
+  normal.needsUpdate=true
+ }
+ skin.bent=false
+ if(!surface)return
+ const e=inverse.elements
+ const scale=skin.scale
+ for(let j=0;j<surface.length;j+=stride){
+  const x=surface[j],y=surface[j+1],z=surface[j+2]
+  const cx=e[0]*x+e[4]*y+e[8]*z+e[12],cy=e[1]*x+e[5]*y+e[9]*z+e[13],cz=e[2]*x+e[6]*y+e[10]*z+e[14]
+  const r=surface[j+3],nx=surface[j+4],ny=surface[j+5],nz=surface[j+6],depth=surface[j+7]
+  const tx=e[0]*nx+e[4]*ny+e[8]*nz
+  const ty=e[1]*nx+e[5]*ny+e[9]*nz
+  const tz=e[2]*nx+e[6]*ny+e[10]*nz
+  const dx=tx*depth,dy=ty*depth,dz=tz*depth
+  const ax=scale.x**2/(r*r),ay=scale.y**2/(r*r),az=scale.z**2/(r*r)
+  // Let the nap and its lining bend together across small differences
+  // between the collision pad and the cut of the fabric.
+  const extent=r*Math.SQRT2,box=original.boundingBox
+  if(box&&(cx+extent/scale.x<box.min.x||cx-extent/scale.x>box.max.x||
+    cy+extent/scale.y<box.min.y||cy-extent/scale.y>box.max.y||
+    cz+extent/scale.z<box.min.z||cz-extent/scale.z>box.max.z))continue
+  for(let i=0;i<source.count;i++){
+   const a=source.getX(i)-cx,b=source.getY(i)-cy,c=source.getZ(i)-cz
+   const axial=(ax*a*tx+ay*b*ty+az*c*tz)*r*r
+   const u=ax*a*a+ay*b*b+az*c*c-.5*axial*axial/(r*r)
+   if(u>=1)continue
+   const edge=1-u,w=edge*edge*(1-2.55*u)
+   position.setXYZ(i,position.getX(i)+dx*w,position.getY(i)+dy*w,position.getZ(i)+dz*w)
+   if(!normal)continue
+   // Inverse transpose of the local deformation gradient. The fabric
+   // highlight should follow the indentation, including during recovery.
+   const slope=2*edge*(7.65*u-4.55)
+   const gx=(a-.5*axial*tx)*ax*slope,gy=(b-.5*axial*ty)*ay*slope,gz=(c-.5*axial*tz)*az*slope
+   const vx=normal.getX(i),vy=normal.getY(i),vz=normal.getZ(i)
+   const f=(vx*dx+vy*dy+vz*dz)/Math.max(.35,1+gx*dx+gy*dy+gz*dz)
+   const ox=vx-gx*f,oy=vy-gy*f,oz=vz-gz*f
+   const len=Math.sqrt(ox*ox+oy*oy+oz*oz)||1
+   normal.setXYZ(i,ox/len,oy/len,oz/len)
+   skin.bent=true
+  }
+ }
+ if(skin.bent)normal.needsUpdate=true
+}

@@ -1,3 +1,4 @@
+import {samePressure} from './pressure.js'
 import {attemptRuns,winCaption,holdPower} from './attempts.js'
 import {compress,relax} from './stuffing.js'
 import {startStick,direction,protectGameSurface} from './joystick.js'
@@ -1716,10 +1717,11 @@ function aimMoved(){
   const o=t.obj
   // Compressed stuffing may stay awake indefinitely under a pile.
   // Redraw only if it deforms, including the final return to rest.
+  if(!samePressure(t.rig.lastSurface,t.rig.surface,.0015))return true
   if(t.rig.awake){
    if(!t.rig.skins)return true
    for(const pad of t.rig.parts)if(!pad.drawn||pad.delta.distanceToSquared(pad.drawn)>.000009)return true
-  }else if(t.rig.skins)return true
+  }else if(t.rig.skins&&!t.rig.surface)return true
   if(!t.drawnQ||Math.abs(o.position.x-t.x)>.0015||
      Math.abs(o.position.y-t.y)>.0015||Math.abs(o.position.z-t.z)>.0015||
      !t.drawnFill||t.drawnFill.distanceToSquared(t.fill)>.00000225||
