@@ -198,9 +198,44 @@ export function press(h,force){
  const {t,p}=h
  if(!p)return
  compress(t,h.nx,h.ny,h.nz,force*.077)
- tmp.set(h.nx,h.ny,h.nz).applyQuaternion(inv.copy(t.rig.q).invert())
+ loadPatch(t,p,h.nx,h.ny,h.nz,force)
+}
+function loadPatch(t,p,x,y,z,force){
+ tmp.set(x,y,z).applyQuaternion(inv.copy(t.rig.q).invert())
  p.load.addScaledVector(tmp,force)
  t.rig.awake=true
+}
+
+// A resting pair has no impact speed but still carries weight. Split that
+// weight over touching patches, including the two feet of a seated toy.
+// Bulk strain is already applied in relax(). Only bend the local seams here.
+export function nest(top,base,weight){
+ if(!base?.rig?.supports?.length||!top.rig?.supports?.length||weight<=0)return
+ const dx=top.x-base.x,dy=top.y-base.y,dz=top.z-base.z
+ const patches=[]
+ let total=0
+ for(const p of top.rig.supports)for(const q of base.rig.supports){
+  const x=dx+p.world.x-q.world.x,y=dy+p.world.y-q.world.y,z=dz+p.world.z-q.world.z
+  if(y<=0)continue
+  const d2=x*x+y*y+z*z
+  if(d2>(1.11*(p.r*top.size+q.r*base.size))**2)continue
+  const d=Math.sqrt(d2),nx=x/d,ny=y/d,nz=z/d
+  if(ny<.25)continue
+  const r=p.r*top.size*radiusAlong(top,nx,ny,nz)+q.r*base.size*radiusAlong(base,nx,ny,nz)
+  if(d>=r)continue
+  const area=(r-d)*ny*ny*Math.min(p.r*top.size,q.r*base.size)
+  patches.push({p,q,nx,ny,nz,area})
+  total+=area
+ }
+ if(!total)return
+ // Fade in at first touch. A light brush must not take the whole load.
+ const size=Math.min(top.size,base.size)
+ const force=Math.min(1.75,weight*2/(top.mass+base.mass),total/(.014*size*size))
+ for(const {p,q,nx,ny,nz,area} of patches){
+  const load=force*area/total
+  loadPatch(top,p,nx,ny,nz,load)
+  loadPatch(base,q,-nx,-ny,-nz,load)
+ }
 }
 export function flex(t,dt,lift){
  const rig=t.rig
@@ -396,7 +431,20 @@ function bind(mesh,t){
    }
    blend[i]=(first+.006)/(first+second+.012)
   }
-  weights.set(key,{index,blend})
+  // Store a shared normalised offset from the two seam anchors in toy
+  // space. Adjacent panels use the same field, even on a rotated plush.
+  const offset=new Int8Array(source.count*3)
+  for(let i=0;i<source.count;i++){
+   point.fromBufferAttribute(source,i)
+   if(mesh!==t.obj)point.applyMatrix4(mesh.matrix)
+   const a=t.rig.parts[index[2*i]],b=t.rig.parts[index[2*i+1]],w=blend[i]
+   point.addScaledVector(a.rest,w-1).addScaledVector(b.rest,-w)
+   const scale=127/Math.max(point.length(),a.r+(b.r-a.r)*w)
+   offset[3*i]=Math.round(point.x*scale)
+   offset[3*i+1]=Math.round(point.y*scale)
+   offset[3*i+2]=Math.round(point.z*scale)
+  }
+  weights.set(key,{index,blend,offset})
  }
  mesh.geometry=original.clone()
  return {mesh,original,source,...weights.get(key)}
@@ -405,20 +453,31 @@ export function unbind(t){
  for(const {mesh,original} of t.rig?.skins||[]){
   mesh.geometry.dispose();mesh.geometry=original
  }
- if(t.rig)t.rig.skins=null
+ if(t.rig){t.rig.skins=null;t.rig.lastSkin=null}
 }
 export function deform(t){
  const rig=t.rig
  if(!rig.awake){if(rig.skins)unbind(t);return}
+ // Resting stacks stay under pressure. Skip vertex uploads until the
+ // accumulated seam displacement is visible, including during replay.
+ const last=rig.lastSkin
+ if(last&&rig.parts.every((p,i)=>p.delta.distanceToSquared(last[i])<.00000025))return
+ if(last)rig.parts.forEach((p,i)=>last[i].copy(p.delta))
+ else rig.lastSkin=rig.parts.map(p=>p.delta.clone())
  rig.skins??=(t.obj.isMesh?[t.obj]:t.obj.children).map(mesh=>bind(mesh,t))
- for(const {mesh,source,index,blend} of rig.skins){
+ for(const {mesh,source,index,blend,offset} of rig.skins){
   const attr=mesh.geometry.attributes.position
   const scale=mesh===t.obj?null:mesh.scale
   for(let i=0;i<attr.count;i++){
    const a=rig.parts[index[2*i]].delta,b=rig.parts[index[2*i+1]].delta,w=blend[i]
-   attr.setXYZ(i,source.getX(i)+(a.x+(b.x-a.x)*w)/(scale?.x||1),
-    source.getY(i)+(a.y+(b.y-a.y)*w)/(scale?.y||1),
-    source.getZ(i)+(a.z+(b.z-a.z)*w)/(scale?.z||1))
+   const dx=a.x+(b.x-a.x)*w,dy=a.y+(b.y-a.y)*w,dz=a.z+(b.z-a.z)*w
+   // The contact side indents while the opposite face yields less.
+   // Cap the difference to preserve embroidery and stitched joints.
+   const dot=offset[3*i]*dx+offset[3*i+1]*dy+offset[3*i+2]*dz
+   const yieldScale=1-clamp(dot*(10/127),-.34,.54)
+   attr.setXYZ(i,source.getX(i)+dx*yieldScale/(scale?.x||1),
+    source.getY(i)+dy*yieldScale/(scale?.y||1),
+    source.getZ(i)+dz*yieldScale/(scale?.z||1))
   }
   attr.needsUpdate=true
  }

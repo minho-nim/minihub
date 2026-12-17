@@ -432,10 +432,10 @@ export function turnHeld(t,lever,count,pair,hinge,g,scale,dt){
 // Relative drive estimates for the four gear sets. The linkage resists
 // closing most at the tip, where the moment arm is longest.
 export const motors=[
- {retention:1.24,response:.045,torque:1,winch:1,inertia:1},
+ {retention:1.24,loss:.40,response:.045,torque:1,winch:1,inertia:1},
  {retention:.97,response:.032,torque:1.07,winch:1.05,inertia:.84},
- {retention:1.32,response:.071,torque:1.12,winch:.92,inertia:1.38},
- {retention:.85,response:.019,torque:1.12,winch:.91,inertia:.73}
+ {retention:1.32,loss:.33,response:.071,torque:1.12,winch:.92,inertia:1.38},
+ {retention:.96,response:.019,torque:1.12,winch:.91,inertia:.73}
 ]
 export function jawDrive(motor,prior,hit,dt,scale){
  if(!hit||hit.upperOnly)return
@@ -733,6 +733,15 @@ export function checkPivot(g,s,jaws,deck){
  }
 }
 
+// Once the cable goes slack a free finger can fold a little further
+// down its arc. Hold a loaded pad still and ease back if contact is lost.
+// The caller still applies the normal cloth and acrylic travel limits.
+export function feelJaw(g,i,open,angle,hit,dt){
+ if(!g.seated)return Math.max(open,angle-dt*.82)
+ if((g.seated&(1<<i))||g.blocked<.025||hit?.ny<-.12)return angle
+ return Math.min(open+.105,angle+dt*.62)
+}
+
 // Lower the suspended head about its loaded fingers. One arm defines a
 // pivot, two define a hinge, three carry the full load. The tilt is separate
 // from cable swing so a held contact does not spring back every tick.
@@ -765,11 +774,22 @@ export function seatClaw(g,s,jaws,toys,deck,hubLimit,dt){
  // With two simultaneous first contacts there is no leading jaw.
  g.pivot=previous?.foot??(count===1&&loaded[0].stable?loaded[0].foot:null)
 
+ g.seated=(seats[0]?1:0)|(seats[1]?2:0)|(seats[2]?4:0)
  if(count===3||g.y<=hubLimit+1e-5||g.t>=2.7)return true
  if(!count){g.blocked=0;return false}
  // Roll the unloaded side down without driving the perched tip through a
  // prize or the rim. Cable slack is finite if no further travel is possible.
  const baseY=g.y,sx=g.sx,sz=g.sz,wx=g.wx,wz=g.wz
+ // Two loaded pads pivot about the line through their actual contact
+ // points. Unequal contact depths must not rock the head between them.
+ if(count===2&&loaded[0].stable&&loaded[1].stable){
+  const a=loaded[0].before,b=loaded[1].before
+  const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)
+  if(length>.1){
+   const sign=x*dz>=z*dx?1:-1
+   x=sign*dz/length;z=-sign*dx/length
+  }
+ }
  const step=dt*1.42
  const rx=g.leanX||0,rz=g.leanZ||0
  const ax=rx-z*step,az=rz+x*step

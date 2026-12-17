@@ -1466,3 +1466,147 @@ test('실패한 판도 도전 횟수와 함께 저장하고 성공 횟수와 파
  assert.equal(replayInfo(0,false).caption,'')
  assert.equal(run.drop(0),1)
 })
+
+test('움직임이 멈춘 더미에서도 닿은 쪽 솜만 눌리고 위 인형을 빼면 천천히 펴진다',()=>{
+ const low=plush(0,0),high=plush(0,Math.PI)
+ Object.assign(low,cushion(3),{size:.93})
+ Object.assign(high,cushion(4,.12),{size:.93})
+ high.y=low.y+stackHeight(high,low)-.02
+ const [head,body]=low.rig.parts
+ for(let i=0;i<65;i++){
+  high.y=low.y+stackHeight(high,low)-.02
+  const levels=pileLoads([high,low],null)
+  settleStack(levels,new Map(),.01)
+  for(const t of levels){flex(t,.01,false);pose(t)}
+ }
+ assert.ok(head.delta.y<-.01&&head.delta.y<body.delta.y)
+ assert.ok(head.delta.x<0)
+ assert.ok(high.rig.parts[0].world.y>-.214*.93)
+ const peak=head.delta.length()
+ pileLoads([low],null)
+ flex(low,.01,false)
+ assert.ok(head.delta.length()>peak*.75)
+ for(let i=0;i<180;i++)flex(low,.01,false)
+ assert.ok(head.delta.length()<peak*.02)
+})
+
+import {feelJaw} from './dynamics.js'
+import {nest,deform,unbind} from './soft-body.js'
+import {Mesh,BufferGeometry,Float32BufferAttribute} from 'three'
+
+test('줄이 느슨해지면 빈 발만 안으로 더 내려가고 닿은 발은 기다린다',()=>{
+ for(const open of [openJaw,-.21]){
+  for(let free=0;free<3;free++){
+   const g={seated:7^(1<<free),blocked:.03}
+   const jaws=Array(3).fill(open)
+   for(let j=0;j<20;j++)for(let arm=0;arm<3;arm++)
+    jaws[arm]=feelJaw(g,arm,open,jaws[arm],null,.01)
+   for(let i=0;i<3;i++)if(i!==free)assert.equal(jaws[i],open)
+   const tip=angle=>fingerPoint(free,angle,5)[1]
+   assert.ok(tip(jaws[free])<tip(open)-.025)
+   assert.ok(jaws[free]<=open+.105)
+   assert.equal(feelJaw(g,free,open,open,{ny:-.5},.01),open)
+   assert.equal(feelJaw({...g,blocked:.01},free,open,open,null,.01),open)
+   g.seated=0
+   for(let j=0;j<16;j++)jaws[free]=feelJaw(g,free,open,jaws[free],null,.01)
+   assert.equal(jaws[free],open)
+  }
+ }
+})
+
+test('받침이 비면 힘이 사라지고, 성긴 솜과 맞닿은 면은 더 깊이 눌린다',()=>{
+ function pressure(mass,density,offset){
+  const low=plush(0,0),top=plush(1,Math.PI)
+  low.rig.density=density
+  top.y=stackHeight(top,low)-.022+offset
+  for(let i=0;i<48;i++){
+   nest(top,low,mass)
+   flex(low,.01,false)
+  }
+  return -low.rig.parts[0].delta.y
+ }
+ assert.ok(pressure(1,.7,0)>pressure(1,1.2,0))
+ assert.ok(pressure(.25,1,0)<pressure(.75,1,0))
+ assert.equal(Math.abs(pressure(1,1,1)),0)
+ assert.equal(Math.abs(pressure(0,1,0)),0)
+})
+
+test('눌린 면은 반대쪽보다 깊게 들어가며 정지·다시보기·복원 때 메시를 보존한다',()=>{
+ const geometry=new BufferGeometry()
+ geometry.setAttribute('position',new Float32BufferAttribute([0,.5,0,0,-.5,0],3))
+ const obj=new Mesh(geometry)
+ const t={id:0,size:1,mass:1,obj}
+ rigToy(t)
+ const head=t.rig.parts[0]
+ head.rest.set(0,0,0)
+ t.rig.parts=[head]
+ head.delta.y=-.036
+ t.rig.awake=true
+ const first=capturePose(t,true)
+ deform(t)
+ const attr=obj.geometry.attributes.position
+ assert.ok(attr.getY(0)<.5-.036&&attr.getY(1)>-.5-.036)
+ const version=attr.version
+ deform(t)
+ assert.equal(attr.version,version)
+ head.delta.y=-.012
+ deform(t)
+ assert.ok(attr.version>version)
+ applyPose(first)
+ deform(t)
+ assert.ok(attr.getY(0)<.5-.036)
+ unbind(t)
+ assert.equal(obj.geometry,geometry)
+ assert.equal(geometry.attributes.position.getY(0),.5)
+})
+
+test('높이가 다른 두 발을 짚고 마지막 발이 닫기 전에 낮은 인형에 닿는다',()=>{
+ const g={phase:'lower',x:0,y:4.8,z:0,turn:.17,sx:0,sz:0,wx:0,wz:0,tipBank:.06,t:0}
+ const jaws=Array(3).fill(openJaw)
+ function toe(i){
+  const p=headPose(g,1),[x,y,z]=fingerPoint(i,jaws[i],5,g.turn,p)
+  return [p.x+x,p.y+y,p.z+z]
+ }
+ const start=[toe(0),toe(1),toe(2)]
+ const rest=([x,y,z],depth)=>({...cushion(y-depth,x),z,rig:{ceiling:.3,parts:[{kind:'head',r:.27,world:{x:0,y:0,z:0}}]}})
+ const toys=[rest(start[0],.21),rest(start[1],.21)]
+ let reached=false,closed=false,lastY,third
+ for(let k=0;k<80&&!closed;k++){
+  g.t+=.01
+  closed=seatClaw(g,1,jaws,toys,2.05,2.4,.01)
+  const p=headPose(g,1)
+  if(!third&&g.blocked>=.02){
+   const face=toe(2)
+   lastY=face[1]
+   // Put the cushion below the inward arc, clear of the fully open pad.
+   const [x,,z]=fingerPoint(2,openJaw+.105,5,g.turn,p)
+   third=rest([p.x+x,face[1],p.z+z],.349)
+   toys.push(third)
+   assert.equal(contact(2,jaws[2],p,1,[third]),null)
+  }
+  const prior=contact(2,jaws[2],p,1,toys)
+  if(!closed){
+   const wanted=feelJaw(g,2,openJaw,jaws[2],prior,.01)
+   jaws[2]=rimAngle(2,jaws[2],limitJaw(2,wanted,p,1,toys,jaws[2]),p,1)
+   if(third&&contact(2,jaws[2],p,1,[third]))reached=true
+  }
+ }
+ assert.ok(closed&&reached)
+ assert.ok(toe(2)[1]<lastY-.009)
+ assert.ok(Math.abs(start[0][1]-start[1][1])>.04)
+ for(let i=0;i<2;i++)assert.ok(Math.abs(toe(i)[1]-start[i][1])<.01)
+})
+
+test('봉제인형과 대형 집게는 더미를 벗어날 때까지 들어 올리는 힘을 유지한다',()=>{
+ for(const [i,motor] of motors.entries()){
+  const power=(n,rise,carry)=>holdPower(n,rise,carry,motor.loss)
+  for(const n of [1,5]){
+   assert.equal(power(n,.38,-1),holdPower(n,0,-1))
+   const late=power(n,1,.1)
+   assert.ok(power(n,.62,-1)>late)
+   assert.ok(late>0)
+   assert.equal(late<holdPower(n,1,.1),i===0||i===2)
+  }
+  assert.ok(power(5,1,.1)>power(4,1,.1))
+ }
+})
