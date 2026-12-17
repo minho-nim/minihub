@@ -1,29 +1,29 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.6",
+  "version": "0.29.7",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "집게가 닿은 자리",
-      "detail": "집게 발이 닿은 곳만 오목하게 눌려요. 양쪽에서 잡으면 자국도 양쪽에 남아요.",
+      "title": "한쪽 집게발이 먼저 닿으면",
+      "detail": "빈 발이 더 닫혀 고무가 천에 맞물려요.",
       "trial": true
     },
     {
-      "title": "폭신한 착지",
-      "detail": "인형이 떨어지면 솜이 잠깐 더 눌려요. 두 인형이 맞닿으면 부드러운 쪽이 더 깊이 들어가요.",
+      "title": "인형 더미의 움직임",
+      "detail": "받침이 빠진 쪽으로 차례로 기울어요.",
       "trial": true
     },
     {
-      "title": "천천히 돌아오는 솜",
-      "detail": "스친 자국은 금방 펴지고, 오래 잡힌 곳은 천천히 돌아와요. 다시보기에도 그대로 보여요.",
+      "title": "매번 다른 첫 배치",
+      "detail": "체험 시작과 기계 첫 가동 때 인형을 섞어요.",
       "trial": true
     }
   ],
   "simulation": {
     "attempts": 2000,
-    "wins": 307,
+    "wins": 304,
     "machines": 4
   }
 }

@@ -23,3 +23,14 @@ export function restoreIds(rows,previous,current){
 
 // Public demo only. The last three slots use the same meshes as the account game.
 export const trialIds=[0,1,2,3,4,5,16,18,19]
+
+// Shuffle stock slots, never the IDs persisted in collections or saves.
+// Each full pass includes every available prize, including the trial set.
+export function pileOrder(ids,random=Math.random){
+ const order=ids.slice()
+ for(let i=order.length-1;i>0;i--){
+  const j=Math.floor(random()*(i+1))
+  const id=order[i];order[i]=order[j];order[j]=id
+ }
+ return {order,phase:random()*30}
+}

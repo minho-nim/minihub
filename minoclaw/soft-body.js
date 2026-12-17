@@ -1,4 +1,4 @@
-import {indent,stepPressure,samePressure,shapeSurface} from './pressure.js'
+import {indent,stepPressure,samePressure,shapeSurface,dentProfile} from './pressure.js'
 import {stuffing,compress,cushionImpact,radiusAlong} from './stuffing.js'
 import {keepsakes} from './keepsakes.js'
 // Positions and radii use the same local coordinates as the sewn panels.
@@ -204,6 +204,21 @@ export function press(h,force){
 }
 // Jaw pressure makes a local dent in the contact shader. Do not feed it
 // to the bulk spring, which would also inflate the opposite side.
+// Sample the visible dent at the rubber contact in the panel's rest
+// frame. The raised rim provides no extra purchase. Pressure must still
+// be present even while the cloth retains an old indentation.
+export function rubberSeat(t,h){
+ if(!h.rubber||!h.p||h.t!==t||h.upperOnly||!(h.squeezeN>0)||!(h.depth>0)||!t.rig?.marks?.length)return 0
+ tmp.set(h.nx,h.ny,h.nz).applyQuaternion(inv.copy(t.rig.q).invert())
+ let seat=0
+ for(const m of t.rig.marks){
+  if(m.p!==h.p)continue
+  const d=1-Math.min(1,m.normal.dot(tmp))
+  const u=d*(2-.5*d)*(h.p.r/m.width)**2
+  seat=Math.max(seat,dentProfile(u)*m.depth/(m.width*.16))
+ }
+ return Math.min(1,seat,h.depth/(.04*t.size))
+}
 export function pressJaw({t,p,nx,ny,nz,depth=0},force){
  if(!p)return
  const core=p.kind==='head'||p.kind==='body'||p.kind==='shell'
