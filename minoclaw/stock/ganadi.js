@@ -71,7 +71,7 @@ const clothes=new T.MeshStandardMaterial({vertexColors:true,roughness:1,map:clot
 const thread=new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide})
 const metal=new T.MeshStandardMaterial({color:0xdedede,metalness:.52,roughness:.28})
 const fleece=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-function panel(parent,geo,tint,shade=null,nap=true){
+export function panel(parent,geo,tint,shade=null,nap=true){
  const a=geo.attributes.position,n=geo.attributes.normal
  const colors=[],uv=[],tufts=[],tones=[]
  const dye=new T.Color(tint)

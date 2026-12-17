@@ -2689,6 +2689,43 @@ test('흰 털과 턱의 음영만 고친 아홉 모델은 삼면도의 알파가
   assert.ok(a.equals(b),'삼면도 외곽 변경 '+id)
  }
 })
+test('피카츄 재단 시안은 세 방향 폭과 눈·입 위치를 지키고 사선과 연결부도 담는다',async()=>{
+ // 삼면도 눈금에서 귀 끝 145, 발바닥 635. 모든 각도에 한 배율을 쓴다.
+ const widths=[400,319,400]
+ for(const key of ['pikachu','pikachu-angles','pikachu-seams']){
+  const {data,info:{width,height,channels}}=await sharp('stock/turns/'+key+'.webp').raw().toBuffer({resolveWithObject:true})
+  assert.equal(width,3*height)
+  assert.equal(channels,4)
+  const scale=(1.935/490)*height/2.2
+  for(let side=0;side<3;side++){
+   const marks=[[],[],[]]
+   let lo=height,hi=-1,count=0
+   for(let row=0;row<height;row++)for(let col=0;col<height;col++){
+    const i=4*(width*row+height*side+col)
+    if(data[i+3]<175)continue
+    count++
+    lo=Math.min(lo,col);hi=Math.max(hi,col)
+    if(key!=='pikachu'||side||data[i]>=136||data[i+1]>=85)continue
+    const x=(col+.5-height/2)/scale,y=(row+.5-height*1.13/2.2)/scale+390
+    if(y>280&&y<363&&Math.abs(x)>25)marks[x<0?0:1].push([x,y])
+    if(y>368&&y<419&&Math.abs(x)<40)marks[2].push([x,y])
+   }
+   assert.ok(count>height*height*.12&&lo>0&&hi<height-1,key+' / '+side)
+   if(key!=='pikachu')continue
+   assert.ok(Math.abs((hi-lo)/scale/widths[side]-1)<=.03,'삼면도 폭 '+side)
+   if(side)continue
+   const targets=[[-60.5,337],[60.5,337],[0,395]]
+   for(const [j,points] of marks.entries()){
+    assert.ok(points.length>100)
+    for(const axis of [0,1]){
+     const values=points.map(p=>p[axis])
+     const center=(Math.max(...values)+Math.min(...values))/2
+     assert.ok(Math.abs(center-targets[j][axis])<=213*.02,'눈·입 중심 '+j)
+    }
+   }
+  }
+ }
+})
 test('새 가나디 아홉 시안은 세 면 모두 보이고 게임의 수집 번호와 분리된다',async()=>{
  const {designs}=await import('./stock/ganadi.js')
  assert.equal(new Set(designs.map(d=>d[0])).size,9)
