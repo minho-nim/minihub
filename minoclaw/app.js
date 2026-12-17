@@ -8,7 +8,7 @@ import {prizeName,rotation,restoreIds,trialIds,pileOrder} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
-import {brushEars,separateCores,fabricContact,pullAlong,rigToy,pose,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
+import {brushNeighbours,separateCores,fabricContact,pullAlong,rigToy,pose,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,deckY as floor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
 import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,rakeTravel,hubStop,settleClose,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
@@ -1467,7 +1467,7 @@ function physics(dt){
    const span=a.size+b.size
    const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
    if(dx*dx+dy*dy+dz*dz>span*span&&a.bearing!==b&&b.bearing!==a)continue
-   if(!pass){brushEars(a,b);brushEars(b,a)}
+   if(!pass)brushNeighbours(a,b,grips.has(a)||grips.has(b))
    if(!grips.has(a)&&!grips.has(b)){
     // Vertical load and tangential slip are already resolved by the
     // support solver. A second oblique impact would scatter the bases.
