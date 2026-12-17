@@ -2116,3 +2116,29 @@ test('작은 기계의 유지력 조정은 들어 올린 뒤 이동한 거리에
   assert.ok(support(2,ratio)>0)
  }
 })
+
+test('작은 화면에서 조이스틱 바깥 여백은 닿은 곳에서 시작하고 테두리 방향 입력은 유지한다',()=>{
+ const box={left:45,top:362,width:100,height:100}
+ const thumb=startStick(box,39,412,true)
+ assert.deepEqual(direction(thumb,39,412),[0,0])
+ assert.deepEqual(direction(thumb,39,381),[0,-1])
+ assert.deepEqual(direction(thumb,70,412),[1,0])
+ assert.deepEqual(direction(startStick(box,50,412,true),50,412),[-1,0])
+})
+import {canStartStick} from './joystick.js'
+test('조이스틱이 다른 화면 터치보다 우선하고 조작 중인 손과 두 손가락 확대는 보호한다',()=>{
+ const thumb={pointerType:'touch',button:0,isPrimary:false}
+ const camera={mobile:true}
+ const views=new Map()
+ assert.ok(canStartStick(thumb,null,views))
+ assert.ok(!canStartStick(thumb,12,views))
+ views.set(7,camera)
+ assert.ok(canStartStick(thumb,null,views))
+ assert.ok(!canStartStick({...thumb,pointerType:'mouse',isPrimary:true},null,views))
+ for(const flag of ['pinched','stick']){
+  views.set(7,{...camera,[flag]:true})
+  assert.ok(!canStartStick(thumb,null,views))
+ }
+ views.set(7,camera);views.set(8,camera)
+ assert.ok(!canStartStick(thumb,null,views))
+})

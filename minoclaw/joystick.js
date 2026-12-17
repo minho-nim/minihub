@@ -3,8 +3,20 @@
 export function startStick(rect,x,y,isTouch){
  const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2
  const radius=Math.min(rect.width,rect.height)/2
- const knob=isTouch&&Math.hypot(x-cx,y-cy)<radius*.53
- return {x:knob?x:cx,y:knob?y:cy,radius}
+ const distance=Math.hypot(x-cx,y-cy)
+ // 바깥 여백에서 시작한 드래그는 처음 닿은 곳을 중심으로 삼는다.
+ // 원 안쪽 테두리를 누르면 기존처럼 바로 그 방향으로 움직인다.
+ const relative=isTouch&&(distance<radius*.53||distance>radius)
+ return {x:relative?x:cx,y:relative?y:cy,radius}
+}
+// 화면에 다른 손가락을 대고 있어도 조이스틱은 엄지로 잡을 수 있다.
+// 두 손가락 확대나 기계 안의 레버를 조작하는 중에는 넘겨받지 않는다.
+export function canStartStick(e,pointer,views){
+ if(e.button!==0||pointer!==null)return false
+ if(e.pointerType!=='touch')return e.isPrimary&&!views.size
+ if(!views.size)return true
+ const first=views.values().next().value
+ return views.size===1&&first.mobile&&!first.stick&&!first.pinched
 }
 export function direction(origin,x,y){
  let dx=x-origin.x,dz=y-origin.y

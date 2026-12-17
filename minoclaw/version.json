@@ -1,23 +1,23 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.8",
+  "version": "0.29.9",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "집게발이 하나 더 닿을 때",
-      "detail": "인형을 잡고 있던 각도에서 받쳐 줘요.",
+      "title": "작은 화면에서 조준할 때",
+      "detail": "왼쪽 조이스틱의 손잡이와 터치 영역을 키웠어요.",
       "trial": true
     },
     {
-      "title": "들어 올린 인형의 움직임",
-      "detail": "무게가 쏠린 쪽으로 기울고 이내 안정돼요.",
+      "title": "손가락이 테두리를 벗어나도",
+      "detail": "처음 닿은 자리에서 원하는 방향으로 밀 수 있어요.",
       "trial": true
     },
     {
-      "title": "배출구까지 이동할 때",
-      "detail": "출발하고 멈출 때 레일이 덜컹이던 효과를 뺐어요.",
+      "title": "두 손으로 조작할 때",
+      "detail": "기계 화면에 다른 손가락이 닿아 있어도 조이스틱이 움직여요.",
       "trial": true
     }
   ],

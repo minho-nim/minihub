@@ -1,7 +1,7 @@
 import {samePressure} from './pressure.js'
 import {attemptRuns,winCaption,gripPower} from './attempts.js'
 import {compress,relax} from './stuffing.js'
-import {startStick,direction,protectGameSurface} from './joystick.js'
+import {startStick,direction,protectGameSurface,canStartStick} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
 import release from './version.json' with {type:'json'}
 import {prizeName,rotation,restoreIds,trialIds,pileOrder} from './lineup.js'
@@ -1092,20 +1092,33 @@ function steer(e){
  if(pointer!==e.pointerId||g.phase!=='aim'||g.paused)return
  touch.set(pointer,direction(stickOrigin,e.clientX,e.clientY))
 }
-pad.addEventListener('pointerdown',e=>{
- if(e.button!==0||!e.isPrimary||pointer!==null||viewTouches.size)return
+const stickZone=$('stickZone')
+const controlPanel=/** @type {HTMLElement} */(stickZone.closest('.panel'))
+controlPanel.addEventListener('pointerdown',e=>{
+ // 일부 모바일 브라우저는 여백에 닿은 터치를 조작판으로 보낸다.
+ // 버튼과 겹치지 않게 화면에서 실제 조이스틱 영역만 받는다.
+ if(e.target instanceof Element&&e.target.closest('button'))return
+ const zone=stickZone.getBoundingClientRect()
+ if(e.clientX<zone.left||e.clientX>zone.right||e.clientY<zone.top||e.clientY>zone.bottom)return
+ if(!canStartStick(e,pointer,viewTouches))return
  if(g.phase==='idle')return toast('코인을 넣고 시작하세요.')
- if(g.phase!=='aim'||g.paused||playing)return
+ if(g.paused||playing)return
+ if(g.phase!=='aim')return toast('집게가 돌아오면 움직일 수 있어요.')
  e.preventDefault()
+ // 조이스틱을 잡기 전에 기계 화면에 닿은 손가락은 떼어도 뽑기나 시점 변경을 실행하지 않는다.
+ viewTouches.clear()
  stickOrigin=startStick(pad.getBoundingClientRect(),e.clientX,e.clientY,e.pointerType==='touch')
- pointer=e.pointerId;pad.setPointerCapture(pointer);steer(e)
+ pointer=e.pointerId
+ stickZone.setPointerCapture?.(pointer)
+ steer(e)
 })
-pad.addEventListener('pointermove',steer)
-for(const event of /** @type {const} */ (['pointerup','pointercancel','lostpointercapture'])){
- pad.addEventListener(event,e=>{
-  if(e.pointerId===pointer){touch.delete(pointer);pointer=null}
- })
+function releaseStick(e){
+ if(e.pointerId===pointer){touch.delete(pointer);pointer=null}
 }
+window.addEventListener('pointermove',steer)
+window.addEventListener('pointerup',releaseStick)
+window.addEventListener('pointercancel',releaseStick)
+stickZone.addEventListener('lostpointercapture',releaseStick)
 const viewTouches=new Map(),ray=new T.Raycaster()
 function pinch(){const [a,b]=[...viewTouches.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 canvas.onpointerdown=e=>{
@@ -1167,7 +1180,7 @@ function aim(dt){
  let a=0,b=0
  for(let [x,z] of [...touch.values(),...[...keys].map(i=>dirs[i])]){a+=x;b+=z}
  let len=Math.max(1,Math.hypot(a,b));a/=len;b/=len
- knob.style.transform='translate('+a*30+'px,'+b*30+'px)'
+ knob.style.transform='translate('+a*50+'%,'+b*50+'%)'
  stick.rotation.z=-a*.42;stick.rotation.x=b*.42
  let vx=g.vx,vz=g.vz
  g.vx+=(a*profile().speed-vx)*dt*12;g.vz+=(b*profile().speed-vz)*dt*12
