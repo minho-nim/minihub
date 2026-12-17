@@ -2279,3 +2279,61 @@ test('닫힐 때 받침이 빠지면 더 내려가고 지지점이나 잡은 인
  assert.ok(hubStop(headPose(g,1),1,[t],2.05)>g.y)
  assert.equal(move([],{},[t]),g.y)
 })
+
+import {brushNeighbours} from './soft-body.js'
+function clothSample(kind,x,mass=1){
+ const t=plush(1,0),rig=t.rig,p=rig.parts[2]
+ Object.assign(t,{x,size:1,mass,vx:0,vy:0,vz:0})
+ Object.assign(p,{kind,parent:null,r:.16,bend:kind==='earTip'?.9:0})
+ p.rest.set(0,0,0)
+ rig.parts=[p]
+ rig.details=kind==='head'?[]:[p]
+ rig.reach=.16
+ pose(t)
+ return t
+}
+test('팔과 발, 꼬리와 귀가 깊이 겹치면 양쪽이 접히며 무거운 인형이 덜 움직인다',()=>{
+ for(const [first,second] of [['arm','foot'],['tail','earTip'],['bow','trim']]){
+  const a=clothSample(first,0),b=clothSample(second,.19,2)
+  brushNeighbours(a,b)
+  assert.ok(a.x<0&&b.x>.19)
+  assert.ok(Math.abs(a.x+2*(b.x-.19))<1e-9)
+  assert.ok(b.x-a.x<=.196001)
+  assert.equal(a.vx,0);assert.equal(b.vx,0)
+  for(const t of [a,b]){flex(t,.01,false);pose(t)}
+  assert.ok(a.rig.parts[0].delta.x<0&&b.rig.parts[0].delta.x>0)
+  assert.ok(a.rig.surface&&b.rig.surface)
+  const gap=b.x-a.x
+  b.x=1
+  brushNeighbours(a,b)
+  assert.equal(b.x,1)
+  for(let j=0;j<200;j++)flex(a,.01,false)
+  assert.ok(a.rig.parts[0].delta.length()<.00001)
+  assert.equal(a.rig.surface,null)
+  assert.ok(gap>.19)
+ }
+})
+test('쌓인 인형과 집게에 들린 인형은 작은 부위가 닿아도 받침을 밀지 않는다',()=>{
+ for(const state of ['bearing','second','third','held']){
+  const a=clothSample('foot',0),b=clothSample('head',.17)
+  if(state!=='held')a[state]=b
+  brushNeighbours(a,b,state==='held')
+  flex(a,.01,false);flex(b,.01,false)
+  assert.deepEqual([a.x,a.y,b.x,b.y],[0,0,.17,0])
+  assert.ok(a.rig.parts[0].delta.x<0)
+  assert.ok(b.rig.surface&&b.rig.surface[4]>0)
+  assert.equal(b.rig.parts[0].delta.length(),0)
+ }
+})
+test('접촉 범위 밖과 배출구 안에는 압력이나 이동이 전달되지 않는다',()=>{
+ const a=clothSample('arm',0),b=clothSample('bow',.33)
+ for(const [x,chute] of [[.33,false],[.1,true]]){
+  Object.assign(b,{x,chute})
+  brushNeighbours(a,b)
+  assert.deepEqual([a.x,b.x],[0,x])
+  for(const t of [a,b]){
+   assert.equal(t.rig.parts[0].load.length(),0)
+   assert.ok(!t.rig.marks?.length)
+  }
+ }
+})

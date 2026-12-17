@@ -1,10 +1,15 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.10",
+  "version": "0.29.11",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
+    {
+      "title": "인형끼리 닿을 때",
+      "detail": "팔과 발, 귀, 꼬리, 리본이 옆 인형에 닿으면 그 부분이 접히거나 눌려요. 깊게 겹친 두 인형은 조금씩 자리를 내줘요.",
+      "trial": true
+    },
     {
       "title": "집게 끝의 접촉",
       "detail": "고무 끝이 닿은 채 오므라들 때만 인형을 당겨요. 닫히는 도중 인형이 비켜나면 집게가 조금 더 내려가요.",
@@ -23,7 +28,7 @@
   ],
   "simulation": {
     "attempts": 2000,
-    "wins": 293,
+    "wins": 297,
     "machines": 4
   }
 }

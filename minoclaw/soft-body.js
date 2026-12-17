@@ -166,9 +166,14 @@ export function rigToy(t){
   p.bend=clamp((arm-.38)*1.65,0,1)
   if(p.kind==='earTip')p.bend=Math.max(.68,p.bend)
  }
+ // Parts that can project outside the core, even when too soft or
+ // too small to support an entire prize. Scanned edges already use panels.
+ const details=parts.filter((p,i)=>i>=2&&p.kind!=='edge'&&p.kind!=='shell')
+ let reach=0
+ for(const p of parts)reach=Math.max(reach,p.rest.length()+(p.reach??p.r))
  const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
  t.fill=stuffing()
- t.rig={parts,panels,supports,ears,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ t.rig={parts,panels,supports,ears,details,reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
 export function pose(t){
@@ -176,14 +181,20 @@ export function pose(t){
  q.copy(t.obj.quaternion)
  down.set(0,-1,0).applyQuaternion(q)
  com.copy(center).applyQuaternion(q).multiplyScalar(t.size)
- let weight=0,ceiling=-Infinity
+ let weight=0,ceiling=-Infinity,left=Infinity,right=-Infinity,low=Infinity,back=Infinity,front=-Infinity
  for(const p of parts){
   p.world.copy(p.rest).add(p.delta).applyQuaternion(q).multiplyScalar(t.size)
   if(t.fill)p.world.multiply(t.fill)
-  ceiling=Math.max(ceiling,p.world.y+(p.reach??p.r)*t.size*1.11)
+  // Reuse the pose pass to bound all cloth, including a dangling ear.
+  // Most small parts can skip the entire neighbouring pad list.
+  const r=(p.reach??p.r)*t.size*1.11
+  ceiling=Math.max(ceiling,p.world.y+r);low=Math.min(low,p.world.y-r)
+  left=Math.min(left,p.world.x-r);right=Math.max(right,p.world.x+r)
+  back=Math.min(back,p.world.z-r);front=Math.max(front,p.world.z+r)
   weight+=p.m
  }
- t.rig.ceiling=ceiling
+ t.rig.ceiling=ceiling;t.rig.low=low
+ t.rig.left=left;t.rig.right=right;t.rig.front=front;t.rig.back=back
  if(t.rig.awake&&weight>0){
   tmp.set(0,0,0)
   for(const p of parts)tmp.addScaledVector(p.delta,p.m/weight)
@@ -553,31 +564,81 @@ export function deform(t){
  }
 }
 
-// Long ears also touch while the torso is still. Resolve only the
-// strongest neighbour pad per ear segment so overlapping samples do
-// not multiply the force. Apply once per tick, outside solver passes.
+// Retain the ear-only entry point for a simple panel obstacle.
 export function brushEars(t,other){
- if(!t.rig.ears?.length)return
+ brushDetails(t,other,t.rig.ears)
+}
+
+// Resolve each flexible part against its closest loaded neighbour once
+// per step, never once per overlapping scan sample. The opposite pass
+// supplies the matching reaction for two soft extremities.
+function brushDetails(t,other,parts,space=null,side=1){
+ if(!parts?.length)return
  const x=t.x-other.x,y=t.y-other.y,z=t.z-other.z
  const sum=t.size+other.size
  if(x*x+y*y+z*z>sum*sum)return
- for(const p of t.rig.ears){
-  if(!p.bend)continue
-  let best=.012*t.size,nx=0,ny=0,nz=0
-  const ax=x+p.world.x,ay=y+p.world.y,az=z+p.world.z
-  for(const q of other.rig.panels){
-   const r=p.r*t.size+q.r*other.size
+ const neighbours=other.rig.parts??other.rig.panels
+ const bounds=other.rig
+ const broad=((bounds.reach??1)*1.11+.18)*other.size
+ for(const p of parts){
+  const ax=x+p.world.x,ay=y+p.world.y,az=z+p.world.z,r=p.r*t.size
+  if(ax*ax+ay*ay+az*az>(broad+r)**2)continue
+  const margin=r*1.11
+  if(ax+margin<bounds.left||ax-margin>bounds.right||
+     ay+margin<bounds.low||ay-margin>bounds.ceiling||
+     az+margin<bounds.back||az-margin>bounds.front)continue
+  let best=.008*t.size,nx=0,ny=0,nz=0,pad
+  for(const q of neighbours){
    const dx=ax-q.world.x,dy=ay-q.world.y,dz=az-q.world.z
    const d2=dx*dx+dy*dy+dz*dz
-   if(r<=best||d2<1e-9||d2>=(r-best)**2)continue
+   const limit=r*1.11+(q.reach??q.r)*other.size*1.11
+   if(limit<=best||d2>=(limit-best)**2)continue
    const d=Math.sqrt(d2)
-   best=r-d;nx=dx/d;ny=dy/d;nz=dz/d
+   // At coincident centres use the line between toys, never a random kick.
+   const mag=d?0:Math.sqrt(x*x+y*y+z*z)
+   const u=d?dx/d:mag?x/mag:1,v=d?dy/d:mag?y/mag:0,w=d?dz/d:mag?z/mag:0
+   const reach=r*radiusAlong(t,u,v,w)+(other.fill?contactRadius(other,q,u,v,w):q.r*other.size)
+   if(reach-d<=best)continue
+   best=reach-d;nx=u;ny=v;nz=w;pad=q
   }
-  if(!nx&&!ny&&!nz)continue
-  const speed=Math.max(0,(other.vx-t.vx)*nx+(other.vy-t.vy)*ny+(other.vz-t.vz)*nz)
-  const load=Math.min(1.65,(best/t.size*9+.14*speed)*p.bend)
-  press({t,p,nx,ny,nz},load)
+  if(!pad)continue
+  // Leave room for the nap and the bending seam. Only residual
+  // interpenetration can shift a free pair. Ignore nearly vertical
+  // normals so a foot on a head cannot scatter the supporting toys.
+  if(space&&Math.abs(ny)<.78){
+   const residual=best-.44*Math.min(r,pad.r*other.size)
+   if(residual>space.depth){
+    space.depth=residual
+    space.x=side*nx;space.z=side*nz
+   }
+  }
+  const speed=Math.max(0,(other.vx-t.vx)*nx+(other.vy-t.vy)*ny+(other.vz-t.vz)*nz)||0
+  const force=Math.min(2.45,best/t.size*(12+5*(p.bend||0))+.12*speed)
+  // Fold at the seam without swelling the back of the toy. A foot on
+  // someone's face should dent that spot, not push the whole stack away.
+  loadPatch(t,p,nx,ny,nz,force)
+  indent(t.rig,p,tmp,force,best*.65/t.size)
+  if(other.rig.parts&&!other.rig.details?.includes(pad)){
+   tmp.set(-nx,-ny,-nz).applyQuaternion(inv.copy(other.rig.q).invert())
+   indent(other.rig,pad,tmp,force,best*.35/other.size)
+  }
  }
+}
+const clearance={depth:0,x:0,z:0}
+export function brushNeighbours(a,b,held=false){
+ if(a.chute||b.chute)return
+ const stacked=a.bearing===b||a.second===b||a.third===b||b.bearing===a||b.second===a||b.third===a
+ const space=stacked||held?null:clearance
+ if(space)space.depth=0
+ brushDetails(a,b,a.rig.details,space)
+ brushDetails(b,a,b.rig.details,space,-1)
+ if(!space||!space.depth)return
+ // One small mass-weighted correction per pair, independent of the
+ // number of samples along a tail. Do not inject velocity or move the deck.
+ const share=b.mass/(a.mass+b.mass)
+ const gap=Math.min(.006*Math.min(a.size,b.size),space.depth*.15)
+ a.x+=space.x*gap*share;b.x-=space.x*gap*(1-share)
+ a.z+=space.z*gap*share;b.z-=space.z*gap*(1-share)
 }
 
 function clothPatch(a,b,x,y,z,span){
