@@ -228,6 +228,23 @@ export function rigToy(t){
    p.clearance=parts.slice(0,2).map(q=>Math.min(p.rest.distanceTo(q.rest)*.975,q.r+.82*p.r))
   }
  }
+ // Group the sleeve, paw and cuff (or heel and toe) by side. They
+ // share travel but the wrist can still turn independently of the root.
+ const limbs=[]
+ if(cutId!=null)for(const kind of ['arm','foot'])for(const side of [-1,1]){
+  const pads=parts.filter(p=>p.kind===kind&&p.rest.x*side>0)
+  if(!pads.length)continue
+  const body=parts[1]
+  pads.sort((a,b)=>a.rest.distanceToSquared(body.rest)-b.rest.distanceToSquared(body.rest))
+  for(const p of pads){
+   p.parent=body
+   p.bend=kind==='arm'?.34:.2
+   p.seat=new Vector3()
+   p.bound=new Vector3()
+   p.span=p.rest.distanceTo(body.rest)
+  }
+  limbs.push(pads)
+ }
  // Parts that can project outside the core, even when too soft or
  // too small to support an entire prize. Scanned edges already use panels.
  const details=parts.filter((p,i)=>i>=2&&p.kind!=='edge'&&p.kind!=='shell')
@@ -235,7 +252,7 @@ export function rigToy(t){
  for(const p of parts)reach=Math.max(reach,p.rest.length()+(p.reach??p.r))
  const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
  t.fill=stuffing()
- t.rig={parts,panels,supports,ears,details,links,flexible:ears.concat(tails),reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ t.rig={parts,panels,supports,ears,details,links,limbs,flexible:ears.concat(tails),reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
 export function pose(t){
@@ -335,10 +352,10 @@ export function nest(top,base,weight){
   const x=dx+p.world.x-q.world.x,y=dy+p.world.y-q.world.y,z=dz+p.world.z-q.world.z
   if(y<=0)continue
   const d2=x*x+y*y+z*z
-  if(d2>(1.11*(p.r*top.size+q.r*base.size))**2)continue
+  if(d2>(1.11*((p.reach??p.r)*top.size+(q.reach??q.r)*base.size))**2)continue
   const d=Math.sqrt(d2),nx=x/d,ny=y/d,nz=z/d
   if(ny<.25)continue
-  const r=p.r*top.size*radiusAlong(top,nx,ny,nz)+q.r*base.size*radiusAlong(base,nx,ny,nz)
+  const r=contactRadius(top,p,nx,ny,nz)+contactRadius(base,q,nx,ny,nz)
   if(d>=r)continue
   const area=(r-d)*ny*ny*Math.min(p.r*top.size,q.r*base.size)
   patches.push({p,q,nx,ny,nz,area,overlap:r-d})
@@ -408,7 +425,60 @@ function protectSeams(rig){
  }
 }
 
+// Resting on an elbow compresses the sleeve and turns it outwards.
+// Leave a finite thickness between the body and the deck. Use the
+// unloaded shape for the target so pressure cannot accumulate each pass.
+const seatOffset=new Vector3(),seamDirection=new Vector3()
+function seatLimbs(t,deck,dt){
+ const {limbs,parts,q,density}=t.rig
+ if(!limbs.length)return
+ const size=t.size,body=parts[1],ground=t.y-deck
+ const base=p=>(p.vertical??p.r*size*t.fill.y)-p.world.y
+ const core=Math.max(base(parts[0]),base(body))
+ let moved=false
+ inv.copy(q).invert()
+ for(const pads of limbs){
+  const arm=pads[0].kind==='arm'
+  const give=(arm?.72:.37)/Math.sqrt(density)
+  for(const p of pads){
+   const seat=p.seat,w=p.world
+   const lower=p.r*size*t.fill.y-w.y
+   const reach=Math.min(p.r*give*size,Math.max(0,lower-core))
+   let lift=0
+   if(!t.chute&&lower+reach+.012*size>=ground){
+    const load=Math.min(1,(t.burden||0)/t.mass)
+    lift=Math.min(reach,Math.max(0,lower-ground+reach),size*((arm?.094:.041)+.026*load))
+   }
+   if(!lift&&!seat.lengthSq())continue
+   // A hand lying straight beneath the shoulder slips toward the
+   // front of the belly. Keep the anchor sewn into the same side.
+   const x=w.x-body.world.x,z=w.z-body.world.z
+   const slip=lift*.49/Math.max(.18*size,Math.hypot(x,z))
+   seatOffset.set(x*slip/t.fill.x,lift/t.fill.y,z*slip/t.fill.z)
+    .applyQuaternion(inv).multiplyScalar(1/size)
+   seat.lerp(seatOffset,1-Math.exp(-dt/(lift?.062:.16)))
+   if(seat.lengthSq()<1e-8)seat.set(0,0,0)
+   p.delta.add(seat)
+   moved=true
+  }
+  // Limit the free length of each seam. A compressed foot can yield
+  // against a stomach but cannot relocate to the other side of it.
+  for(const p of pads){
+   const axis=seamDirection.subVectors(p.rest,body.rest).add(p.delta).sub(body.delta)
+   const length=axis.length()
+   const min=Math.min(p.span*.84,body.r+.55*p.r)
+   const max=p.span+(arm?.07:.046)
+   if(length>1e-5&&(length<min||length>max)){
+    axis.multiplyScalar(clamp(length,min,max)/length-1)
+    p.delta.add(axis);p.bound.copy(axis)
+    moved=true
+   }
+  }
+ }
+ if(moved){t.rig.awake=true;pose(t)}
+}
 export function drape(t,deck,dt){
+ if(t.rig.limbs?.length)seatLimbs(t,deck,dt)
  const rig=t.rig
  if(!rig.flexible?.length)return
  const size=t.size,fill=t.fill
@@ -476,6 +546,15 @@ export function flex(t,dt,lift){
  stepPressure(rig,dt)
  if(!rig.awake&&!lift)return
  const {parts,density}=rig
+ for(const pads of rig.limbs??[]){
+  for(const p of pads){p.delta.sub(p.seat).sub(p.bound);p.bound.set(0,0,0)}
+  for(let i=1;i<pads.length;i++){
+   const a=pads[i-1],b=pads[i]
+   const pull=tmpJoint.subVectors(b.delta,a.delta).multiplyScalar(195)
+    .addScaledVector(b.v,7).addScaledVector(a.v,-7).multiplyScalar(dt/(a.m+b.m))
+   a.v.addScaledVector(pull,b.m);b.v.addScaledVector(pull,-a.m)
+  }
+ }
  // External folds are reapplied against the current cabinet planes
  // after integration. Do not turn their release into a spring kick.
  for(const p of rig.flexible??[]){
@@ -523,7 +602,8 @@ export function flex(t,dt,lift){
   // Resolve only the deepest pressure on this patch per step. Move the
   // stuffing in local coordinates, never translate a supported prize.
   if(p.foldDepth){
-   p.delta.addScaledVector(p.fold,p.foldDepth*(1-Math.exp(-dt*39)))
+   const rate=p.drape&&p.foldDepth>.08?77:39
+   p.delta.addScaledVector(p.fold,p.foldDepth*(1-Math.exp(-dt*rate)))
    p.foldDepth=0
   }
   p.delta.clampLength(0,Math.min(.107,.55*p.r)+.19*bend)
@@ -683,7 +763,30 @@ function bind(mesh,t){
    // embroidery of a long ear. Nearest-surface weights can otherwise
    // pull part of the face or leave a stripe behind as the tip folds.
    const kind=seams?.[i]
-   if(kind){
+   if(kind===3||kind===4){
+    // A cuff, paw and its stitching follow the same chain on one side.
+    // In particular the shoulder must not inherit a nearby ear's motion.
+    const pads=t.rig.limbs.find(row=>row[0].kind===(kind===3?'arm':'foot')&&row[0].rest.x*point.x>0)
+    if(pads){
+     let best=Infinity,root=t.rig.parts[1]
+     for(const tip of pads){
+      along.subVectors(tip.rest,root.rest)
+      relative.subVectors(point,root.rest)
+      const u=clamp(relative.dot(along)/(along.lengthSq()||1),0,1)
+      const distance=relative.addScaledVector(along,-u).lengthSq()
+      if(distance<best){
+       best=distance
+       index[2*i]=t.rig.parts.indexOf(root)
+       index[2*i+1]=t.rig.parts.indexOf(tip)
+       const f=root===t.rig.parts[1]?clamp((u-.48)/.52,0,1):u
+       blend[i]=f*f*(3-2*f)
+      }
+      root=tip
+     }
+     continue
+    }
+   }
+   if(kind===1||kind===2){
     let distance=Infinity
     for(const {root,tip} of t.rig.links){
      if((tip.kind==='tail'?2:1)!==kind||kind===1&&tip.rest.x*point.x<0)continue
@@ -940,12 +1043,14 @@ function brushDetails(t,other,parts,space=null,side=1){
   loadPatch(t,p,nx,ny,nz,force)
   if(!space&&Math.abs(ny)>.38){
    const top=ny>0?t:other,base=ny>0?other:t
-   if(top.bearing===base&&(!top.second)){
-    const thickness=Math.min(.145*top.size,(best-.23*r)*Math.abs(ny))
+   if(top.bearing===base||top.second===base||top.third===base){
+    // A trapped paw remains padded even if another shoulder also
+    // carries the upper toy. Never count the same layer twice.
+    const thickness=Math.min(.16*top.size,(best-.2*r)*Math.abs(ny))
     top.trapped=Math.max(top.trapped||0,thickness)
    }
   }
-  const fold=Math.min(.128,best/t.size-.085*p.r)
+  const fold=Math.min(p.drape?.22:.128,best/t.size-.085*p.r)
   if(fold>(p.foldDepth||0)){
    p.foldDepth=fold
    p.fold??=new Vector3()
@@ -1076,9 +1181,9 @@ export function separateCores(a,b){
   if(!p||!q)continue
   const x=a.x-b.x+p.world.x-q.world.x,y=a.y-b.y+p.world.y-q.world.y,z=a.z-b.z+p.world.z-q.world.z
   const d2=x*x+y*y+z*z,r=p.r*a.size+q.r*b.size
-  if(d2>=(1.07*r)**2)continue
+  if(d2>=(1.11*((p.reach??p.r)*a.size+(q.reach??q.r)*b.size))**2)continue
   const d=Math.sqrt(d2),l=d||1
-  const surface=p.r*a.size*radiusAlong(a,x/l,y/l,z/l)+q.r*b.size*radiusAlong(b,x/l,y/l,z/l)
+  const surface=contactRadius(a,p,x/l,y/l,z/l)+contactRadius(b,q,x/l,y/l,z/l)
   if(d>=surface)continue
   // Stationary neighbours still squeeze each other. Let the softer
   // panel take more of the overlap without adding a velocity impulse.

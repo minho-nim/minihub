@@ -2681,3 +2681,57 @@ test('긴 귀 한가운데를 옆 인형이 누르면 양옆 마디가 휘고 �
   assert.ok(Math.abs(middle.delta.z)<peak*.05)
  }
 })
+
+test('흰 털과 턱의 음영만 고친 아홉 모델은 삼면도의 알파가 이전과 완전히 같다',async()=>{
+ for(const id of [16,17,18,19,20,21,24,25,29]){
+  const read=key=>sharp('stock/turns/'+key+'.webp').extractChannel(3).raw().toBuffer()
+  const [a,b]=await Promise.all([read('v13-'+id),read(id)])
+  assert.ok(a.equals(b),'삼면도 외곽 변경 '+id)
+ }
+})
+test('새 가나디 아홉 시안은 세 면 모두 보이고 게임의 수집 번호와 분리된다',async()=>{
+ const {designs}=await import('./stock/ganadi.js')
+ assert.equal(new Set(designs.map(d=>d[0])).size,9)
+ for(const [key]of designs){
+  assert.ok(!Number.isFinite(Number(key)))
+  const pic=sharp('stock/turns/ganadi-'+key+'.webp')
+  const {width,height}=await pic.metadata()
+  assert.equal(width,3*height)
+  for(let i=0;i<3;i++){
+   const alpha=await pic.clone().extract({left:height*i,top:0,width:height,height}).extractChannel(3).raw().toBuffer()
+   assert.ok(alpha.filter(a=>a>127).length>height*height*.12)
+   assert.ok(!alpha.slice(0,height).some(a=>a>0)&&!alpha.slice(-height).some(a=>a>0))
+  }
+ }
+})
+test('한 발을 디디면 한쪽만 눌리고 몸을 들면 서서히 원래 길이로 돌아온다',()=>{
+ for(const id of [16,22,24,29]){
+  const t=plush(id,.29)
+  t.obj.userData.patternId=id
+  rigToy(t)
+  const feet=t.rig.limbs.filter(row=>row[0].kind==='foot')
+  assert.equal(feet.length,2)
+  const [left,right]=feet.map(row=>row[0])
+  const step=()=>{flex(t,.01,false);pose(t);drape(t,deckY,.01)}
+  pose(t)
+  t.y=deckY+left.r*t.size-left.world.y-.009
+  for(let i=0;i<28;i++)step()
+  const before=left.seat.length()
+  assert.ok(before>.002&&before<.38*left.r,'눌림과 잔여 두께 '+id)
+  assert.ok(right.seat.length()<before*.25,'반대쪽 발 '+id)
+  t.y=deckY+2*t.size
+  step()
+  assert.ok(left.seat.length()>before*.8&&left.seat.length()<before)
+  for(let i=0;i<90;i++)step()
+  assert.ok(left.seat.length()<before*.01)
+ }
+})
+test('회전한 타원 봉제면은 압력 방향에 실제로 닿는 지점이 눌린다',async()=>{
+ const {indent,stepPressure}=await import('./pressure.js')
+ const {Quaternion}=await import('three')
+ const rig={density:1},p={rest:new Vector3(),r:.5,k:1,axes:new Vector3(.6,.3,.4),local:new Quaternion().setFromAxisAngle(new Vector3(0,0,1),Math.PI/2)}
+ indent(rig,p,new Vector3(0,-1,0),1,.06)
+ stepPressure(rig,.01)
+ assert.ok(Math.abs(rig.surface[1]-.6)<1e-6)
+ assert.ok(Math.abs(rig.surface[0])<1e-6)
+})

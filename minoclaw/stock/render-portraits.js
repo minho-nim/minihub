@@ -7,6 +7,7 @@ import { chromium } from 'playwright-core'
 const bundle=await build({entryPoints:['stock/studio-light.js'],bundle:true,write:false})
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--enable-unsafe-swiftshader']})
 try{
+ const only=process.argv.slice(2).filter(x=>/^\d+$/.test(x))
  const turns=process.argv.includes('--turns')
  if(turns)await mkdir('stock/turns',{recursive:true})
  const page=await browser.newPage()
@@ -16,6 +17,7 @@ try{
   await page.evaluate(([id,src])=>window.loadStitches(id,src),[id,src])
  }
  for(let i=0;i<styles.length+stockAdditions.length;i++){
+  if(only.length&&!only.includes(String(i)))continue
   const data=await page.evaluate(([i,turns])=>turns?window.turnaround(i):window.picture(i),[i,turns])
   await writeFile((turns?'stock/turns/':'stock/portraits/')+i+'.webp',Buffer.from(data.split(',')[1],'base64'))
  }

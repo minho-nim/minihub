@@ -1,24 +1,24 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.13",
+  "version": "0.29.14",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "휘어지는 귀와 꼬리",
-      "detail": "긴 귀와 꼬리는 바닥이나 옆 인형을 따라 휘어요. 인형이 포개지면 맞닿은 곳부터 눌려요.",
+      "title": "눌리는 팔과 발",
+      "detail": "바닥에 닿은 팔과 발이 살짝 접혔다가 들어 올리면 천천히 펴져요.",
       "trial": true
     },
     {
-      "title": "집게와 조준",
-      "detail": "고무 끝이 실제로 닿아야 잡을 수 있어요. 조준 중에는 멈춘 인형의 계산을 줄였어요.",
-      "trial": true
+      "title": "인형의 털과 음영",
+      "detail": "가나디와 시나모롤의 흰 털을 밝히고 피카츄의 턱 그림자를 부드럽게 했어요.",
+      "trial": false
     }
   ],
   "simulation": {
     "attempts": 2000,
-    "wins": 288,
+    "wins": 284,
     "machines": 4
   }
 }
