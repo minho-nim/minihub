@@ -2337,3 +2337,27 @@ test('접촉 범위 밖과 배출구 안에는 압력이나 이동이 전달되�
   }
  }
 })
+
+test('다시 배치할 때 남은 인형과 사진 인형은 그대로 두고 한 개만 있어도 자세를 섞는다',()=>{
+ const toys=[0,0,30].map((id,index)=>({
+  ...cushion(3),id,index,size:index===1?.62:.93,obj:new Group()
+ }))
+ const inventory=layout(toys)
+ assert.ok(validLayout(inventory,.93,31))
+ for(const remaining of [toys,toys.slice(-1)]){
+  const deal=seed=>{
+   const {order,phase}=pileOrder(remaining,()=>seed)
+   for(const [i,t] of order.entries()){
+    t.x=t.z=0
+    scatter(t,i,phase,false,false)
+   }
+   return layout(order).sort((a,b)=>a.index-b.index)
+  }
+  const a=deal(.1),b=deal(.8)
+  const ids=rows=>rows.map(({id,index,size})=>[id,index,size])
+  assert.deepEqual(ids(a),ids(inventory.slice(-remaining.length)))
+  assert.deepEqual(ids(b),ids(a))
+  assert.notDeepEqual(a.map(t=>[t.x,t.z]),b.map(t=>[t.x,t.z]))
+  assert.notDeepEqual(a.map(t=>[t.pitch,t.yaw,t.roll]),b.map(t=>[t.pitch,t.yaw,t.roll]))
+ }
+})
