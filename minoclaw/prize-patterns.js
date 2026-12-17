@@ -11,7 +11,7 @@ const cuts={
  14:[night,lilac,[.565,.429,.474,.175],[.394,.39,.349,-.454]],
  27:[ivory,0xed4676,[.642,.525,.502,.267],[.412,.394,.365,-.439]],
  28:[teal,teal,[.454,.362,.359,.468],[.663,.593,.546,-.185]],
- 29:[lemon,lemon,[.461,.393,.437,.177],[.477,.446,.466,-.434]]
+ 29:[lemon,lemon,[.478,.421,.439,.195],[.51,.44,.445,-.492]]
 }
 export function prizeCut(id){
  const [fur,suit,head,body]=cuts[id],pieces=[],pads=[]
@@ -84,10 +84,9 @@ export function prizeCut(id){
     add(ivory,s*(.391+j*.043),-.043-.058*j,.509-.021*j,.032,.059,.053,-s*.6,'claw')
    }
   }else{
-   add(lemon,s*.479,.616,-.028,.128,.384,.128,-s*.752,'pointEar','ear')
-   add(lemon,s*.302,-.334,.31,.122,.207,.143,0,'forepaw','arm')
-   add(lemon,s*.269,-.596,.042,.227,.238,.309,0,'haunch')
-   add(lemon,s*.376,-.747,.32,.173,.188,.218,-s*.79,'softSole','foot')
+   add(lemon,s*.541,.687,s*.043+.016,.125,.368,.118,-s*.71,'pointEar','ear')
+   add(lemon,s*.32,-.367,.262,.132,.212,.129,0,'forepaw','arm')
+   add(lemon,s*.411,-.794,.28,.18,.172,.202,-s*.79,'softSole','foot')
   }
  }
  if(id<=2)tail(id===1?sky:fur,id===1?.119:.094,id===2?-.305:id===1?-.364:-.303)
@@ -111,12 +110,18 @@ export function prizeCut(id){
 
  if(id===29){
   add(lemon,0,.604,.019,.039,.079,.018,0,'loop','trim')
-  add(0x84502d,.055,-.596,-.452,.079,.182,.081,-.454,'plain','tail')
-  add(lemon,.177,-.46,-.497,.112,.181,.081,.63,'plain','tail')
-  add(lemon,.19,-.291,-.522,.128,.21,.099,-.615,'plain','tail')
-  add(lemon,.261,-.013,-.549,.156,.414,.102,-.904,'bolt','tail')
+  // Follow the padded zigzag from the rump to the outer edge. The end
+  // extends past the cheek; a claw at that edge must touch the cloth.
+  for(const [x,y,z,r] of [
+   [14,569,-122,19],[16,526,-158,21],[33,484,-145,26],[20,444,-121,26],
+   [10,416,-138,26],[52,402,-151,31],[96,380,-151,33],
+   [132,345,-144,20],[136,384,-151,20]
+  ]){
+   const u=1.935/490
+   add(y>530?0x84502d:lemon,x*u,(390-y)*u,z*u,r*u,r*u,r*u,0,'plain','tail')
+  }
  }
- return {fur,suit,head,headZ:id===28?.083:.059,body,pieces,pads,torsoCut:id<3?'plushChest':id===28?'roundBelly':id===29?'pearBody':'cuddleBody'}
+ return {fur,suit,head,headZ:id===28?.083:id===29?.012:.059,body,pieces,pads,torsoCut:id<3?'plushChest':id===28?'roundBelly':id===29?'pearBody':'cuddleBody'}
 }
 
 // The face seam is centred at 256. The opposite side is centred at 768.

@@ -1,8 +1,9 @@
-// Studio sample only. The drawing uses a common vertical guide (ear 145, sole 635).
+// Shared cabinet and studio pattern. The drawing uses a common vertical guide (ear 145, sole 635).
 // Work in those coordinates until the last step, with depth towards the viewer.
 import * as T from 'three'
+import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {MarchingCubes} from 'three/examples/jsm/objects/MarchingCubes.js'
-import {panel} from './ganadi.js'
+
 
 const tip=new T.Color(0x684532)
 const yellow=0xffdd75, cocoa=0x633825, ink=0x44211c
@@ -32,13 +33,13 @@ function torsoSection(y){
 
 // A single padded zigzag. Round the seam in all three dimensions, including
 // concave corners, and taper into the rump instead of layering separate bars.
-function tailShell(){
- const edge=[[-4,603],[-21,529],[-7,486],[-48,418],[-46,407],[81,302],
-  [94,303],[118,383],[115,396],[52,441],[67,481],[46,541],[42,566],[7,602]]
- const res=128,span=380,field=new MarchingCubes(res,new T.MeshBasicMaterial(),false,false,100000)
+function tailShell(compact){
+ const edge=[[-4,603],[-21,529],[-7,486],[-39,424],[-35,411],[133,306],
+  [146,306],[157,386],[154,399],[51,441],[67,481],[46,541],[42,566],[7,602]]
+ const res=compact?42:128,span=380,field=new MarchingCubes(res,new T.MeshBasicMaterial(),false,false,compact?7000:100000)
  field.isolation=0
  for(let j=0;j<res;j++)for(let i=0;i<res;i++){
-  const x=span*(.5-i/res)+30,y=span*(.5-j/res)+450
+  const x=span*(i/res-.5)+55,y=span*(.5-j/res)+450
   let dist=Infinity,inside=false
   for(let k=0;k<edge.length;k++){
    const [a,b]=edge[k],[c,d]=edge[(k+1)%edge.length]
@@ -61,22 +62,28 @@ function tailShell(){
   geo.setAttribute(attr,new T.BufferAttribute(field.geometry.attributes[attr].array.slice(0,field.count*3),3))
  }
  field.geometry.dispose();field.material.dispose()
- geo.scale(span/2,span/2,span/2);geo.translate(-30,-450,-140)
- return geo
+ geo.scale(span/2,span/2,span/2);geo.translate(55,-450,-140)
+ // The surface extractor duplicates vertices for each triangle. Weld them
+ // before computing the skin so adjacent faces fold as a single cloth.
+ if(!compact)return geo
+ const indexed=mergeVertices(geo)
+ geo.dispose()
+ return indexed
 }
 
-export function buildPikachu(root){
- const group=new T.Group()
- root.add(group)
+export function cutPikachu(add,compact=false){
  // All pieces, including stitches, use the same coordinate transform.
  function sew(name,geometry,tint=yellow,shade=null,nap=.008){
   geometry.translate(0,390,0);geometry.scale(unit,unit,unit)
   const paint=shade&&((x,y,z,dye)=>shade(x/unit,390-y/unit,z/unit,dye.setHex(tint)))
-  const mesh=panel(group,geometry,tint,paint,nap)
-  mesh.name=name
-  return mesh
+  add(name,geometry,tint,paint,nap)
  }
  function form(name,point,tint,shade,nap,cols=96,rows=72){
+  if(compact){
+   const main=name==='head'||name==='body'
+   cols=main?32:name==='embroidery'?14:18
+   rows=main?22:name==='embroidery'?10:14
+  }
   const geo=new T.SphereGeometry(1,cols,rows),a=geo.attributes.position
   for(let i=0;i<a.count;i++){
    const [x,y,z]=point(a.getX(i),-a.getY(i),a.getZ(i))
@@ -95,19 +102,19 @@ export function buildPikachu(root){
  }
  ring('head',340.5,106.5,headSection,(x,y,w)=>w>0?muzzle(x,y):-1.5*bell(x/2),
   (x,y,z)=>1-.127*bell(x/2.6)-.17*bell((y-444)/14)-.21*bell((Math.abs(x)-92)/26)*bell((y-258)/18)*bell(z/42)
-   -(z<0?.25*bell((x+37+(y-360)*1.06)/56)*bell((y-362)/61):0))
+   -(z<0?.25*bell((x-60+(y-360)*1.24)/56)*bell((y-362)/61):0))
  ring('body',514.5,111.5,torsoSection,x=>-1.8*bell(x/2.6),(x,y,z)=>{
   const neck=.5*bell((y-442)/16)
   const arm=.51*bell((Math.abs(x)-71+(y-500)*.32)/31)*bell((y-516)/36)
   const leg=.4*bell((Math.abs(x)-88)/36)*bell((y-588)/41)
-  return 1-neck-(z>0?arm+leg:.27*bell((x+16)/51))-.1*bell(x/2)
+  return 1-neck-(z>0?arm+leg:.27*bell((x-16)/51))-.1*bell(x/2)
  })
  for(const h of [484,542]){
   form('stripe',(u,v,w)=>{
    const x=81*u,y=h+14*v-5*u*u
    const [rx,rz,c]=torsoSection(y)
    return [x,y,c-(rz-1.8*bell(x/2.6))*round(x/rx,2)-1.65+2.7*w]
-  },0x8a4a2a,(x,y,z)=>1-.27*bell((x+16)/51),false)
+  },0x8a4a2a,(x,y,z)=>1-.27*bell((x-16)/51),false)
  }
  for(const s of [-1,1]){
   form('ear',(u,v,w)=>{
@@ -133,18 +140,18 @@ export function buildPikachu(root){
    return [x,y+3*crease,71+w*(51-4.7*crease)-v*16]
   },yellow,(x,y,z)=>1-.24*bell((Math.abs(x)-66)/22)*bell((z-75)/30)-.12*bell((y-632)/12))
  }
- sew('tail',tailShell(),yellow,(x,y,z,dye)=>{
+ sew('tail',tailShell(compact),yellow,(x,y,z,dye)=>{
   const t=y-529-8*Math.sin(x*.21)
   if(t>0)dye.setHex(cocoa)
-  return 1-.19*bell((y-440)/11)-.09*bell(t/3)-.1*bell((y-484)/12)
+  return 1-.16*bell((x-118)/33)*bell((y-360)/70)-.19*bell((y-440)/11)-.09*bell(t/3)-.1*bell((y-484)/12)
  })
- const loop=new T.TorusGeometry(1,.24,16,60)
+ const loop=new T.TorusGeometry(1,.24,compact?6:16,compact?16:60)
  loop.scale(8.1,16,10);loop.translate(0,-226,0)
- sew('loop',loop,0xffdf68,null,false)
- embroider(form,sew)
+ sew('loop',loop,0xffdf68,null,0)
+ embroider(form,sew,compact)
 }
 
-function embroider(form,sew){
+function embroider(form,sew,compact){
  function oval(color,cx,cy,rx,ry,lift,tilt=0){
   form('embroidery',(u,v,w)=>{
    const x=cx+rx*u+tilt*ry*v,y=cy+ry*v
@@ -162,7 +169,7 @@ function embroider(form,sew){
  // Fill the mouth up to a curved border. Each column touches the cloth.
  const lip=t=>375+5*Math.sin(Math.PI*Math.abs(t))
  function patch(color,width,top,bottom,lift){
-  const geo=new T.PlaneGeometry(2,2,60,16),p=geo.attributes.position
+  const geo=new T.PlaneGeometry(2,2,compact?18:60,compact?5:16),p=geo.attributes.position
   for(let i=0;i<p.count;i++){
    const t=p.getX(i),x=width*t,y=top(t)+(1-p.getY(i))*.5*(bottom(t)-top(t))
    p.setXYZ(i,x,-y,faceZ(x,y)+lift)
@@ -178,5 +185,5 @@ function embroider(form,sew){
   return new T.Vector3(x,-y,faceZ(x,y)+3.1)
  })
  for(const x of [-32,32])oval(ink,x,375,2.25,2.25,3)
- sew('smile',new T.TubeGeometry(new T.CatmullRomCurve3(curve),70,2.3,10,false),ink,null,false)
+ sew('smile',new T.TubeGeometry(new T.CatmullRomCurve3(curve),compact?24:70,2.3,compact?6:10,false),ink,null,false)
 }

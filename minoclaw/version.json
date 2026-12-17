@@ -1,6 +1,6 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.14",
+  "version": "0.29.15",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
@@ -11,14 +11,14 @@
       "trial": true
     },
     {
-      "title": "인형의 털과 음영",
-      "detail": "가나디와 시나모롤의 흰 털을 밝히고 피카츄의 턱 그림자를 부드럽게 했어요.",
+      "title": "피카츄의 번개 꼬리",
+      "detail": "정면에서 오른쪽 볼 옆으로 꼬리가 보여요. 턱과 어깨를 둥글게 잇고 손발에 봉제선을 넣었어요.",
       "trial": false
     }
   ],
   "simulation": {
     "attempts": 2000,
-    "wins": 284,
+    "wins": 295,
     "machines": 4
   }
 }

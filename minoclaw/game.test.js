@@ -2682,17 +2682,17 @@ test('긴 귀 한가운데를 옆 인형이 누르면 양옆 마디가 휘고 �
  }
 })
 
-test('흰 털과 턱의 음영만 고친 아홉 모델은 삼면도의 알파가 이전과 완전히 같다',async()=>{
+test('0.29.14에서 흰 털과 턱의 음영만 고친 아홉 모델은 삼면도의 알파가 이전과 완전히 같다',async()=>{
  for(const id of [16,17,18,19,20,21,24,25,29]){
   const read=key=>sharp('stock/turns/'+key+'.webp').extractChannel(3).raw().toBuffer()
-  const [a,b]=await Promise.all([read('v13-'+id),read(id)])
+  const [a,b]=await Promise.all([read('v13-'+id),read(id===29?'v14-29':id)])
   assert.ok(a.equals(b),'삼면도 외곽 변경 '+id)
  }
 })
-test('피카츄 재단 시안은 세 방향 폭과 눈·입 위치를 지키고 사선과 연결부도 담는다',async()=>{
+test('피카츄 최신 모델은 세 방향 폭과 눈·입 위치를 지키고 사선과 연결부도 담는다',async()=>{
  // 삼면도 눈금에서 귀 끝 145, 발바닥 635. 모든 각도에 한 배율을 쓴다.
  const widths=[400,319,400]
- for(const key of ['pikachu','pikachu-angles','pikachu-seams']){
+ for(const key of [29,'pikachu-angles','pikachu-seams']){
   const {data,info:{width,height,channels}}=await sharp('stock/turns/'+key+'.webp').raw().toBuffer({resolveWithObject:true})
   assert.equal(width,3*height)
   assert.equal(channels,4)
@@ -2705,13 +2705,13 @@ test('피카츄 재단 시안은 세 방향 폭과 눈·입 위치를 지키고 
     if(data[i+3]<175)continue
     count++
     lo=Math.min(lo,col);hi=Math.max(hi,col)
-    if(key!=='pikachu'||side||data[i]>=136||data[i+1]>=85)continue
+    if(key!==29||side||data[i]>=136||data[i+1]>=85)continue
     const x=(col+.5-height/2)/scale,y=(row+.5-height*1.13/2.2)/scale+390
     if(y>280&&y<363&&Math.abs(x)>25)marks[x<0?0:1].push([x,y])
     if(y>368&&y<419&&Math.abs(x)<40)marks[2].push([x,y])
    }
    assert.ok(count>height*height*.12&&lo>0&&hi<height-1,key+' / '+side)
-   if(key!=='pikachu')continue
+   if(key!==29)continue
    assert.ok(Math.abs((hi-lo)/scale/widths[side]-1)<=.03,'삼면도 폭 '+side)
    if(side)continue
    const targets=[[-60.5,337],[60.5,337],[0,395]]
@@ -2725,6 +2725,40 @@ test('피카츄 재단 시안은 세 방향 폭과 눈·입 위치를 지키고 
    }
   }
  }
+})
+test('피카츄의 오른쪽 볼 바깥에 꼬리가 보이고 기계용 꼬리 끝에도 접촉점이 있다',async()=>{
+ // Reference crop in the studio camera, below the ear and above the arm.
+ for(const [file,panels] of [['stock/turns/29.webp',3],['stock/portraits/29.webp',1]]){
+  const {data,info:{width,height}}=await sharp(file).extractChannel('alpha').raw().toBuffer({resolveWithObject:true})
+  assert.equal(width,panels*height)
+  const scale=height/2.2
+  const right=Math.round(height/2+.53*scale)
+  const rows=[.03,.09,.15,.21,.25]
+  for(const y of rows){
+   const i=width*Math.round((1.13-y)*scale)
+   assert.ok(data[i+right]>160,file+' 꼬리 끝 '+y)
+   assert.ok(data[i+height-right]<30,file+' 반대쪽 '+y)
+  }
+ }
+ const {cutPikachu}=await import('./stock/pikachu.js')
+ const pads=patternFor(29,true).filter(p=>p.kind==='tail')
+ const tip=new Vector3(),v=new Vector3()
+ let tails=0
+ cutPikachu((name,geo)=>{
+  if(name==='tail'){
+   tails++
+   const p=geo.attributes.position
+   assert.ok(geo.index&&p.count<2000)
+   for(let i=0;i<p.count;i++){
+    v.fromBufferAttribute(p,i)
+    if(v.x>tip.x)tip.copy(v)
+   }
+  }
+  geo.dispose()
+ },true)
+ assert.equal(tails,1)
+ assert.ok(tip.x>.58&&tip.z<-.5)
+ assert.ok(Math.abs(Math.min(...pads.map(p=>p.rest.distanceTo(tip)-p.r)))<.02)
 })
 test('새 가나디 아홉 시안은 세 면 모두 보이고 게임의 수집 번호와 분리된다',async()=>{
  const {designs}=await import('./stock/ganadi.js')

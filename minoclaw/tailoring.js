@@ -1,3 +1,4 @@
+import {cutPikachu} from './stock/pikachu.js'
 import {lipX,lipZ,frontRail,wallX,wallZ,deckY,hole} from './cabinet.js'
 import {referenceIds,prizeStitches} from './prize-patterns.js'
 import {pattern as cut,embroider,hasCut,sections,station} from './sewn-patterns.js'
@@ -328,7 +329,53 @@ for(let i=0;i<points.count;i++){
  points.setXYZ(i,x*(1+.055*y+.106*y*y),y,z*(1+.12*y*y))
 }
 puppy.computeVertexNormals()
+// Use the studio cut with fewer rings and without individual strands.
+// Three shared meshes preserve the core axes and the limb weights used by soft-body.
+let pikachuPanels
+function sewPikachu(parent){
+ const {head,headZ,body}=cut(29)
+ const frames=[head,body,[1,1,1,0]]
+ if(!pikachuPanels){
+  const groups=frames.map(()=>({positions:[],normals:[],colors:[],indices:[],seams:[]}))
+  cutPikachu((name,geo,tint,paint)=>{
+   const seam=({ear:1,tail:2,paw:3,foot:4})[name]||0
+   const group=groups[seam?2:name==='body'||name==='stripe'?1:0]
+   const offset=group.seams.length
+   const {position,normal}=geo.attributes
+   const color=new T.Color(tint)
+   for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+    const factor=paint?paint(x,y,z,color):1
+    group.positions.push(x,y,z)
+    group.normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
+    group.colors.push(factor*color.r,factor*color.g,factor*color.b)
+    group.seams.push(seam)
+   }
+   if(geo.index)for(const i of geo.index.array)group.indices.push(offset+i)
+   else for(let i=0;i<position.count;i++)group.indices.push(offset+i)
+   geo.dispose()
+  },true)
+  pikachuPanels=groups.map(({positions,normals,colors,indices,seams},i)=>{
+   const [w,h,d,y]=frames[i],geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+   geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+   geo.setIndex(indices)
+   geo.translate(0,-y,i===0?-headZ:0).scale(1/w,1/h,1/d)
+   geo.userData.seams=Uint8Array.from(seams)
+   return geo
+  })
+ }
+ pikachuPanels.forEach((geo,i)=>{
+  const mesh=new T.Mesh(geo,details),[w,h,d,y]=frames[i]
+  mesh.scale.set(w,h,d)
+  mesh.position.set(0,y,i===0?headZ:0)
+  parent.add(mesh)
+ })
+}
+
 export function sewExtra(parent,id){
+ if(id===29)return sewPikachu(parent)
  const {head:h,headZ,body:b,fur,suit,pieces,torsoCut}=cut(id)
  const kind=faceIndex(id)
  const shared=[17,18,21].includes(id)?16:id===25?24:id
@@ -344,7 +391,7 @@ export function sewExtra(parent,id){
  if(updated&&!torsoPanels.has(profile))torsoPanels.set(profile,panel(true,'',id))
  const face=new T.Mesh(updated?torsoPanels.get(profile):id>=16&&id<=21?puppy:head,faces[kind])
  face.scale.set(...h.slice(0,3));face.position.set(0,h[3],headZ)
- const jacket=id<=2||id===28||id===29||id===22||id===23||id===7||id===8||id===9||id===26
+ const jacket=id<=2||id===28||id===22||id===23||id===7||id===8||id===9||id===26
  if(jacket&&!torsos[kind]){
   torsos[kind]=id===1&&torsos[24]?torsos[24]:new T.MeshPhongMaterial({...makeSkin(kind,true),vertexColors:true,shininess:4,specular:0x131112})
   torsos[kind].onBeforeCompile=faces[0].onBeforeCompile
@@ -675,7 +722,6 @@ function shadeJoins(objects,id){
   const tint=mesh.userData.tint
   const white=whiteFleece(id)&&(mesh===objects[0]||tint?.getHex()===0xfffcf4||tint?.getHex()===0xfffdf6)
   if(white&&tint)mesh.userData.tint=new T.Color(0xffffff)
-  const collar=id===29&&(mesh===objects[0]||mesh===objects[1])
   if(mesh===objects[0]){
    // Stuffing swells behind the embroidered muzzle, with a small dart under the chin.
    const kind=faces.indexOf(mesh.material)
@@ -714,8 +760,7 @@ function shadeJoins(objects,id){
     const d=local.lengthSq()
     if(d>4)continue
     const gap=Math.max(0,Math.sqrt(d)-1)*pad.radius
-    const neck=collar&&(pad.mesh===objects[0]||pad.mesh===objects[1])
-    light*=1-(neck?.092:white?.19:ref?.29:.43)*Math.exp(-gap*(white?35:ref?26:17))
+    light*=1-(white?.19:ref?.29:.43)*Math.exp(-gap*(white?35:ref?26:17))
    }
    if(white){
     // The generic bear pattern darkens both hips, the sternum and
@@ -1063,20 +1108,6 @@ export function finish(parent,id){
    const meshes=parent.children.filter(o=>o.isMesh)
    shadeJoins(meshes,id)
    if(!cabinet)fibers.set(id,pile(meshes,faceIndex(id)))
-   // Only blend the light after sampling the nap. Changing normals
-   // before pile() would move the short fibres along the silhouette.
-   if(id===29)for(const mesh of meshes.slice(0,2)){
-    const {position,normal}=mesh.geometry.attributes
-    const n=new T.Vector3()
-    for(let i=0;i<position.count;i++){
-     const y=position.getY(i)*mesh.scale.y+mesh.position.y
-     const blend=.78*Math.exp(-(((y+.146)/.101)**2))
-     n.fromBufferAttribute(normal,i)
-     n.y*=1-blend
-     n.normalize()
-     normal.setXYZ(i,n.x,n.y,n.z)
-    }
-   }
    panels.set(id,meshes.slice(0,2).map(o=>o.geometry))
   }
   for(const o of parts){
