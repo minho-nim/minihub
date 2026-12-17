@@ -1320,6 +1320,7 @@ function grab(dt){
   t.rig.pivot.applyQuaternion(t.rig.q.clone().invert())
   t.rig.angle=t.obj.rotation.z
   t.rig.pitch=t.obj.rotation.x
+  t.rig.rollK=t.rig.pitchK=0
   t.rig.omega=0;t.rig.tilt=0;t.pitchSpeed=0
  }
  g.held=grips.keys().next().value||null
@@ -1570,7 +1571,7 @@ function tick(dt){
   const lateral=omega2*metre*Math.hypot(g.sx,g.sz)
   for(const [t,hold] of grips){
    const other=carried.find(b=>b!==t&&grips.has(b))
-   const support=gripPower(g.attempt,rise,carry,motor.loss,t,hits)*(1+.19*pickup)*motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
+   const support=gripPower(g.attempt,rise,carry,motor.loss,t,hits)*(1+.19*pickup)*motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits),motor.carryRatio)
    const eccentric=Math.hypot(hold.x+t.balanceX,hold.z+t.balanceZ)
    const spinLoad=metre*g.twist*g.twist*eccentric
    const mass=t.mass+(t.burden||0)+hold.dragMass,accelY=(liftSpeed-lastLift)*metre/dt+cableRebound(carry)
@@ -1683,8 +1684,7 @@ function flexTread(pad,bend){
 function draw(){
  const head=origin()
  claw.rotation.set(head.pitch,g.turn,head.bank,'XZY')
- const shake=(g.phase==='release'||g.phase==='carry')?.017*Math.exp(-18*g.t)*sin(95*g.t):0
- rail.position.z=g.z+shake;cart.position.x=g.x+shake;claw.position.set(g.x+g.sx,g.y,g.z+g.sz)
+ rail.position.z=g.z;cart.position.x=g.x;claw.position.set(g.x+g.sx,g.y,g.z+g.sz)
  suspend(scale())
  claw.scale.setScalar(scale());fingers.forEach((a,i)=>{
   a.rotation.x=jaws[i]
