@@ -2116,3 +2116,106 @@ test('작은 기계의 유지력 조정은 들어 올린 뒤 이동한 거리에
   assert.ok(support(2,ratio)>0)
  }
 })
+
+test('작은 화면에서 조이스틱 바깥 여백은 닿은 곳에서 시작하고 테두리 방향 입력은 유지한다',()=>{
+ const box={left:45,top:362,width:100,height:100}
+ const thumb=startStick(box,39,412,true)
+ assert.deepEqual(direction(thumb,39,412),[0,0])
+ assert.deepEqual(direction(thumb,39,381),[0,-1])
+ assert.deepEqual(direction(thumb,70,412),[1,0])
+ assert.deepEqual(direction(startStick(box,50,412,true),50,412),[-1,0])
+})
+import {canStartStick} from './joystick.js'
+test('조이스틱이 다른 화면 터치보다 우선하고 조작 중인 손과 두 손가락 확대는 보호한다',()=>{
+ const thumb={pointerType:'touch',button:0,isPrimary:false}
+ const camera={mobile:true}
+ const views=new Map()
+ assert.ok(canStartStick(thumb,null,views))
+ assert.ok(!canStartStick(thumb,12,views))
+ views.set(7,camera)
+ assert.ok(canStartStick(thumb,null,views))
+ assert.ok(!canStartStick({...thumb,pointerType:'mouse',isPrimary:true},null,views))
+ for(const flag of ['pinched','stick']){
+  views.set(7,{...camera,[flag]:true})
+  assert.ok(!canStartStick(thumb,null,views))
+ }
+ views.set(7,camera);views.set(8,camera)
+ assert.ok(!canStartStick(thumb,null,views))
+})
+
+test('윗 테두리에서 아래로 짧게 밀어도 집게가 앞으로 가고 중립 복귀 시 반대로 튀지 않는다',()=>{
+ const box={left:26,top:360,width:100,height:100}
+ const thumb=startStick(box,76,374,true)
+ assert.deepEqual(direction(thumb,76,374),[0,-1])
+ assert.ok(direction(thumb,76,392)[1]>.9)
+ assert.deepEqual(direction(thumb,76,374),[0,0])
+ assert.deepEqual(direction(thumb,76,354),[0,-1])
+ const fromBottom=startStick(box,76,447,true)
+ assert.deepEqual(direction(fromBottom,76,467),[0,1])
+ assert.deepEqual(direction(fromBottom,76,427),[0,-1])
+})
+
+import {deckY,frontRail} from './cabinet.js'
+test('회전한 인형의 꼬리와 귀도 바닥에 닿으며 압축된 높이를 따라간다',()=>{
+ for(const id of [2,9,15,28,29]){
+  const t=plush(id,0)
+  for(let i=0;i<40;i++){
+   t.obj.rotation.set(i*.37,i*.24,i*.13)
+   t.fill.y=.86+.14*Math.sin(i)**2
+   pose(t)
+   const h=deckHeight(t)
+   for(const p of t.rig.parts)assert.ok(h+p.world.y>=p.r*t.size*t.fill.y-1e-8)
+  }
+ }
+})
+test('얇은 꼬리 끝도 옆 유리와 앞 가림판, 배출구 안팎의 아크릴을 통과하지 않는다',()=>{
+ const p={kind:'tail',r:.045,world:new Vector3(.82,-.43,.79)}
+ const t={...cushion(2.95,wallX-.7),z:wallZ-.69,rig:{parts:[p]},fill:{x:1.09,y:.89,z:1.05}}
+ containPads(t)
+ assert.ok(t.x+p.world.x+p.r*t.fill.x<=wallX+1e-8)
+ assert.ok(t.z+p.world.z+p.r*t.fill.z<=frontRail-.01)
+ p.world.set(-.85,-.43,0)
+ t.x=lipX+.78;t.z=hole.z
+ clearChuteWall(t)
+ assert.ok(t.x+p.world.x-p.r*t.fill.x>=lipX+.017)
+ t.chute=true;t.x=hole.x;p.world.x=.84
+ guideChute(t)
+ assert.ok(t.x+p.world.x+p.r*t.fill.x<=lipX-.017)
+ t.y=deckY-1;guideChute(t)
+ assert.equal(t.y,deckY-1)
+})
+test('조준 중 열린 집게의 고무가 위층 인형 옆을 지나면 천이 먼저 비켜난다',()=>{
+ const g={phase:'aim',x:0,y:6.03,z:0,sx:0,sz:0,wx:0,wz:0,turn:0}
+ const jaws=[openJaw,openJaw,openJaw]
+ const [x,y,z]=fingerPoint(0,openJaw,5)
+ const t=Object.assign(plush(0,0),cushion(g.y+y-.57,x+.15),{z,rest:2.94,bearing:{}})
+ const depth=()=>contact(0,jaws[0],headPose(g,1),1,[t],true)?.excess??0
+ assert.ok(depth()>.08)
+ const oldY=t.y
+ guardCloth(g,1,jaws,[t],new Map(),openJaw,deckY)
+ assert.ok(depth()<.001)
+ assert.ok(t.y>=oldY-.001)
+ assert.equal(g.y,6.03)
+ assert.equal(t.vy,0)
+})
+test('서로 기댄 두 볼은 정지해 있어도 양쪽이 눌리고 떨어지면 원래대로 돌아온다',()=>{
+ const a=plush(0,0),b=plush(0,0)
+ const span=a.rig.parts[0].r*a.size*2
+ b.x=.945*span
+ a.rig.density=.72;b.rig.density=1.3
+ for(let i=0;i<45;i++){
+  separateCores(a,b)
+  flex(a,.01,false);flex(b,.01,false)
+ }
+ assert.ok(a.rig.surface[7]>b.rig.surface[7]&&b.rig.surface[7]>.01)
+ assert.ok(a.rig.surface[4]<-.99&&b.rig.surface[4]>.99)
+ const before=a.rig.surface[7]
+ b.x=3
+ for(let i=0;i<200;i++){
+  separateCores(a,b)
+  flex(a,.01,false);flex(b,.01,false)
+  if(!i)assert.ok(a.rig.surface[7]>0&&a.rig.surface[7]<before)
+ }
+ assert.equal(a.rig.surface,null)
+ assert.equal(b.rig.surface,null)
+})

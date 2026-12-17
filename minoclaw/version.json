@@ -1,29 +1,34 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.8",
+  "version": "0.29.9",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "집게발이 하나 더 닿을 때",
-      "detail": "인형을 잡고 있던 각도에서 받쳐 줘요.",
+      "title": "작은 화면에서 조준할 때",
+      "detail": "아래로 짧게 밀어도 집게가 앞으로 와요. 앞 유리까지 오면 ‘앞쪽 끝’이 표시돼요.",
       "trial": true
     },
     {
-      "title": "들어 올린 인형의 움직임",
-      "detail": "무게가 쏠린 쪽으로 기울고 이내 안정돼요.",
+      "title": "높은 더미를 지날 때",
+      "detail": "열린 집게발이 위에 놓인 인형을 밀고 지나가요.",
       "trial": true
     },
     {
-      "title": "배출구까지 이동할 때",
-      "detail": "출발하고 멈출 때 레일이 덜컹이던 효과를 뺐어요.",
+      "title": "인형끼리 맞닿을 때",
+      "detail": "서로 닿은 부분이 눌렸다가 천천히 돌아와요. 꼬리도 바닥과 유리, 아크릴에 닿아요.",
+      "trial": true
+    },
+    {
+      "title": "랜덤 재배치",
+      "detail": "기계 이름을 누르면 남은 인형만 무료로 섞을 수 있어요.",
       "trial": true
     }
   ],
   "simulation": {
     "attempts": 2000,
-    "wins": 318,
+    "wins": 304,
     "machines": 4
   }
 }

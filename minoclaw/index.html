@@ -62,10 +62,10 @@ main{padding:54px 0 16px;flex-direction:column}#view{width:100%;height:auto;flex
 aside{zoom:1;width:min(94vw,440px)}#tray{display:none}
 .panel{display:grid;grid-template-columns:1fr 1.25fr;gap:10px;padding:13px 16px;border-radius:16px}
 .top,#coin{height:44px;font-size:16px;border-radius:9px;padding:0 8px}.top strong{font-size:22px}.top span{font-size:0;gap:0}.top small{display:none}
-.controls{grid-area:2/1/3/3;justify-content:space-around;margin:0 0 6px;zoom:.88}
+.controls{grid-area:2/1/3/3;display:grid;grid-template-columns:1fr 1fr;justify-items:center}
 .hints{bottom:1%;font-size:13px;gap:4px}.hints svg{width:16px}#reset{min-width:30px;height:30px}
 }
-@media(max-height:730px) and (orientation:portrait){.controls{zoom:.69}.hints{display:none}}
+@media(max-height:730px) and (orientation:portrait){.hints{display:none}}
 @media(max-height:550px) and (orientation:landscape){aside{zoom:.70}#tray,.hints{display:none}header{height:52px;zoom:.8}main{padding:30px 2% 0}#view{width:60%}}
 
 @media(max-width:370px){.logo{font-size:17px}.logo svg{width:23px}header{gap:5px}#book{padding:0 6px}.top strong{font-size:18px}#coin{font-size:14px}}
@@ -207,9 +207,22 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 }
 @media(max-width:360px){.top strong{font-size:18px}.top{padding:0 2px}}
 #props{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}#props button{height:72px;padding:0;flex-direction:column;font-size:12px;gap:2px}#props i{width:52px;height:52px;background-size:200% 200%}#dress{width:min(100%,36dvh)}#clearPaws{font-size:12px}#modes button{padding:0;font-size:12px}#make{background:#ffc34d;color:#171717}#dressBtn{background:#454f53}
+#stickZone{position:relative;display:grid;place-items:center;touch-action:none;cursor:grab}
 .pad{width:126px;height:126px;touch-action:none;cursor:grab;border-radius:50%;display:grid;place-items:center;grid-template:1fr/1fr;background:radial-gradient(circle,#111 26%,#383a3c 28%,#17191b 56%,#8a9091 58%,#e3e6e5 61%,#414345 64%,#111 67%,transparent 68%)}
 .pad:before{inset:10%;border:1px dashed #adb2b388;border-radius:50%;background:none}
 .pad i{margin:0;grid-area:1/1;width:59px;height:59px;background:radial-gradient(circle at 35% 25%,white 1%,#ff9084 10%,#ff3821 29%,#c21810 65%,#7b130f 90%);box-shadow:0 7px 0 #730b09,0 12px 9px #0009;pointer-events:none}
+@media(max-width:760px) and (orientation:portrait){
+ main{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+ #stickZone{width:100%;padding:8px 0;margin:-8px 0}
+ .pad{width:clamp(100px,15dvh,112px);height:clamp(100px,15dvh,112px)}
+ .pad i{width:48%;height:48%}
+ #drop{margin:0;width:clamp(72px,11dvh,84px);height:clamp(72px,11dvh,84px);font-size:16px;gap:1px}
+ #drop svg{width:27px;height:27px}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #stickZone{padding:16px 21px;margin:-16px -21px}
+ .pad i{width:66px;height:66px}
+}
 @media(max-width:400px){header{gap:2px;padding:0 5px}#book,#studio{padding:0 5px}.logo svg{display:none}}
 #library section{padding:8px 0;border-top:1px solid #45494b}#library .tools button{flex:1;height:auto;min-height:44px;overflow-wrap:anywhere}#library img.sheet{width:100%;height:auto;margin-top:8px}#library button{white-space:normal}
 
@@ -343,7 +356,7 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 <button id="side" hidden>측면 보기</button><button id="gif" hidden>GIF 저장</button><button id="replay" hidden>다시 보기 ×0.5</button><button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
 <aside><button id="machines"><span><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 16h16M12 2v5l-3 4 2 2m1-6 3 4-2 2M8 19h3"/></svg><span id="model"></span> ▾</span><b id="points"></b></button><div class="panel">
 <div class="top"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 4V2m0 8v4l3 2M18 7l2-2"/></svg>남은 시간</span><strong id="time">00:40</strong><button id="pause" aria-label="일시정지" style="display:none">Ⅱ</button></div>
-<div class="controls"><div class="pad" role="group" aria-label="360도 조이스틱"><i></i></div><button id="drop"><svg><use href="#clawIcon"/></svg>뽑기</button></div>
+<div class="controls"><div id="stickZone" role="group" aria-label="360도 조이스틱"><div class="pad"><i></i></div></div><button id="drop"><svg><use href="#clawIcon"/></svg>뽑기</button></div>
 <button id="coin"><i>1</i>코인 넣기</button></div>
 <button class="panel" id="tray"><div class="between"><span><svg viewBox="0 0 24 24"><path d="M3 10v11h18V10M2 6h20v5H2Zm10 0v15M12 6C2 7 5-4 12 6c7-10 10 1 0 0"/></svg>내 진열장</span><em id="count">0개</em></div><div id="slots"></div></button>
 </aside></main>

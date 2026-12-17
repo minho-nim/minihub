@@ -340,12 +340,12 @@ export function returnJaw(i,angle,origin,scale,toys,dt,minimum=openJaw){
 
 // Remove only the overlap beyond the compressible fabric. A resting prize
 // slides along the floor instead of being forced down through it.
-export function separateJaw(hit){
+export function separateJaw(hit,aiming=false){
  const {t,nx,ny,nz}=hit
  const gap=hit.excess??hit.depth-compressionLimit*t.size
  if(gap<=0)return
  const horizontal=nx*nx+nz*nz
- if(ny<0&&t.y<=t.rest+.02){
+ if(ny<0&&(t.y<=t.rest+.02||aiming&&t.bearing&&horizontal>.08)){
   const k=Math.min(.045*t.size/Math.max(.01,Math.sqrt(horizontal)),gap/Math.max(.04,horizontal))
   t.x+=nx*k;t.z+=nz*k
  }else{
@@ -670,11 +670,12 @@ function unloadJaw(i,h,origin,s,jaws,arms,toys,minimum,deck){
 // Preserve the correction relative to the claw so it is not undone on the
 // next tick. A positional correction never becomes a launch velocity.
 export function guardCloth(g,scale,jaws,toys,grips,minimum=openJaw,deck=-Infinity){
+ const aiming=g.phase==='aim'||g.phase==='idle'
  const budget=.05*scale
  let remaining=budget
  for(let step=0;step<4;step++){
   const origin=headPose(g,scale)
-  const blocked=projectCloth(origin,scale,jaws,toys,grips,minimum,deck,step>0)
+  const blocked=projectCloth(origin,scale,jaws,toys,grips,minimum,deck,step>0,aiming)
   if(!blocked||step===3||remaining<.0001)return
   // At a wall the prize may have no room to move. Deflect the hanging
   // head against the contact normal, without raising it over the lip.
@@ -695,7 +696,7 @@ export function guardCloth(g,scale,jaws,toys,grips,minimum=openJaw,deck=-Infinit
   for(const hold of grips.values()){hold.x-=dx;hold.z-=dz}
  }
 }
-function projectCloth(origin,scale,jaws,toys,grips,minimum,deck,repeat){
+function projectCloth(origin,scale,jaws,toys,grips,minimum,deck,repeat,aiming){
  let blocked=null
  const arms=jaws.map((a,i)=>armPoints(i,a,origin,scale))
  let yielded=repeat?7:0
@@ -710,21 +711,21 @@ function projectCloth(origin,scale,jaws,toys,grips,minimum,deck,repeat){
   for(let pass=0;pass<10;pass++){
    let changed=false
    for(let i=0;i<arms.length;i++){
-    const h=armContact(t,arms[i],scale,true)
+    const h=armContact(t,arms[i],scale,true,aiming)
     if(!h||h.excess<.0005*t.size)continue
     changed=true
     if(pass>=2&&h.excess>.003*t.size&&!(yielded&(1<<i))&&unloadJaw(i,h,origin,scale,jaws,arms,toys,minimum,deck)){
      yielded|=1<<i
      continue
     }
-    separateJaw(h)
+    separateJaw(h,aiming)
    }
    if(!changed)break
    t.y=Math.max(hold?pickupFloor(t,hold):t.rest,t.y)
    clearChuteWall(t)
    containPads(t)
    if(pass===9)for(const arm of arms){
-    const h=armContact(t,arm,scale,true)
+    const h=armContact(t,arm,scale,true,aiming)
     if(h&&h.excess>Math.max(.001*t.size,blocked?.excess??0))blocked=h
    }
   }

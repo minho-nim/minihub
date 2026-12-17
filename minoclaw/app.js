@@ -1,7 +1,7 @@
 import {samePressure} from './pressure.js'
 import {attemptRuns,winCaption,gripPower} from './attempts.js'
 import {compress,relax} from './stuffing.js'
-import {startStick,direction,protectGameSurface} from './joystick.js'
+import {startStick,direction,protectGameSurface,canStartStick} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
 import release from './version.json' with {type:'json'}
 import {prizeName,rotation,restoreIds,trialIds,pileOrder} from './lineup.js'
@@ -9,7 +9,7 @@ import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {brushEars,separateCores,fabricContact,pullAlong,rigToy,pose,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
-import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
+import {widthFactor,depthFactor,deckY as floor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
 import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
@@ -153,7 +153,6 @@ plane(shell,vents,1.97,-2.68,2.388,1.48,.89,.87)
 cyl(shell,chrome,.71,-1.42,2.406,.105,.076).rotation.x=pi/2
 box(shell,graphite,.71,-1.42,2.45,.026,.104,.022,0)
 aroundChute(white,1.83,7.08,.38,4.74)
-const floor=2.05
 aroundChute(0xacc7d8,1.98,6.6,.13,4.35)
 // Smoked rear mirror with a diffuse tint like the cabinet in the reference photos.
 const mirror=new Reflector(new T.PlaneGeometry(6.57,5.39),{
@@ -408,7 +407,10 @@ function loadBoard(){
   t.y=row.y;t.roll=row.roll
   if(row.bulk)[t.fill.x,t.fill.y,t.fill.z]=row.bulk
   pose(t);t.rest=floor+deckHeight(t)
+  t.y=Math.max(t.y,t.rest)
+  clearChuteWall(t);containPads(t)
  }
+ guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
  saved.delete(selected)
 }
 const lineup=trial?[6,1,7,3,8,0,4,2,5]:[...rotation,...stock.slice(rotation.length).map((_,i)=>rotation.length+i)]
@@ -427,9 +429,11 @@ function addPlush(x,z,size,roll,yaw,index,row){
  toys.push({obj,id,index,spin:0,center:obj.userData.center,mass:Number(item.mass??obj.userData.mass)*(size/.93)**2*Math.min(1,size/profile().size),size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
  rigToy(toys.at(-1))
 }
-function fill(random=Math.random){
- const {order,phase}=pileOrder(lineup,random)
- if(!trial){
+function fill(random=Math.random,rearrange=false){
+ // Reuse the actual prizes, including scans and their sizes. A reshuffle
+ // never advances the paid stock rotation or replenishes empty slots.
+ const {order,phase}=pileOrder(rearrange?toys.splice(0):lineup,random)
+ if(!trial&&!rearrange){
   const key=storageKey('minoRotation-'+selected)
   try{
    const last=Number(localStorage.getItem(key))
@@ -440,8 +444,17 @@ function fill(random=Math.random){
  let idx=0
  const {size,rows}=profile()
  function stockToy(x,z,k,upper=false,front=false){
-  const id=order[(idx+selected+cycle)%order.length]
-  addPlush(x,z,k,0,0,idx,{id})
+  if(rearrange){
+   const prize=order[idx]
+   if(!prize)return
+   k=prize.size
+   Object.assign(prize,{x,z,vx:0,vy:0,vz:0,spin:0,pitchSpeed:0,yawSpeed:0,
+    falling:false,bearing:null,second:null,third:null,unload:null,burden:0})
+   toys.push(prize)
+  }else{
+   const id=order[(idx+selected+cycle)%order.length]
+   addPlush(x,z,k,0,0,idx,{id})
+  }
   const t=toys.at(-1)
   scatter(t,idx++,phase,upper,front)
   pose(t)
@@ -465,6 +478,7 @@ function fill(random=Math.random){
    t.falling=true
   }
  }
+ const slots=[]
  rows.forEach((count,row)=>{
  const front=row===rows.length-1
  let min=front?lipX+.07+size*.76:-wallX+.04+size*.83,max=wallX-.04-size*.83
@@ -478,13 +492,15 @@ function fill(random=Math.random){
  if(z>lipZ&&x<lipX)continue
  if(selected===0&&front&&k===1)continue
  if(selected===3&&row===1&&k<2)continue
- stockToy(x,z,size*(.99+.055*sin(idx)),false,front)
+ slots.push({x,z,k:size*(.99+.055*sin(slots.length)),front})
  }
  })
  if(selected===0){
-  stockToy(-.36,1.82,.62,false,true)
-  stockToy(.38,1.48,.62,false,true)
+  slots.push({x:-.36,z:1.82,k:.62,front:true},{x:.38,z:1.48,k:.62,front:true})
  }
+ // A nearly empty cabinet should not always refill the back-left corner.
+ const ground=rearrange&&order.length<slots.length?pileOrder(slots,random).order:slots
+ for(const {x,z,k,front} of ground)stockToy(x,z,k,false,front)
  // Back and side banks, then offset neighbours across the front.
  const upperSpots=[
   [[-2.62,-1.46],[-1.18,-1.25],[.42,-1.72],[1.9,-1.14],[3,-1.59],
@@ -493,8 +509,11 @@ function fill(random=Math.random){
   [[-1.6,-1.48],[.06,-1.49],[1.88,-1.24],[2.76,.26],[.47,1.29]],
   [[-3.06,-1.82],[-2.22,-1.79],[2.93,-1.63],[2.12,-1.8]]
  ]
- for(const [x,z] of upperSpots[selected]){
-  if(idx>=31)break
+ const spots=upperSpots[selected]
+ // Older saved boards can have more slots than today's stock pattern.
+ const count=rearrange?order.length-idx:Math.min(31-idx,spots.length)
+ for(let i=0;i<count;i++){
+  const [x,z]=spots[i%spots.length]
   stockToy(x,z,size*.96,true,z>1)
  }
  settle()
@@ -872,6 +891,7 @@ $('side').onclick=()=>{
  yaw=Math.abs(yaw)>1.3?0:pi/2;pitch=.165;zoom=1;dirty=true
  $('side').textContent=yaw?'정면 보기':'측면 보기'
 }
+// Keep the manual placement implementation out of the player menu.
 function arrange(){
  show('<h2>인형 재배치</h2><p id="moveHint" role="status">위에서 본 기계예요. 옮길 인형을 고르세요.</p><div id="pileMap"><span>배출구</span></div><p>빈 곳에 놓거나 다른 인형을 눌러 위에 쌓을 수 있어요. 기울어진 인형은 굴러 떨어질 수 있어요.</p>','닫기')
  const map=$('pileMap')
@@ -985,17 +1005,20 @@ $('studio').onclick=()=>{
 $('machines').onclick=()=>{
  if(g.phase!=='idle')return
  if(trial){
-  show('<h2>봉제인형 기계</h2><p>체험에서는 이 기계로 가나디 3종을 포함한 인형 9종을 모을 수 있어요.</p><div class="shop"><button id="arrange">인형 재배치</button><button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
+  show('<h2>봉제인형 기계</h2><p>체험에서는 이 기계로 가나디 3종을 포함한 인형 9종을 모을 수 있어요.</p><div class="shop"><button id="randomize">랜덤 재배치</button><button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
   return
  }
- show('<h2>기계 선택</h2><div class="shop"><button id="arrange">기계 열기 · 인형 재배치</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p><div class="shop">'+machines.map((m,i)=>{
+ show('<h2>기계 선택</h2><div class="shop"><button id="randomize">랜덤 재배치</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p><div class="shop">'+machines.map((m,i)=>{
  const own=owned.includes(i)
  return '<button data-i="'+i+'" class="'+(i===selected?'active':'')+'" '+(i===selected||(!own&&m.cost>points)?'disabled':'')+'><span>'+m.name+'<small>'+m.hint+'</small></span><em>'+(i===selected?'사용 중':own?'선택':m.cost+' P 구매')+'</em></button>'
  }).join('')+'</div><p>인형마다 10~15 P, 첫 수집은 10 P를 더 받아요.</p><h3>기계 조명</h3><div class="shop">'+themes.map(([name,cost],i)=>'<button data-light="'+i+'" '+(lighting===i||(!skins.includes(i)&&points<Number(cost))?'disabled':'')+'><span>'+name+'</span><em>'+(lighting===i?'사용 중':skins.includes(i)?'선택':cost+' P 구매')+'</em></button>').join('')+'<button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>다시 채우면 배치한 사진 인형은 인형 스캔에서 다시 넣을 수 있어요.</p>','닫기')
 }
 $('content').onclick=e=>{
  if(!(e.target instanceof Element))return
- if(e.target.id==='arrange'&&g.phase==='idle')return arrange()
+ if(e.target.id==='randomize'&&g.phase==='idle'&&!playing){
+  clearReplay();fill(Math.random,true);saveBoard();dirty=true
+  $('modal').close();toast('남은 인형을 랜덤으로 재배치했어요.');return
+ }
  if(!trial&&e.target.id==='dexLink'){
   openCatalog($('content'),$('book').onclick);$('modal').scrollTop=0;return
  }
@@ -1028,7 +1051,7 @@ $('content').onclick=e=>{
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
 function gameHelp(){
- show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 눌러 '+(trial?'인형을 재배치하거나':'기계와 조명을 구매하거나')+' 인형을 다시 채울 수 있어요.</p>','확인')
+ show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 누르면 남은 인형을 무료로 랜덤 재배치하거나 10 P로 다시 채울 수 있어요.'+(trial?'':' 기계와 조명도 구매할 수 있어요.')+'</p>','확인')
  $('releaseLink').onclick=versionInfo
  window.claw?.account($('content'))
 }
@@ -1092,20 +1115,33 @@ function steer(e){
  if(pointer!==e.pointerId||g.phase!=='aim'||g.paused)return
  touch.set(pointer,direction(stickOrigin,e.clientX,e.clientY))
 }
-pad.addEventListener('pointerdown',e=>{
- if(e.button!==0||!e.isPrimary||pointer!==null||viewTouches.size)return
+const stickZone=$('stickZone')
+const controlPanel=/** @type {HTMLElement} */(stickZone.closest('.panel'))
+controlPanel.addEventListener('pointerdown',e=>{
+ // 일부 모바일 브라우저는 여백에 닿은 터치를 조작판으로 보낸다.
+ // 버튼과 겹치지 않게 화면에서 실제 조이스틱 영역만 받는다.
+ if(e.target instanceof Element&&e.target.closest('button'))return
+ const zone=stickZone.getBoundingClientRect()
+ if(e.clientX<zone.left||e.clientX>zone.right||e.clientY<zone.top||e.clientY>zone.bottom)return
+ if(!canStartStick(e,pointer,viewTouches))return
  if(g.phase==='idle')return toast('코인을 넣고 시작하세요.')
- if(g.phase!=='aim'||g.paused||playing)return
+ if(g.paused||playing)return
+ if(g.phase!=='aim')return toast('집게가 돌아오면 움직일 수 있어요.')
  e.preventDefault()
+ // 조이스틱을 잡기 전에 기계 화면에 닿은 손가락은 떼어도 뽑기나 시점 변경을 실행하지 않는다.
+ viewTouches.clear()
  stickOrigin=startStick(pad.getBoundingClientRect(),e.clientX,e.clientY,e.pointerType==='touch')
- pointer=e.pointerId;pad.setPointerCapture(pointer);steer(e)
+ pointer=e.pointerId
+ stickZone.setPointerCapture?.(pointer)
+ steer(e)
 })
-pad.addEventListener('pointermove',steer)
-for(const event of /** @type {const} */ (['pointerup','pointercancel','lostpointercapture'])){
- pad.addEventListener(event,e=>{
-  if(e.pointerId===pointer){touch.delete(pointer);pointer=null}
- })
+function releaseStick(e){
+ if(e.pointerId===pointer){touch.delete(pointer);pointer=null}
 }
+window.addEventListener('pointermove',steer)
+window.addEventListener('pointerup',releaseStick)
+window.addEventListener('pointercancel',releaseStick)
+stickZone.addEventListener('lostpointercapture',releaseStick)
 const viewTouches=new Map(),ray=new T.Raycaster()
 function pinch(){const [a,b]=[...viewTouches.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 canvas.onpointerdown=e=>{
@@ -1167,13 +1203,15 @@ function aim(dt){
  let a=0,b=0
  for(let [x,z] of [...touch.values(),...[...keys].map(i=>dirs[i])]){a+=x;b+=z}
  let len=Math.max(1,Math.hypot(a,b));a/=len;b/=len
- knob.style.transform='translate('+a*30+'px,'+b*30+'px)'
+ knob.style.transform='translate('+a*50+'%,'+b*50+'%)'
  stick.rotation.z=-a*.42;stick.rotation.x=b*.42
  let vx=g.vx,vz=g.vz
  g.vx+=(a*profile().speed-vx)*dt*12;g.vz+=(b*profile().speed-vz)*dt*12
  g.x=clamp(g.x+g.vx*dt,-bounds[selected].x,bounds[selected].x);g.z=clamp(g.z+g.vz*dt,-bounds[selected].z,bounds[selected].z)
  if(Math.abs(g.x)===bounds[selected].x&&g.vx*g.x>0)g.vx=0
  if(Math.abs(g.z)===bounds[selected].z&&g.vz*g.z>0)g.vz=0
+ const depthEnd=g.z===bounds[selected].z&&b>0?'앞쪽 끝':g.z===-bounds[selected].z&&b<0?'뒤쪽 끝':'조준 중'
+ if($('coin').textContent!==depthEnd)$('coin').textContent=depthEnd
  steerCable(g,vx,vz)
  const before=Math.ceil(g.time)
  g.time=Math.max(0,g.time-dt)
@@ -1376,7 +1414,10 @@ function physics(dt){
    // A caught limb can snag on the acrylic while the cable rises.
    // Resolve the wall before deriving velocity from the constrained pose.
    t.previousY=oldY
+   flex(t,dt,true)
    pose(t)
+   t.rest=floor+deckHeight(t)
+   t.y=Math.max(t.rest,t.y)
    const wantedX=t.x,wantedZ=t.z
    clearChuteWall(t)
    containPads(t)
@@ -1392,12 +1433,10 @@ function physics(dt){
    if(t.x!==wantedX&&v.vx*(t.x-wantedX)<0)v.vx=0
    if(t.z!==wantedZ&&v.vz*(t.z-wantedZ)<0)v.vz=0
    t.falling=false
-   flex(t,dt,true)
    t.squeeze=clamp(hold.force*.032,.035,.145)
    continue
   }
   flex(t,dt,false)
-  t.rest=floor+deckHeight(t)
   const drag=Math.exp(-dt*(t.y<=t.rest+.02?14:.24))
   t.x+=t.vx*dt;t.z+=t.vz*dt;t.vx*=drag;t.vz*=drag
   t.previousY=t.y;t.vy-=gravity*dt;t.y+=t.vy*dt
@@ -1419,6 +1458,7 @@ function physics(dt){
   else t.spin*=Math.exp(-dt*.4)
   t.squeeze=(t.squeeze||0)*Math.exp(-dt*10/t.friction)
   pose(t)
+  t.rest=floor+deckHeight(t)
   if(delivered(t,floor))collect(t)
  }
  const levels=pileLoads(toys,g.held,grips.size===2?[...grips.keys()][1]:null)
@@ -1500,6 +1540,7 @@ function settle(){
  organizing=true
  for(let i=0;i<85;i++)physics(.01)
  organizing=false
+ guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
 }
 loadBoard()
 function tick(dt){
@@ -1653,11 +1694,8 @@ function tick(dt){
  }
  physics(dt)
  guardStep(g,scale(),jaws,motorStart,floor)
- if(g.phase!=='idle'&&g.phase!=='aim'){
-  // flex() changes the occupied volume after the pickup pose was solved.
-  for(const t of grips.keys())pose(t)
-  guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
- }
+ // Tall piles can reach the open rubber tips even at travel height.
+ guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
  if(g.phase==='idle')saveBoard()
  const head=origin(),ease=1-Math.exp(-dt/.04)
  for(let i=0;i<3;i++){
