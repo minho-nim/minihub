@@ -179,6 +179,7 @@ export function catchSeam(t,hits,hold,dt){
    hold.y-=hold.slip;hold.slip=0
    hold.snag=bite.p
    t.rig.angle=t.obj.rotation.z;t.rig.pitch=t.obj.rotation.x
+   t.rig.rollK=t.rig.pitchK=0
   }
  }
  if(!hold.snag)return
@@ -412,7 +413,8 @@ export function swingStep(g,dt,scale,bounds,grips=null){
   const friction=Math.exp(-dt*32)
   g.wx*=friction;g.wz*=friction;g.twist*=friction
  }else{
-  const damping=descending?1.05:g.phase==='aim'?2.1:3.1
+  // 짐을 든 채 줄이 짧아져도 감쇠비를 유지한다. 빈 집게 조작은 그대로 둔다.
+  const damping=grips?.size?1.45*Math.sqrt(omega2):descending?1.05:g.phase==='aim'?2.1:3.1
   g.wx-=(omega2*(g.sx+dx/mass)+damping*g.wx)*dt
   g.wz-=(omega2*(g.sz+dz/mass)+damping*g.wz)*dt
  }
@@ -517,7 +519,8 @@ export function trackSupport(t,contacts,dt){
  }
  if(!total)return
  const delta=target.multiplyScalar(1/total).sub(r.pivot.clone().applyQuaternion(r.q))
- delta.multiplyScalar(1-Math.exp(-dt*9))
+ // 미끄러지는 발이 번갈아 바뀌어도 솜 안의 하중은 서서히 옮겨 간다.
+ delta.multiplyScalar(1-Math.exp(-dt*3))
  r.start.add(delta)
  r.pivot.add(delta.applyQuaternion(r.q.clone().invert()))
 }
@@ -544,9 +547,15 @@ export function turnHeld(t,lever,count,pair,hinge,g,scale,dt,contacts=null){
   rollK=28+67*grip*spread(a.x-b.x)
   pitchK=28+67*grip*spread(a.z-b.z)
  }
- const drag=loose?6:18
- const restoring=gravity/(6.66-g.y+1.04*scale)
+ // 새 지지는 지금 자세에서 변형이 0이다. 강성이 늘어도 기존 접점의
+ // 복원 토크 K * (각도 - 기준각)는 연속이어야 한다.
  const rotation=t.obj.rotation
+ if(r.rollK>0&&rollK>r.rollK)r.angle+=(rotation.z-r.angle)*(1-r.rollK/rollK)
+ if(r.pitchK>0&&pitchK>r.pitchK)r.pitch+=(rotation.x-r.pitch)*(1-r.pitchK/pitchK)
+ r.rollK=rollK;r.pitchK=pitchK
+ // 단단히 감쌀수록 임계 감쇠에 맞추고 한쪽이 걸리면 회전을 허용한다.
+ const drag=loose?9:Math.max(18,2*Math.sqrt(Math.max(rollK,pitchK)))
+ const restoring=gravity/(6.66-g.y+1.04*scale)
  r.omega+=dt*((-gravity*lever.x-restoring*g.sx*lever.y)/moment-rollK*(rotation.z-r.angle)-drag*r.omega)
  r.tilt+=dt*((gravity*lever.z+restoring*g.sz*lever.y)/moment-pitchK*(rotation.x-r.pitch)-drag*r.tilt)
  const rollLimit=loose?Math.PI:.97,pitchLimit=loose?Math.PI:.69
@@ -558,9 +567,9 @@ export function turnHeld(t,lever,count,pair,hinge,g,scale,dt,contacts=null){
 // closing most at the tip, where the moment arm is longest.
 export const motors=[
  {retention:1.34,loss:.47,response:.045,torque:1,winch:1,inertia:1},
- {retention:1.10,response:.032,torque:1.07,winch:1.05,inertia:.84},
- {retention:1.35,loss:.612,response:.071,torque:1.12,winch:.92,inertia:1.38},
- {retention:1.12,response:.019,torque:1.12,winch:.91,inertia:.73}
+ {retention:1.10,carryRatio:.73,response:.032,torque:1.07,winch:1.05,inertia:.84},
+ {retention:1.35,loss:.68,response:.071,torque:1.12,winch:.92,inertia:1.38},
+ {retention:1.12,carryRatio:.78,response:.019,torque:1.12,winch:.91,inertia:.73}
 ]
 export function jawDrive(motor,prior,hit,dt,scale){
  if(!hit||hit.upperOnly)return
@@ -605,12 +614,12 @@ export function windCable(g,motor,load,dt,offsetInertia=0){
 // The pickup pulse covers the lift and the carriage taking up slack.
 // Return travel then unloads the coil. Long hauls keep a little more
 // current, but pressure still comes entirely from live jaw contacts.
-export function haulSupport(distance,remaining,rise,carry,slip,pair){
+export function haulSupport(distance,remaining,rise,carry,slip,pair,carryRatio=1){
  const reach=Math.min(1,distance/6.4)
  const travel=Math.max(0,distance-remaining)
  const fade=Math.min(1,travel/(.32+.29*distance))
  const pickup=1.54*(1-.25*slip)
- const retain=.64*pickupSupport(arcadePower(rise,carry),slip,pair,1)+.035+.11*reach
+ const retain=carryRatio*(.64*pickupSupport(arcadePower(rise,carry),slip,pair,1)+.035+.11*reach)
  return pickup+(retain-pickup)*fade*fade*(3-2*fade)
 }
 

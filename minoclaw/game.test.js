@@ -2075,3 +2075,44 @@ test('닫는 시간이 끝나도 한쪽만 닿았으면 빈 발이 남은 거리
  assert.equal(finishStroke([left,right,null],angles),false)
  assert.equal(finishStroke([{...left,hook:true},null,null],angles),false)
 })
+
+test('세 번째 발이 뒤늦게 닿아도 인형을 처음 각도로 세게 잡아당기지 않는다',()=>{
+ const t=plush(1,0),r=t.rig
+ const g={y:5,sx:0,sz:0},lever=new Vector3()
+ Object.assign(r,{omega:0,tilt:0,angle:0,pitch:0})
+ const contacts=[{x:0,z:-.4},{x:0,z:.4}]
+ turnHeld(t,lever,2,false,null,g,1,.01,contacts)
+ t.obj.rotation.z=.6;t.obj.rotation.x=-.4
+ turnHeld(t,lever,3,false,null,g,1,.01)
+ // 처음 두 발의 복원력만 이어지고 새 발에는 아직 변형이 없다.
+ assert.ok(Math.abs(r.omega+.6*28*.01)<1e-8)
+ assert.ok(Math.abs(r.tilt-.4*95*.01)<1e-8)
+ const rest=r.angle
+ for(let i=0;i<80;i++){
+  turnHeld(t,lever,3,false,null,g,1,.01)
+  assert.ok(t.obj.rotation.z>=rest-1e-8)
+ }
+ assert.ok(Math.abs(t.obj.rotation.z-rest)<.001)
+})
+test('짐을 옮길 때 출발 관성이 남되 짧아진 줄이 반복해서 반대편으로 튀지 않는다',()=>{
+ const g={phase:'carry',y:6.03,sx:0,sz:0,wx:.7,wz:0}
+ const grips=new Map([[{mass:1,balanceX:0,balanceZ:0},{x:0,y:-1.25,z:0,slip:0}]])
+ let peak=0,low=0
+ for(let i=0;i<130;i++){
+  swingStep(g,.01,1,travel(1),grips)
+  peak=Math.max(peak,g.sx);low=Math.min(low,g.sx)
+ }
+ assert.ok(peak>.025)
+ assert.ok(-low<peak*.05)
+ assert.ok(Math.abs(g.sx)<.001)
+})
+test('작은 기계의 유지력 조정은 들어 올린 뒤 이동한 거리에 따라 작용한다',()=>{
+ const support=(travel,ratio)=>haulSupport(4,4-travel,1,.1,0,false,ratio)
+ for(const [i,motor] of motors.entries()){
+  const ratio=motor.carryRatio
+  assert.equal(support(0,ratio),support(0,1))
+  assert.equal(support(2,ratio)<support(2,1),i===1||i===3)
+  assert.ok(support(0,ratio)>support(.5,ratio)&&support(.5,ratio)>support(2,ratio))
+  assert.ok(support(2,ratio)>0)
+ }
+})

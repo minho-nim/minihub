@@ -1,29 +1,29 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.7",
+  "version": "0.29.8",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "한쪽 집게발이 먼저 닿으면",
-      "detail": "빈 발이 더 닫혀 고무가 천에 맞물려요.",
+      "title": "집게발이 하나 더 닿을 때",
+      "detail": "인형을 잡고 있던 각도에서 받쳐 줘요.",
       "trial": true
     },
     {
-      "title": "인형 더미의 움직임",
-      "detail": "받침이 빠진 쪽으로 차례로 기울어요.",
+      "title": "들어 올린 인형의 움직임",
+      "detail": "무게가 쏠린 쪽으로 기울고 이내 안정돼요.",
       "trial": true
     },
     {
-      "title": "매번 다른 첫 배치",
-      "detail": "체험 시작과 기계 첫 가동 때 인형을 섞어요.",
+      "title": "배출구까지 이동할 때",
+      "detail": "출발하고 멈출 때 레일이 덜컹이던 효과를 뺐어요.",
       "trial": true
     }
   ],
   "simulation": {
     "attempts": 2000,
-    "wins": 304,
+    "wins": 318,
     "machines": 4
   }
 }
