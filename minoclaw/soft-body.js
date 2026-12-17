@@ -1,8 +1,9 @@
-import {stuffing,compress,radiusAlong} from './stuffing.js'
+import {indent,stepPressure,samePressure,shapeSurface} from './pressure.js'
+import {stuffing,compress,cushionImpact,radiusAlong} from './stuffing.js'
 import {keepsakes} from './keepsakes.js'
 // Positions and radii use the same local coordinates as the sewn panels.
 // Mass fractions, stiffness, stretch and nap are gameplay estimates.
-import {Vector3, Quaternion} from 'three'
+import {Matrix4, Vector3, Quaternion} from 'three'
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 function part(kind,x,y,z,r,m,k){
  return {kind,rest:new Vector3(x,y,z),r,m,k,delta:new Vector3(),v:new Vector3(),world:new Vector3(),load:new Vector3()}
@@ -184,7 +185,7 @@ export function pose(t){
 const tmp=new Vector3(),tmpJoint=new Vector3(),inv=new Quaternion()
 export function impact(t,speed){
  if(speed<2)return
- compress(t,0,1,0,Math.min(.19,speed*.023))
+ cushionImpact(t,Math.min(.19,speed*.023))
  const {parts,q}=t.rig
  const up=tmp.set(0,1,0).applyQuaternion(inv.copy(q).invert())
  for(const p of parts){
@@ -199,13 +200,16 @@ export function press(h,force){
  if(!p)return
  compress(t,h.nx,h.ny,h.nz,force*.077)
  loadPatch(t,p,h.nx,h.ny,h.nz,force)
+ indent(t.rig,p,tmp,force,.055)
 }
 // Jaw pressure makes a local dent in the contact shader. Do not feed it
 // to the bulk spring, which would also inflate the opposite side.
-export function pressJaw({t,p,nx,ny,nz},force){
+export function pressJaw({t,p,nx,ny,nz,depth=0},force){
  if(!p)return
  const core=p.kind==='head'||p.kind==='body'||p.kind==='shell'
  loadPatch(t,p,nx,ny,nz,force*(core?.09:.68))
+ // A hanging joint can tug on a seam without a pressing contact.
+ if(depth>0)indent(t.rig,p,tmp,force,depth/t.size,true)
 }
 function loadPatch(t,p,x,y,z,force){
  tmp.set(x,y,z).applyQuaternion(inv.copy(t.rig.q).invert())
@@ -231,21 +235,27 @@ export function nest(top,base,weight){
   const r=p.r*top.size*radiusAlong(top,nx,ny,nz)+q.r*base.size*radiusAlong(base,nx,ny,nz)
   if(d>=r)continue
   const area=(r-d)*ny*ny*Math.min(p.r*top.size,q.r*base.size)
-  patches.push({p,q,nx,ny,nz,area})
+  patches.push({p,q,nx,ny,nz,area,overlap:r-d})
   total+=area
  }
  if(!total)return
  // Fade in at first touch. A light brush must not take the whole load.
  const size=Math.min(top.size,base.size)
  const force=Math.min(1.75,weight*2/(top.mass+base.mass),total/(.014*size*size))
- for(const {p,q,nx,ny,nz,area} of patches){
+ for(const {p,q,nx,ny,nz,area,overlap} of patches){
   const load=force*area/total
+  // Split the available overlap in proportion to compliance. This
+  // leaves the two surfaces in contact even when both yield.
+  const a=p.k*top.rig.density,b=q.k*base.rig.density
   loadPatch(top,p,nx,ny,nz,load)
+  indent(top.rig,p,tmp,load,overlap*b/((a+b)*top.size))
   loadPatch(base,q,-nx,-ny,-nz,load)
+  indent(base.rig,q,tmp,load,overlap*a/((a+b)*base.size))
  }
 }
 export function flex(t,dt,lift){
  const rig=t.rig
+ stepPressure(rig,dt)
  if(!rig.awake&&!lift)return
  const {parts,density}=rig
  let motion=0
@@ -452,28 +462,41 @@ function bind(mesh,t){
   }
   weights.set(key,{index,blend,offset})
  }
+ // Child meshes use their own rest axes. Undo both rotation and scale
+ // when transferring panel displacements from the shared toy frame.
+ const inverse=new Matrix4(),scale=new Vector3(1,1,1)
+ if(mesh!==t.obj){
+  mesh.updateMatrix()
+  inverse.copy(mesh.matrix).invert()
+  scale.setFromMatrixScale(mesh.matrix)
+ }
+ if(!original.boundingBox)original.computeBoundingBox()
  mesh.geometry=original.clone()
- return {mesh,original,source,...weights.get(key)}
+ return {mesh,original,source,inverse,scale,bent:false,...weights.get(key)}
 }
 export function unbind(t){
  for(const {mesh,original} of t.rig?.skins||[]){
   mesh.geometry.dispose();mesh.geometry=original
  }
- if(t.rig){t.rig.skins=null;t.rig.lastSkin=null}
+ if(t.rig){t.rig.skins=null;t.rig.lastSkin=null;t.rig.lastSurface=null}
 }
 export function deform(t){
  const rig=t.rig
- if(!rig.awake){if(rig.skins)unbind(t);return}
+ if(!rig.awake&&!rig.surface){if(rig.skins)unbind(t);return}
  // Resting stacks stay under pressure. Skip vertex uploads until the
  // accumulated seam displacement is visible, including during replay.
  const last=rig.lastSkin
- if(last&&rig.parts.every((p,i)=>p.delta.distanceToSquared(last[i])<.00000025))return
+ if(last&&samePressure(rig.lastSurface,rig.surface,.00045)&&rig.parts.every((p,i)=>p.delta.distanceToSquared(last[i])<.00000025))return
  if(last)rig.parts.forEach((p,i)=>last[i].copy(p.delta))
  else rig.lastSkin=rig.parts.map(p=>p.delta.clone())
+ if(!rig.surface)rig.lastSurface=null
+ else if(rig.lastSurface?.length===rig.surface.length)rig.lastSurface.set(rig.surface)
+ else rig.lastSurface=rig.surface.slice()
  rig.skins??=(t.obj.isMesh?[t.obj]:t.obj.children).map(mesh=>bind(mesh,t))
- for(const {mesh,source,index,blend,offset} of rig.skins){
+ for(const skin of rig.skins){
+  const {mesh,source,index,blend,offset,inverse}=skin
   const attr=mesh.geometry.attributes.position
-  const scale=mesh===t.obj?null:mesh.scale
+  const e=inverse.elements
   for(let i=0;i<attr.count;i++){
    const a=rig.parts[index[2*i]].delta,b=rig.parts[index[2*i+1]].delta,w=blend[i]
    const dx=a.x+(b.x-a.x)*w,dy=a.y+(b.y-a.y)*w,dz=a.z+(b.z-a.z)*w
@@ -481,10 +504,11 @@ export function deform(t){
    // Cap the difference to preserve embroidery and stitched joints.
    const dot=offset[3*i]*dx+offset[3*i+1]*dy+offset[3*i+2]*dz
    const yieldScale=1-clamp(dot*(10/127),-.34,.54)
-   attr.setXYZ(i,source.getX(i)+dx*yieldScale/(scale?.x||1),
-    source.getY(i)+dy*yieldScale/(scale?.y||1),
-    source.getZ(i)+dz*yieldScale/(scale?.z||1))
+   attr.setXYZ(i,source.getX(i)+(e[0]*dx+e[4]*dy+e[8]*dz)*yieldScale,
+    source.getY(i)+(e[1]*dx+e[5]*dy+e[9]*dz)*yieldScale,
+    source.getZ(i)+(e[2]*dx+e[6]*dy+e[10]*dz)*yieldScale)
   }
+  if(rig.surface||skin.bent)shapeSurface(skin,rig.surface)
   attr.needsUpdate=true
  }
 }
@@ -668,7 +692,7 @@ function sameOffsets(parts,offsets){
  }
  return true
 }
-/** @returns {[any,number,number,number,number,number,number,number,number,number,Float32Array|Float64Array|null]} */
+/** @returns {[any,number,number,number,number,number,number,number,number,number,Float32Array|Float64Array|null,Float32Array|null]} */
 export function capturePose(t,live=false,previous=null){
  const r=t.obj.rotation,{x,y,z}=t.fill
  let offsets=null
@@ -678,9 +702,14 @@ export function capturePose(t,live=false,previous=null){
   offsets=new (live?Float64Array:Float32Array)(t.rig.parts.length*3)
   for(let i=0;i<t.rig.parts.length;i++)t.rig.parts[i].delta.toArray(offsets,i*3)
  }
- return [t,t.x,t.y,t.z,r.x,r.y,r.z,x,y,z,offsets]
+ const surface=t.rig.surface,prior=previous?.[0]===t?previous[11]:null
+ // Only record the rendered shape. The live spring velocities and
+ // targets keep their identity while the game is paused for playback.
+ const dents=!surface?null:!live&&samePressure(surface,prior)?prior:surface.slice()
+ return [t,t.x,t.y,t.z,r.x,r.y,r.z,x,y,z,offsets,dents]
 }
-export function applyPose([t,x,y,z,pitch,yaw,roll,sx,sy,sz,offsets]){
+export function applyPose([t,x,y,z,pitch,yaw,roll,sx,sy,sz,offsets,dents=null]){
+ t.rig.surface=dents
  Object.assign(t,{x,y,z})
  t.obj.rotation.set(pitch,yaw,roll)
  Object.assign(t.fill,{x:sx,y:sy,z:sz})

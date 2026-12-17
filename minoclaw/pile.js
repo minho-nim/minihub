@@ -1,4 +1,4 @@
-import {compress} from './stuffing.js'
+import {compress,cushionImpact} from './stuffing.js'
 import {nest} from './soft-body.js'
 import {gravity,hole,lipX,lipZ,wallX,wallZ} from './cabinet.js'
 
@@ -123,8 +123,8 @@ export function cushionLanding(top,base){
  top.spin*=.35
  top.pitchSpeed=(top.pitchSpeed||0)*.35
  top.falling=false
- compress(base,0,1,0,down*.022*transfer)
- compress(top,0,1,0,down*.022*(1-transfer))
+ cushionImpact(base,down*.022*transfer)
+ cushionImpact(top,down*.022*(1-transfer))
  base.squeeze=Math.max(base.squeeze||0,Math.min(.12,down*.01))
  return true
 }
@@ -167,9 +167,9 @@ function landAcross(top,levels,index,held,partner){
  const ix=(top.vx-vx)*brake/inverse,iz=(top.vz-vz)*brake/inverse
  for(const [b,f] of supports){
   b.vx+=ix*f/b.mass;b.vz+=iz*f/b.mass
-  compress(b,0,1,0,down*.022*f*top.mass/(b.mass+top.mass*f))
+  cushionImpact(b,down*.022*f*top.mass/(b.mass+top.mass*f))
  }
- compress(top,0,1,0,down*.013)
+ cushionImpact(top,down*.013)
  top.vx-=ix/top.mass;top.vz-=iz/top.mass
  top.vy=vy;top.y=Math.min(top.previousY,plane.bridgeY)
  top.spin*=.32;top.pitchSpeed=(top.pitchSpeed||0)*.32

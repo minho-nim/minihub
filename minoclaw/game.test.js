@@ -1880,3 +1880,107 @@ test('같은 솔기 위치는 다시보기에서만 공유하고 바뀐 프레�
  assert.equal(first[10][1],0)
  assert.notEqual(capturePose(t,true,changed)[10],changed[10])
 })
+
+test('양쪽 볼이 따로 눌리고, 같은 접점을 여러 번 풀어도 압력이 더 쌓이지 않는다',()=>{
+ const shape=passes=>{
+  const t=plush(0,0),p=t.rig.parts[0]
+  for(let i=0;i<45;i++){
+   for(const nx of [-1,1])for(let j=0;j<passes;j++)pressJaw({t,p,nx,ny:0,nz:0,depth:.075},1.8)
+   flex(t,.01,false)
+  }
+  assert.ok(p.delta.length()<.000001)
+  assert.equal(t.rig.surface.length,16)
+  assert.ok(t.rig.surface[0]*t.rig.surface[8]<0)
+  assert.ok(t.rig.surface[7]>.025&&t.rig.surface[15]>.025)
+  return t.rig.surface
+ }
+ assert.deepEqual(shape(1),shape(3))
+})
+test('오래 집은 자국은 스친 자국보다 천천히 돌아오고 회전해도 원단을 따라간다',()=>{
+ function recovery(ticks,density){
+  const t=plush(0,Math.PI/2),p=t.rig.parts[0]
+  t.rig.density=density
+  for(let i=0;i<ticks;i++){
+   pressJaw({t,p,nx:0,ny:1,nz:0,depth:.1},1.8)
+   flex(t,.01,false)
+  }
+  const frame=capturePose(t),peak=frame[11][7]
+  assert.ok(frame[11][4]>.999)
+  t.obj.rotation.z=0;pose(t)
+  for(let i=0;i<10;i++)flex(t,.01,false)
+  const ratio=t.rig.surface[7]/peak
+  assert.ok(ratio>0&&ratio<1)
+  assert.equal(t.rig.surface[0],frame[11][0])
+  assert.equal(frame[11][7],peak)
+  for(let i=0;i<200;i++)flex(t,.01,false)
+  assert.equal(t.rig.surface,null)
+  const live=capturePose(t,true)
+  applyPose(frame);assert.equal(t.rig.surface[7],peak)
+  applyPose(live);assert.equal(t.rig.surface,null)
+  return {ratio,peak}
+ }
+ const long=recovery(75,1)
+ assert.ok(long.ratio>recovery(5,1).ratio)
+ assert.ok(long.peak>recovery(75,1.3).peak)
+})
+test('서로 다른 축으로 봉제된 원단도 같은 자리에서 오목해지고 표면 법선과 원본이 복원된다',()=>{
+ const t=plush(0,0),head=t.rig.parts[0]
+ t.rig.parts=[head]
+ head.rest.set(0,0,0);head.r=.5
+ const geometry=new BufferGeometry()
+ geometry.setAttribute('position',new Float32BufferAttribute([0,-.25,0,.2,-.25,0,0,.25,0],3))
+ geometry.setAttribute('normal',new Float32BufferAttribute([0,-1,0,0,-1,0,0,-1,0],3))
+ const mesh=new Mesh(geometry)
+ mesh.rotation.z=Math.PI/2;mesh.scale.set(.5,2,1);t.obj.add(mesh)
+ for(let i=0;i<50;i++){
+  pressJaw({t,p:head,nx:-1,ny:0,nz:0,depth:.1},2)
+  flex(t,.01,false)
+ }
+ const live=capturePose(t,true)
+ deform(t)
+ const {position,normal}=mesh.geometry.attributes
+ assert.ok(position.getY(0)>-.24&&position.getY(0)>position.getY(1))
+ assert.ok(Math.abs(position.getY(2)-.25)<.004)
+ assert.ok(Math.abs(normal.getX(1))>.01)
+ assert.ok(Math.abs(Math.hypot(normal.getX(1),normal.getY(1))-1)<1e-5)
+ assert.equal(geometry.attributes.normal.getX(1),0)
+ const version=position.version
+ deform(t);assert.equal(position.version,version)
+ applyPose([...live.slice(0,11),null]);deform(t)
+ assert.equal(normal.getX(1),0)
+ applyPose(live);deform(t)
+ assert.ok(Math.abs(normal.getX(1))>.01)
+ unbind(t);assert.equal(mesh.geometry,geometry)
+})
+test('충격 뒤 몇 프레임 동안 더 내려앉고, 받침이 사라지면 부피가 돌아온다',()=>{
+ const t=plush(0,0)
+ impact(t,13);relax(t,.01,false)
+ const first=t.fill.y
+ for(let i=0;i<5;i++)relax(t,.01,false)
+ assert.ok(t.fill.y<first-.025)
+ for(let i=0;i<220;i++)relax(t,.01,false)
+ assert.ok(Math.abs(1-t.fill.y)<.0001)
+ assert.equal(t.fill.impact,0)
+})
+test('두 원단이 맞닿으면 부드러운 쪽이 더 눌리고, 서로 떨어지면 자국이 사라진다',()=>{
+ const a=plush(0,0),b=plush(0,Math.PI)
+ a.rig.density=.75;b.rig.density=1.25
+ b.y=stackHeight(b,a)-.023
+ for(let i=0;i<58;i++){
+  nest(b,a,1)
+  flex(a,.01,false);flex(b,.01,false)
+ }
+ assert.ok(a.rig.surface[7]>b.rig.surface[7])
+ assert.ok(a.rig.surface[5]<0)
+ const stored=capturePose(a)
+ const replay=capturePose(a,false,stored)
+ assert.equal(stored[11],replay[11])
+ b.y+=1
+ for(let i=0;i<200;i++){
+  nest(b,a,1)
+  flex(a,.01,false);flex(b,.01,false)
+ }
+ assert.equal(a.rig.surface,null)
+ assert.equal(b.rig.surface,null)
+ assert.ok(stored[11][7]>.005)
+})

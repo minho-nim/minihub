@@ -11,8 +11,20 @@ export function compress(t,x,y,z,amount){
  f.py=Math.max(f.py,y*y*load)
  f.pz=Math.max(f.pz,z*z*load)
 }
+// A landing stores energy in the filling even after the relative speed
+// goes to zero. Repeated contact passes must not count the impact twice.
+export function cushionImpact(t,amount){
+ if(!t.fill||amount<=0)return
+ compress(t,0,1,0,amount)
+ t.fill.impact=Math.max(t.fill.impact||0,t.fill.py)
+}
 export function relax(t,dt,held){
  const f=t.fill
+ if(f.impact){
+  f.py=Math.max(f.py,f.impact)
+  f.impact*=Math.exp(-dt/(.084*t.friction))
+  if(f.impact<.0005)f.impact=0
+ }
  if(!held&&!t.chute&&(t.bearing||t.y<=t.rest+.02)){
   // The bottom layer carries the full column. Air leaves faster than
   // it returns. Dense filling changes shape less under the same load.
