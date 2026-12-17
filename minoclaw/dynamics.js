@@ -1,5 +1,5 @@
 import {compress,radiusAlong} from './stuffing.js'
-import {supported} from './pile.js'
+import {supported,containPads,clearChuteWall,pickupFloor} from './pile.js'
 import {armContact,latches,padding} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
 // See docs/grip-calibration.md for measured proxies and model assumptions.
@@ -120,6 +120,63 @@ export function braced(t,other,hits){
  if(!other||other===t||Math.hypot(t.x-other.x,t.y-other.y,t.z-other.z)>.69*(t.size+other.size))return false
  return hits.some(a=>a?.t===t&&a.ny>.2&&hits.some(b=>b?.t===other&&b.ny>.2&&(a.nx*b.nx+a.nz*b.nz<-.12||Math.min(a.ny,b.ny)>.62)))
 }
+// Each loaded pad has its own stick/slip state. A rotating toy can slide
+// past one finger while the opposite patch is stationary. Compression and
+// the normal direction set the static limit. Use a lower threshold to stick
+// again, and discard the history when the finger leaves this panel.
+export function fingerFriction(t,hits,hold,load){
+ const massX=t.x+t.balanceX,massZ=t.z+t.balanceZ
+ const pads=hold.pads??=[null,null,null]
+ let total=0
+ for(const h of hits)if(h?.t===t&&!h.upperOnly){
+  const dx=(h.x-massX)/t.size,dz=(h.z-massZ)/t.size
+  total+=1/(.24+dx*dx+dz*dz)
+ }
+ for(let i=0;i<hits.length;i++){
+  const h=hits[i],last=pads[i]
+  if(h?.t!==t||h.upperOnly){pads[i]=null;continue}
+  const x=h.x-massX,z=h.z-massZ
+  const share=1/((.24+(x*x+z*z)/(t.size*t.size))*total)
+  const normal=h.squeezeN||0,mu=h.rubber?rubberPad:jaw
+  const radial=Math.sqrt(Math.max(0,1-h.ny*h.ny))
+  const needed=Math.max(0,load*share-normal*h.ny)
+  const friction=normal*radial*surfaceGrip(t,h)
+  const speed=hold.speed-t.rig.omega*x+t.rig.tilt*z
+  const sliding=last?.p===h.p&&last.rubber===h.rubber&&last.sliding
+  h.sliding=sliding?speed>.035*t.size||needed>mu.kinetic*friction
+    :speed>.055*t.size||needed>mu.static*friction
+  pads[i]=h
+ }
+}
+function surfaceGrip(t,h){
+ return (h.p?.kind==='bow'?.86:h.p?.kind==='collar'?.92:1)*(t.friction??1)*(1+.08*(t.rig?.down.y||0))
+}
+
+// Re-seat only on a new, load-bearing undercut, never on proximity. Keep
+// the same world height as the origin of slip moves to the caught seam.
+// The fabric must arrest the remaining speed over its available travel.
+export function catchSeam(t,hits,hold,dt){
+ if(hold.slip>.018*t.size&&hold.speed>0){
+  const bite=hits.find(h=>h?.t===t&&h.hook&&h.ny>.38&&h.seat>=.42&&
+   (h.joint==='arm'||h.joint==='foot')&&!hold.caught.has(h.p))
+  if(bite){
+   hold.caught.add(bite.p)
+   hold.joint=bite.joint;hold.parts=[bite.p]
+   hold.y-=hold.slip;hold.slip=0
+   hold.snag=bite.p
+   t.rig.angle=t.obj.rotation.z;t.rig.pitch=t.obj.rotation.x
+  }
+ }
+ if(!hold.snag)return
+ const seat=hits.find(h=>h?.t===t&&h.p===hold.snag&&h.joint===hold.joint&&h.hook&&h.ny>0)
+ if(!seat){hold.snag=null;return}
+ trackSupport(t,[seat],dt)
+ const travel=Math.min(1,hold.slip/(seat.p.r*t.size*.34))
+ const resistance=seat.limitN*seat.ny*seat.seat*travel
+ const dv=resistance*dt/(referenceKg*metre*(t.mass+(t.burden||0)))
+ hold.speed=Math.max(0,hold.speed-dv)
+}
+
 export function gripFor(t,hits,x,z,sliding=false,scale=1,other=null){
  let capacity=0,count=0,balanceX=0,balanceZ=0
  const pair=braced(t,other,hits)
@@ -134,8 +191,8 @@ export function gripFor(t,hits,x,z,sliding=false,scale=1,other=null){
   const force=Math.min(h.limitN??Infinity,Math.max(seat,h.squeezeN??pressure(h,scale),attachment,joint))
   // Fabric pile resists motion against its local nap more than with it.
   const surface=h.rubber?rubberPad:jaw
-  const mu=sliding?surface.kinetic:surface.static
-  const drag=mu*(h.p?.kind==='bow'?.86:h.p?.kind==='collar'?.92:1)*(t.friction??1)*(1+.08*(t.rig?.down.y||0))
+  const mu=(h.sliding??sliding)?surface.kinetic:surface.static
+  const drag=mu*surfaceGrip(t,h)
   // Upward normal support plus the vertical component of Coulomb friction.
   capacity+=force*(h.ny+drag*Math.sqrt(Math.max(0,1-h.ny*h.ny)))
   // The return bend holds the far side of the joint as the finger rises.
@@ -162,20 +219,21 @@ export function pickupForce(t,hits,force,scale,load){
  return force+load*cradle
 }
 
-// At the end of closing a lower bystander may compress the same finger
+// While closing, a lower bystander may compress the same finger
 // more deeply. Recheck the upper prize on its own, without changing any
 // motor limit. Only a real opposing grip or a hooked seam can win.
-export function topGrip(tops,hits,jaws,p,s,motor,dt){
+export function topGrip(tops,hits,jaws,p,s,motor,dt,prior=[]){
  let highest=-Infinity,selected=null
  for(const t of tops){
   if(t.y<=highest||t.chute||Math.hypot(t.x-p.x,t.z-p.z)>.7*t.size+.38*s)continue
   const local=jaws.map((angle,i)=>{
-   if(hits[i]?.t===t)return hits[i]
+   if(hits[i]?.t===t&&!hits[i].upperOnly)return hits[i]
    const h=contact(i,angle,p,s,[t])
    if(!h||h.upperOnly)return null
-   jawDrive(motor,null,h,dt,s)
+   jawDrive(motor,prior[i],h,dt,s)
    return h
   })
+  if(!local.some(h=>h&&(h.hook||h.depth>.012*t.size)))continue
   if(gripFor(t,local,p.x,p.z,false,s)>0){selected=local;highest=t.y}
  }
  return selected
@@ -432,10 +490,10 @@ export function turnHeld(t,lever,count,pair,hinge,g,scale,dt){
 // Relative drive estimates for the four gear sets. The linkage resists
 // closing most at the tip, where the moment arm is longest.
 export const motors=[
- {retention:1.24,loss:.40,response:.045,torque:1,winch:1,inertia:1},
- {retention:.97,response:.032,torque:1.07,winch:1.05,inertia:.84},
- {retention:1.32,loss:.33,response:.071,torque:1.12,winch:.92,inertia:1.38},
- {retention:.96,response:.019,torque:1.12,winch:.91,inertia:.73}
+ {retention:1.34,loss:.385,response:.045,torque:1,winch:1,inertia:1},
+ {retention:1.10,response:.032,torque:1.07,winch:1.05,inertia:.84},
+ {retention:1.35,loss:.46,response:.071,torque:1.12,winch:.92,inertia:1.38},
+ {retention:1.12,response:.019,torque:1.12,winch:.91,inertia:.73}
 ]
 export function jawDrive(motor,prior,hit,dt,scale){
  if(!hit||hit.upperOnly)return
@@ -447,6 +505,17 @@ export function jawDrive(motor,prior,hit,dt,scale){
  // A broken contact cannot contribute residual pressure to the next toy.
  hit.squeezeN=Math.min(limit,target+(old-target)*Math.exp(-dt/motor.response))
  hit.limitN=limit
+}
+// Local +Y is the face of the ridged sleeve. Project the cloth reaction
+// onto it. The far end flexes most, the heel is fixed to the steel strip.
+export function bendPad(h,arm,angle,head,stress){
+ if(!h?.rubber||!stress)return 0
+ const a=angles[arm]+head.turn,b=angle-Math.atan2(.11,.17)
+ const u=Math.sin(a)*Math.sin(b),v=Math.cos(b),w=Math.cos(a)*Math.sin(b)
+ const c=Math.cos(head.bank),s=Math.sin(head.bank),y=s*u+c*v
+ const co=Math.cos(head.pitch),si=Math.sin(head.pitch)
+ const normal=h.nx*(c*u-s*v)+h.ny*(co*y-si*w)+h.nz*(si*y+co*w)
+ return -.014*stress*normal*(h.along??.5)
 }
 export function windCable(g,motor,load,dt,offsetInertia=0){
  const length=Math.max(.64,6.66-g.y)
@@ -489,6 +558,100 @@ export function resolveJaws(origin,scale,jaws,toys){
    if(hit?.excess>0)separateJaw(hit)
   }
  }
+}
+
+// If the head is wedged, the motor can yield. A yielding pad must not
+// drive the back of the jaw into the glass, rim or a second prize.
+function unloadJaw(i,h,origin,s,jaws,arms,toys,minimum,deck){
+ const angle=jaws[i]
+ if(angle<=minimum)return false
+ const padding=.113*s+.02
+ const target=Math.max(minimum,angle-Math.min(.035,h.excess/s+.002))
+ const points=armPoints(i,target,origin,s)
+ const hit=armContact(h.t,points,s,true)
+ if(hit&&hit.excess>=h.excess-.0001*s)return false
+ for(let j=1;j<points.length;j++){
+  const a=points[j-1],b=points[j]
+  if(Math.abs(b[0])>wallX-padding||Math.abs(b[2])>wallZ-padding||b[1]<deck+padding)return false
+  if(rimLift(a,b,i,j,origin,s,padding)>1e-6)return false
+ }
+ for(const other of toys){
+  if(other===h.t||other.chute||other.y+other.rig.ceiling<origin.y-1.92*s)continue
+  const after=panelOverlap(other,points,origin,s)
+  if(after?.excess>0&&after.excess>(panelOverlap(other,arms[i],origin,s)?.excess??0))return false
+ }
+ jaws[i]=target;arms[i]=points
+ return true
+}
+// A motor limit alone cannot stop a rotating head from swinging into
+// a stationary finger. Solve against the final cable pose, including the
+// held prizes, after the wall, stack and soft seam constraints have moved.
+// Preserve the correction relative to the claw so it is not undone on the
+// next tick. A positional correction never becomes a launch velocity.
+export function guardCloth(g,scale,jaws,toys,grips,minimum=openJaw,deck=-Infinity){
+ const budget=.05*scale
+ let remaining=budget
+ for(let step=0;step<4;step++){
+  const origin=headPose(g,scale)
+  const blocked=projectCloth(origin,scale,jaws,toys,grips,minimum,deck,step>0)
+  if(!blocked||step===3||remaining<.0001)return
+  // At a wall the prize may have no room to move. Deflect the hanging
+  // head against the contact normal, without raising it over the lip.
+  const {nx,nz,excess}=blocked,side=Math.hypot(nx,nz)
+  if(side<.05)return
+  const move=Math.min(remaining,excess/side)/side
+  const {sx,sz,y,wx,wz}=g
+  g.sx-=nx*move;g.sz-=nz*move
+  guardJaws(g,scale,jaws,null,deck)
+  const dx=g.sx-sx,dz=g.sz-sz,length=Math.hypot(dx,dz)
+  if(g.y>y||length>remaining+.00001||dx*nx+dz*nz>=0){
+   Object.assign(g,{sx,sz,y,wx,wz})
+   return
+  }
+  remaining-=length
+  const speed=Math.max(0,(g.wx*nx+g.wz*nz)/(side*side))
+  g.wx-=nx*speed;g.wz-=nz*speed
+  for(const hold of grips.values()){hold.x-=dx;hold.z-=dz}
+ }
+}
+function projectCloth(origin,scale,jaws,toys,grips,minimum,deck,repeat){
+ let blocked=null
+ const arms=jaws.map((a,i)=>armPoints(i,a,origin,scale))
+ let yielded=repeat?7:0
+ let low=origin.y
+ for(const arm of arms)for(const point of arm)low=Math.min(low,point[1])
+ for(const t of toys){
+  if(t.chute||!t.rig||t.y+t.rig.ceiling+.07*scale<low)continue
+  const reach=1.55*t.size+scale
+  if(Math.abs(t.x-origin.x)>reach||Math.abs(t.z-origin.z)>reach)continue
+  const hold=grips.get(t)
+  const x=t.x,y=t.y,z=t.z
+  for(let pass=0;pass<10;pass++){
+   let changed=false
+   for(let i=0;i<arms.length;i++){
+    const h=armContact(t,arms[i],scale,true)
+    if(!h||h.excess<.0005*t.size)continue
+    changed=true
+    if(pass>=2&&h.excess>.003*t.size&&!(yielded&(1<<i))&&unloadJaw(i,h,origin,scale,jaws,arms,toys,minimum,deck)){
+     yielded|=1<<i
+     continue
+    }
+    separateJaw(h)
+   }
+   if(!changed)break
+   t.y=Math.max(hold?pickupFloor(t,hold):t.rest,t.y)
+   clearChuteWall(t)
+   containPads(t)
+   if(pass===9)for(const arm of arms){
+    const h=armContact(t,arm,scale,true)
+    if(h&&h.excess>Math.max(.001*t.size,blocked?.excess??0))blocked=h
+   }
+  }
+  if(hold){
+   hold.x+=t.x-x;hold.y+=t.y-y;hold.z+=t.z-z
+  }
+ }
+ return blocked
 }
 
 // Probe both sides of each descending finger. Keeping only its deepest

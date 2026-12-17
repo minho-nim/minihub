@@ -1,29 +1,29 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.3",
+  "version": "0.29.4",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "빈 발로 한 번 더",
-      "detail": "두 발이 걸리면 그 자리를 짚고 남은 발이 안쪽으로 더 내려가요.",
+      "title": "위 인형 먼저",
+      "detail": "겹친 인형은 위쪽부터 감싸요. 미끄러져도 팔다리에 다시 걸릴 수 있어요.",
       "trial": true
     },
     {
-      "title": "포개진 인형",
-      "detail": "위 인형의 무게가 실린 부분이 눌려요. 인형을 들면 천천히 펴져요.",
+      "title": "집게와 원단",
+      "detail": "고무 끝이 따로 휘고, 인형이 벽에 끼면 집게도 옆으로 밀려나요.",
       "trial": true
     },
     {
-      "title": "기계별 힘 조절",
-      "detail": "인형을 들고 이동할 때 잡는 힘을 기계 크기에 맞췄어요.",
+      "title": "더미와 배출구",
+      "detail": "옆 인형이 딸려 오거나 빈 곳으로 기울어요. 턱에 걸친 인형은 밀어서 넘겨 보세요.",
       "trial": true
     }
   ],
   "simulation": {
     "attempts": 4000,
-    "wins": 609,
+    "wins": 635,
     "machines": 4
   }
 }

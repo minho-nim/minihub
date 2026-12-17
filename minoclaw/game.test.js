@@ -1610,3 +1610,141 @@ test('봉제인형과 대형 집게는 더미를 벗어날 때까지 들어 올�
   assert.ok(power(5,1,.1)>power(4,1,.1))
  }
 })
+
+import {fingerFriction,catchSeam,bendPad} from './dynamics.js'
+import {pullAlong} from './soft-body.js'
+import {rockStack} from './pile.js'
+
+test('같은 인형의 두 발이 따로 미끄러지고 다른 부위로 옮긴 발은 다시 붙는다',()=>{
+ const t=plush(1,0),hold={speed:0}
+ t.friction=1
+ t.balanceX=t.balanceZ=t.rig.omega=t.rig.tilt=0
+ const point=(x,force,p=t.rig.parts[0])=>({t,p,x,z:0,ny:0,nx:-Math.sign(x),nz:0,rubber:true,squeezeN:force})
+ const pair=[point(-.4,.35),point(.4,1.1),null]
+ fingerFriction(t,pair,hold,1)
+ assert.deepEqual(pair.slice(0,2).map(h=>h.sliding),[true,false])
+ assert.ok(gripFor(t,pair,0,0)>gripFor(t,pair.map(h=>h&&{...h,sliding:true}),0,0))
+ const next=[point(-.4,.6),point(.4,1.1),null]
+ fingerFriction(t,next,hold,1)
+ assert.ok(next[0].sliding)
+ const moved=[point(-.4,.6,t.rig.parts[1]),null,null]
+ // Keep the load on this pad at 0.5 N when the second pad leaves.
+ fingerFriction(t,moved,hold,.5)
+ assert.ok(!moved[0].sliding&&!hold.pads[1])
+ assert.equal(gripFor(t,moved,0,0),0)
+ fingerFriction(t,moved,hold,1)
+ assert.ok(moved[0].sliding)
+})
+test('올라오던 팔과 발이 다시 걸려도 위치는 이어지고 닿아 있는 동안만 미끄럼을 줄인다',()=>{
+ for(const joint of ['arm','foot']){
+  const t=plush(1,0),p=t.rig.parts.find(q=>q.kind===joint)
+  const h={t,p,hook:true,joint,seat:.8,ny:.7,squeezeN:.7,limitN:1,x:.3,y:-.36,z:.1}
+  t.rig.pivot=new Vector3();t.rig.start=new Vector3()
+  const hold={speed:1,y:-1,slip:.09,caught:new Set()}
+  catchSeam(t,[{...h,hook:false}],hold,.01)
+  assert.equal(hold.snag,undefined)
+  const y=hold.y-hold.slip
+  catchSeam(t,[h],hold,.01)
+  assert.equal(hold.y-hold.slip,y)
+  assert.equal(hold.joint,joint)
+  assert.equal(hold.speed,1)
+  hold.slip=.04
+  catchSeam(t,[h],hold,.01)
+  assert.ok(hold.speed>0&&hold.speed<1)
+  const speed=hold.speed
+  catchSeam(t,[],hold,.01)
+  catchSeam(t,[h],hold,.01)
+  assert.equal(hold.speed,speed)
+  assert.equal(hold.slip,.04)
+ }
+})
+test('닫는 도중 받침이 밀려도 상단의 실제 접촉을 유지하고 스친 윗인형은 제외한다',()=>{
+ const top=plush(6,0),base=plush(1,0)
+ top.y=4.22;base.y=3.1;top.bearing=base
+ const layer=new Set([top])
+ const p={x:0,y:top.y+1.14,z:0,turn:0}
+ const a=[.13,.13,.13],lower=a.map(()=>({t:base,depth:.2}))
+ const first=topGrip(layer,lower,a,p,1,motors[0],.01)
+ top.bearing=null;base.x+=.85
+ const second=topGrip(layer,lower,a,p,1,motors[0],.01,first)
+ assert.ok(second.every(h=>!h||h.t===top))
+ assert.ok(second.some((h,i)=>h&&h.squeezeN>first[i].squeezeN))
+ const brush=second.map(h=>h&&{...h,depth:.001,hook:false})
+ assert.equal(topGrip(layer,brush,a,p,1,motors[0],.01,second),null)
+ top.x=3
+ assert.equal(topGrip(layer,lower,a,p,1,motors[0],.01,second),null)
+})
+test('고무의 끝이 뿌리보다 많이 휘고 힘을 풀거나 금속이 닿으면 휨이 없다',()=>{
+ const head={turn:.1,bank:.12,pitch:.03}
+ const tip={rubber:true,along:1,nx:0,ny:1,nz:0}
+ const bend=h=>bendPad(h,1,.12,head,.8)
+ assert.ok(bend(tip)<bend({...tip,along:.15}))
+ assert.ok(bend({...tip,ny:-1})>0)
+ assert.equal(bend({...tip,rubber:false}),0)
+ assert.equal(bendPad(tip,1,.12,head,0),0)
+})
+test('옆구리에 낀 인형이 함께 들리면 그만큼 집게에 무게가 실리고 떨어지면 풀린다',()=>{
+ const a=Object.assign(plush(0,0),cushion(3),{vy:1.4,friction:1,burden:0})
+ const b=Object.assign(plush(1,0),cushion(3,1.04),{friction:1,burden:0})
+ const reaction=pullAlong(a,b,.01,gravity)
+ assert.ok(b.vy>0&&b.vy<=a.vy)
+ assert.ok(Math.abs(reaction*gravity*.01-b.mass*b.vy)<1e-8)
+ assert.ok(a.rig.awake&&b.rig.awake)
+ b.vy=0;a.vx=-2
+ assert.equal(pullAlong(a,b,.01,gravity),0)
+ a.vx=0;b.x=2.5
+ assert.equal(pullAlong(a,b,.01,gravity),0)
+ assert.equal(b.vy,0)
+})
+test('여러 받침 중 하나가 사라지면 빈 곳으로 기울고 위층으로 힘이 이어진다',()=>{
+ const left=cushion(3,-.26),right=cushion(3,.9)
+ const mid={...cushion(4.2),lastBearing:left,lastSecond:right,lastShare:.25,bearing:left}
+ const top={...cushion(5.4),bearing:mid}
+ rockStack(mid)
+ assert.ok(mid.spin<0)
+ const speed=mid.spin
+ mid.lastSecond=null
+ rockStack(mid)
+ assert.equal(mid.spin,speed)
+ slideStack(top,new Map(),.01)
+ assert.ok(top.vx>0)
+})
+test('아크릴 모서리에서 무게중심이 양쪽 턱을 넘어야 들어가고 밀면 턱을 축으로 기운다',()=>{
+ const t=Object.assign(cushion(3.57,lipX-.23),{z:lipZ+.27,previousY:3.6,vy:-.2,friction:1,
+  rig:{com:{x:0,y:.01,z:-.21},inertia:.3}})
+ rim(t,.01)
+ assert.ok(!t.chute&&t.y===3.58)
+ t.y-=.01;t.vz=.35
+ rim(t,.01)
+ assert.ok(!t.chute&&t.pitchSpeed>0)
+ t.z+=.12;t.y-=.01
+ rim(t,.01)
+ assert.equal(t.chute,true)
+})
+
+import {guardCloth} from './dynamics.js'
+test('매달린 인형이 돌아가며 금속 팔에 끼면 허용 압축까지만 눌리고 잡은 위치가 이어진다',()=>{
+ const g={x:0,y:5,z:0,sx:0,sz:0,wx:0,wz:0,turn:0}
+ const t=Object.assign(plush(1,-1),cushion(3.86,.14),{size:.93,z:.1})
+ const jaws=[.18,.12,.15]
+ const held={x:t.x,y:t.y-g.y,z:t.z,bases:[],start:t.y}
+ const grips=new Map([[t,held]])
+ const overlap=()=>Math.max(0,...jaws.map((a,i)=>contact(i,a,headPose(g,1),1,[t],true)?.excess??0))
+ assert.ok(overlap()>.16)
+ guardCloth(g,1,jaws,[t],grips,-.35,2.05)
+ assert.ok(overlap()<.001)
+ assert.ok(Math.abs(t.x-held.x-g.sx)<1e-8&&Math.abs(t.z-held.z-g.sz)<1e-8)
+ assert.ok(Math.abs(t.y-held.y-g.y)<1e-8)
+ assert.ok(Math.hypot(g.sx,g.sz)<=.05)
+ assert.equal(g.y,5)
+ assert.equal(Math.hypot(t.vx,t.vy,t.vz),0)
+})
+test('여유가 있는 집게는 옆에 있는 인형과 이미 배출구로 들어간 인형을 끌어당기지 않는다',()=>{
+ const g={x:0,y:4.6,z:0,sx:0,sz:0,wx:0,wz:0,turn:0}
+ const far=Object.assign(plush(1,0),cushion(3.2,2.6))
+ const prize=Object.assign(plush(1,0),cushion(3.2,.1),{chute:true})
+ const jaws=[.13,.14,.12]
+ guardCloth(g,1,jaws,[far,prize],new Map(),-.35,2.05)
+ assert.deepEqual([far.x,prize.x,prize.y,g.sx,g.sz,g.y],[2.6,.1,3.2,0,0,4.6])
+ assert.deepEqual(jaws,[.13,.14,.12])
+})
