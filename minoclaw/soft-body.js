@@ -658,11 +658,23 @@ export function placePlush(t){
 
 // Replay includes the turn, bulk compression and local seam deflections.
 // Keep the live state in full precision when temporarily showing an old pose.
+// Adjacent replay frames often have exactly the same seam offsets.
+// Share only immutable, bit-identical Float32 values for the same prize.
+function sameOffsets(parts,offsets){
+ if(!offsets||parts.length*3!==offsets.length)return false
+ for(let i=0;i<parts.length;i++){
+  const d=parts[i].delta
+  if(Math.fround(d.x)!==offsets[3*i]||Math.fround(d.y)!==offsets[3*i+1]||Math.fround(d.z)!==offsets[3*i+2])return false
+ }
+ return true
+}
 /** @returns {[any,number,number,number,number,number,number,number,number,number,Float32Array|Float64Array|null]} */
-export function capturePose(t,live=false){
+export function capturePose(t,live=false,previous=null){
  const r=t.obj.rotation,{x,y,z}=t.fill
  let offsets=null
- if(t.rig.awake){
+ if(t.rig.awake&&!live&&previous?.[0]===t&&previous[10] instanceof Float32Array&&sameOffsets(t.rig.parts,previous[10])){
+  offsets=previous[10]
+ }else if(t.rig.awake){
   offsets=new (live?Float64Array:Float32Array)(t.rig.parts.length*3)
   for(let i=0;i<t.rig.parts.length;i++)t.rig.parts[i].delta.toArray(offsets,i*3)
  }

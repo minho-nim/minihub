@@ -56,14 +56,18 @@ export function separate(a,b){
   top.falling=false
  }
  const impulse=Math.max(0,-(landed?1.01:1.08)*speed)
+ // When a landing misses the support area, the filling absorbs most
+ // of the vertical impact. Only the downhill component rolls off.
+ const yielding=landed?Math.min(1,(Math.abs(ny)-.45)/.38):0
  const tangent=Math.hypot(vx-speed*nx,vy-speed*ny,vz-speed*nz)
  const nap=Math.sqrt((a.friction??1)*(b.friction??1))
  const friction=tangent<=cloth.static*nap*impulse?1:cloth.kinetic*nap*impulse/tangent
  function resolve(k,n){
   const v='v'+k
   const dv=n*impulse-((a[v]??0)-(b[v]??0)-n*speed)*friction
-  a[k]+=n*ratio*push;b[k]-=n*(1-ratio)*push
-  a[v]=(a[v]??0)+dv*ratio;b[v]=(b[v]??0)-dv*(1-ratio)
+  const lateral=k==='y'?1:1-.78*yielding
+  a[k]+=lateral*n*ratio*push;b[k]-=lateral*n*(1-ratio)*push
+  a[v]=(a[v]??0)+lateral*dv*ratio;b[v]=(b[v]??0)-lateral*dv*(1-ratio)
  }
  resolve('x',nx);resolve('y',ny);resolve('z',nz)
  const spin=((a.vx-b.vx)*nz-(a.vz-b.vz)*nx)*.032
@@ -239,6 +243,18 @@ export function topGrip(tops,hits,jaws,p,s,motor,dt,prior=[]){
  return selected
 }
 
+// Compression of the nap damps relative motion as the pads take up the
+// load. A single brush or a lost contact cannot keep the prize hanging.
+export function napDamping(t,hits,grip,pickup){
+ if(!pickup||grip<=0)return 0
+ let normal=0,count=0
+ for(const h of hits){
+  if(h?.t!==t||h.upperOnly||!h.limitN||h.squeezeN<=0)continue
+  count++
+  if(h.rubber)normal+=Math.min(1,h.squeezeN/h.limitN)
+ }
+ return count>=2?16*pickup*Math.min(1,normal):0
+}
 export function slipRate(capacity,mass,accelY,lateral,moving=false){
  const load=referenceKg*mass*Math.hypot(Math.max(0,9.81+accelY),lateral)
  return (moving?load-capacity:Math.max(0,load-capacity))/(referenceKg*mass*metre)
@@ -446,6 +462,9 @@ export function headPose(g,scale){
 // Use the actual last motion of the fabric. Only the part of downward
 // slip redirected along an off-centre contact can become lateral speed.
 export function letGo(t,hold){
+ // The position solver can project a trapped prize several centimetres
+ // in a single tick. Use the filtered free motion for a real release.
+ if(hold.motion)Object.assign(t,hold.motion)
  const r=t.rig,pivot=r.pivot.clone().applyQuaternion(t.obj.quaternion)
  const dx=r.com.x-pivot.x,dz=r.com.z-pivot.z
  const arm=Math.hypot(dx,dz)
@@ -501,15 +520,25 @@ export function hangingJoint(anchors){
  return seats.sort((a,b)=>b.seat-a.seat)[0]
 }
 
-export function turnHeld(t,lever,count,pair,hinge,g,scale,dt){
+// Two pads spread across the shoulders resist roll more than pitch.
+// Slipping pads provide less rotational stiffness about either axis.
+export function turnHeld(t,lever,count,pair,hinge,g,scale,dt,contacts=null){
  const r=t.rig,moment=r.inertia*t.size*t.size+lever.lengthSq()
  const loose=hinge&&!pair
  const stiffness=pair?720:loose?(hinge==='neck'?12:1.6):count>=3?360:count===2?95:20
+ let rollK=stiffness,pitchK=stiffness
+ if(!loose&&!pair&&contacts?.length===2){
+  const [a,b]=contacts
+  const grip=(a.sliding||b.sliding) ? .62 : 1
+  const spread=d=>Math.min(1,(d/(.72*t.size))**2)
+  rollK=28+67*grip*spread(a.x-b.x)
+  pitchK=28+67*grip*spread(a.z-b.z)
+ }
  const drag=loose?6:18
  const restoring=gravity/(6.66-g.y+1.04*scale)
  const rotation=t.obj.rotation
- r.omega+=dt*((-gravity*lever.x-restoring*g.sx*lever.y)/moment-stiffness*(rotation.z-r.angle)-drag*r.omega)
- r.tilt+=dt*((gravity*lever.z+restoring*g.sz*lever.y)/moment-stiffness*(rotation.x-r.pitch)-drag*r.tilt)
+ r.omega+=dt*((-gravity*lever.x-restoring*g.sx*lever.y)/moment-rollK*(rotation.z-r.angle)-drag*r.omega)
+ r.tilt+=dt*((gravity*lever.z+restoring*g.sz*lever.y)/moment-pitchK*(rotation.x-r.pitch)-drag*r.tilt)
  const rollLimit=loose?Math.PI:.97,pitchLimit=loose?Math.PI:.69
  rotation.z=Math.max(r.angle-rollLimit,Math.min(r.angle+rollLimit,rotation.z+dt*r.omega))
  rotation.x=Math.max(r.pitch-pitchLimit,Math.min(r.pitch+pitchLimit,rotation.x+dt*r.tilt))
@@ -529,7 +558,12 @@ export function jawDrive(motor,prior,hit,dt,scale){
  const lever=arm*(1+.09*Math.abs(hit.ny))
  const limit=peakN*scale**2*motor.torque/lever
  const target=Math.min(limit,pressure(hit,scale))
- const old=prior?.t===hit.t&&prior.p===hit.p?prior.squeezeN??0:0
+ // Keep the motor preload across a stitched boundary if the same pad
+ // stays in contact. An air gap or a different prize resets it.
+ const continuous=prior?.t===hit.t&&prior.rubber===hit.rubber&&
+  Math.hypot(prior.x-hit.x,prior.y-hit.y,prior.z-hit.z)<.09*scale
+ const old=prior?.t!==hit.t?0:prior.p===hit.p?prior.squeezeN??0:
+  continuous?Math.min(target,prior.squeezeN??0):0
  // A broken contact cannot contribute residual pressure to the next toy.
  hit.squeezeN=Math.min(limit,target+(old-target)*Math.exp(-dt/motor.response))
  hit.limitN=limit
@@ -833,8 +867,8 @@ export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity,depths=null,sup
   }
   if(Math.max(Math.abs(dx),Math.abs(dz),lift)<1e-6)break
   g.sx+=dx;g.sz+=dz
-  if(dx*g.wx<0)g.wx*=-.11
-  if(dz*g.wz<0)g.wz*=-.11
+  if(dx*g.wx<0)g.wx=Math.abs(g.wx)<.18*scale?0:-.11*g.wx
+  if(dz*g.wz<0)g.wz=Math.abs(g.wz)<.18*scale?0:-.11*g.wz
   if(lift>0){g.y+=lift;stopped=true}
  }
  return stopped
@@ -877,7 +911,8 @@ export function guardStep(g,s,jaws,from,deck){
  }
  move(lo)
  // Dissipate the blocked part of the swing without a rebound impulse.
- g.wx*=lo;g.wz*=lo;g.twist*=lo;g.pitchRate*=lo;g.bankRate*=lo
+ const damping=lo<.06?0:lo
+ g.wx*=damping;g.wz*=damping;g.twist*=damping;g.pitchRate*=damping;g.bankRate*=damping
 }
 
 // Clearance from the two inner edges, not distance from the chute centre.
@@ -960,6 +995,13 @@ export function seatClaw(g,s,jaws,toys,deck,hubLimit,dt){
   x+=Math.sin(a)*load;z+=Math.cos(a)*load;count++
   const foot=supports[i]
   loaded.push({foot,load,before:bearingPoint(foot,jaws,p),stable:foot.segment>=4&&foot.normal>=.32})
+ }
+ // Absorb small lateral vibrations at a loaded rubber/acrylic contact.
+ // Leave the free side and the winch free to continue the descent.
+ if(loaded.some(l=>l.foot.hard&&l.stable)){
+  const stick=Math.exp(-dt*24)
+  if(Math.hypot(g.wx,g.wz)<.35*s){g.wx*=stick;g.wz*=stick}
+  if(Math.abs(g.twist)<.35)g.twist*=stick
  }
  const previous=loaded.find(({foot,stable})=>stable&&foot.arm===g.pivot?.arm)
  // With two simultaneous first contacts there is no leading jaw.
