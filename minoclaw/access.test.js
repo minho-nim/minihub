@@ -11,6 +11,7 @@ const {outputFiles} = await build({
     export { onRequest as plush } from './functions/api/plush'
     export { onRequest as progress } from './functions/api/progress'
     export { onRequest as gate } from './functions/_middleware'
+    export { onRequestGet as me } from './functions/api/me'
     export { onRequest as logout } from './functions/api/logout'
     export { onRequest as login } from './functions/api/login'
     export { onRequestPost as record } from './functions/api/activity'
@@ -19,7 +20,7 @@ const {outputFiles} = await build({
   `},
   platform:'node',format:'esm',bundle:true,write:false
 })
-const {readings,withSeoulSky,studio,plush,progress,gate,login,logout,record,loginIdHandler,sha256Hex,sessionFinish} =
+const {readings,withSeoulSky,studio,plush,progress,gate,login,logout,me,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
@@ -46,6 +47,8 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
     }),next:()=>handler(ctx)}
     return gate(ctx)
   }
+  const signIn=(path='signin')=>request(path,()=>new Response('signin'))
+  assert.equal((await signIn()).status,200)
   const asset=()=>request('game.js',()=>new Response('game'))
   for(const path of ['icon.svg','icon-180.png','icon-192.png','icon-512.png','manifest.webmanifest'])
     assert.equal((await request(path,()=>new Response('icon'))).status,200)
@@ -75,6 +78,20 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   assert.equal(response.status,200)
   cookie=response.headers.get('set-cookie').split(';')[0]
   assert.equal((await asset()).status,200)
+  const persistent=resp=>['Max-Age=2592000','Secure','HttpOnly','SameSite=Lax','Path=/'].every(part=>resp.headers.get('set-cookie')?.includes(part))
+  assert.ok(persistent(response))
+  for(const path of ['signin','signin/','signin.html','signin?next=https://example.org']){
+    const resume=await signIn(path)
+    assert.equal(resume.status,302)
+    assert.equal(resume.headers.get('location'),'/')
+    assert.match(resume.headers.get('cache-control'),/no-store/)
+  }
+  assert.equal((await signIn('signin?view=preview')).headers.get('location'),'/preview')
+  sql.prepare('UPDATE hub_sessions SET expires_at = ?').run(Date.now()+3600000)
+  const renewed=await request('api/me',me)
+  assert.ok(persistent(renewed))
+  assert.equal((await renewed.json()).user,'C')
+  assert.equal((await request('api/me',me)).headers.has('set-cookie'),false)
   const page=await preview()
   assert.equal(page.status,200)
   assert.match(page.headers.get('cache-control'),/private, no-store/)
@@ -135,9 +152,14 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   assert.match(ended.headers.get('set-cookie'),/max-age=0/i)
   assert.equal((await asset()).status,302)
   assert.equal((await request('api/progress',progress)).status,401)
+  assert.equal((await signIn()).status,200)
   cookie=firstSession
+  assert.equal((await signIn()).status,302)
   assert.equal((await asset()).status,200)
   assert.equal((await (await request('api/progress',progress)).json()).user,'C')
+  sql.exec('UPDATE hub_sessions SET expires_at = 0')
+  assert.equal((await signIn()).status,200)
+  assert.equal((await request('api/me',me)).status,401)
 })
 
 test('전신 만들기는 세션에 해당하는 키만 쓰고 선택한 확대 사진만 추가한다',async t=>{

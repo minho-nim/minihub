@@ -1,10 +1,10 @@
-import {winCaption} from './attempts.js'
+import {replayInfo} from './attempts.js'
 import {GIFEncoder,quantize,applyPalette} from 'gifenc'
 
 // Consume only the rendered game canvas. No account data, camera
 // originals, sound, DOM overlays or server round trip are involved.
-export function gifCapture(scene,tries=0){
- const caption=winCaption(tries)
+export function gifCapture(scene,tries=0,won=true){
+ const {caption,name}=replayInfo(tries,won)
  const surface=document.createElement('canvas')
  const ratio=Math.min(1,448/Math.max(scene.clientWidth,scene.clientHeight))
  const w=surface.width=Math.round(scene.clientWidth*ratio)
@@ -36,18 +36,23 @@ export function gifCapture(scene,tries=0){
   },
   finish(){
    gif.finish()
-   return new File([gif.bytes()],caption?'MinoClaw-'+tries+'-tries.gif':'MinoClaw-replay.gif',{type:'image/gif'})
+   return new File([gif.bytes()],name,{type:'image/gif'})
   }
  }
 }
 
-export function previewGif(file,show,tries=0){
+export function previewGif(file,show,tries=0,won=true){
  const shareData={files:[file]}
- const canShare=navigator.canShare?.(shareData)
+ const mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>1
+ let canShare=false
+ try{canShare=!!navigator.share&&!!navigator.canShare?.(shareData)}catch{}
+ const native=mobile&&canShare
+ const hint=native?'공유 창에서 이미지 저장을 선택하세요. 저장 항목이 없으면 파일 저장을 눌러 주세요.':
+  mobile?'GIF를 길게 눌러 사진에 저장하거나 파일로 내려받으세요.':'Ctrl+C로 복사한 뒤 대화창에 Ctrl+V로 붙여넣으세요. 움직임이 보이지 않으면 GIF 파일을 첨부하세요.'
  show('<section id="gifPreview"><h2>뽑기 다시보기</h2><img alt="방금 플레이한 뽑기 장면"><div id="gifActions">'+
-  (canShare?'<button id="shareFile">공유</button>':'')+
-  '<a id="saveFile" download="MinoClaw-replay.gif">GIF 저장</a><button id="copyFile">복사</button></div>'+
-  '<p id="copyStatus" role="status">PC에서는 Ctrl+C로 복사한 뒤 대화창에 Ctrl+V로 붙여넣으세요. 움직임이 보이지 않으면 저장한 GIF 파일을 첨부하세요.</p></section>','닫기')
+  (canShare?'<button id="shareFile">'+(native?'저장·공유':'공유')+'</button>':'')+
+  '<a id="saveFile" download="MinoClaw-replay.gif">'+(mobile?'파일 저장':'GIF 저장')+'</a><button id="copyFile">복사</button></div>'+
+  '<p id="copyStatus" role="status">'+hint+'</p></section>','닫기')
  const modal=/** @type {HTMLDialogElement} */ (document.querySelector('#modal'))
  const preview=modal.querySelector('#gifPreview')
  const link=/** @type {HTMLAnchorElement} */(preview.querySelector('#saveFile'))
@@ -55,7 +60,8 @@ export function previewGif(file,show,tries=0){
  const status=preview.querySelector('#copyStatus')
  const url=URL.createObjectURL(file)
  image.src=url;link.href=url;link.download=file.name
- const caption=winCaption(tries)
+ const {caption}=replayInfo(tries,won)
+ if(native)preview.classList.add('nativeSave')
  if(caption){
   preview.querySelector('h2').textContent=caption
   image.alt=caption+' 뽑기 다시보기'
@@ -96,12 +102,16 @@ export function previewGif(file,show,tries=0){
    await navigator.clipboard.write([new ClipboardItem(formats)])
    status.textContent=message
   }catch{
-   if(!document.execCommand('copy'))status.textContent='복사를 사용할 수 없어요. GIF 저장을 눌러 주세요.'
+   if(!document.execCommand('copy'))status.textContent='복사를 사용할 수 없어요. '+link.textContent+'을 눌러 주세요.'
   }
  })
  preview.querySelector('#shareFile')?.addEventListener('click',async()=>{
   try{await navigator.share(shareData)}
-  catch(e){if(e.name!=='AbortError')status.textContent='공유할 수 없어요. GIF로 저장해서 보내 주세요.'}
+  catch(e){
+   if(e.name==='AbortError')return
+   status.textContent='공유 창을 열 수 없어요. '+link.textContent+'을 눌러 주세요.'
+   if(native&&preview.isConnected){preview.classList.remove('nativeSave');link.focus()}
+  }
  })
  modal.addEventListener('close',()=>{
   document.removeEventListener('copy',copy)

@@ -312,10 +312,13 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 #backToHelp{margin-top:5px;font-size:15px}
 #gif{position:absolute;top:3%;left:4%;border-radius:12px;padding:0 13px;height:44px;background:#162b40ef;border:1px solid #8091a3;color:#ffda79;font-size:13px}
 #gif[hidden]{display:none}
+#side:not([hidden])+#gif{top:auto;bottom:4%}
 #gifPreview img{max-width:100%;max-height:45dvh;display:block;border-radius:12px;margin:14px auto}
 #gifActions{display:flex;gap:8px}
 #gifActions button,#gifActions a{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px;font-size:15px;padding:6px;margin:0;border-radius:9px}
-#gifActions a{background:#ffcc67;color:#21202d}
+#gifActions a,.nativeSave #gifActions #shareFile{background:#ffcc67;color:#21202d}
+.nativeSave #gifActions a{background:#263c50;color:white}
+#gifPreview img{-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
 #copyStatus{font-size:13px;line-height:1.6;word-break:keep-all}
 #resetTrial{white-space:nowrap;padding:0 6px;font-size:13px}
 @media(max-width:480px){
@@ -334,7 +337,7 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 <button id="studio" aria-label="인형 스캔"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg><span>인형 스캔</span></button><button id="book"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>인형 도감</button>
 <button id="sound" aria-label="소리 끄기"></button><button id="help" aria-label="게임 방법 및 버전 정보"><svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4q-3 2-3 4m0 4v.2" stroke-width="3"/></svg></button></header>
 <main><section id="view"><canvas id="scene" aria-label="미노클로 인형뽑기 기계"></canvas>
-<button id="side" hidden>측면 보기</button><button id="gif" hidden>GIF 공유</button><button id="replay" hidden>다시 보기 ×0.5</button><button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
+<button id="side" hidden>측면 보기</button><button id="gif" hidden>GIF 저장</button><button id="replay" hidden>다시 보기 ×0.5</button><button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
 <aside><button id="machines"><span><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 16h16M12 2v5l-3 4 2 2m1-6 3 4-2 2M8 19h3"/></svg><span id="model"></span> ▾</span><b id="points"></b></button><div class="panel">
 <div class="top"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 4V2m0 8v4l3 2M18 7l2-2"/></svg>남은 시간</span><strong id="time">00:40</strong><button id="pause" aria-label="일시정지" style="display:none">Ⅱ</button></div>
 <div class="controls"><div class="pad" role="group" aria-label="360도 조이스틱"><i></i></div><button id="drop"><svg><use href="#clawIcon"/></svg>뽑기</button></div>

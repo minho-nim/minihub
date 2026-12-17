@@ -196,6 +196,25 @@ export function pileLoads(toys,held,partner=null){
  return levels
 }
 
+// Keep only the cushions directly under this prize. A support can
+// slide out during pickup. Never turn the old height into a floating floor.
+export function pickupBases(t,toys){
+ return toys.filter(b=>b!==t&&!b.chute&&(t.bearing===b||t.second===b||t.third===b||
+  (t.y-b.y>.65*Math.min(t.size,b.size)&&t.y-b.y<t.size+b.size&&
+   Math.hypot(t.x-b.x,t.z-b.z)<.46*(t.size+b.size)&&t.y-b.y<=stackHeight(t,b,true)+.035*t.size)))
+}
+export function pickupFloor(t,hold){
+ let floor=t.rest
+ for(const base of hold.bases){
+  if(base.chute||base.y>=t.y)continue
+  const height=stackHeight(t,base,true)
+  if(height<=0)continue
+  const y=base.y+height-.055*Math.min(t.size,base.size)
+  floor=Math.max(floor,Math.min(hold.start,y))
+ }
+ return floor
+}
+
 // A stack that moves with the lifted prize resists acceleration. When the
 // upper cushion loses support, keep its actual velocity and let it fall.
 export function ride(top,base,dt,gravity){
@@ -270,6 +289,46 @@ export function tug(hit,origin,travel,dt){
  t.pitchSpeed=Math.max(-5,Math.min(5,(t.pitchSpeed||0)+lever*pull*dz/(d*t.size)))
  t.vx+=pull*dx/d;t.vz+=pull*dz/d
  t.spin+=Math.max(-.25,Math.min(.25,(t.y-hit.y)*pull*dx/(d*t.size**2)))
+}
+
+// A high push and a low scoop rotate in opposite directions. The rim
+// supports only cloth actually crossing its edge, not a nearby prize.
+// Resolve the moment about that edge, or about the loaded centre on a pile.
+export function rollPrize(h,origin,travel,dt,lip){
+ const t=h.t,s=t.size
+ if(!t.rig||t.chute||h.segment<4||travel<=0||dt<=0||h.depth<=0)return
+ const cx=t.x+(t.balanceX??t.rig.com.x),cz=t.z+(t.balanceZ??t.rig.com.z)
+ const cy=t.y+t.rig.com.y
+ const onX=lipX-t.x<t.z-lipZ
+ const edge=onX?lipX-t.x:t.z-lipZ
+ const perched=lip&&Math.abs(edge)<.82*s&&t.rig.parts.some(p=>{
+  const x=t.x+p.world.x,z=t.z+p.world.z
+  if(onX?z<lipZ:x>lipX)return false
+  return Math.hypot(onX?x-lipX:z-lipZ,t.y+p.world.y-2.934)<=p.r*s+.04*s
+ })
+ if(!perched&&!t.bearing&&t.y>t.rest+.1*s)return
+ const x=perched&&onX?lipX:cx,z=perched&&!onX?lipZ:cz
+ const y=perched?2.934:cy
+ const dx=origin.x-h.x,dz=origin.z-h.z,d=Math.hypot(dx,dz)
+ if(d<.01)return
+ // Only the inward component sticks. A retreating tip cannot drag the cloth.
+ const inward=(dx*h.nx+dz*h.nz)/d
+ if(!h.hook&&inward<=.18)return
+ const grip=Math.min(1,h.depth/(.065*s))*Math.min(1,t.friction??1)
+ const speed=Math.max(0,travel/dt-(dx*t.vx+dz*t.vz)/d)
+ const push=Math.min(1.8,speed)*grip*(perched?42:18)*dt/(t.mass+(t.burden||0))
+ const lift=h.ny*push,arm=h.y-y
+ const moment=t.rig.inertia*s*s+(cx-x)**2+(cy-y)**2+(cz-z)**2
+ const roll=((h.x-x)*lift-arm*push*dx/d)/moment
+ const pitch=(arm*push*dz/d-(h.z-z)*lift)/moment
+ t.spin=Math.max(-6,Math.min(6,t.spin+roll))
+ t.pitchSpeed=Math.max(-6,Math.min(6,(t.pitchSpeed||0)+pitch))
+ // A pinch on the lip can lift the near edge as it rolls. The normal
+ // chute test still requires the centre of mass to cross the opening.
+ if(perched){
+  t.vx-=(cy-y)*roll;t.vz+=(cy-y)*pitch
+  t.vy+=Math.min(Math.max(0,1.8-t.vy),Math.max(0,roll*(cx-x)-pitch*(cz-z)))
+ }
 }
 
 export function rim(t){

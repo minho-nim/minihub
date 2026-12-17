@@ -23,9 +23,11 @@ async function login(passkey: boolean) {
       if (!await passkeyLogin()) { message.value = ''; return; }
     } else await api('/api/login', { body: Object.fromEntries(new FormData(form)) });
     // 다른 탭에 남은 이전 계정의 게임 화면을 닫는다.
-    const channel = new BroadcastChannel('minoclaw-session');
-    channel.postMessage('login');
-    channel.close();
+    try {
+      const channel = new BroadcastChannel('minoclaw-session');
+      channel.postMessage('login');
+      channel.close();
+    } catch { /* 탭 간 알림이 제한된 브라우저에서도 로그인은 완료한다. */ }
     location.replace(new URLSearchParams(location.search).get('view') === 'preview' ? '/preview' : '/');
   } catch (e) {
     message.value = e instanceof Error ? e.message : '로그인하지 못했어요.';

@@ -1318,3 +1318,151 @@ test('모서리 옆에서 내리고 닫을 때 턱 위로 튀지 않고, 다시 
   assert.deepEqual(jaws,[open,open,open])
  }
 })
+
+import {checkPivot} from './dynamics.js'
+test('먼저 받친 고무 끝은 제자리에 남고 반대 두 발은 옆구리로 내려간다',()=>{
+ for(const arm of [0,1,2]){
+  const g={phase:'lower',x:0,y:4.8,z:0,sx:0,sz:0,turn:.17,twist:0,wx:0,wz:0,t:0,pivot:null}
+  const jaws=Array(3).fill(openJaw)
+  const tip=i=>{
+   const p=headPose(g,1)
+   const [x,y,z]=fingerPoint(i,jaws[i],5,p.turn,p)
+   return [p.x+x,p.y+y,p.z+z]
+  }
+  const [x,y,z]=tip(arm)
+  const support={...cushion(y-.21,x),z,rig:{parts:[{kind:'head',r:.27,world:{x:0,y:0,z:0}}]}}
+  let closed=false
+  for(let k=0;k<75&&!closed;k++){
+   g.t+=.01
+   const from=clawStep(g,1,jaws)
+   swingStep(g,.01,1,travel(1))
+   guardStep(g,1,jaws,from,2.05)
+   closed=seatClaw(g,1,jaws,[support],2.05,2.4,.01)
+   const [a,b,c]=tip(arm)
+   assert.ok(Math.hypot(a-x,b-y,c-z)<.001)
+  }
+  assert.ok(closed)
+  for(const i of [1,2])assert.ok(tip((arm+i)%3)[1]<y-.28)
+  g.phase='close';g.t=.06
+  checkPivot(g,1,jaws,2.05)
+  assert.equal(g.pivot?.arm,arm)
+  const delayed={...g,t:.13}
+  checkPivot(delayed,1,jaws,2.05)
+  assert.equal(delayed.pivot,null)
+  support.x+=1
+  checkPivot(g,1,jaws,2.05)
+  assert.equal(g.pivot,null)
+ }
+})
+
+test('아크릴 모서리에 고무 중간이 닿으면 그 지점을 축으로 기울고 턱에서 벗어나면 풀린다',()=>{
+ const s=.69/.93,jaws=Array(3).fill(-.21)
+ const g={phase:'lower',x:lipX-.143,y:6.03,z:lipZ-.624,sx:0,sz:0,turn:0,twist:0,wx:0,wz:0,t:0,pivot:null}
+ let closed=false,anchor=null,freeY=0
+ for(let k=0;k<180&&!closed;k++){
+  g.t+=.01
+  closed=seatClaw(g,s,jaws,[],2.05,2.4,.01)
+  if(!g.pivot)continue
+  const {arm,segment,along}=g.pivot,p=headPose(g,s)
+  assert.equal(arm,2)
+  assert.equal(segment,5)
+  assert.ok(along>0&&along<1)
+  const a=fingerPoint(arm,jaws[arm],4,g.turn,p)
+  const b=fingerPoint(arm,jaws[arm],5,g.turn,p)
+  const edgeZ=p.z+s*(a[2]+(b[2]-a[2])*along)
+  const y=p.y+s*fingerPoint(0,jaws[0],5,g.turn,p)[1]
+  if(anchor===null){anchor=edgeZ;freeY=y}
+  assert.ok(Math.abs(edgeZ-anchor)<.002)
+ }
+ assert.ok(closed&&g.pivot)
+ assert.ok(g.y+s*fingerPoint(0,jaws[0],5,g.turn,headPose(g,s))[1]<freeY-.20)
+ g.phase='close';g.t=.05
+ checkPivot(g,s,jaws,2.05)
+ assert.equal(g.pivot?.arm,2)
+ g.z-=.5
+ checkPivot(g,s,jaws,2.05)
+ assert.equal(g.pivot,null)
+})
+
+import {pickupBases,pickupFloor} from './pile.js'
+import {topGrip,pickupForce} from './dynamics.js'
+import {holdPower} from './attempts.js'
+test('더미에서 실제로 감싼 윗인형을 우선하고 받침이 밀려나면 원래 높이에 떠 있지 않는다',()=>{
+ const top=plush(6,0),base=plush(1,0)
+ top.rest=2.8;top.y=4.2;base.y=3.07;top.bearing=base
+ const hold={start:top.y,bases:pickupBases(top,[base,top])}
+ assert.deepEqual(hold.bases,[base])
+ assert.ok(pickupFloor(top,hold)>top.rest+.65)
+ const p={x:0,y:top.y+1.14,z:0,turn:0}
+ const hits=topGrip([top],[{t:base},null,{t:base}],[.13,.13,.13],p,1,motors[0],.01)
+ assert.ok(hits&&hits.filter(h=>h?.t===top).length>=2)
+ assert.ok(hits.every(h=>!h||h.t!==base))
+ assert.equal(topGrip([top],[],[.13,.13,.13],{...p,y:p.y+1.8},1,motors[0],.01),null)
+ base.x=4
+ assert.equal(pickupFloor(top,hold),top.rest)
+})
+test('상승 초반에 닿은 고무가 감싸는 만큼만 받치고 빈 집게는 끌어당기지 않는다',()=>{
+ const t=plush(0,0)
+ const h={t,ny:.64,segment:5,rubber:true,depth:.04,squeezeN:.51,limitN:1}
+ const hold=pickupForce(t,[h],1,1,1)
+ assert.ok(hold>1&&hold<=1+(1-.51)*.64)
+ assert.equal(pickupForce(t,[h],0,1,1),0)
+ assert.equal(pickupForce(t,[h],1,1,0),1)
+ assert.equal(pickupForce(t,[{...h,ny:-.18}],1,1,1),1)
+ assert.equal(pickupForce(t,[{...h,squeezeN:1}],1,1,1),1)
+})
+test('한 기계에서 네 번 실패하면 다섯 번째부터 성공할 때까지 보정하며 성공 GIF와 횟수를 공유한다',()=>{
+ const a=attemptRuns(4)
+ for(let i=1;i<=4;i++)assert.equal(holdPower(a.drop(2),0,-1),1)
+ assert.equal(holdPower(a.drop(1),0,-1),1)
+ for(const n of [5,6]){
+  assert.equal(a.drop(2),n)
+  assert.ok(holdPower(n,0,-1)>1)
+  assert.ok(holdPower(n,1,.5)>holdPower(1,1,.5))
+  assert.equal(holdPower(n,0,-1)*gripFor(plush(1,0),[],0,0),0)
+ }
+ assert.equal(winCaption(a.win(2)),'6회 만에 뽑았어요!')
+ assert.equal(a.drop(2),1)
+ assert.equal(a.drop(1),2)
+})
+
+import {rollPrize} from './pile.js'
+test('더미의 인형을 같은 방향으로 밀어도 무게중심의 위와 아래에서 회전 방향이 달라진다',()=>{
+ function turn(y,travel=.012){
+  const t=plush(6,0)
+  Object.assign(t,cushion(3),{bearing:cushion(1.8),pitchSpeed:0})
+  rollPrize({t,x:.46,y:t.y+t.rig.com.y+y,z:0,nx:-1,ny:0,nz:0,segment:5,depth:.07},{x:0,z:0},travel,.01,false)
+  return t.spin
+ }
+ assert.ok(turn(.32)>0&&turn(-.32)<0)
+ assert.equal(turn(.32,0),0)
+ assert.equal(turn(.32,-.01),0)
+})
+test('아크릴 걸치기는 집게 발과 인형이 함께 턱에 닿아야 하고 무게중심이 안 넘어가면 지급하지 않는다',()=>{
+ function lever(lip,gap){
+  const t={...cushion(3.35+gap,lipX+.06),z:lipZ+.7,pitchSpeed:0,
+   rig:{parts:[{world:{x:0,y:0,z:0},r:.45}],com:{x:0,y:0,z:0},inertia:.3}}
+  const h={t,x:t.x+.5,y:t.y+.18,z:t.z,nx:-1,ny:0,nz:0,segment:5,depth:.07}
+  rollPrize(h,{x:lipX-.45,z:t.z},.012,.01,lip)
+  return t
+ }
+ const braced=lever(true,0)
+ assert.ok(braced.spin>0&&braced.vx<0)
+ assert.ok(!braced.chute)
+ assert.equal(lever(false,0).spin,0)
+ assert.equal(lever(true,.3).spin,0)
+})
+
+import {replayInfo} from './attempts.js'
+test('실패한 판도 도전 횟수와 함께 저장하고 성공 횟수와 파일명을 구별한다',()=>{
+ const run=attemptRuns(1)
+ const miss=replayInfo(run.drop(0),false)
+ assert.equal(miss.caption,'1회차 · 아쉽게 실패')
+ assert.equal(miss.name,'MinoClaw-miss-1.gif')
+ run.drop(0)
+ const win=replayInfo(run.win(0),true)
+ assert.equal(win.caption,'2회 만에 뽑았어요!')
+ assert.equal(win.name,'MinoClaw-2-tries.gif')
+ assert.equal(replayInfo(0,false).caption,'')
+ assert.equal(run.drop(0),1)
+})
