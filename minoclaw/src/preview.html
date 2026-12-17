@@ -54,6 +54,9 @@ h2{font-size:18px;margin:0}
 .bar nav{flex-wrap:wrap;justify-content:flex-start}
 .bar nav button{white-space:nowrap}
 #grid{align-items:start}
+#grid[data-mode=pikachu]{grid-template-columns:minmax(0,1024px);justify-content:center}
+#grid[data-mode=pikachu] button{width:100%}
+dialog nav[hidden]{display:none}
 #grid button{align-self:start}
 #grid .label{flex-wrap:wrap}
 #grid button:focus-visible{outline-offset:2px}
@@ -65,7 +68,7 @@ h2{font-size:18px;margin:0}
 #grid[data-mode=ganadi] button{border-top:3px solid #98deff}
 #grid .label small{margin-left:auto}
 #grid .note strong,#crop .note strong{color:#a53b23}
-@media(max-width:760px){.bar nav{display:grid;grid-template-columns:repeat(3,1fr)}.bar nav button{font-size:13px;padding:0 2px}.guides{gap:6px 12px;font-size:13px}.guides label{gap:3px}.label{padding:9px 12px}small{font-size:11px}}
+@media(max-width:760px){.bar nav{display:grid;grid-template-columns:repeat(3,1fr)}.bar nav button[data-set=all]{grid-column:1/-1}.bar nav button{font-size:13px;padding:0 2px}.guides{gap:6px 12px;font-size:13px}.guides label{gap:3px}.label{padding:9px 12px}small{font-size:11px}}
 </style>
 </head>
 <body>
@@ -74,7 +77,7 @@ h2{font-size:18px;margin:0}
 <h1>인형 시안 <span id="total"></span></h1>
 <p>인형을 눌러 확대하거나 원본 사진을 나란히 놓고 보세요. 가나디 새 시안은 뽑기와 도감에 들어가지 않아요.</p>
 <div class="bar">
-<nav aria-label="인형 분류"><button data-set="latest"></button><button data-set="ganadi"></button><button data-set="review"></button><button data-set="new"></button><button data-set="old"></button><button data-set="all"></button></nav>
+<nav aria-label="인형 분류"><button data-set="latest"></button><button data-set="pikachu"></button><button data-set="ganadi"></button><button data-set="review"></button><button data-set="new"></button><button data-set="old"></button><button data-set="all"></button></nav>
 <div class="guides">
 <label><input type="checkbox" id="trace">참고 윤곽 겹치기</label>
 <label><input type="checkbox" id="compare">수정 전 함께 보기</label>
@@ -100,11 +103,11 @@ const stock=/*stockNames*/[]
 const revised=[0,1,2,12,14,27,28,29]
 const existing=stock.map((_,i)=>i).filter(i=>!revised.includes(i))
 const samples={white:'기본 흰색',brown:'초코 갈색',pink:'핑크',black:'검정',yellow:'노랑',potato:'고구마',tears:'눈물',blue:'하늘색 목도리',tube:'튜브'}
-const latest=[16,24,29,17,18,19,20,21,25]
+const latest=[29,16,24,17,18,19,20,21,25]
 const priority=[29,28,15,22,23,27,16,24]
 const ids=stock.map((_,i)=>i)
-const sets={latest,ganadi:Object.keys(samples),review:[...priority,...ids.filter(i=>!priority.includes(i))],new:revised,old:existing,all:ids}
-const widths={0:[1,1,1],1:[2,-1,3],2:[0,3,0],12:[-1,0,0],14:[0,-1,-1],27:[1,1,1],28:[-1,-3,-8],29:[-1,1,-1]}
+const sets={latest,pikachu:[29],ganadi:Object.keys(samples),review:[...priority,...ids.filter(i=>!priority.includes(i))],new:revised,old:existing,all:ids}
+const widths={0:[1,1,1],1:[2,-1,3],2:[0,3,0],12:[-1,0,0],14:[0,-1,-1],27:[1,1,1],28:[-1,-3,-8],29:[1.4,-1.5,1.2]}
 const drawings=['Chibimon','Terriermon','V-mon','4','7','mv-hellokitty']
 const notes=[
  '정면에서 양팔이 짧고 턱에 가려 어깨 시작점이 높아 보여요. 팔 안쪽 곡선을 더 길게 이을 수 있어요.',
@@ -136,17 +139,17 @@ const notes=[
  '분홍 귀 끝이 손을 가려요. 접혔을 때 갈색 귀와 분홍 끝의 연결, 턱 밑 목깃을 확인하세요.',
  '사진보다 어깨가 턱 아래로 깊게 들어가요. 멜빵 옆 소매와 손목의 각진 경계가 눈에 띄어요.',
  '뒷면에서 팔이 몸통에 묻혀 폭이 좁아요. 사진처럼 어깨부터 팔꿈치까지 바깥으로 이어질 여지가 있어요.',
- '턱과 가슴이 만나는 곳의 음영을 완화했어요. 옆에서 팔이 가슴에 붙는 부분과 꼬리의 각은 더 다듬을 수 있어요.'
+ '정면에서 오른쪽 볼 옆으로 꼬리가 보여요. 팔을 가슴 쪽으로 굽히고 손발에 봉제선을 넣었어요.'
 ]
 const $=s=>document.querySelector(s)
 const dialog=$('dialog'), compare=$('#compare'),trace=$('#trace')
 const nameOf=id=>typeof id==='string'?'가나디 · '+samples[id]:stock[id]
 let index=0, mode=Object.hasOwn(sets,location.hash.slice(1))?location.hash.slice(1):'latest', front=false, localURL
-$('#total').textContent='게임 '+stock.length+'종 · 새 시안 '+sets.ganadi.length+'종'
+$('#total').textContent='게임 '+stock.length+'종 · 별도 시안 '+sets.ganadi.length+'종'
 const buttons=[...document.querySelectorAll('[data-set]')]
 for(const b of buttons){
  const key=b.dataset.set
- b.textContent=({latest:'최근 수정',ganadi:'가나디 시안',review:'연결부',new:'삼면도',old:'기존 인형',all:'전체'})[key]+' '+sets[key].length
+ b.textContent=({latest:'최근 수정',pikachu:'피카츄 비교',ganadi:'가나디 시안',review:'연결부',new:'삼면도',old:'기존 인형',all:'전체'})[key]+' '+sets[key].length
  b.onclick=()=>{if(location.hash==='#'+key)render(key);else location.hash=key}
 }
 window.addEventListener('hashchange',()=>{
@@ -161,9 +164,9 @@ function node(type,text,cls=''){
  return el
 }
 function addSheet(box,id,portrait=false){
- function image(src,overlay=false){
+ function image(src,overlay=false,label=' 삼면도'){
   const wrap=node('span','','sheet'),img=new Image()
-  img.alt=nameOf(id)+(portrait?' 정면':' 삼면도')
+  img.alt=nameOf(id)+(portrait?' 정면':label)
   if(portrait)wrap.classList.add('frontOnly')
   img.onerror=()=>{$('#error').hidden=false}
   img.src=src
@@ -181,7 +184,14 @@ function addSheet(box,id,portrait=false){
  }
  const draft=typeof id==='string',updated=latest.includes(id)
  const sheet=key=>'/turns/'+key+'.webp'
- if(draft){
+ if(mode==='pikachu'){
+  if(compare.checked){
+   box.append(node('em','꼬리 수정 전 시안'))
+   image(sheet('pikachu'))
+  }
+  box.append(node('em','0.29.15 · 오른쪽 볼 옆에 보이는 꼬리'))
+  image(sheet(id),!portrait)
+ }else if(draft){
   if(compare.checked){
    box.append(node('em','기존 · '+stock[id==='tears'?20:16]))
    image(sheet(id==='tears'?20:16))
@@ -198,7 +208,11 @@ function addSheet(box,id,portrait=false){
    art.append(img,node('span',cloth?'가나디 · 기존 자수 원본':(id<9?'Digi-API':id<11?'PokéAPI':'산리오')+' · 참고 그림'))
    box.append(art)
   }
-  if(compare.checked&&updated&&mode!=='new'){
+  if(compare.checked&&id===29&&mode!=='new'){
+   box.append(node('em','수정 전 · 0.29.14'))
+   image(sheet('v14-29'))
+   box.append(node('em','수정 후 · 0.29.15'))
+  }else if(compare.checked&&updated&&mode!=='new'){
    box.append(node('em','수정 전 · 0.29.13'))
    image(sheet('v13-'+id))
    box.append(node('em','수정 후 · 0.29.14'))
@@ -206,14 +220,30 @@ function addSheet(box,id,portrait=false){
    box.append(node('em','수정 전 · 0.28.1'))
    image(sheet('prev-'+id))
    box.append(node('em','수정 후 · 0.28.2'))
-   if(updated){image(sheet('v13-'+id));box.append(node('em','음영 수정 · 0.29.14'))}
+   if(id===29){
+    image(sheet('v13-29'))
+    box.append(node('em','음영 수정 · 0.29.14'))
+    image(sheet('v14-29'))
+    box.append(node('em','재단 수정 · 0.29.15'))
+   }
   }
   image(sheet(id),revised.includes(id)&&!portrait)
  }
  if(!portrait){
-  const key=node('footer','')
-  for(const angle of ['정면','왼쪽 옆면','뒷면'])key.append(node('span',angle))
-  box.append(key)
+  function directions(labels){
+   const key=node('footer','')
+   for(const angle of labels)key.append(node('span',angle))
+   box.append(key)
+  }
+  directions(['정면','왼쪽 옆면','뒷면'])
+  if(mode==='pikachu'){
+   box.append(node('em','비스듬히 본 모습'))
+   image(sheet('pikachu-angles'),false,' 사선 세 방향')
+   directions(['왼쪽 45°','오른쪽 45°','뒤 45°'])
+   box.append(node('em','연결부 확인 · 꼬리와 고리를 가린 모습'))
+   image(sheet('pikachu-seams'),false,' 어깨와 발 연결부')
+   directions(['왼쪽 45°','오른쪽 45°','아래에서'])
+  }
  }
  if(mode==='review'&&widths[id]){
   const diff=widths[id].map(v=>(v>0?'+':'')+v+'%')
@@ -228,7 +258,7 @@ function addSheet(box,id,portrait=false){
 }
 function render(which){
  if(mode!==which||!$('#grid').childElementCount){
-  compare.checked=['new','latest'].includes(which)
+  compare.checked=['new','latest','pikachu'].includes(which)
   trace.checked=which==='new'
  }
  mode=which
@@ -237,17 +267,18 @@ function render(which){
  trace.parentElement.style.display=lines?'':'none'
  $('#legend').hidden=!trace.checked||!lines
  $('#context').textContent=({
-  latest:'가나디 6종과 시나모롤 2종은 같은 모양으로 흰 털만 조정했어요. 피카츄는 턱 아래 음영을 다듬었어요.',
+  latest:'가나디 6종과 시나모롤 2종은 같은 모양으로 흰 털만 조정했어요. 피카츄는 턱과 팔다리를 다듬고 꼬리가 볼 옆으로 나오게 했어요.',
+  pikachu:'정면에서 오른쪽 볼 옆으로 꼬리가 보여요. 같은 인형을 돌려서 뒷면에서는 참고 윤곽과 반대로 왼쪽에 보여요.',
   ganadi:'보내주신 아홉 가지 삼면도를 보고 만든 별도 모델이에요. 비교를 켜면 기존 가나디가 위에 나와요. 목도리 6종은 같은 기본 윤곽을 써요.',
-  review:'기본 인형 30종의 연결부를 확인해 보세요. 참고 그림 6종, 가나디 자수 원본 2종, 삼면도 윤곽 8종을 구분했어요. 폭 차이는 0.28.3 때 높이를 맞춰 잰 근삿값이에요.',
-  new:'기존 삼면도 비교 8종이에요. 피카츄는 최근 음영 수정본까지 세 단계를 보여줘요.',
+  review:'기본 인형 30종의 연결부를 확인해 보세요. 참고 그림 6종, 가나디 자수 원본 2종, 삼면도 윤곽 8종을 구분했어요. 폭 차이는 높이를 맞춰 잰 근삿값이에요. 피카츄는 0.29.15, 나머지는 0.28.3 기준이에요.',
+  new:'기존 삼면도 비교 8종이에요. 피카츄는 꼬리를 바꾼 최신 모델까지 네 단계를 보여줘요.',
   old:'기존 의상과 모델 22종이에요.',all:'게임에 들어간 인형을 도감 순서로 보여줘요.'
  })[mode]
  $('#grid').dataset.mode=mode
  $('#grid').replaceChildren(...sets[which].map((id,i)=>{
   const card=node('button','')
   const title=node('span',nameOf(id),'label')
-  const badge=typeof id==='string'?'시안':latest.includes(id)?'0.29.14':revised.includes(id)?'0.28.2':'기존'
+  const badge=typeof id==='string'?'시안':id===29?'0.29.15':latest.includes(id)?'0.29.14':revised.includes(id)?'0.28.2':'기존'
   title.append(node('small',badge+'  ↗'))
   card.append(title)
   addSheet(card,id)
@@ -268,6 +299,7 @@ function show(i){
  index=(i+ids.length)%ids.length
  const id=ids[index],crop=$('#crop')
  $('#name').textContent=nameOf(id)
+ $('output').parentElement.hidden=ids.length===1
  $('output').textContent=(index+1)+' / '+ids.length
  $('#front').textContent=front?'삼면도':'정면 크게'
  crop.classList.toggle('front',front)
@@ -294,6 +326,7 @@ $('#close').onclick=()=>dialog.close()
 $('#prev').onclick=()=>show(index-1)
 $('#next').onclick=()=>show(index+1)
 dialog.onkeydown=e=>{
+ if(sets[mode].length===1)return
  if(e.key==='ArrowRight')show(index+1)
  if(e.key==='ArrowLeft')show(index-1)
 }
