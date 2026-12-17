@@ -1,3 +1,6 @@
+import {cutOutfit} from './stock/collection.js'
+import {ganadiKey,outfitKey,isOutfit} from './lineup.js'
+import {buildGanadi} from './stock/ganadi.js'
 import {cutPikachu} from './stock/pikachu.js'
 import {lipX,lipZ,frontRail,wallX,wallZ,deckY,hole} from './cabinet.js'
 import {referenceIds,prizeStitches} from './prize-patterns.js'
@@ -331,31 +334,38 @@ for(let i=0;i<points.count;i++){
 puppy.computeVertexNormals()
 // Use the studio cut with fewer rings and without individual strands.
 // Three shared meshes preserve the core axes and the limb weights used by soft-body.
-let pikachuPanels
-function sewPikachu(parent){
- const {head,headZ,body}=cut(29)
+const cabinetCuts=new Map()
+function sewStudioCut(parent,id){
+ const {head,headZ,body}=cut(id)
+ const key=ganadiKey(id)
  const frames=[head,body,[1,1,1,0]]
- if(!pikachuPanels){
+ if(!cabinetCuts.has(id)){
   const groups=frames.map(()=>({positions:[],normals:[],colors:[],indices:[],seams:[]}))
-  cutPikachu((name,geo,tint,paint)=>{
+  function panel(name,geo,tint,paint){
    const seam=({ear:1,tail:2,paw:3,foot:4})[name]||0
-   const group=groups[seam?2:name==='body'||name==='stripe'?1:0]
+   const group=groups[seam?2:['body','stripe','outfit'].includes(name)?1:0]
    const offset=group.seams.length
    const {position,normal}=geo.attributes
    const color=new T.Color(tint)
    for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
-    const factor=paint?paint(x,y,z,color):1
+    const factor=paint?paint(x,y,z,color,i):1
     group.positions.push(x,y,z)
     group.normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
     group.colors.push(factor*color.r,factor*color.g,factor*color.b)
-    group.seams.push(seam)
+    // The paws and belly share one surface. Keep the seam anchored
+    // at the shoulder while letting the end of the paw follow the arm.
+    const limb=key&&name==='body'&&key!=='post'
+    group.seams.push(limb&&y<-.69?4:limb&&Math.abs(x)>.32?3:seam)
    }
    if(geo.index)for(const i of geo.index.array)group.indices.push(offset+i)
    else for(let i=0;i<position.count;i++)group.indices.push(offset+i)
    geo.dispose()
-  },true)
-  pikachuPanels=groups.map(({positions,normals,colors,indices,seams},i)=>{
+  }
+  if(key)buildGanadi(parent,key,panel)
+  else if(isOutfit(id))cutOutfit(outfitKey(id),true,panel)
+  else cutPikachu(panel,true)
+  cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams},i)=>{
    const [w,h,d,y]=frames[i],geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
    geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
@@ -364,9 +374,9 @@ function sewPikachu(parent){
    geo.translate(0,-y,i===0?-headZ:0).scale(1/w,1/h,1/d)
    geo.userData.seams=Uint8Array.from(seams)
    return geo
-  })
+  }))
  }
- pikachuPanels.forEach((geo,i)=>{
+ cabinetCuts.get(id).forEach((geo,i)=>{
   const mesh=new T.Mesh(geo,details),[w,h,d,y]=frames[i]
   mesh.scale.set(w,h,d)
   mesh.position.set(0,y,i===0?headZ:0)
@@ -375,7 +385,7 @@ function sewPikachu(parent){
 }
 
 export function sewExtra(parent,id){
- if(id===29)return sewPikachu(parent)
+ if(id===29||ganadiKey(id)||isOutfit(id))return sewStudioCut(parent,id)
  const {head:h,headZ,body:b,fur,suit,pieces,torsoCut}=cut(id)
  const kind=faceIndex(id)
  const shared=[17,18,21].includes(id)?16:id===25?24:id
@@ -597,7 +607,7 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
    shader.uniforms.centers={value:centers}
    links(shader)
    shader.vertexShader=`
-    uniform vec4 centers[32];
+    uniform vec4 centers[${centers.length}];
     varying float occlusion;
     varying vec3 thread;
    `+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -607,7 +617,7 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
     vec3 n=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
     occlusion=1.;
     vec3 dent=vec3(0.);
-    for(int i=0;i<32;i++){
+    for(int i=0;i<${centers.length};i++){
      if(centers[i].w<=0.)break;
      vec3 delta=centers[i].xyz-p;
      float range=centers[i].w+.86;

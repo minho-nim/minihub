@@ -1,24 +1,24 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.15",
+  "version": "0.29.16",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "눌리는 팔과 발",
-      "detail": "바닥에 닿은 팔과 발이 살짝 접혔다가 들어 올리면 천천히 펴져요.",
+      "title": "고구마와 튜브 가나디",
+      "detail": "체험판에서 가나디 5종을 포함해 총 11종을 뽑을 수 있어요.",
       "trial": true
     },
     {
-      "title": "피카츄의 번개 꼬리",
-      "detail": "정면에서 오른쪽 볼 옆으로 꼬리가 보여요. 턱과 어깨를 둥글게 잇고 손발에 봉제선을 넣었어요.",
+      "title": "정식판 인형 48종",
+      "detail": "가나디 10종과 교복, 잠옷, 토끼옷 등 새 인형 18종을 추가했어요. 미니 키링은 40개, 초소형 인형은 50개까지 채워요.",
       "trial": false
     }
   ],
   "simulation": {
     "attempts": 2000,
-    "wins": 295,
+    "wins": 301,
     "machines": 4
   }
 }

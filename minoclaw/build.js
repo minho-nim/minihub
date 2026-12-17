@@ -7,13 +7,15 @@ import sharp from 'sharp'
 import {pack} from './stock/pack.js'
 const stock=await pack('stock')
 import {styles} from './plush-styles.js'
-import {stockAdditions,trialIds} from './lineup.js'
+import {stockAdditions,trialIds,ganadiDesigns} from './lineup.js'
 const stockNames=[...styles.map(([name])=>name),...stockAdditions]
 const portraitIds=stockNames.map((_,i)=>i)
 import artwork from './stock/art.json' with {type:'json'}
 const stockPlugin=(items,trial)=>({name:'stock',setup(b){
  if(trial)b.onLoad({filter:/cloth[/\\]20\.webp$/},()=>({contents:"export default ''"}))
  if(trial)b.onLoad({filter:/stock[/\\]pikachu\.js$/},()=>({contents:"export function cutPikachu(){}"}))
+ if(trial)b.onLoad({filter:/stock[/\\]collection\.js$/},()=>({contents:"export function cutOutfit(){}"}))
+ if(trial)b.onLoad({filter:/stock[/\\]postman\.js$/},()=>({contents:"export function postalOutfit(){}"}))
  if(trial)b.onLoad({filter:/props\.js$/},()=>({contents:"export function dress(){}"}))
  b.onLoad({filter:/portraits\.json$/},()=>({
   contents:JSON.stringify(portraitIds.map(id=>trial&&!trialIds.includes(id)?null:
@@ -89,6 +91,7 @@ writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('t
    const file=new URL(url).pathname.split('/').pop()
    copy('stock/art/'+file,'dist/turns/'+file)
   }
-  writeFileSync('dist/preview.html',preview.replace('/*stockNames*/[]',JSON.stringify(stockNames)))
+  writeFileSync('dist/preview.html',preview.replace('/*stockNames*/[]',JSON.stringify(stockNames))
+    .replace('/*ganadiKeys*/[]',JSON.stringify(ganadiDesigns.map(([key])=>key))))
   writeFileSync('dist/_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]}))
 }

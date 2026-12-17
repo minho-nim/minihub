@@ -493,8 +493,10 @@ export function layout(toys){
   bulk:t.fill?[t.fill.x,t.fill.y,t.fill.z]:undefined
  }))
 }
+// Keep the old upper bound for regular and large cabinets, including legacy saves.
+export const cabinetLimit=size=>size===.55?50:size===.69?40:31
 export function validLayout(rows,size,count){
- return Array.isArray(rows)&&rows.length>0&&rows.length<=31&&rows.every(t=>t&&
+ return Array.isArray(rows)&&rows.length>0&&rows.length<=cabinetLimit(size)&&rows.every(t=>t&&
   [t.x,t.y,t.z,t.size,t.pitch,t.roll,t.yaw].every(Number.isFinite)&&
   (t.bulk===undefined||Array.isArray(t.bulk)&&t.bulk.length===3&&
     t.bulk.every(s=>Number.isFinite(s)&&s>=.81&&s<=1.11))&&

@@ -1,3 +1,4 @@
+import {ganadiKey,isOutfit} from './lineup.js'
 import {deckY,wallX,wallZ,frontRail,lipX,lipZ} from './cabinet.js'
 import {indent,stepPressure,samePressure,shapeSurface,dentProfile} from './pressure.js'
 import {stuffing,compress,cushionImpact,radiusAlong} from './stuffing.js'
@@ -161,7 +162,7 @@ export function rigToy(t){
  const profile=t.obj.userData.pads?null:sizes[(t.obj.userData.patternId??t.id)-6]
  const cutId=t.obj.userData.patternId
  const distribution=hasCut(cutId)?balance(cutId):null
- const joined=referenceIds.includes(cutId)
+ const joined=referenceIds.includes(cutId)||!!ganadiKey(cutId)||isOutfit(cutId)
  if(cutId===7||cutId===26)longEarSections(parts)
  const volume=distribution?distribution.volume/.17:profile?(profile[0]**2*profile[1]*.905+profile[3]**2*profile[4]*.98)/.302:1
  const density=clamp(t.mass/(t.size/.93)**2/Math.sqrt(volume),.68,1.35)

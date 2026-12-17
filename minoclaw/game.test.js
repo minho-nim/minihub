@@ -600,9 +600,10 @@ test('기본 인형 27종이 순환하고 기존 배치에서 스캔 인형만 �
 import {haulSupport,easeBlock,landingRoll} from './dynamics.js'
 import {cushionLanding} from './pile.js'
 import {rotation,pileOrder,trialIds,additions,firstLoad} from './lineup.js'
-test('체험은 기존 여섯 인형과 기본·딸기·빨간 후드 가나디만 넣는다',()=>{
+test('체험 9종을 유지하고 고구마와 튜브 가나디만 추가한다',()=>{
+ assert.deepEqual(trialIds.slice(9),[35,38])
  assert.deepEqual(trialIds.slice(0,6),[0,1,2,3,4,5])
- assert.deepEqual(trialIds.slice(6).map(i=>additions[i-15]),['가나디','딸기 가나디','빨간 후드 가나디'])
+ assert.deepEqual(trialIds.slice(6,9).map(i=>additions[i-15]),['가나디','딸기 가나디','빨간 후드 가나디'])
 })
 test('상승 내내 힘을 유지하고 이동 중 감쇠한다. 장거리 복귀의 유지력이 더 크다',()=>{
  const support=(d,r,t)=>haulSupport(d,r,1,t,0,false)
@@ -902,10 +903,13 @@ test('삼면도로 바꾼 다섯 자리와 새 세 자리, 기존 수집과 스�
  const {rotation,stockAdditions,restoreIds,prizeName}=await import('./lineup.js')
  const {styles}=await import('./plush-styles.js')
  const all=styles.map(s=>s[0]).concat(stockAdditions)
- assert.equal(new Set(all).size,30)
- assert.deepEqual([...rotation].sort((a,b)=>a-b),Array.from({length:30},(_,i)=>i))
+ assert.equal(new Set(all.slice(0,30)).size,30)
+ assert.equal(new Set(all).size,48)
+ assert.deepEqual([...rotation.slice(0,30)].sort((a,b)=>a-b),Array.from({length:30},(_,i)=>i))
+ assert.deepEqual([...rotation].sort((a,b)=>a-b),Array.from({length:48},(_,i)=>i))
  assert.deepEqual(referenceIds.map(i=>all[i]),['치이카와','하치와레','우사기','마이멜로디','쿠로미','헬로키티 · 분홍 멜빵','잠만보','피카츄'])
  assert.deepEqual(restoreIds([{id:26},{id:27}],27,30),[{id:26},{id:30}])
+ assert.deepEqual(restoreIds([{id:29},{id:30},{id:31}],30,48),[{id:29},{id:48},{id:49}])
  assert.equal(prizeName('우사기 · 꽃목걸이'),all[2])
  assert.equal(prizeName(all[4]),all[4])
  for(const id of referenceIds){
@@ -1027,7 +1031,7 @@ test('수정한 여덟 인형의 목·팔다리 연결과 외형 비율을 유�
  }
 })
 
-test('시안에 현재 30종과 수정 전 8종의 투명 삼면도가 있고 각 방향에 인형이 보인다',async()=>{
+test('시안에 기존 30종과 수정 전 8종의 투명 삼면도가 있고 각 방향에 인형이 보인다',async()=>{
  const ids=[...Array.from({length:30},(_,i)=>i),...[0,1,2,12,14,27,28,29].map(id=>'prev-'+id)]
  for(const id of ids){
   const pic=sharp('stock/turns/'+id+'.webp')
@@ -2760,10 +2764,12 @@ test('피카츄의 오른쪽 볼 바깥에 꼬리가 보이고 기계용 꼬리 
  assert.ok(tip.x>.58&&tip.z<-.5)
  assert.ok(Math.abs(Math.min(...pads.map(p=>p.rest.distanceTo(tip)-p.r)))<.02)
 })
-test('새 가나디 아홉 시안은 세 면 모두 보이고 게임의 수집 번호와 분리된다',async()=>{
+test('새 가나디 열 종은 고유한 번호에 대응하며 세 면이 모두 보인다',async()=>{
  const {designs}=await import('./stock/ganadi.js')
- assert.equal(new Set(designs.map(d=>d[0])).size,9)
- for(const [key]of designs){
+ const {ganadiKey}=await import('./lineup.js')
+ assert.equal(new Set(designs.map(d=>d[0])).size,10)
+ for(const [index,[key]]of designs.entries()){
+  assert.equal(ganadiKey(30+index),key)
   assert.ok(!Number.isFinite(Number(key)))
   const pic=sharp('stock/turns/ganadi-'+key+'.webp')
   const {width,height}=await pic.metadata()
@@ -2805,4 +2811,112 @@ test('회전한 타원 봉제면은 압력 방향에 실제로 닿는 지점이 
  stepPressure(rig,.01)
  assert.ok(Math.abs(rig.surface[1]-.6)<1e-6)
  assert.ok(Math.abs(rig.surface[0])<1e-6)
+})
+
+test('미니와 초소형만 수용량을 늘리고 잘못된 번호와 초과 배치를 거른다',async()=>{
+ const {cabinetLimit}=await import('./pile.js')
+ for(const [size,count] of [[.93,31],[1.18,31],[.69,40],[.55,50]]){
+  assert.equal(cabinetLimit(size),count)
+  const rows=Array.from({length:count},(_,index)=>({id:47,index,size,x:0,y:3,z:0,roll:0,yaw:0,pitch:0}))
+  assert.ok(validLayout(rows,size,48))
+  assert.ok(!validLayout(rows,size,47))
+  assert.ok(!validLayout([...rows,{...rows[0],index:count}],size,48))
+ }
+})
+
+test('신규 18종의 도감 사진과 귀·꼬리·양쪽 팔다리 연결을 확인한다',async()=>{
+ for(let id=30;id<48;id++){
+  const {width,height,hasAlpha}=await sharp('stock/portraits/'+id+'.webp').metadata()
+  assert.deepEqual([width,height,hasAlpha],[512,512,true])
+  const t={obj:new Group(),id,size:.93,mass:1}
+  t.obj.userData.patternId=id
+  rigToy(t)
+  const parts=t.rig.parts
+  assert.deepEqual(parts.slice(0,2).map(p=>p.kind),['head','body'])
+  assert.ok(parts.every(p=>p.r>0&&p.rest.toArray().every(Number.isFinite)))
+  assert.ok(parts.some(p=>p.kind==='tail'&&p.rest.z<0&&p.parent===parts[1]))
+  for(const side of [-1,1]){
+   for(const kind of id===47?['ear']:['ear','arm','foot']){
+    assert.ok(parts.some(p=>p.kind===kind&&p.rest.x*side>0&&p.parent===parts[kind==='ear'?0:1]),id+' '+kind+' '+side)
+   }
+  }
+  if(id===47)assert.ok(parts.some(p=>p.kind==='skirt'))
+ }
+})
+
+test('신규 삼면도는 받침을 제외한 원본 높이로 맞췄을 때 각 면의 폭 차이가 3% 이내다',async()=>{
+ // 정면, 왼쪽, 뒤쪽 너비와 기준 높이. 소품을 포함한 사용자 삼면도의 수동 측정값.
+ const refs=[[333,250,333,512],[384,327,390,515],[449,310,448,520],[398,250,398,515],
+  [281,235,281,526],[307,252,307,470],[406,308,407,509],[384,390,387,557],[364,328,366,525]]
+ for(const [i,ref] of refs.entries()){
+  const id=i+39
+  const outline=await sharp('stock/turns/ref-'+id+'.svg').metadata()
+  assert.deepEqual([outline.width,outline.height],[1632,544])
+  const images=[id===39?'ganadi-post':id]
+  if(id<=45)images.push('base-'+id)
+  for(const key of images){
+   const {data,info:{width,height}}=await sharp('stock/turns/'+key+'.webp').extractChannel(3).raw().toBuffer({resolveWithObject:true})
+   assert.equal(width,height*3)
+   let span
+   for(let j=0;j<3;j++){
+    let l=height,r=0,t=height,b=0
+    for(let y=0;y<height;y++)for(let x=0;x<height;x++){
+     if(data[y*width+j*height+x]<125)continue
+     l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)
+    }
+    assert.ok(l>0&&t>0&&r<height-1&&b<height-1&&r>l&&b>t,key+' '+j)
+    if(j===0)span=b-t
+    if(key===images[0])assert.ok(Math.abs((r-l)/span*ref[3]/ref[j]-1)<=.03,key+' '+j)
+   }
+  }
+ }
+})
+
+test('의상을 가려도 주요 봉제면과 꼬리 자수가 몸통까지 연결된다',async()=>{
+ const {cutOutfit}=await import('./stock/collection.js')
+ const {outfits}=await import('./lineup.js')
+ const {Mesh,MeshBasicMaterial,DoubleSide,Raycaster,Vector3}=await import('three')
+ const ray=new Raycaster(),material=new MeshBasicMaterial({side:DoubleSide})
+ // A shared screen pixel can hide a gap. Check a triangle edge against the
+ // other mesh in rest space, then follow the connected panels to the torso.
+ function touches(a,b){
+  if(!a.geometry.boundingBox.intersectsBox(b.geometry.boundingBox))return false
+  const {index,attributes:{position}}=a.geometry
+  const length=index?.count??position.count
+  const point=(v,j)=>v.fromBufferAttribute(position,index?index.getX(j):j)
+  const start=new Vector3(),delta=new Vector3()
+  for(let i=0;i<length;i++){
+   point(start,i)
+   point(delta,i%3===2?i-2:i+1).sub(start)
+   ray.far=delta.length()
+   if(!ray.far)continue
+   ray.set(start,delta.normalize())
+   if(ray.intersectObject(b,false).length)return true
+  }
+  return false
+ }
+ for(const key of ['post',...outfits.map(([key])=>key)]){
+  const panels=[]
+  cutOutfit(key,true,(name,geometry)=>{
+   geometry.computeBoundingBox()
+   // Exclude facial embroidery, stripes and minor trim from the skeleton.
+   const span=geometry.boundingBox.getSize(new Vector3()).length()
+   const limit=({face:1,body:.8,tail:.16,ear:.31,paw:.31,foot:.31})[name]
+   if(!limit||span<limit){geometry.dispose();return}
+   const piece=new Mesh(geometry,material)
+   piece.name=name
+   panels.push(piece)
+  },true)
+  const torso=panels.find(p=>p.name==='body')
+  assert.ok(torso&&panels.some(p=>p.name==='face')&&panels.some(p=>p.name==='tail'),key)
+  const connected=new Set([torso])
+  for(const source of connected){
+   for(const panel of panels){
+    if(!connected.has(panel)&&(touches(source,panel)||touches(panel,source)))connected.add(panel)
+   }
+  }
+  assert.deepEqual(panels.filter(p=>!connected.has(p)).map(p=>p.name),[],key)
+  for(const panel of panels)panel.geometry.dispose()
+ }
+ material.dispose()
 })
