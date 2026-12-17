@@ -1,14 +1,16 @@
 import {compress,cushionImpact} from './stuffing.js'
 import {nest} from './soft-body.js'
-import {gravity,hole,lipX,lipZ,wallX,wallZ} from './cabinet.js'
+import {gravity,hole,lipX,lipZ,wallX,wallZ,frontRail} from './cabinet.js'
 
 // The same rotated pads determine what touches the floor and the next
 // layer. A toy lying on its back rests lower than one on its feet.
 export function deckHeight(t){
- const pads=t.rig.supports
- if(!pads.length)return t.size*(.9-.09*Math.abs(Math.sin(t.roll)))
- let height=0
- for(const p of pads)height=Math.max(height,p.r*t.size*.96*(t.fill?.y??1)-p.world.y)
+ // The deck is solid even under soft extremities that cannot carry
+ // another prize. Scans keep a bulk fallback in addition to their pads.
+ const pads=t.rig.parts
+ let height=t.rig.supports.length?0:t.size*(.9-.09*Math.abs(Math.sin(t.roll)))
+ const scale=t.size*(t.fill?.y??1)
+ for(const p of pads)height=Math.max(height,p.r*scale-p.world.y)
  return height
 }
 
@@ -420,12 +422,18 @@ export function rim(t,dt=0){
 
 // After entry the inside faces constrain only the pads below the rim.
 // A wider plush compresses against both faces instead of bouncing between them.
+// A thin tail may curl past the torso. Include its entire compressed
+// cross section even when its individual samples are smaller than trim.
+function acrylicRadius(t,p){
+ const scale=t.fill?Math.max(t.fill.x,t.fill.y,t.fill.z):1
+ return t.size*p.r*scale+.018
+}
 export function guideChute(t){
  let left=hole.x-.45,right=hole.x+.45,back=hole.z-.41,front=hole.z+.41
  for(const p of t.rig.parts){
-  if(p.r<.065)continue
+  if(p.r<.065&&p.kind!=='tail')continue
   const up=Math.max(0,t.y+p.world.y-2.92)
-  const radius=.96*t.size*p.r+.016
+  const radius=acrylicRadius(t,p)
   if(up>=radius)continue
   const reach=Math.sqrt(radius*radius-up*up)
   left=Math.max(left,hole.x-.82+reach-p.world.x)
@@ -468,10 +476,10 @@ export function clearChuteWall(t){
  // opening can hang below the centre even when the centre clears it.
  if(t.x<=lipX&&t.z>=lipZ&&(t.y>=ledge-.12*t.size||t.previousY>=ledge))return
  for(const p of t.rig.parts){
-  if(p.r<.065)continue
+  if(p.r<.065&&p.kind!=='tail')continue
   const dx=t.x+p.world.x-lipX,dz=lipZ-t.z-p.world.z
   const up=Math.max(0,t.y+p.world.y-2.92)
-  const radius=p.r*t.size*.96+.016
+  const radius=acrylicRadius(t,p)
   if(up>=radius)continue
   const margin=Math.sqrt(radius*radius-up*up)
   const x=Math.max(0,dx),z=Math.max(0,dz),dist=Math.hypot(x,z)
@@ -495,10 +503,11 @@ export function containPads(t){
  const sx=Math.sign(t.x),sz=Math.sign(t.z)
  let w=.57*s,d=.54*s
  for(const p of t.rig.parts){
-  if(p.r<.065)continue
-  const r=.96*p.r*s
+  if(p.r<.065&&p.kind!=='tail')continue
+  const r=p.r*s
   w=Math.max(w,sx*p.world.x+r*(t.fill?.x??1))
-  d=Math.max(d,sz*p.world.z+r*(t.fill?.z??1))
+  const front=sz>0&&t.y+p.world.y-r*(t.fill?.y??1)<2.742
+  d=Math.max(d,sz*p.world.z+r*(t.fill?.z??1)+(front?wallZ-frontRail+.011:0))
  }
  glass(t,'x',wallX-w)
  glass(t,'z',wallZ-d)

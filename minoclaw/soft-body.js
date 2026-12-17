@@ -335,7 +335,7 @@ export const padding=p=>p?Math.min(.087,p.r*.42):.087
  * sliding?:boolean, upper?:JawHit, upperOnly?:boolean}} JawHit
  */
 /** @returns {JawHit|null} */
-export function armContact(t,points,scale,deepest=false){
+export function armContact(t,points,scale,deepest=false,aiming=false){
  const {parts,ceiling}=t.rig
  const top=t.y+ceiling
  let best=null,under=null,brace=null,upper=null,limb=null
@@ -358,7 +358,7 @@ export function armContact(t,points,scale,deepest=false){
    if(depth<=0)continue
    const hit={t,p,depth,rubber,along:u,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
    if(deepest){
-    hit.excess=depth-padding(p)*t.size
+    hit.excess=aiming?overlap-.014*t.size:depth-padding(p)*t.size
     if(!best||hit.excess>best.excess)best=hit
     continue
    }
@@ -653,7 +653,20 @@ export function separateCores(a,b){
   const d2=x*x+y*y+z*z,r=p.r*a.size+q.r*b.size
   if(d2>=(1.07*r)**2)continue
   const d=Math.sqrt(d2),l=d||1
-  const limit=.96*(p.r*a.size*radiusAlong(a,x/l,y/l,z/l)+q.r*b.size*radiusAlong(b,x/l,y/l,z/l))
+  const surface=p.r*a.size*radiusAlong(a,x/l,y/l,z/l)+q.r*b.size*radiusAlong(b,x/l,y/l,z/l)
+  if(d>=surface)continue
+  // Stationary neighbours still squeeze each other. Let the softer
+  // panel take more of the overlap without adding a velocity impulse.
+  const ca=p.k*a.rig.density,cb=q.k*b.rig.density
+  const sink=surface-d
+  if(d>0){
+   const force=Math.min(1.6,12*sink/r)
+   tmp.set(x/l,y/l,z/l).applyQuaternion(inv.copy(a.rig.q).invert())
+   indent(a.rig,p,tmp,force,sink*cb/((ca+cb)*a.size))
+   tmp.set(-x/l,-y/l,-z/l).applyQuaternion(inv.copy(b.rig.q).invert())
+   indent(b.rig,q,tmp,force,sink*ca/((ca+cb)*b.size))
+  }
+  const limit=surface*(1-Math.min(.095,.12/(ca+cb)))
   if(d>=limit)continue
   const strain=(limit-d)/r
   compress(a,x/l,y/l,z/l,strain)

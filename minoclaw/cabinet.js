@@ -2,6 +2,7 @@ export const metre=.98/6.7, gravity=9.81/metre
 // Only the enclosure expands. Keep the prize chute, controls and claw at
 // their original scale and compute their travel limits from the new walls.
 export const widthFactor=1.19,depthFactor=1.25
+export const deckY=2.05
 export const frontRail=2.01*depthFactor
 export const wallX=3.16*widthFactor,wallZ=2.06*depthFactor
 export const hole={x:-wallX+.86,z:wallZ-.92}
