@@ -9,7 +9,7 @@ import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {brushEars,separateCores,fabricContact,rigToy,pose,placePlush,capturePose,applyPose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
+import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -752,7 +752,7 @@ function change(phase,msg){
  if(phase==='lower')g.attempt=attempts.drop(selected)
  if(phase==='idle')g.attempt=0
  if(phase!=='close')g.pivot=null
- if(phase==='lower'||phase==='idle')g.leanX=g.leanZ=g.blocked=0
+ if(phase==='lower'||phase==='idle')g.leanX=g.leanZ=g.blocked=g.seated=0
  g.phase=phase;g.t=0
  $('studio').disabled=$('machines').disabled=phase!=='idle'
  $('focus').hidden=false
@@ -1179,7 +1179,8 @@ function engage(dt){
   // Independent motor travel slows as each loaded pad approaches stall.
   const resistance=prior?.limitN?prior.squeezeN/prior.limitN:0
   const rate=g.pivot?.arm===i?0:caught?.16:1.12
-  const wanted=closing?Math.min(.185,angle+dt*rate*(1-.46*resistance)):opening()
+  const wanted=closing?Math.min(.185,angle+dt*rate*(1-.46*resistance))
+   :feelJaw(g,i,opening(),angle,prior,dt)
   jaws[i]=rimAngle(i,angle,limitJaw(i,wanted,p,s,toys,angle),p,s)
   const hit=contact(i,jaws[i],p,s,toys)
   if(!hit)return null
@@ -1472,7 +1473,7 @@ function tick(dt){
    const moving=hold.speed>0
    const grip=gripFor(t,hits,p.x,p.z,moving,s,other)
    hold.force=pickupForce(t,hits,grip,s,pickup)
-   const support=holdPower(g.attempt,rise,carry)*motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
+   const support=holdPower(g.attempt,rise,carry,motor.loss)*motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
    const eccentric=Math.hypot(hold.x+t.balanceX,hold.z+t.balanceZ)
    const spinLoad=metre*g.twist*g.twist*eccentric
    const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),Math.hypot(lateral,spinLoad),moving)
@@ -1493,8 +1494,11 @@ function tick(dt){
   if(t.chute||Math.hypot(t.x-p.x,t.z-p.z)>1.4*t.size)continue
   for(const pad of t.rig.panels){
    const r=pad.r*t.size
-   const d=Math.max(0,Math.hypot(t.x+pad.world.x-p.x,t.z+pad.world.z-p.z)-.22*s)
-   if(d<r)stopY=Math.max(stopY,t.y+pad.world.y+Math.sqrt(r*r-d*d)+.27*s-.06*t.size)
+   const dx=t.x+pad.world.x-p.x,dz=t.z+pad.world.z-p.z
+   const d=Math.hypot(dx,dz),gap=Math.max(0,d-.22*s)
+   // Match the visible, compressed ellipsoid under the central hub.
+   const lateral=gap?gap/d*Math.hypot(dx/t.fill.x,dz/t.fill.z):0
+   if(lateral<r)stopY=Math.max(stopY,t.y+pad.world.y+t.fill.y*Math.sqrt(r*r-lateral*lateral)+.27*s-.06*t.size)
   }
  }
  if(seatClaw(g,s,jaws,toys,floor,stopY,dt)){tone(155);change('close','집는 중')}

@@ -1,4 +1,5 @@
 import {compress} from './stuffing.js'
+import {nest} from './soft-body.js'
 import {gravity,hole,lipX,lipZ,wallX,wallZ} from './cabinet.js'
 
 // The same rotated pads determine what touches the floor and the next
@@ -510,7 +511,15 @@ export function slideStack(top,grips,dt){
 // tick. pileLoads has already accumulated their weight top-down.
 export function settleStack(levels,grips,dt){
  for(let i=levels.length-1;i>=0;i--){
-  if(levels[i].bearing)slideStack(levels[i],grips,dt)
+  const top=levels[i]
+  if(!top.bearing||dt<=0||grips.has(top))continue
+  slideStack(top,grips,dt)
+  // Exactly once per tick, outside the repeated separation passes.
+  const weight=top.mass+(top.burden||0)
+  const u=top.share||0,v=top.thirdShare||0
+  nest(top,top.bearing,weight*(1-u-v))
+  if(top.second)nest(top,top.second,weight*u)
+  if(top.third)nest(top,top.third,weight*v)
  }
 }
 
