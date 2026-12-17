@@ -1,5 +1,5 @@
 import {compress,radiusAlong} from './stuffing.js'
-import {supported,containPads,clearChuteWall,pickupFloor} from './pile.js'
+import {stackHeight,supported,containPads,clearChuteWall,pickupFloor} from './pile.js'
 import {armContact,latches,padding,rubberSeat} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
 // See docs/grip-calibration.md for measured proxies and model assumptions.
@@ -41,9 +41,23 @@ export function separate(a,b){
  if(d2>=(.71*(a.size+b.size))**2)return
  const d=Math.sqrt(d2)
  const nx=d?x/d:1,ny=d?y/d:0,nz=d?z/d:0
- const limit=.635*(a.size*radiusAlong(a,nx,ny,nz)+b.size*radiusAlong(b,nx,ny,nz))
+ let limit=.635*(a.size*radiusAlong(a,nx,ny,nz)+b.size*radiusAlong(b,nx,ny,nz))
  if(d>=limit)return
- const push=(limit-d)*.48,ratio=b.mass/(a.mass+b.mass)
+ // Do not prop a cushion up on an invisible bounding sphere. For a
+ // vertical approach let the contacting panels catch the falling prize.
+ if(Math.abs(ny)>.48&&Math.abs(y)>.56*Math.min(a.size,b.size)&&a.rig?.supports?.length&&b.rig?.supports?.length){
+  const height=y>0?stackHeight(a,b,true):stackHeight(b,a,true)
+  if(height<=Math.abs(y))return
+  limit=Math.min(limit,height/Math.abs(ny))
+ }
+ // The broad cushion is a backstop, not a hard ball. Reserve room for
+ // both layers of stuffing before moving the centres laterally. A fast
+ // landing still needs vertical support even on the first contact.
+ const soft=a.fill&&b.fill
+ const depth=limit-d
+ const give=soft?limit*(1-ny*ny)*Math.min(.097,.15/(a.rig.density+b.rig.density)):0
+ const excess=Math.max(0,depth-give)
+ const push=excess*(.22+.26*Math.min(1,excess/(limit*.075))),ratio=b.mass/(a.mass+b.mass)
  const vx=a.vx-b.vx,vy=(a.vy??0)-(b.vy??0),vz=a.vz-b.vz
  const speed=vx*nx+vy*ny+vz*nz
  // The impact direction supplies the rolling moment. Near the centre
@@ -55,7 +69,10 @@ export function separate(a,b){
   landingRoll(top,nx*sign,nz*sign,-speed,base)
   top.falling=false
  }
- const impulse=Math.max(0,-(landed?1.01:1.08)*speed)
+ // In the soft range the foam dissipates approach gradually without
+ // bouncing off. Ramp to a full stop when the travel is exhausted.
+ const coupling=give>0?Math.min(1,.09+.91*(depth/give)**2):1
+ const impulse=Math.max(0,-(landed?1.01:soft?coupling:1.08)*speed)
  // When a landing misses the support area, the filling absorbs most
  // of the vertical impact. Only the downhill component rolls off.
  const yielding=landed?Math.min(1,(Math.abs(ny)-.45)/.38):0
@@ -70,9 +87,9 @@ export function separate(a,b){
   a[v]=(a[v]??0)+lateral*dv*ratio;b[v]=(b[v]??0)-lateral*dv*(1-ratio)
  }
  resolve('x',nx);resolve('y',ny);resolve('z',nz)
- const spin=((a.vx-b.vx)*nz-(a.vz-b.vz)*nx)*.032
+ const spin=((a.vx-b.vx)*nz-(a.vz-b.vz)*nx)*.032*Math.min(1,impulse*5)
  a.spin+=spin;b.spin-=spin
- const strain=Math.min(.16,(limit-d)/limit+Math.max(0,-speed)*.012)
+ const strain=Math.min(.16,(excess+.42*Math.min(give,depth))/limit+Math.max(0,-speed)*.012)
  compress(a,nx,ny,nz,strain)
  compress(b,nx,ny,nz,strain)
  a.squeeze=Math.max(a.squeeze||0,strain);b.squeeze=Math.max(b.squeeze||0,strain)
@@ -87,12 +104,12 @@ function armPoints(arm,angle,origin,scale){
 // Each arm has its own travel limit. Test the curved jaw against the padded
 // head and body. The deepest contact limits the motor, including bystanders.
 /** @returns {import('./soft-body.js').JawHit|null} */
-export function contact(arm,angle,origin,scale,toys,deepest=false){
+export function contact(arm,angle,origin,scale,toys,deepest=false,loaded=false){
  let best=null,upper=null,depth=0
  const points=armPoints(arm,angle,origin,scale)
  for(const t of toys){
   if(!t.rig||t.chute||Math.abs(t.x-origin.x)>1.5*t.size+scale||Math.abs(t.z-origin.z)>1.5*t.size+scale)continue
-  const candidate=armContact(t,points,scale,deepest)
+  const candidate=armContact(t,points,scale,deepest,false,loaded)
   if(candidate?.upperOnly){if(!upper||candidate.depth>upper.depth)upper=candidate;continue}
   if(candidate&&(deepest?(!best||candidate.excess>best.excess):candidate.depth>depth)){best=candidate;depth=candidate.depth}
  }
@@ -207,6 +224,7 @@ export function catchSeam(t,hits,hold,dt){
 
 export function gripFor(t,hits,x,z,sliding=false,scale=1,other=null){
  let capacity=0,count=0,balanceX=0,balanceZ=0
+ if(hits.some(h=>h?.traction===false))hits=hits.map(h=>h?.traction===false?null:h)
  const pair=braced(t,other,hits)
  for(const h of hits){
   if(!h||h.upperOnly||h.t!==t)continue
@@ -239,7 +257,7 @@ export function pickupForce(t,hits,force,scale,load){
  if(!load||force<=0)return force
  let cradle=0
  for(const h of hits){
-  if(h?.t!==t||h.upperOnly||h.segment<4||h.ny<=0)continue
+  if(h?.t!==t||h.traction===false||h.upperOnly||h.segment<4||h.ny<=0)continue
   const seated=Math.min(1,h.depth/(.032*t.size))
   const spare=Math.max(0,(h.limitN??peakN*scale*scale)-(h.squeezeN||0))
   cradle+=Math.min(spare,peakN*scale*scale*seated*(h.rubber?.56:.28))*h.ny
@@ -255,8 +273,8 @@ export function topGrip(tops,hits,jaws,p,s,motor,dt,prior=[]){
  for(const t of tops){
   if(t.y<=highest||t.chute||Math.hypot(t.x-p.x,t.z-p.z)>.7*t.size+.38*s)continue
   const local=jaws.map((angle,i)=>{
-   if(hits[i]?.t===t&&!hits[i].upperOnly)return hits[i]
-   const h=contact(i,angle,p,s,[t])
+   if(hits[i]?.t===t&&!hits[i].upperOnly&&hits[i].traction!==false)return hits[i]
+   const h=contact(i,angle,p,s,[t],false,true)
    if(!h||h.upperOnly)return null
    jawDrive(motor,prior[i],h,dt,s)
    return h
@@ -580,9 +598,9 @@ export function turnHeld(t,lever,count,pair,hinge,g,scale,dt,contacts=null){
 // closing most at the tip, where the moment arm is longest.
 export const motors=[
  {retention:1.34,loss:.47,response:.045,torque:1,winch:1,inertia:1},
- {retention:1.10,carryRatio:.73,response:.032,torque:1.07,winch:1.05,inertia:.84},
- {retention:1.35,loss:.68,response:.071,torque:1.12,winch:.92,inertia:1.38},
- {retention:1.12,carryRatio:.78,response:.019,torque:1.12,winch:.91,inertia:.73}
+ {retention:1.10,carryRatio:.775,response:.032,torque:1.07,winch:1.05,inertia:.84},
+ {retention:1.35,loss:.46,response:.071,torque:1.12,winch:.92,inertia:1.38},
+ {retention:1.12,carryRatio:.815,response:.019,torque:1.12,winch:.91,inertia:.73}
 ]
 export function jawDrive(motor,prior,hit,dt,scale){
  if(!hit||hit.upperOnly)return
@@ -716,7 +734,7 @@ function projectCloth(origin,scale,jaws,toys,grips,minimum,deck,repeat,aiming){
  let low=origin.y
  for(const arm of arms)for(const point of arm)low=Math.min(low,point[1])
  for(const t of toys){
-  if(t.chute||!t.rig||t.y+t.rig.ceiling+.07*scale<low)continue
+  if(t.chute||!t.rig||t.y+t.rig.ceiling+.094*scale<low)continue
   const reach=1.55*t.size+scale
   if(Math.abs(t.x-origin.x)>reach||Math.abs(t.z-origin.z)>reach)continue
   const hold=grips.get(t)
@@ -1023,7 +1041,8 @@ export function hubStop(p,s,toys,floor){
 // close. If the first support slips away, follow gravity into the gap.
 // A captured seam, opposing grip, glass or real support ends the descent.
 export function settleClose(g,s,jaws,toys,hits,deck,dt){
- if(g.pivot||g.t>.31||hits.some(h=>h&&(h.hook||hits.some(k=>k&&k!==h&&k.t===h.t))))return
+ const seated=h=>h&&!h.upperOnly&&h.traction!==false&&!(h.depth<.003*s)
+ if(g.pivot||g.t>.31||hits.some(h=>seated(h)&&(h.hook||hits.some(k=>seated(k)&&k!==h&&k.t===h.t))))return
  const pose=headPose(g,s)
  const y=Math.max(hubStop(pose,s,toys,deck),g.y-dt*s*Math.min(.72,gravity*g.t))
  if(y>=g.y)return

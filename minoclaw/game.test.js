@@ -2361,3 +2361,323 @@ test('다시 배치할 때 남은 인형과 사진 인형은 그대로 두고 �
   assert.notDeepEqual(a.map(t=>[t.pitch,t.yaw,t.roll]),b.map(t=>[t.pitch,t.yaw,t.roll]))
  }
 })
+
+import {pileRest} from './pile.js'
+test('몸통이 살짝 닿으면 솜부터 눌리고 깊이 파고들 때만 두 인형의 중심이 밀린다',()=>{
+ const make=x=>Object.assign(plush(0,0),{size:1,x,rest:0,vx:0,vy:0,vz:0,spin:0})
+ const a=make(0),b=make(1.23)
+ for(let i=0;i<3;i++)separate(a,b)
+ assert.deepEqual([a.x,b.x,a.vx,b.vx],[0,1.23,0,0])
+ assert.ok(a.fill.px>0&&b.fill.px>0)
+ b.x=1.03
+ separate(a,b)
+ assert.ok(a.x<0&&b.x>1.03)
+ assert.ok(Math.abs(a.x+b.x-1.03)<1e-9)
+})
+test('두 팔이 가볍게 맞닿을 때는 위치를 유지하며 안쪽으로 접힌다',()=>{
+ const a=clothSample('arm',0),b=clothSample('arm',.29)
+ for(let i=0;i<12;i++){
+  brushNeighbours(a,b)
+  for(const t of [a,b]){flex(t,.01,false);pose(t)}
+ }
+ assert.deepEqual([a.x,b.x],[0,.29])
+ assert.ok(a.rig.parts[0].delta.x<0&&b.rig.parts[0].delta.x>0)
+ assert.ok(a.rig.surface[7]>0&&b.rig.surface[7]>0)
+})
+test('귀와 꼬리 끝이 접히면 이웃 마디가 따라가고 손을 떼면 제자리로 돌아온다',()=>{
+ for(const [id,kind] of [[7,'earTip'],[9,'tail']]){
+  const t=plush(id,0)
+  const {root,tip,span}=t.rig.links.find(l=>l.tip.kind===kind)
+  if(kind==='earTip')assert.ok(root.rest.x*tip.rest.x>0)
+  assert.ok(tip.bend>0)
+  for(let i=0;i<32;i++){
+   tip.load.set(0,0,3);t.rig.awake=true
+   flex(t,.01,false)
+   assert.ok(tip.delta.distanceTo(root.delta)<=.038+.35*span+1e-8)
+  }
+  assert.ok(root.delta.z>.001&&tip.delta.z>root.delta.z)
+  for(let i=0;i<250;i++)flex(t,.01,false)
+  assert.ok(root.delta.length()+tip.delta.length()<.0001)
+ }
+})
+test('한쪽으로 실린 무게에는 조금 기울고 받침 위에서 계속 돌지 않는다',()=>{
+ const top=Object.assign(plush(0,0),{x:.29,z:.19,balanceX:0,balanceZ:0,vx:0,vz:0,spin:0})
+ const base=Object.assign(plush(1,0),{vx:0,vz:0})
+ top.bearing=base
+ const step=()=>settleStack([top],new Map(),.01)
+ for(let i=0;i<160;i++)step()
+ const angle=top.roll
+ assert.ok(angle<-.02&&angle>-.11&&top.obj.rotation.x>0)
+ for(let i=0;i<160;i++)step()
+ assert.ok(Math.abs(top.roll-angle)<.001)
+ top.bearing=null
+ step()
+ assert.equal(top.leanX,0)
+ assert.equal(top.loft,0)
+})
+test('받침과 위 인형 사이에 접힌 발은 옆으로 밀지 않고 눌린 두께만 남긴다',()=>{
+ const top=clothSample('foot',0),base=clothSample('head',0)
+ Object.assign(top,{y:.18,bearing:base,lastBearing:base,balanceX:0,balanceZ:0})
+ for(let i=0;i<10;i++){
+  brushNeighbours(top,base)
+  settleStack([top],new Map(),.01)
+ }
+ assert.ok(top.loft>0&&top.loft<=.095)
+ assert.equal(top.x,0);assert.equal(base.x,0)
+ const loft=top.loft
+ for(let i=0;i<30;i++)settleStack([top],new Map(),.01)
+ assert.ok(top.loft<loft*.05)
+})
+test('고무 끝의 보호 범위에만 걸리면 들어 올리거나 연속 실패 보정을 받지 않는다',()=>{
+ const t=plush(0,0)
+ const pts=[0,.1,.2,.3,.4,.6].map(x=>[x,0,0])
+ t.rig.parts=[{world:new Vector3(),r:.25,kind:'body'}]
+ t.size=1;t.x=.895
+ const h=armContact(t,pts,1)
+ assert.equal(h.traction,false)
+ assert.equal(armContact(t,pts,1,false,false,true),null)
+ const falseHook={...h,hook:true,joint:'foot',ny:.9,seat:.9,depth:.05,limitN:2,squeezeN:1}
+ assert.equal(secureGrip(t,[falseHook]),false)
+ assert.equal(gripFor(t,[falseHook],0,0),0)
+ t.x-=.03
+ assert.equal(armContact(t,pts,1,false,false,true).traction,true)
+})
+test('여유 공간 안의 다른 인형 부위가 진짜 고무 접촉을 가리지 않는다',()=>{
+ const t=plush(0,0)
+ t.size=1
+ const pts=[0,.1,.2,.3,.4,.6].map(x=>[x,0,0])
+ const edge={world:new Vector3(.879,0,0),r:.25,kind:'head'}
+ const pad={world:new Vector3(.54,.13,0),r:.07,kind:'arm'}
+ t.rig.parts=[edge,pad]
+ assert.equal(armContact(t,pts,1).p,edge)
+ assert.equal(armContact(t,pts,1,false,false,true).p,pad)
+})
+test('조준 중 가만히 있는 인형만 쉬며 움직임, 받침 변화, 하강 시 즉시 깨어난다',()=>{
+ const rest=pileRest(),t=Object.assign(plush(1,0),{vx:0,vy:0,vz:0,spin:0})
+ const tick=()=>rest([t],.01,true)
+ for(let i=0;i<31;i++)assert.equal(tick(),false)
+ assert.equal(tick(),true)
+ for(const change of [()=>t.x+=.0001,()=>t.bearing={},()=>t.vz=.05,()=>t.falling=true,()=>t.chute=true]){
+  change()
+  assert.equal(tick(),false)
+  t.vz=0;t.falling=false;t.chute=false
+  for(let i=0;i<36;i++)tick()
+  assert.equal(tick(),true)
+ }
+ assert.equal(rest([t],.01,false),false)
+ assert.equal(tick(),false)
+})
+
+import {drape} from './soft-body.js'
+import {settleOnDeck} from './pile.js'
+test('이브이와 미첼의 귀는 바닥에서 접히고 몸을 들어 올리면 천천히 펴진다',()=>{
+ for(const id of [15,22]){
+  const t=plush(id,Math.PI)
+  const before=deckHeight(t)
+  for(let i=0;i<80;i++){
+   t.y=deckY+deckHeight(t)
+   flex(t,.01,false);pose(t);drape(t,deckY,.01)
+   const h=deckHeight(t)
+   for(const p of t.rig.parts)assert.ok(h+p.world.y>=p.r*t.size-1e-6)
+  }
+  const low=deckHeight(t)
+  assert.ok(before-low>.14)
+  t.y+=2
+  for(let i=0;i<120;i++){
+   flex(t,.01,false);pose(t);drape(t,deckY,.01)
+   if(!i)assert.ok(deckHeight(t)-low<.07)
+  }
+  assert.ok(Math.abs(deckHeight(t)-before)<.001)
+ }
+})
+test('납작하게 누운 작은 인형은 실제 두께로 포개지며 빈 곳에 받침이 생기지 않는다',()=>{
+ const a=plush(22,0),b=plush(22,0)
+ for(const t of [a,b]){
+  t.obj.rotation.x=-Math.PI/2
+  pose(t)
+ }
+ assert.ok(stackHeight(a,b)<1.04*a.size)
+ b.x=1.5
+ assert.equal(stackHeight(a,b),0)
+})
+test('바닥을 짚은 쪽으로 무게가 쏠린 인형은 기울고 집게에 떠 있을 때는 바닥이 돌리지 않는다',()=>{
+ const t=plush(15,2.22)
+ t.rest=t.y=deckY+deckHeight(t)
+ const prior=t.roll
+ settleOnDeck(t,.01)
+ assert.ok(t.roll<prior&&prior-t.roll<.013)
+ const tipped=t.roll
+ t.y+=1
+ settleOnDeck(t,.01)
+ assert.equal(t.roll,tipped)
+})
+test('작은 미첼의 앞머리, 손과 고무 바깥쪽도 집게의 이동을 제한한다',()=>{
+ const t=plush(22,0)
+ assert.ok(t.rig.parts.some(p=>p.kind==='trim'&&p.rest.y>.48))
+ assert.ok(t.rig.parts.some(p=>p.kind==='arm'&&p.rest.x>.43))
+ t.size=.62
+ pose(t)
+ const p=t.rig.parts[0]
+ t.rig.parts=[p]
+ const path=Array.from({length:6},(_,i)=>[p.world.x+(5-i)*.3,p.world.y,p.world.z+p.r*t.size+.045])
+ assert.ok(armContact(t,path,1,true).excess>0)
+ assert.ok(armContact(t,path,1,true,true).excess>0)
+})
+test('바닥을 넘은 겉감만 납작해지며 떨어지거나 배출구에 들어가면 해제된다',()=>{
+ const geometry=new BufferGeometry()
+ geometry.setAttribute('position',new Float32BufferAttribute([0,-.75,0,0,.25,0],3))
+ const obj=new Mesh(geometry)
+ const t={id:0,size:1,mass:1,obj,x:0,y:deckY+.6,z:0}
+ rigToy(t)
+ deform(t)
+ const attr=obj.geometry.attributes.position
+ assert.ok(Math.abs(attr.getY(0)+.6)<1e-6)
+ assert.equal(attr.getY(1),.25)
+ const version=attr.version
+ deform(t)
+ assert.equal(attr.version,version)
+ t.chute=true
+ deform(t)
+ assert.equal(obj.geometry,geometry)
+ assert.equal(geometry.attributes.position.getY(0),-.75)
+})
+test('귀와 꼬리가 깊이 눌려도 봉제 부위 외에는 자기 얼굴과 몸통 바깥에 남는다',()=>{
+ const axis=new Vector3()
+ const separation=(p,q)=>axis.subVectors(p.rest,q.rest).add(p.delta).sub(q.delta).length()
+ for(const id of [7,15,22,26,29]){
+  const t=plush(id,0)
+  t.obj.userData.patternId=id
+  rigToy(t)
+  const r=t.rig
+  for(let i=0;i<24;i++){
+   t.obj.rotation.set(.8*Math.sin(i),0,Math.PI*i/12)
+   pose(t)
+   for(let k=0;k<44;k++){
+    t.y=deckY+deckHeight(t)
+    flex(t,.01,false);pose(t);drape(t,deckY,.01)
+   }
+   for(const p of r.flexible)for(let j=0;j<2;j++){
+    const q=r.parts[j]
+    const keep=Math.min(.975*p.rest.distanceTo(q.rest),q.r+.82*p.r)
+    assert.ok(separation(p,q)>=keep-.001)
+   }
+   for(const {tip,root,span} of r.links){
+    const length=separation(tip,root)
+    assert.ok(length>.80*span&&length<1.23*span)
+   }
+  }
+ }
+})
+test('미첼의 귀가 휘어도 앞면과 뒷면이 함께 돌아 단면의 두께가 유지된다',()=>{
+ const t=plush(22,0)
+ const {tip,root,span}=t.rig.links.find(l=>l.tip.rest.y>1)
+ const center=root.rest.clone().lerp(tip.rest,.85)
+ const geo=new BufferGeometry()
+ geo.userData.seams=new Uint8Array([1,1])
+ geo.setAttribute('position',new Float32BufferAttribute([center.x,center.y,center.z+.08,center.x,center.y,center.z-.08],3))
+ const ear=new Mesh(geo)
+ t.obj.add(ear)
+ tip.delta.set(0,-.4*span,.8*span);t.rig.awake=true
+ deform(t)
+ const attr=ear.geometry.attributes.position
+ const a=new Vector3().fromBufferAttribute(attr,0),b=new Vector3().fromBufferAttribute(attr,1)
+ assert.ok(Math.abs(a.distanceTo(b)-.16)<1e-5)
+ assert.ok(Math.abs(a.y-b.y)>.08)
+ const saved=capturePose(t,true)
+ tip.delta.set(0,0,0);deform(t)
+ applyPose(saved);deform(t)
+ assert.ok(a.distanceTo(new Vector3().fromBufferAttribute(attr,0))<1e-6)
+ unbind(t)
+})
+test('작은 미첼이 위층에 옆으로 놓여도 조준 중인 집게는 귀와 머리 밖으로 빠진다',()=>{
+ const jaws=[openJaw,openJaw,openJaw]
+ for(let i=0;i<3;i++){
+  const g={phase:'aim',x:0,y:6.03,z:0,sx:0,sz:0,wx:0,wz:0,turn:0}
+  const [x,y,z]=fingerPoint(i,openJaw,5)
+  const t=Object.assign(plush(22,1.37),{size:.62,rest:2.6,bearing:{},vx:0,vy:0,vz:0})
+  pose(t)
+  const head=t.rig.parts[0]
+  t.x=x-head.world.x+.07;t.z=z-head.world.z;t.y=g.y+y-head.world.y-.13
+  const overlap=()=>contact(i,jaws[i],headPose(g,1),1,[t],true)?.excess??0
+  assert.ok(overlap()>.08)
+  guardCloth(g,1,jaws,[t],new Map(),openJaw,deckY)
+  assert.ok(overlap()<=.001)
+  assert.equal(t.vy,0)
+ }
+})
+test('테리어몬과 로프몬의 귀는 뿌리부터 색이 다른 끝까지 양쪽이 독립적으로 이어진다',()=>{
+ for(const id of [7,26]){
+  const t=plush(id,0)
+  t.obj.userData.patternId=id
+  rigToy(t)
+  for(const side of [-1,1]){
+   const pads=t.rig.ears.filter(p=>side*p.rest.x>0).sort((a,b)=>b.rest.y-a.rest.y)
+   assert.equal(pads.length,8)
+   for(let i=1;i<pads.length;i++){
+    const link=t.rig.links.find(l=>l.tip===pads[i])
+    assert.equal(link.root,pads[i-1])
+    assert.ok(link.span<.205)
+   }
+   assert.ok(Math.abs(pads.reduce((s,p)=>s+p.m,0)-.06)<1e-6)
+  }
+  t.obj.rotation.set(-.19,0,1.46)
+  pose(t)
+  for(let j=0;j<90;j++){
+   t.y=t.rest=deckY+deckHeight(t)
+   flex(t,.01,false);pose(t);drape(t,deckY,.01)
+  }
+  const left=t.rig.ears.filter(p=>p.rest.x<0).sort((a,b)=>b.rest.y-a.rest.y)
+  // 옆으로 누우면 소매도 바닥을 받치므로 그 아래의 틈을 잰다.
+  const sleeve=Math.max(...t.rig.parts.filter(p=>p.kind==='arm').map(p=>p.r*t.size-p.world.y))
+  assert.ok(deckHeight(t)-sleeve<.025)
+  assert.ok(left[3].delta.length()>.04&&left.at(-1).delta.length()>.16)
+  assert.ok(left[0].delta.distanceTo(left.at(-1).delta)>.08)
+ }
+})
+test('원단이 맞닿은 곳의 그림자는 멀리 번지지 않고 압력을 풀면 사라진다',()=>{
+ const geo=new BufferGeometry()
+ geo.setAttribute('position',new Float32BufferAttribute([0,.5,0,.45,.5,0],3))
+ geo.setAttribute('color',new Float32BufferAttribute([.8,.6,.4,.8,.6,.4],3))
+ const obj=new Mesh(geo)
+ const t={id:0,size:1,mass:1,obj}
+ rigToy(t)
+ const original=geo.attributes.color
+ t.rig.awake=true
+ t.rig.surface=new Float32Array([0,.5,0,.25,0,-1,0,.06])
+ deform(t)
+ const color=obj.geometry.attributes.color
+ assert.ok(color.getX(0)<original.getX(0))
+ assert.equal(color.getX(1),original.getX(1))
+ const darkest=color.getX(0)
+ t.rig.surface=new Float32Array([...t.rig.surface,...t.rig.surface])
+ deform(t)
+ assert.equal(color.getX(0),darkest)
+ t.rig.surface=null
+ deform(t)
+ assert.deepEqual(color.array,original.array)
+ unbind(t)
+})
+test('긴 귀 한가운데를 옆 인형이 누르면 양옆 마디가 휘고 반대쪽 귀는 자연스럽게 처진 모양을 유지한다',()=>{
+ for(const id of [7,26]){
+  function suspended(){
+   const t=Object.assign(plush(id,0),{y:4,vx:0,vy:0,vz:0})
+   t.obj.userData.patternId=id
+   rigToy(t)
+   return t
+  }
+  const t=suspended(),unloaded=suspended()
+  const side=(t,sign)=>t.rig.ears.filter(p=>p.rest.x*sign>0).sort((a,b)=>b.rest.y-a.rest.y)
+  const moved=side(t,1),other=side(t,-1),free=side(unloaded,-1),middle=moved[3]
+  const neighbour={size:t.size,x:middle.world.x,y:t.y+middle.world.y,z:middle.world.z+.31,
+   vx:0,vy:0,vz:0,rig:{panels:[{r:.3,world:new Vector3()}]}}
+  const step=t=>{flex(t,.01,false);pose(t);drape(t,deckY,.01)}
+  for(let i=0;i<55;i++){brushEars(t,neighbour);step(t);step(unloaded)}
+  const peak=-middle.delta.z
+  assert.ok(peak>.05)
+  assert.ok(moved[2].delta.z<-.01&&moved[4].delta.z<-.01)
+  assert.ok(other.every((p,i)=>Math.abs(p.delta.z-free[i].delta.z)<.001))
+  assert.ok(neighbour.z-middle.world.z>.3*neighbour.size)
+  for(let i=0;i<180;i++)step(t)
+  assert.ok(Math.abs(middle.delta.z)<peak*.05)
+ }
+})

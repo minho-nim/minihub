@@ -8,10 +8,10 @@ import {prizeName,rotation,restoreIds,trialIds,pileOrder} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
-import {brushNeighbours,separateCores,fabricContact,pullAlong,rigToy,pose,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
+import {brushNeighbours,separateCores,fabricContact,pullAlong,rigToy,pose,drape,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,deckY as floor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
 import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,rakeTravel,hubStop,settleClose,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
-import {delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
+import {settleOnDeck,pileRest,delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -1273,7 +1273,7 @@ function engage(dt){
  })
  const closing=g.phase==='close'
  const raw=jaws.map((a,i)=>{
-  const h=contact(i,a,p,s,toys)
+  const h=contact(i,a,p,s,toys,false,true)
   jawDrive(motors[selected],priorHits[i],h,dt,s)
   return h
  })
@@ -1404,6 +1404,7 @@ function physics(dt){
    t.previousY=oldY
    flex(t,dt,true)
    pose(t)
+   drape(t,floor,dt)
    t.rest=floor+deckHeight(t)
    t.y=Math.max(t.rest,t.y)
    const wantedX=t.x,wantedZ=t.z
@@ -1424,6 +1425,7 @@ function physics(dt){
    t.squeeze=clamp(hold.force*.032,.035,.145)
    continue
   }
+  settleOnDeck(t,dt)
   flex(t,dt,false)
   const drag=Math.exp(-dt*(t.y<=t.rest+.02?14:.24))
   t.x+=t.vx*dt;t.z+=t.vz*dt;t.vx*=drag;t.vz*=drag
@@ -1446,6 +1448,7 @@ function physics(dt){
   else t.spin*=Math.exp(-dt*.4)
   t.squeeze=(t.squeeze||0)*Math.exp(-dt*10/t.friction)
   pose(t)
+  drape(t,floor,dt)
   t.rest=floor+deckHeight(t)
   if(delivered(t,floor))collect(t)
  }
@@ -1479,14 +1482,18 @@ function physics(dt){
     if(d>.001&&overlap>0){
      compress(h,dx/d,dy/d,dz/d,overlap/h.size)
      compress(other,dx/d,dy/d,dz/d,overlap/other.size)
-     const impulse=overlap*.18/d
+     // A prize sliding out first compresses the adjoining fabric.
+     // Its neighbour moves only when the available give is used up.
+     const give=.065*(h.size+other.size)/(h.rig.density+other.rig.density)
+     const travel=Math.max(0,overlap-give)
+     const impulse=travel*.18/d
      other.x+=dx*impulse;other.z+=dz*impulse
      if(!pass){
       // Push along the contact normal only while the carried toy closes
       // the gap. A retreating plush should never drag its neighbour.
       const approach=((h.vx-other.vx)*dx+(h.vz-other.vz)*dz)/d
       if(approach>0){
-       const kick=Math.min(approach,overlap/dt)*.74*h.mass/(h.mass+other.mass+other.burden)
+       const kick=Math.min(approach,travel/dt)*.74*h.mass/(h.mass+other.mass+other.burden)
        other.vx+=kick*dx/d;other.vz+=kick*dz/d
        g.wx-=kick*dx/d*other.mass/(2.4*scale()**2+h.mass)
        g.wz-=kick*dz/d*other.mass/(2.4*scale()**2+h.mass)
@@ -1530,6 +1537,7 @@ function settle(){
  organizing=false
  guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
 }
+const resting=pileRest()
 loadBoard()
 function tick(dt){
  g.t+=dt
@@ -1591,7 +1599,7 @@ function tick(dt){
    return rimAngle(i,angle,limitJaw(i,Math.min(.185,angle+dt*(speed+(takeup-speed)*pickup)),p,s,carried,angle),p,s)
   })
   hits=jaws.map((angle,i)=>{
-   const h=contact(i,angle,p,s,carried)
+   const h=contact(i,angle,p,s,carried,false,true)
    if(h?.upperOnly){pressJaw(h,pressure(h,s)*.4);return null}
    jawDrive(motor,hits[i],h,dt,s)
    if(h)pressJaw(h,h.squeezeN)
@@ -1668,7 +1676,7 @@ function tick(dt){
  }
  break
  }
- physics(dt)
+ if(!resting(toys,dt,g.phase==='aim'&&!grips.size))physics(dt)
  guardStep(g,scale(),jaws,motorStart,floor)
  // Tall piles can reach the open rubber tips even at travel height.
  guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
@@ -1745,7 +1753,7 @@ function aimMoved(){
   if(t.rig.awake){
    if(!t.rig.skins)return true
    for(const pad of t.rig.parts)if(!pad.drawn||pad.delta.distanceToSquared(pad.drawn)>.000009)return true
-  }else if(t.rig.skins&&!t.rig.surface)return true
+  }else if(t.rig.skins&&!t.rig.surface&&!t.rig.deckPlane)return true
   if(!t.drawnQ||Math.abs(o.position.x-t.x)>.0015||
      Math.abs(o.position.y-t.y)>.0015||Math.abs(o.position.z-t.z)>.0015||
      !t.drawnFill||t.drawnFill.distanceToSquared(t.fill)>.00000225||

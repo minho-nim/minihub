@@ -400,6 +400,9 @@ export function sewExtra(parent,id){
   for(const p of pieces){
    const part=stuffed(parent,p.color,p.x,p.y,p.z,p.w,p.h,p.d,p.shape)
    part.rotation.z=p.angle
+   if(p.kind==='ear'||p.kind==='earTip'||p.shape.startsWith('earPatch')||
+      (id===22&&p.color===0xff822b))part.userData.seam=1
+   else if(p.kind==='tail')part.userData.seam=2
    if(p.shape==='claw')part.rotation.x=-.79
    if(p.shape==='sleevedPaw'||p.shape==='rabbitEar'){
     // Use one unbroken surface from shoulder through cuff to paw.
@@ -1030,7 +1033,7 @@ function careLabel(vertices,normals,colors,indices,side,small=false,tag=false){
 export function finish(parent,id){
  const parts=parent.children.filter(item=>item.material===details)
  if(!decor.has(id)){
-  const vertices=[],normals=[],colors=[],indices=[],uv=[]
+  const vertices=[],normals=[],colors=[],indices=[],uv=[],seams=[]
   parent.children.forEach(o=>o.updateMatrix())
   {
    const meshes=parent.children.filter(o=>o.isMesh)
@@ -1041,6 +1044,7 @@ export function finish(parent,id){
   for(const o of parts){
    const geo=o.geometry.clone().applyMatrix4(o.matrix)
    const offset=vertices.length/3,c=o.userData.tint
+   if(o.userData.seam)seams.push([offset,geo.attributes.position.count,o.userData.seam])
    if(hasCut(id)){
     const source=o.geometry.attributes.uv
     for(let i=0;i<source.count;i++)uv.push(source.getX(i)*o.scale.x*18,source.getY(i)*o.scale.y*10)
@@ -1062,6 +1066,10 @@ export function finish(parent,id){
   geo.setIndex(indices)
   if(hasCut(id))while(uv.length<vertices.length/3*2)uv.push(0,0)
   if(hasCut(id))geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  if(seams.length){
+   const ranges=geo.userData.seams=new Uint8Array(vertices.length/3)
+   for(const [start,count,kind] of seams)ranges.fill(kind,start,start+count)
+  }
   decor.set(id,geo)
  }
  panels.get(id).forEach((geometry,i)=>parent.children.filter(o=>o.isMesh)[i].geometry=geometry)

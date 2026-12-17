@@ -33,7 +33,7 @@ export function winCaption(tries){
 // from an adjacent toy, a top link or a contact from a previous frame.
 export function secureGrip(t,hits){
  if(!t||t.chute)return false
- const loaded=h=>h?.t===t&&!h.upperOnly&&h.segment>=3&&h.depth>=.012*t.size&&
+ const loaded=h=>h?.t===t&&h.traction!==false&&!h.upperOnly&&h.segment>=3&&h.depth>=.012*t.size&&
   h.limitN>0&&h.squeezeN>=.08*h.limitN
  for(let i=0;i<hits.length;i++){
   const a=hits[i]
