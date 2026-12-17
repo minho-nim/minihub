@@ -497,7 +497,7 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
      sink=max(sink,linkDent(root,shoulder,n,.046));
      sink=max(sink,linkDent(shoulder,elbow,n,.046));
      sink=max(sink,linkDent(elbow,heel,n,.046));
-     return k*max(sink,linkDent(heel,tip,n,.065-.016*treadSpan[i].w));
+     return k*max(sink,linkDent(heel,tip,n,.065-.004*treadSpan[i].w));
     }
    `+shader.vertexShader
  }
@@ -544,18 +544,17 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
      dent-=n*sink;
      occlusion*=1.-.23*smoothstep(0.,.065,sink);
      // Only the final rubber segment bears a groove. The mesh and
-     // embroidery move together. The broader strain is in modelMatrix.
+     // embroidery move together. Keep the far side at rest.
      if(treadSpan[i].w>.001){
       vec3 pad=treadSpan[i].xyz;
       float t=clamp(-dot(toTip,pad)/max(.0001,dot(pad,pad)),0.,1.);
       vec3 contact=toTip-dent+t*pad;
       float radius=length(contact);
-      float load=treadSpan[i].w*(1.-smoothstep(.055,.23,radius/jaws[i].w));
-      // Settle the nap on the tread instead of leaving an air gap
-      // after the underlying spring has already moved the whole panel.
+      float load=treadSpan[i].w*(1.-smoothstep(.055,.16,radius/jaws[i].w));
+      // A retreating pad cannot pull the cloth out with it.
       vec3 toward=contact/max(.025*jaws[i].w,radius);
       float gap=radius/jaws[i].w-(.062-.016*treadSpan[i].w);
-      float pressure=clamp(gap,-.045,.022)*load;
+      float pressure=clamp(gap,-.035,0.)*load;
       dent+=toward*jaws[i].w*pressure*step(.0,dot(n,toward));
       occlusion*=1.-.22*load;
      }

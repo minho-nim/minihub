@@ -1,15 +1,15 @@
 import {attemptRuns,winCaption,holdPower} from './attempts.js'
 import {compress,relax} from './stuffing.js'
-import {startStick,direction} from './joystick.js'
+import {startStick,direction,protectGameSurface} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
 import release from './version.json' with {type:'json'}
 import {prizeName,rotation,restoreIds,trialIds} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
-import {brushEars,separateCores,fabricContact,pullAlong,rigToy,pose,placePlush,capturePose,applyPose,flex,press,unbind,deform,impact} from './soft-body.js'
+import {brushEars,separateCores,fabricContact,pullAlong,rigToy,pose,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,guardCloth} from './dynamics.js'
+import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -932,7 +932,7 @@ $('focus').onclick=()=>{
 }
 // A second touch need not generate a click while the stick has capture.
 $('drop').onpointerdown=e=>{
- if(e.button!==0||g.phase!=='aim')return
+ if(e.button!==0||g.phase!=='aim'||(viewTouches.size&&![...viewTouches.values()].some(a=>a.stick)))return
  e.preventDefault()
  drop()
 }
@@ -1073,13 +1073,14 @@ window.onkeydown=e=>{
  if(e.code==='Escape'&&g.phase==='aim')$('pause').click()
 }
 window.onkeyup=e=>keys.delete(keyMap[e.code])
+for(const surface of document.querySelectorAll('header,main'))protectGameSurface(surface)
 let pointer=null,stickOrigin
 function steer(e){
  if(pointer!==e.pointerId||g.phase!=='aim'||g.paused)return
  touch.set(pointer,direction(stickOrigin,e.clientX,e.clientY))
 }
 pad.addEventListener('pointerdown',e=>{
- if(pointer!==null)return
+ if(e.button!==0||!e.isPrimary||pointer!==null||viewTouches.size)return
  if(g.phase==='idle')return toast('코인을 넣고 시작하세요.')
  if(g.phase!=='aim'||g.paused||playing)return
  e.preventDefault()
@@ -1095,15 +1096,29 @@ for(const event of /** @type {const} */ (['pointerup','pointercancel','lostpoint
 const viewTouches=new Map(),ray=new T.Raycaster()
 function pinch(){const [a,b]=[...viewTouches.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 canvas.onpointerdown=e=>{
+ if(e.button!==0||pointer!==null||viewTouches.size>=2)return
+ if(e.pointerType==='touch')e.preventDefault()
+ const [first]=viewTouches.values()
+ if(first){
+  // Only two camera touches can start a pinch. The second finger
+  // must never activate the 3D coin slot, stick or drop switch.
+  if(first.stick||!first.mobile||e.pointerType!=='touch')return
+  canvas.setPointerCapture(e.pointerId)
+  first.pinched=true
+  viewTouches.set(e.pointerId,{x:e.clientX,y:e.clientY,mobile:true,pinched:true})
+  return
+ }
+ if(!e.isPrimary)return
  const r=canvas.getBoundingClientRect()
  ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},camera)
  const target=[stick,push,slot].find(o=>ray.intersectObject(o,true).length)
- if(target===push)return drop()
- if(target===slot)return insert()
+ const mobile=e.pointerType==='touch'
+ const action=target===push?drop:target===slot?insert:null
+ if(action&&!mobile)return action()
  if(target===stick&&g.phase==='idle')return toast('코인을 넣고 시작하세요.')
  if(target===stick&&(g.phase!=='aim'||g.paused||playing))return
  canvas.setPointerCapture(e.pointerId)
- viewTouches.set(e.pointerId,{x:e.clientX,y:e.clientY,stick:target===stick})
+ viewTouches.set(e.pointerId,{x:e.clientX,y:e.clientY,stick:target===stick,mobile,action})
 }
 canvas.onpointermove=e=>{
  const a=viewTouches.get(e.pointerId);if(!a)return
@@ -1113,12 +1128,23 @@ canvas.onpointermove=e=>{
  if(viewTouches.size===2){
  const d=pinch();Object.assign(a,{x,y});zoom=clamp(zoom*pinch()/Math.max(1,d),.75,2.35)
  }else{
+ if(a.pinched)return
+ if(a.mobile&&!a.dragging){
+  if(Math.hypot(dx,dy)<9)return
+  a.dragging=true
+ }
  yaw=clamp(yaw-dx*.008,-1.48,1.48);pitch=clamp(pitch+dy*.006,-.035,.54);Object.assign(a,{x,y})
  }
  dirty=true
 }
 for(const event of /** @type {const} */ (['pointerup','pointercancel','lostpointercapture'])){
- canvas.addEventListener(event,e=>{viewTouches.delete(e.pointerId);touch.delete(e.pointerId)})
+ canvas.addEventListener(event,e=>{
+  const a=viewTouches.get(e.pointerId)
+  viewTouches.delete(e.pointerId)
+  touch.delete(e.pointerId)
+  // A camera drag or pinch may start over the physical push button.
+  if(event==='pointerup'&&a?.action&&!a.pinched&&!a.dragging&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<9)a.action()
+ })
 }
 canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.75,2.35);dirty=true}
 $('reset').onclick=()=>{yaw=homeYaw;pitch=homePitch;zoom=1;dirty=true}
@@ -1215,7 +1241,7 @@ function engage(dt){
   pressRim(hit.t,hit,dt)
   if(hit.upperOnly){
    const force=pressure(hit,s)*.4
-   press(hit,force)
+   pressJaw(hit,force)
    if(!closing){
     const t=hit.t,dv=force*dt/(metre*referenceKg*t.mass)
     tipTorque(hit,dv*.42,0,-1,0)
@@ -1225,8 +1251,8 @@ function engage(dt){
   }
   const {t,nx,ny,nz,depth}=hit
   const force=hit.squeezeN
-  press(hit,force)
-  if(hit.upper)press(hit.upper,pressure(hit.upper,s)*.4)
+  pressJaw(hit,force)
+  if(hit.upper)pressJaw(hit.upper,pressure(hit.upper,s)*.4)
   if(!closing)swingContact(g,hit,force,dt,s)
   const seated=closing&&hit.joint&&hit.seat>.38
   const dv=force*dt/(metre*referenceKg*t.mass)
@@ -1317,7 +1343,7 @@ function physics(dt){
    }
    if(hinge){
     // The caught panel stretches towards the finger and recovers on release.
-    for(const part of hold.parts)press({t,p:part,nx:0,ny:1,nz:0},Math.min(1.25,hold.force/hold.parts.length))
+    for(const part of hold.parts)pressJaw({t,p:part,nx:0,ny:1,nz:0},Math.min(1.25,hold.force/hold.parts.length))
    }
    pivot.copy(r.pivot).applyQuaternion(t.obj.quaternion)
    t.x=p.x+hold.x+r.start.x-pivot.x;t.z=p.z+hold.z+r.start.z-pivot.z
@@ -1461,7 +1487,9 @@ function tick(dt){
  let motorStart=clawStep(g,scale(),jaws)
  if((g.phase==='raise'||g.phase==='carry')&&!g.held){
   const p=origin(),s=scale()
-  jaws=jaws.map((a,i)=>rimAngle(i,a,Math.max(opening(),a-dt*(g.phase==='carry'?5:2)),p,s))
+  // Heavy prizes can push a loaded finger past the normal resting
+  // opening, up to the mechanical stop. Free fingers still wind shut.
+  jaws=jaws.map((a,i)=>returnJaw(i,a,p,s,toys,dt,s>1?openJaw:opening()))
  }
  const lastLift=liftSpeed
  if(g.phase==='raise'){
@@ -1492,9 +1520,9 @@ function tick(dt){
   })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
-   if(h?.upperOnly){press(h,pressure(h,s)*.4);return null}
+   if(h?.upperOnly){pressJaw(h,pressure(h,s)*.4);return null}
    jawDrive(motor,hits[i],h,dt,s)
-   if(h)press(h,h.squeezeN)
+   if(h)pressJaw(h,h.squeezeN)
    return h
   })
   const lateral=omega2*metre*Math.hypot(g.sx,g.sz)

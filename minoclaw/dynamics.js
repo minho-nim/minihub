@@ -282,11 +282,39 @@ export function limitJaw(i,angle,origin,scale,toys,previous=angle){
  return hi
 }
 
+// Keep the winding motor engaged after a miss or slip. A blocked finger
+// resumes closing when clear. Only the release phase commands opening.
+export function returnJaw(i,angle,origin,scale,toys,dt,minimum=openJaw){
+ // A lost prize can still rest on the fingers. Backdrive only the
+ // loaded joint while the fabric slides off, never scoop it up again.
+ const wanted=Math.min(.185,angle+dt*1.12)
+ const min=Math.max(minimum,angle-3.4*dt)
+ const probe=a=>contact(i,a,origin,scale,toys,true)
+ const h=probe(wanted)
+ if(!h)return rimAngle(i,angle,wanted,origin,scale)
+ if(h.ny>0&&h.segment>=3){
+  // Find the unloaded edge rather than chattering between an overlap
+  // and a gap. Do not backdrive into the neighbouring prize.
+  let lo=min,hi=wanted
+  const outer=probe(lo)
+  if(!outer){
+   for(let j=0;j<6;j++){
+    const mid=(lo+hi)/2
+    if(probe(mid))hi=mid
+    else lo=mid
+   }
+   return rimAngle(i,angle,lo,origin,scale)
+  }
+  if(outer.depth<h.depth&&outer.t===h.t)return rimAngle(i,angle,min,origin,scale)
+ }
+ const safe=limitJaw(i,wanted,origin,scale,toys,angle)
+ return rimAngle(i,angle,Math.max(min,safe),origin,scale)
+}
+
 // Remove only the overlap beyond the compressible fabric. A resting prize
 // slides along the floor instead of being forced down through it.
 export function separateJaw(hit){
  const {t,nx,ny,nz}=hit
- compress(t,nx,ny,nz,hit.depth/t.size)
  const gap=hit.excess??hit.depth-compressionLimit*t.size
  if(gap<=0)return
  const horizontal=nx*nx+nz*nz
@@ -492,7 +520,7 @@ export function turnHeld(t,lever,count,pair,hinge,g,scale,dt){
 export const motors=[
  {retention:1.34,loss:.385,response:.045,torque:1,winch:1,inertia:1},
  {retention:1.10,response:.032,torque:1.07,winch:1.05,inertia:.84},
- {retention:1.35,loss:.46,response:.071,torque:1.12,winch:.92,inertia:1.38},
+ {retention:1.35,loss:.58,response:.071,torque:1.12,winch:.92,inertia:1.38},
  {retention:1.12,response:.019,torque:1.12,winch:.91,inertia:.73}
 ]
 export function jawDrive(motor,prior,hit,dt,scale){

@@ -200,6 +200,13 @@ export function press(h,force){
  compress(t,h.nx,h.ny,h.nz,force*.077)
  loadPatch(t,p,h.nx,h.ny,h.nz,force)
 }
+// Jaw pressure makes a local dent in the contact shader. Do not feed it
+// to the bulk spring, which would also inflate the opposite side.
+export function pressJaw({t,p,nx,ny,nz},force){
+ if(!p)return
+ const core=p.kind==='head'||p.kind==='body'||p.kind==='shell'
+ loadPatch(t,p,nx,ny,nz,force*(core?.09:.68))
+}
 function loadPatch(t,p,x,y,z,force){
  tmp.set(x,y,z).applyQuaternion(inv.copy(t.rig.q).invert())
  p.load.addScaledVector(tmp,force)
@@ -260,7 +267,7 @@ export function flex(t,dt,lift){
    p.parent.v.addScaledVector(spring,-p.m/p.parent.m)
   }
   p.v.addScaledVector(p.delta,-stiffness*dt).addScaledVector(p.load,dt*12)
-  if(lift)p.v.addScaledVector(localDown,dt*(1-p.k)*8)
+  if(lift&&p.kind!=='body')p.v.addScaledVector(localDown,dt*(1-p.k)*8)
   // Light ears and accessories lag behind changes in body rotation.
   const lag=dt*(1-p.k)*(t.spin||0)*(7+6*bend)
   p.v.x+=lag*p.rest.y;p.v.y-=lag*p.rest.x

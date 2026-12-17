@@ -5,6 +5,9 @@
 <style>
 @font-face{font-family:kr;src:url(korean.woff2);font-weight:600;font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior:none}
+header,main{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+:is(header,main) :is(img,svg,canvas){-webkit-user-drag:none}
 body{margin:0;font:600 16px Arial,kr,sans-serif;color:#e9f2ff;background:radial-gradient(ellipse at 38% 46%,#223b5d 0%,#111e32 36%,#090f1b 74%);height:100dvh;overflow:hidden;user-select:none}
 #sky{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 #sky:before{content:"";position:absolute;inset:55% -100% -90%;background:linear-gradient(#73abeb26 1px,transparent 1px),linear-gradient(90deg,#73abeb26 1px,transparent 1px);background-size:100px 70px;transform-origin:50% 0;transform:perspective(440px) rotateX(65deg);mask-image:linear-gradient(transparent,#000 48%)}

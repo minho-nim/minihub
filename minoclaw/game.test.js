@@ -90,7 +90,7 @@ test('인형끼리는 접선 방향으로만 마찰 충격을 전달한다',()=>
 })
 
 import {Group} from 'three'
-import {rigToy,press,flex,scanParts} from './soft-body.js'
+import {rigToy,press,pressJaw,flex,scanParts} from './soft-body.js'
 import {hole,lipX,lipZ,travel} from './cabinet.js'
 test('기계 확장 후에도 배출구 폭과 대기 위치를 유지한다',()=>{
  assert.ok(Math.abs(lipX-hole.x-.82)<1e-8&&Math.abs(hole.z-lipZ-.79)<1e-8)
@@ -164,7 +164,7 @@ test('기본 인형 묶음은 로컬 투명 PNG만 읽고 중복과 외부 경�
  await assert.rejects(pack(root),/정보 오류/)
 })
 
-import {limitJaw,separateJaw,openJaw,compressionLimit} from './dynamics.js'
+import {returnJaw,limitJaw,separateJaw,openJaw,compressionLimit} from './dynamics.js'
 import metadata from './stock/candidates.json' with {type:'json'}
 test('집게가 닫힐 때 끝의 걸림과 별개로 가장 깊게 닿은 부위에서 멈춘다',()=>{
  const t=plush(0,0),o={x:0,y:1.14,z:0}
@@ -1747,4 +1747,58 @@ test('여유가 있는 집게는 옆에 있는 인형과 이미 배출구로 들
  guardCloth(g,1,jaws,[far,prize],new Map(),-.35,2.05)
  assert.deepEqual([far.x,prize.x,prize.y,g.sx,g.sz,g.y],[2.6,.1,3.2,0,0,4.6])
  assert.deepEqual(jaws,[.13,.14,.12])
+})
+
+test('집게는 닿는 부분만 누르고 반대쪽이나 인형 전체를 부풀리지 않는다',()=>{
+ const t=plush(1,0),p=t.rig.parts[0]
+ t.friction=1
+ for(let j=0;j<35;j++){
+  pressJaw({t,p,nx:1,ny:0,nz:0},2)
+  separateJaw({t,depth:.02,nx:1,ny:0,nz:0})
+  flex(t,.01,false)
+  relax(t,.01,true)
+ }
+ assert.deepEqual([t.fill.x,t.fill.y,t.fill.z],[1,1,1])
+ assert.ok(p.delta.x>0&&p.delta.x<.015)
+ const other=t.rig.parts[1]
+ assert.ok(Math.abs(other.delta.x)<p.delta.x)
+ for(let j=0;j<200;j++)flex(t,.01,false)
+ assert.ok(p.delta.length()<.001)
+})
+test('놓친 뒤 복귀할 때 걸린 발은 기다리고 빈 발은 닫힌 채로 올라간다',()=>{
+ const t=plush(0,0),o={x:0,y:1.14,z:0}
+ for(const i of [0,1,2]){
+  let a=openJaw
+  for(let j=0;j<80;j++){
+   const next=returnJaw(i,a,o,1,[t],.01)
+   assert.ok(next>=Math.max(openJaw,a-.034001)&&next<=a+.011201)
+   if(next<a)assert.ok(contact(i,a+.0112,o,1,[t],true))
+   a=next
+  }
+  assert.ok(a<.185)
+  for(let j=0;j<70;j++){
+   const next=returnJaw(i,a,{...o,y:6.03},1,[t],.01)
+   assert.ok(next>=a)
+   a=next
+  }
+  assert.equal(a,.185)
+  assert.equal(returnJaw(i,a,o,1,[],.01),a)
+ }
+})
+
+import {protectGameSurface} from './joystick.js'
+test('게임 영역에서만 기본 끌기와 더블탭을 막고 마우스와 키보드는 그대로 쓴다',()=>{
+ const surface=new EventTarget(),dialog=new EventTarget()
+ protectGameSurface(surface)
+ for(const type of ['touchmove','gesturestart','gesturechange','dragstart','selectstart','dblclick']){
+  assert.equal(surface.dispatchEvent(new Event(type,{cancelable:true})),false)
+  assert.equal(dialog.dispatchEvent(new Event(type,{cancelable:true})),true)
+ }
+ const toggle={id:'focus'}
+ surface.closest=()=>toggle
+ const click=(pointerType,detail=1)=>surface.dispatchEvent(Object.assign(new Event('click',{cancelable:true}),{pointerType,detail}))
+ assert.ok(click('touch'))
+ assert.equal(click('touch'),false)
+ assert.ok(click('mouse'))
+ assert.ok(click('',0))
 })
