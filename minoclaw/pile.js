@@ -131,6 +131,7 @@ export function cushionLanding(top,base){
 export function pileLoads(toys,held,partner=null){
  const levels=toys.filter(t=>!t.chute).sort((a,b)=>b.y-a.y)
  for(const t of levels){
+  t.lastShare=t.share;t.lastThirdShare=t.thirdShare
   t.lastSecond=t.second;t.lastThird=t.third
   t.burden=0;t.supportY=null;t.lastBearing=t.bearing;t.bearing=null;t.second=null;t.share=0;t.third=null;t.thirdShare=0
   t.balanceX=t.rig?.com.x||0;t.balanceZ=t.rig?.com.z||0
@@ -332,15 +333,31 @@ export function rollPrize(h,origin,travel,dt,lip){
  }
 }
 
-export function rim(t){
+export function rim(t,dt=0){
  if(t.chute)return
  const x=lipX-t.x,z=t.z-lipZ,over=Math.min(x,z)
  const ledge=2.92+.66*t.size
  if(over<0||t.y>=ledge)return
  const axis=x<z?'x':'z',dir=x<z?-1:1
  if((t.previousY>=ledge||t.y>=ledge-.12*t.size)&&t.vy<=0){
-  const center=over+dir*(t.rig?.com[axis]||0)
+  // Both edges must clear the loaded centre at the corner. A nudge
+  // overcomes rolling resistance on the acrylic and rotates the plush
+  // about the lip, even after the pushing finger has moved away.
+  const cx=x-(t.balanceX??t.rig?.com.x??0),cz=z+(t.balanceZ??t.rig?.com.z??0)
+  const center=Math.min(cx,cz)
   if(center>.14*t.size){t.chute=true;return}
+  if(dt>0&&t.rig){
+   const edge=cx<cz?'x':'z',sign=edge==='x'?-1:1
+   const height=Math.max(.18*t.size,ledge-2.934+t.rig.com.y)
+   const inertia=t.rig.inertia*t.size**2+center**2+height**2
+   const roll=edge==='x'?'spin':'pitchSpeed'
+   const speed=t['v'+edge]*sign+(t[roll]||0)*height
+   const resistance=(Math.abs(speed)>.1?.038:.095)*t.size*(t.friction??1)
+   const lever=Math.sign(center)*Math.max(0,Math.abs(center)-resistance)
+   const turn=gravity*lever*dt/inertia
+   t[roll]=(t[roll]||0)+turn
+   t['v'+edge]+=sign*height*turn
+  }
   t.y=ledge;t.vy=0;t.spin*=.88
   const drag=1-.06*(t.friction??1)
   t.vx*=drag;t.vz*=drag
@@ -509,10 +526,31 @@ export function slideStack(top,grips,dt){
 
 // Resolve bottom-up so a shove reaches a second or third layer in this
 // tick. pileLoads has already accumulated their weight top-down.
+// A three-point support can become a bridge without losing its entire
+// load. A newly unsupported side settles into the gap. Pass the roll
+// upwards through slideStack before processing the layer above it.
+export function rockStack(top){
+ if(!top.lastSecond||!top.bearing)return
+ const prior=top.lastThird?3:2,now=top.third?3:top.second?2:1
+ if(now>=prior)return
+ const u=top.lastShare||0,v=top.lastThirdShare||0
+ let dx=0,dz=0
+ for(const [pad,weight] of [[top.lastBearing,1-u-v],[top.lastSecond,u],[top.lastThird,v]]){
+  if(!pad||pad===top.bearing||pad===top.second||pad===top.third)continue
+  dx+=(pad.x-top.x)*weight
+  dz+=(pad.z-top.z)*weight
+ }
+ const arm=Math.hypot(dx,dz)
+ if(arm<.02*top.size)return
+ const tilt=Math.min(1.4,Math.sqrt(gravity/top.size)*arm/top.size*.48)/arm
+ top.spin-=dx*tilt
+ top.pitchSpeed=(top.pitchSpeed||0)+dz*tilt
+}
 export function settleStack(levels,grips,dt){
  for(let i=levels.length-1;i>=0;i--){
   const top=levels[i]
   if(!top.bearing||dt<=0||grips.has(top))continue
+  rockStack(top)
   slideStack(top,grips,dt)
   // Exactly once per tick, outside the repeated separation passes.
   const weight=top.mass+(top.burden||0)

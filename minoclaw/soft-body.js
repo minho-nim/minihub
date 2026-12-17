@@ -200,6 +200,13 @@ export function press(h,force){
  compress(t,h.nx,h.ny,h.nz,force*.077)
  loadPatch(t,p,h.nx,h.ny,h.nz,force)
 }
+// Jaw pressure makes a local dent in the contact shader. Do not feed it
+// to the bulk spring, which would also inflate the opposite side.
+export function pressJaw({t,p,nx,ny,nz},force){
+ if(!p)return
+ const core=p.kind==='head'||p.kind==='body'||p.kind==='shell'
+ loadPatch(t,p,nx,ny,nz,force*(core?.09:.68))
+}
 function loadPatch(t,p,x,y,z,force){
  tmp.set(x,y,z).applyQuaternion(inv.copy(t.rig.q).invert())
  p.load.addScaledVector(tmp,force)
@@ -260,7 +267,7 @@ export function flex(t,dt,lift){
    p.parent.v.addScaledVector(spring,-p.m/p.parent.m)
   }
   p.v.addScaledVector(p.delta,-stiffness*dt).addScaledVector(p.load,dt*12)
-  if(lift)p.v.addScaledVector(localDown,dt*(1-p.k)*8)
+  if(lift&&p.kind!=='body')p.v.addScaledVector(localDown,dt*(1-p.k)*8)
   // Light ears and accessories lag behind changes in body rotation.
   const lag=dt*(1-p.k)*(t.spin||0)*(7+6*bend)
   p.v.x+=lag*p.rest.y;p.v.y-=lag*p.rest.x
@@ -300,7 +307,7 @@ export const padding=p=>p?Math.min(.087,p.r*.42):.087
  * @typedef {{t:any, p:any, x:number, y:number, z:number, nx:number, ny:number, nz:number,
  * depth:number, segment:number, along?:number, hook:boolean, rubber?:boolean, excess?:number,
  * squeezeN?:number, limitN?:number, joint?:string, seat?:number, wrap?:number,
- * upper?:JawHit, upperOnly?:boolean}} JawHit
+ * sliding?:boolean, upper?:JawHit, upperOnly?:boolean}} JawHit
  */
 /** @returns {JawHit|null} */
 export function armContact(t,points,scale,deepest=false){
@@ -324,9 +331,8 @@ export function armContact(t,points,scale,deepest=false){
    const overlap=r*(d===1e-8?1:radiusAlong(t,rx/d,ry/d,rz/d))+tip-d
    const depth=rubber?Math.max(overlap*.44,overlap-.031*scale):overlap
    if(depth<=0)continue
-   const hit={t,p,depth,rubber,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
+   const hit={t,p,depth,rubber,along:u,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
    if(deepest){
-    hit.along=u
     hit.excess=depth-padding(p)*t.size
     if(!best||hit.excess>best.excess)best=hit
     continue
@@ -510,14 +516,7 @@ export function brushEars(t,other){
  }
 }
 
-// Local pressure from a moving neighbour. The coarse core still prevents
-// tunnelling when two bodies fall together between integration steps.
-export function fabricContact(a,b,dt){
- const x=a.x-b.x,y=a.y-b.y,z=a.z-b.z
- const span=a.size+b.size
- if(x*x+y*y+z*z>span*span||!a.rig||!b.rig)return
- const vx=a.vx-b.vx,vy=a.vy-b.vy,vz=a.vz-b.vz
- if(vx*vx+vy*vy+vz*vz<.08&&Math.abs(a.spin-b.spin)<.4)return
+function clothPatch(a,b,x,y,z,span){
  let best=.018*span,padA,padB,nx,ny,nz
  for(const p of a.rig.parts){
   if(p.r<.13)continue
@@ -532,7 +531,47 @@ export function fabricContact(a,b,dt){
    best=r-d;padA=p;padB=q;nx=dx/d;ny=dy/d;nz=dz/d
   }
  }
- if(!padA)return
+ if(padA)return {best,padA,padB,nx,ny,nz}
+}
+
+// During extraction two compressed flanks can slide together briefly.
+// Return the downward reaction as equivalent mass on the cable. Vertical
+// travel is capped by the fabric speed, and the grip ends with the patch.
+export function pullAlong(held,other,dt,gravity){
+ const speed=held.vy-other.vy
+ if(dt<=0||held.vy<=0||speed<=0||other.bearing===held)return 0
+ const span=held.size+other.size
+ const patch=clothPatch(held,other,held.x-other.x,held.y-other.y,held.z-other.z,span)
+ if(!patch||Math.abs(patch.ny)>.62)return 0
+ const {best,padA,padB,nx,ny,nz}=patch
+ const closing=(held.vx-other.vx)*nx+(held.vz-other.vz)*nz
+ if(closing>.15*span)return 0
+ const nap=Math.sqrt(held.friction*other.friction)
+ const strain=Math.min(1,best/(.065*span))
+ const mass=other.mass+other.burden
+ // The deck initially carries the neighbour. Transfer its weight as
+ // the cloth is pulled taut, not on the first millimetre of travel.
+ const taut=Math.min(1,held.vy/(.85*held.size))
+ const pressure=taut*strain*strain*Math.min(other.mass,held.mass)
+ const dv=Math.min(speed,1.75*nap*pressure*(1-ny*ny)*gravity*dt/mass)
+ other.vy+=dv
+ const load=mass*dv/(gravity*dt)
+ loadPatch(held,padA,0,-1,0,load)
+ loadPatch(other,padB,0,1,0,load)
+ return load
+}
+
+// Local pressure from a moving neighbour. The coarse core still prevents
+// tunnelling when two bodies fall together between integration steps.
+export function fabricContact(a,b,dt){
+ const x=a.x-b.x,y=a.y-b.y,z=a.z-b.z
+ const span=a.size+b.size
+ if(x*x+y*y+z*z>span*span||!a.rig||!b.rig)return
+ const vx=a.vx-b.vx,vy=a.vy-b.vy,vz=a.vz-b.vz
+ if(vx*vx+vy*vy+vz*vz<.08&&Math.abs(a.spin-b.spin)<.4)return
+ const patch=clothPatch(a,b,x,y,z,span)
+ if(!patch)return
+ const {best,padA,padB,nx,ny,nz}=patch
  const speed=Math.max(0,-(nx*vx+ny*vy+nz*vz))
  if(speed<.05)return
  const force=Math.min(2.6,best*9/span+speed*.14)

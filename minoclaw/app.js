@@ -1,15 +1,15 @@
 import {attemptRuns,winCaption,holdPower} from './attempts.js'
 import {compress,relax} from './stuffing.js'
-import {startStick,direction} from './joystick.js'
+import {startStick,direction,protectGameSurface} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
 import release from './version.json' with {type:'json'}
 import {prizeName,rotation,restoreIds,trialIds} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
-import {brushEars,separateCores,fabricContact,rigToy,pose,placePlush,capturePose,applyPose,flex,press,unbind,deform,impact} from './soft-body.js'
+import {brushEars,separateCores,fabricContact,pullAlong,rigToy,pose,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw} from './dynamics.js'
+import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
 import {delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -343,7 +343,9 @@ const heads=Array.from({length:32},()=>new T.Vector4(0,-20,0,0))
 const jawTips=angles.map(()=>new T.Vector4(0,-20,0,1))
 const jawSpans=angles.map(()=>new T.Vector3())
 const treadSpans=angles.map(()=>new T.Vector4())
-shadePlush(heads,jawTips,jawSpans,treadSpans)
+const jawElbows=angles.map(()=>new T.Vector3()),jawRoots=angles.map(()=>new T.Vector3())
+const jawBases=angles.map(()=>new T.Vector3())
+const shadePhoto=shadePlush(heads,jawTips,jawSpans,treadSpans,jawElbows,jawRoots,jawBases)
 const icons=types.map((_,id)=>id<scanStart?(stock[id].model?stock[id].src:portraits[stock[id].patternId]):designs[id-scanStart].src)
 const plushStyle=window.claw?icons[0]:null
 const state=trial?null:window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
@@ -408,7 +410,8 @@ let cycle=0
 function addPlush(x,z,size,roll,yaw,index,row){
  const id=row?.id??lineup[(index+selected+cycle)%stock.length],item=stock[id]||row
  const obj=row?.model?row.model:item.model?instance(item.model):new T.Group()
- if(!item.model)buildPlush(obj,item.patternId)
+ if(obj.isMesh)shadePhoto(obj.material)
+ else buildPlush(obj,item.patternId)
  machine.add(obj)
  obj.scale.setScalar(size);obj.rotation.order='YXZ'
  const centered=Math.abs(x)<.01
@@ -537,7 +540,7 @@ for(let i=0;i<6;i++){
  const a=i*pi/3
  cyl(claw,steel,.284*sin(a),-.044,.284*cos(a),.038,.051).rotation.set(pi/2,a,0,'YXZ')
 }
-// Moulded slip-on grips share one ridged surface across the three arms.
+// Each sleeve bends independently from the same rest surface.
 const elastomer=new T.MeshPhongMaterial({color:0xf6503e,specular:0x36201c,shininess:9})
 const tread=mergeGeometries([
  new RoundedBoxGeometry(.184,.109,.252,2,.037),
@@ -558,7 +561,7 @@ for(let i=0;i<3;i++){
  const grip=group(arm,0,-1.265,.19)
  grip.rotation.x=-Math.atan2(.11,.17)
  box(grip,graphite,0,0,.115,.186,.113,.046,.018)
- pads.push(mesh(grip,tread,elastomer))
+ pads.push(mesh(grip,tread.clone(),elastomer))
  fingers.push(arm)
 }
 const guide=group(machine)
@@ -639,6 +642,12 @@ function batchBalls(){
   const [x,y,z]=fingerPoint(i,jaws[i],armPath.length-1,g.turn,headPoseNow)
   const [u,v,w]=fingerPoint(i,jaws[i],2,g.turn,headPoseNow)
   const [a,b,c]=fingerPoint(i,jaws[i],armPath.length-2,g.turn,headPoseNow)
+  const [ex,ey,ez]=fingerPoint(i,jaws[i],3,g.turn,headPoseNow)
+  const [rx,ry,rz]=fingerPoint(i,jaws[i],1,g.turn,headPoseNow)
+  jawElbows[i].set(ex-x,ey-y,ez-z).multiplyScalar(k)
+  jawRoots[i].set(rx-x,ry-y,rz-z).multiplyScalar(k)
+  const [bx,by,bz]=fingerPoint(i,jaws[i],0,g.turn,headPoseNow)
+  jawBases[i].set(bx-x,by-y,bz-z).multiplyScalar(k)
   treadSpans[i].set((a-x)*k,(b-y)*k,(c-z)*k,padForce[i])
   jawTips[i].set(p.x+x*k,p.y+y*k,p.z+z*k,k)
   jawSpans[i].set(u-x,v-y,w-z).multiplyScalar(k)
@@ -749,6 +758,7 @@ function change(phase,msg){
   gain.gain.value=.24;click.connect(gain).connect(ac.destination);click.start()
  }
  if(['close','raise','release','idle'].includes(phase)){tone(132,.055);tone(71,.09,.036)}
+ if(phase==='close')upperLayer=upperPrizes()
  if(phase==='lower')g.attempt=attempts.drop(selected)
  if(phase==='idle')g.attempt=0
  if(phase!=='close')g.pivot=null
@@ -774,7 +784,7 @@ function clearReplay(){
 }
 function recordFrame(){
  if(frames.length>=600)return
- frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,tipPitch:g.tipPitch,tipBank:g.tipBank,leanX:g.leanX,leanZ:g.leanZ,jaws:[...jaws],padForce:[...padForce],
+ frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,tipPitch:g.tipPitch,tipBank:g.tipBank,leanX:g.leanX,leanZ:g.leanZ,jaws:[...jaws],padForce:[...padForce],padBend:[...padBend],
   poses:toys.map(t=>capturePose(t))})
 }
 function playback(active){
@@ -802,10 +812,10 @@ function playFrame(dt){
  if(!f)return playback(false)
  const caption=capture?'GIF 만드는 중 '+Math.round(100*gifIndex/frames.length)+'%':loss&&elapsed>=lossTime&&elapsed<lossTime+.85?loss:'0.5배 재생 중'
  if($('coin').textContent!==caption)$('coin').textContent=caption
- const live={...g},anglesNow=jaws,forceNow=padForce,original=toys.splice(0)
+ const live={...g},anglesNow=jaws,forceNow=padForce,bendNow=padBend,original=toys.splice(0)
  const restore=[]
- const {poses,jaws:recorded,padForce:forces,...position}=f
- Object.assign(g,position);jaws=recorded;padForce=forces
+ const {poses,jaws:recorded,padForce:forces,padBend:bends,...position}=f
+ Object.assign(g,position);jaws=recorded;padForce=forces;padBend=bends
  for(const t of retired)machine.remove(t.obj,t.shadow)
  for(const t of original)if(!poses.some(row=>row[0]===t))machine.remove(t.obj,t.shadow)
  for(const row of poses){
@@ -818,7 +828,7 @@ function playFrame(dt){
  draw()
  for(const row of restore)applyPose(row)
  for(const t of original)if(!t.obj.parent)machine.add(t.obj,t.shadow)
- toys.splice(0,toys.length,...original);Object.assign(g,live);jaws=anglesNow;padForce=forceNow
+ toys.splice(0,toys.length,...original);Object.assign(g,live);jaws=anglesNow;padForce=forceNow;padBend=bendNow
  if(capture){
   try{
    const last=gifIndex===frames.length-1
@@ -922,7 +932,7 @@ $('focus').onclick=()=>{
 }
 // A second touch need not generate a click while the stick has capture.
 $('drop').onpointerdown=e=>{
- if(e.button!==0||g.phase!=='aim')return
+ if(e.button!==0||g.phase!=='aim'||(viewTouches.size&&![...viewTouches.values()].some(a=>a.stick)))return
  e.preventDefault()
  drop()
 }
@@ -1063,13 +1073,14 @@ window.onkeydown=e=>{
  if(e.code==='Escape'&&g.phase==='aim')$('pause').click()
 }
 window.onkeyup=e=>keys.delete(keyMap[e.code])
+for(const surface of document.querySelectorAll('header,main'))protectGameSurface(surface)
 let pointer=null,stickOrigin
 function steer(e){
  if(pointer!==e.pointerId||g.phase!=='aim'||g.paused)return
  touch.set(pointer,direction(stickOrigin,e.clientX,e.clientY))
 }
 pad.addEventListener('pointerdown',e=>{
- if(pointer!==null)return
+ if(e.button!==0||!e.isPrimary||pointer!==null||viewTouches.size)return
  if(g.phase==='idle')return toast('코인을 넣고 시작하세요.')
  if(g.phase!=='aim'||g.paused||playing)return
  e.preventDefault()
@@ -1085,15 +1096,29 @@ for(const event of /** @type {const} */ (['pointerup','pointercancel','lostpoint
 const viewTouches=new Map(),ray=new T.Raycaster()
 function pinch(){const [a,b]=[...viewTouches.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 canvas.onpointerdown=e=>{
+ if(e.button!==0||pointer!==null||viewTouches.size>=2)return
+ if(e.pointerType==='touch')e.preventDefault()
+ const [first]=viewTouches.values()
+ if(first){
+  // Only two camera touches can start a pinch. The second finger
+  // must never activate the 3D coin slot, stick or drop switch.
+  if(first.stick||!first.mobile||e.pointerType!=='touch')return
+  canvas.setPointerCapture(e.pointerId)
+  first.pinched=true
+  viewTouches.set(e.pointerId,{x:e.clientX,y:e.clientY,mobile:true,pinched:true})
+  return
+ }
+ if(!e.isPrimary)return
  const r=canvas.getBoundingClientRect()
  ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},camera)
  const target=[stick,push,slot].find(o=>ray.intersectObject(o,true).length)
- if(target===push)return drop()
- if(target===slot)return insert()
+ const mobile=e.pointerType==='touch'
+ const action=target===push?drop:target===slot?insert:null
+ if(action&&!mobile)return action()
  if(target===stick&&g.phase==='idle')return toast('코인을 넣고 시작하세요.')
  if(target===stick&&(g.phase!=='aim'||g.paused||playing))return
  canvas.setPointerCapture(e.pointerId)
- viewTouches.set(e.pointerId,{x:e.clientX,y:e.clientY,stick:target===stick})
+ viewTouches.set(e.pointerId,{x:e.clientX,y:e.clientY,stick:target===stick,mobile,action})
 }
 canvas.onpointermove=e=>{
  const a=viewTouches.get(e.pointerId);if(!a)return
@@ -1103,12 +1128,23 @@ canvas.onpointermove=e=>{
  if(viewTouches.size===2){
  const d=pinch();Object.assign(a,{x,y});zoom=clamp(zoom*pinch()/Math.max(1,d),.75,2.35)
  }else{
+ if(a.pinched)return
+ if(a.mobile&&!a.dragging){
+  if(Math.hypot(dx,dy)<9)return
+  a.dragging=true
+ }
  yaw=clamp(yaw-dx*.008,-1.48,1.48);pitch=clamp(pitch+dy*.006,-.035,.54);Object.assign(a,{x,y})
  }
  dirty=true
 }
 for(const event of /** @type {const} */ (['pointerup','pointercancel','lostpointercapture'])){
- canvas.addEventListener(event,e=>{viewTouches.delete(e.pointerId);touch.delete(e.pointerId)})
+ canvas.addEventListener(event,e=>{
+  const a=viewTouches.get(e.pointerId)
+  viewTouches.delete(e.pointerId)
+  touch.delete(e.pointerId)
+  // A camera drag or pinch may start over the physical push button.
+  if(event==='pointerup'&&a?.action&&!a.pinched&&!a.dragging&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<9)a.action()
+ })
 }
 canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.75,2.35);dirty=true}
 $('reset').onclick=()=>{yaw=homeYaw;pitch=homePitch;zoom=1;dirty=true}
@@ -1164,13 +1200,20 @@ function collect(toy){
 const origin=()=>headPose(g,scale())
 /** @returns {number} */
 const opening=()=>selected===0?openJaw:-.21
-let padForce=[0,0,0]
+let padForce=[0,0,0],padBend=[0,0,0]
 let jaws=angles.map(opening),hits=[],liftSpeed=0,liftStart=0
 const grips=new Map()
+// Keep track of the upper layer during closure. A lower cushion may
+// slide away before pickup. Membership alone never creates a grip.
+let upperLayer=[]
+function upperPrizes(){
+ const p=origin(),s=scale()
+ return toys.filter(t=>!t.chute&&Math.abs(t.x-p.x)<s+t.size&&Math.abs(t.z-p.z)<s+t.size&&pickupBases(t,toys).length)
+}
 function engage(dt){
  const p=origin(),s=scale()
- const previous=[...jaws],twist=g.twist
- hits=jaws.map((angle,i)=>{
+ const previous=[...jaws],twist=g.twist,priorHits=hits
+ jaws=jaws.map((angle,i)=>{
   const closing=g.phase==='close'
   // A loaded tip slows at the seam instead of sweeping through the
   // entire ankle before the other fingers have closed.
@@ -1181,13 +1224,24 @@ function engage(dt){
   const rate=g.pivot?.arm===i?0:caught?.16:1.12
   const wanted=closing?Math.min(.185,angle+dt*rate*(1-.46*resistance))
    :feelJaw(g,i,opening(),angle,prior,dt)
-  jaws[i]=rimAngle(i,angle,limitJaw(i,wanted,p,s,toys,angle),p,s)
-  const hit=contact(i,jaws[i],p,s,toys)
+  return rimAngle(i,angle,limitJaw(i,wanted,p,s,toys,angle),p,s)
+ })
+ const closing=g.phase==='close'
+ const raw=jaws.map((a,i)=>{
+  const h=contact(i,a,p,s,toys)
+  jawDrive(motors[selected],priorHits[i],h,dt,s)
+  return h
+ })
+ // All prizes constrain motor travel. Only an actual grip on the top
+ // prize can take precedence over a deeper collision underneath.
+ const upper=closing&&upperLayer.length?topGrip(upperLayer,raw,jaws,p,s,motors[selected],dt,priorHits):null
+ hits=raw.map((nearest,i)=>{
+  const hit=upper?.[i]??nearest
   if(!hit)return null
   pressRim(hit.t,hit,dt)
   if(hit.upperOnly){
    const force=pressure(hit,s)*.4
-   press(hit,force)
+   pressJaw(hit,force)
    if(!closing){
     const t=hit.t,dv=force*dt/(metre*referenceKg*t.mass)
     tipTorque(hit,dv*.42,0,-1,0)
@@ -1196,10 +1250,9 @@ function engage(dt){
    return null
   }
   const {t,nx,ny,nz,depth}=hit
-  jawDrive(motors[selected],prior,hit,dt,s)
   const force=hit.squeezeN
-  press(hit,force)
-  if(hit.upper)press(hit.upper,pressure(hit.upper,s)*.4)
+  pressJaw(hit,force)
+  if(hit.upper)pressJaw(hit.upper,pressure(hit.upper,s)*.4)
   if(!closing)swingContact(g,hit,force,dt,s)
   const seated=closing&&hit.joint&&hit.seat>.38
   const dv=force*dt/(metre*referenceKg*t.mass)
@@ -1225,7 +1278,8 @@ function engage(dt){
 }
 function grab(dt){
  const p=origin(),s=scale()
- const tops=toys.filter(t=>!t.chute&&Math.abs(t.x-p.x)<s+t.size&&Math.abs(t.z-p.z)<s+t.size&&pickupBases(t,toys).length)
+ const tops=new Set([...upperLayer,...upperPrizes()])
+ upperLayer=[]
  hits=topGrip(tops,hits,jaws,p,s,motors[selected],dt)??hits
  const touched=[...new Set(hits.filter(Boolean).map(h=>h.t))]
  const candidates=touched.map(t=>{
@@ -1237,7 +1291,7 @@ function grab(dt){
   const anchors=hits.filter(h=>h?.t===t)
   const joint=hangingJoint(anchors)
   const supports=joint?anchors.filter(h=>h.joint===joint.joint):anchors
-  grips.set(t,{bases:pickupBases(t,toys),assist:distanceAssist(t.x,t.z),joint:joint?.joint,parts:supports.map(h=>h.p),initialCount:anchors.length,x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
+  grips.set(t,{dragMass:0,caught:new Set(anchors.filter(h=>h.joint).map(h=>h.p)),bases:pickupBases(t,toys),assist:distanceAssist(t.x,t.z),joint:joint?.joint,parts:supports.map(h=>h.p),initialCount:anchors.length,x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
   t.vx=t.vy=t.vz=0
   t.rig.pivot=new T.Vector3()
   for(const h of supports)t.rig.pivot.add(new T.Vector3(h.x-t.x,h.y-t.y,h.z-t.z))
@@ -1277,7 +1331,9 @@ function physics(dt){
    const r=t.rig
    const contacts=hits.filter(h=>h?.t===t)
    const hinge=hold.joint&&contacts.some(h=>hold.parts.includes(h.p)&&h.ny>0)?hold.joint:null
-   if(contacts.length<hold.initialCount&&!hinge)trackSupport(t,contacts,dt)
+   const stuck=contacts.filter(h=>!h.sliding)
+   if(!hinge&&stuck.length&&stuck.length<contacts.length)trackSupport(t,stuck,dt)
+   else if(contacts.length<hold.initialCount&&!hinge)trackSupport(t,contacts,dt)
    const pivot=r.pivot.clone().applyQuaternion(r.q)
    const lever=r.com.clone().sub(pivot)
    turnHeld(t,lever,contacts.length,grips.size===2,hinge,g,scale(),dt)
@@ -1287,7 +1343,7 @@ function physics(dt){
    }
    if(hinge){
     // The caught panel stretches towards the finger and recovers on release.
-    for(const part of hold.parts)press({t,p:part,nx:0,ny:1,nz:0},Math.min(1.25,hold.force/hold.parts.length))
+    for(const part of hold.parts)pressJaw({t,p:part,nx:0,ny:1,nz:0},Math.min(1.25,hold.force/hold.parts.length))
    }
    pivot.copy(r.pivot).applyQuaternion(t.obj.quaternion)
    t.x=p.x+hold.x+r.start.x-pivot.x;t.z=p.z+hold.z+r.start.z-pivot.z
@@ -1350,6 +1406,7 @@ function physics(dt){
     if(grips.has(a)&&grips.has(b))continue
     const h=grips.has(a)?a:b,other=h===a?b:a
     if(!other.second&&other.bearing===h&&ride(other,h,pass===0?dt:0,gravity))continue
+    if(!pass&&g.phase==='raise')grips.get(h).dragMass+=pullAlong(h,other,dt,gravity)
     const dx=other.x-h.x,dz=other.z-h.z,dy=other.y-h.y
     const d=Math.hypot(dx,dy,dz),overlap=.62*(other.size+h.size)-d
     if(d>.001&&overlap>0){
@@ -1373,8 +1430,7 @@ function physics(dt){
      if(other.bearing!==h){
       // A wedged toy must also overcome friction on its sides. The
       // reaction vanishes when the neighbouring cloth stops touching.
-      const shear=Math.max(0,h.vy-other.vy)*Math.max(0,1-(dy/d)**2)
-      grips.get(h).speed+=(Math.max(0,dy/d)*8+shear*other.friction*2)*overlap*dt
+      grips.get(h).speed+=Math.max(0,dy/d)*8*overlap*dt
      }
     }
    }
@@ -1388,14 +1444,14 @@ function physics(dt){
    if(organizing&&t.x<lipX&&t.z>lipZ&&t.y<2.92+.66*t.size&&!t.chute){
     if(lipX-t.x<t.z-lipZ)t.x=lipX+.002
     else t.z=lipZ-.002
-   }else rim(t)
+   }else rim(t,pass===0?dt:0)
    if(t.chute){guideChute(t);continue}
    if(t.y<t.rest){
     if(t.falling&&t.vy< -2)landingRoll(t,0,0,-t.vy)
     t.falling=false
     impact(t,-t.vy)
     t.squeeze=Math.max(t.squeeze,Math.min(.15,-t.vy*.006))
-    t.y=t.rest;t.vy=t.vy< -2?-t.vy*.12:0
+    t.y=t.rest;t.vy=t.vy< -2?-t.vy*.12:Math.max(0,t.vy)
    }
   }
  }
@@ -1411,7 +1467,7 @@ function tick(dt){
  g.t+=dt
  let suspended=0,offsetInertia=0
  for(const [t,h] of grips){
-  const mass=t.mass+(t.burden||0)
+  const mass=t.mass+(t.burden||0)+h.dragMass
   suspended+=mass
   offsetInertia+=mass*((h.x+t.balanceX)**2+(h.z+t.balanceZ)**2)
  }
@@ -1431,7 +1487,9 @@ function tick(dt){
  let motorStart=clawStep(g,scale(),jaws)
  if((g.phase==='raise'||g.phase==='carry')&&!g.held){
   const p=origin(),s=scale()
-  jaws=jaws.map((a,i)=>rimAngle(i,a,Math.max(opening(),a-dt*(g.phase==='carry'?5:2)),p,s))
+  // Heavy prizes can push a loaded finger past the normal resting
+  // opening, up to the mechanical stop. Free fingers still wind shut.
+  jaws=jaws.map((a,i)=>returnJaw(i,a,p,s,toys,dt,s>1?openJaw:opening()))
  }
  const lastLift=liftSpeed
  if(g.phase==='raise'){
@@ -1462,21 +1520,27 @@ function tick(dt){
   })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
-   if(h?.upperOnly){press(h,pressure(h,s)*.4);return null}
+   if(h?.upperOnly){pressJaw(h,pressure(h,s)*.4);return null}
    jawDrive(motor,hits[i],h,dt,s)
-   if(h)press(h,h.squeezeN)
+   if(h)pressJaw(h,h.squeezeN)
    return h
   })
   const lateral=omega2*metre*Math.hypot(g.sx,g.sz)
   for(const [t,hold] of grips){
    const other=carried.find(b=>b!==t&&grips.has(b))
+   const support=holdPower(g.attempt,rise,carry,motor.loss)*(1+.13*pickup)*motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
+   const eccentric=Math.hypot(hold.x+t.balanceX,hold.z+t.balanceZ)
+   const spinLoad=metre*g.twist*g.twist*eccentric
+   const mass=t.mass+(t.burden||0)+hold.dragMass,accelY=(liftSpeed-lastLift)*metre/dt+cableRebound(carry)
+   hold.dragMass=0
+   const side=Math.hypot(lateral,spinLoad)
+   const load=referenceKg*mass*Math.hypot(Math.max(0,9.81+accelY),side)
+   fingerFriction(t,hits,hold,load/Math.max(.01,support))
+   catchSeam(t,hits,hold,dt)
    const moving=hold.speed>0
    const grip=gripFor(t,hits,p.x,p.z,moving,s,other)
    hold.force=pickupForce(t,hits,grip,s,pickup)
-   const support=holdPower(g.attempt,rise,carry,motor.loss)*motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
-   const eccentric=Math.hypot(hold.x+t.balanceX,hold.z+t.balanceZ)
-   const spinLoad=metre*g.twist*g.twist*eccentric
-   const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),Math.hypot(lateral,spinLoad),moving)
+   const accel=slipRate(hold.force*support,mass,accelY,side,moving)
    hold.speed=Math.max(0,hold.speed+dt*accel)/(1+dt*8)
    const clearance=Math.max(0,g.y+hold.y-pickupFloor(t,hold)+liftSpeed*dt)
    if(hold.slip+hold.speed*dt>clearance)hold.speed=Math.min(hold.speed,liftSpeed)
@@ -1537,14 +1601,33 @@ function tick(dt){
  }
  physics(dt)
  guardStep(g,scale(),jaws,motorStart,floor)
+ if(g.phase!=='idle'&&g.phase!=='aim'){
+  // flex() changes the occupied volume after the pickup pose was solved.
+  for(const t of grips.keys())pose(t)
+  guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
+ }
  if(g.phase==='idle')saveBoard()
+ const head=origin(),ease=1-Math.exp(-dt/.04)
  for(let i=0;i<3;i++){
   const h=hits[i]
   const loaded=h?.rubber&&(g.phase==='lower'||g.phase==='close'||grips.has(h.t))
   const stress=loaded?Math.min(1,h.squeezeN/h.limitN):0
-  padForce[i]+=(stress-padForce[i])*(1-Math.exp(-dt/.04))
+  padForce[i]+=(stress-padForce[i])*ease
+  padBend[i]+=(bendPad(h,i,jaws[i],head,stress)-padBend[i])*ease
  }
  if(g.phase!=='idle'&&g.phase!=='aim'&&++sample%2===0)recordFrame()
+}
+function flexTread(pad,bend){
+ if(Math.abs(bend-(pad.userData.bend||0))<.00005)return
+ pad.userData.bend=bend
+ const src=tread.attributes.position,dst=pad.geometry.attributes.position
+ // A cantilever curve keeps both the sleeve and its ridges on the jaw.
+ for(let i=0;i<src.count;i++){
+  const u=clamp((.106-src.getZ(i))/.232,0,1)
+  dst.setY(i,src.getY(i)+bend*u*u*(1.5-.5*u))
+ }
+ dst.needsUpdate=true
+ pad.geometry.computeVertexNormals()
 }
 function draw(){
  const head=origin()
@@ -1554,6 +1637,7 @@ function draw(){
  suspend(scale())
  claw.scale.setScalar(scale());fingers.forEach((a,i)=>{
   a.rotation.x=jaws[i]
+  flexTread(pads[i],padBend[i])
   pads[i].scale.set(1+.09*padForce[i],1-.32*padForce[i],1)
  })
  push.position.y=g.phase==='lower'&&g.t<.26?.29:.4

@@ -460,14 +460,56 @@ export function sew(parent,id){
  }
  parent.add(face,torso)
 }
-export function shadePlush(centers,jawShadows,jawSpan,treadSpan){
- for(const material of new Set([...faces,...torsos,details].filter(Boolean))){
-  material.onBeforeCompile=shader=>{
-   shader.uniforms.centers={value:centers}
+export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoots,jawBases){
+ // Use the same contact field for sewn prizes and photo meshes. These
+ // uniforms come from the current pose, including recorded replay poses.
+ function links(shader){
    shader.uniforms.jaws={value:jawShadows}
    shader.uniforms.jawSpan={value:jawSpan}
    shader.uniforms.treadSpan={value:treadSpan}
-   shader.vertexShader='uniform vec4 centers[32],jaws[3],treadSpan[3];uniform vec3 jawSpan[3];varying float occlusion;varying vec3 thread;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   shader.uniforms.jawElbows={value:jawElbows}
+   shader.uniforms.jawRoots={value:jawRoots}
+   shader.uniforms.jawBases={value:jawBases}
+   shader.vertexShader=`
+    uniform vec4 jaws[3],treadSpan[3];
+    uniform vec3 jawSpan[3],jawElbows[3],jawRoots[3],jawBases[3];
+    // Closest point on a metal link, relative to the fabric vertex.
+    // Push into the stuffing opposite the outward normal, including when
+    // the visible cloth was already slightly outside its collision pad.
+    float linkDent(vec3 a,vec3 b,vec3 n,float width){
+     vec3 v=b-a;
+     vec3 q=a+v*clamp(-dot(a,v)/max(.00001,dot(v,v)),0.,1.);
+     float gap=dot(q,n);
+     vec3 tangent=q-gap*n;
+     float weight=1.-smoothstep(.0016,.0225,dot(tangent,tangent));
+     return weight*smoothstep(-.18,-.09,gap)*clamp(width-gap,0.,.12);
+    }
+    float jawDent(int i,vec3 p,vec3 n){
+     float k=jaws[i].w;
+     vec3 tip=(jaws[i].xyz-p)/k;
+     if(dot(tip,tip)>2.9)return 0.;
+     vec3 heel=tip+treadSpan[i].xyz/k;
+     vec3 elbow=tip+jawElbows[i]/k;
+     vec3 shoulder=tip+jawSpan[i]/k;
+     vec3 root=tip+jawRoots[i]/k;
+     vec3 base=tip+jawBases[i]/k;
+     float sink=linkDent(base,root,n,.046);
+     sink=max(sink,linkDent(root,shoulder,n,.046));
+     sink=max(sink,linkDent(shoulder,elbow,n,.046));
+     sink=max(sink,linkDent(elbow,heel,n,.046));
+     return k*max(sink,linkDent(heel,tip,n,.065-.004*treadSpan[i].w));
+    }
+   `+shader.vertexShader
+ }
+ for(const material of new Set([...faces,...torsos,details].filter(Boolean))){
+  material.onBeforeCompile=shader=>{
+   shader.uniforms.centers={value:centers}
+   links(shader)
+   shader.vertexShader=`
+    uniform vec4 centers[32];
+    varying float occlusion;
+    varying vec3 thread;
+   `+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     thread=position;
     vec3 p=(modelMatrix*vec4(position,1.)).xyz;
@@ -498,19 +540,21 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan){
      float d=length(delta)/jaws[i].w;
      float facing=max(0.,dot(normalize(delta+vec3(.00001)),n));
      occlusion*=1.-(.22+.42*facing)*(1.-smoothstep(.025,.255+.085*along,d));
+     float sink=jawDent(i,p+dent,n);
+     dent-=n*sink;
+     occlusion*=1.-.23*smoothstep(0.,.065,sink);
      // Only the final rubber segment bears a groove. The mesh and
-     // embroidery move together. The broader strain is in modelMatrix.
+     // embroidery move together. Keep the far side at rest.
      if(treadSpan[i].w>.001){
       vec3 pad=treadSpan[i].xyz;
       float t=clamp(-dot(toTip,pad)/max(.0001,dot(pad,pad)),0.,1.);
-      vec3 contact=toTip+t*pad;
+      vec3 contact=toTip-dent+t*pad;
       float radius=length(contact);
-      float load=treadSpan[i].w*(1.-smoothstep(.055,.23,radius/jaws[i].w));
-      // Settle the nap on the tread instead of leaving an air gap
-      // after the underlying spring has already moved the whole panel.
+      float load=treadSpan[i].w*(1.-smoothstep(.055,.16,radius/jaws[i].w));
+      // A retreating pad cannot pull the cloth out with it.
       vec3 toward=contact/max(.025*jaws[i].w,radius);
       float gap=radius/jaws[i].w-(.062-.016*treadSpan[i].w);
-      float pressure=clamp(gap,-.045,.022)*load;
+      float pressure=clamp(gap,-.035,0.)*load;
       dent+=toward*jaws[i].w*pressure*step(.0,dot(n,toward));
       occlusion*=1.-.22*load;
      }
@@ -561,6 +605,28 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan){
   }
   material.needsUpdate=true
  }
+ const configured=new WeakSet()
+ return materials=>{
+  for(const material of Array.isArray(materials)?materials:[materials]){
+   if(configured.has(material))continue
+   configured.add(material)
+   const prepare=material.onBeforeCompile.bind(material)
+   material.onBeforeCompile=(shader,renderer)=>{
+    prepare(shader,renderer)
+    links(shader)
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     vec3 point=(modelMatrix*vec4(position,1.)).xyz;
+     vec3 outward=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
+     float depth=0.;
+     for(int i=0;i<3;i++)depth=max(depth,jawDent(i,point,outward));
+     if(depth>0.)transformed-=inverse(mat3(modelMatrix))*(outward*depth);
+    `)
+   }
+   material.needsUpdate=true
+  }
+ }
+
 }
 
 // Each stuffed part is made from a single, continuous panel. Colour changes are
