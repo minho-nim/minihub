@@ -1,6 +1,6 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.16",
+  "version": "0.28.2",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
@@ -14,6 +14,10 @@
       "title": "정식판 인형 48종",
       "detail": "가나디 10종과 교복, 잠옷, 토끼옷 등 새 인형 18종을 추가했어요. 미니 키링은 40개, 초소형 인형은 50개까지 채워요.",
       "trial": false
+    },
+    {
+      "title": "얼굴·지문 로그인",
+      "detail": "'패스키'를 '얼굴·지문'으로 바꿔 불러요. 아이폰은 Face ID, PC는 지문·잠금 해제로 들어와요."
     }
   ],
   "simulation": {
