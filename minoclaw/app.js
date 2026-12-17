@@ -1,4 +1,4 @@
-import {attemptRuns,winCaption} from './attempts.js'
+import {attemptRuns,winCaption,holdPower} from './attempts.js'
 import {compress,relax} from './stuffing.js'
 import {startStick,direction} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
@@ -9,8 +9,8 @@ import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {brushEars,separateCores,fabricContact,rigToy,pose,placePlush,capturePose,applyPose,flex,press,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,gravity,metre,drive,haulSupport,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
-import {delivered,settleStack,scatter,deckHeight,stackHeight,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rim} from './pile.js'
+import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,separate,slipRate,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport} from './dynamics.js'
+import {delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -707,7 +707,7 @@ function frame(){
  camera.updateProjectionMatrix()
  batchBalls();renderer.render(scene,camera);dirty=false
 }
-const g={turn:0,twist:0,tipPitch:0,tipBank:0,leanX:0,leanZ:0,pitchRate:0,bankRate:0,blocked:0,phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
+const g={turn:0,twist:0,tipPitch:0,tipBank:0,leanX:0,leanZ:0,pitchRate:0,bankRate:0,blocked:0,pivot:null,attempt:0,phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
 let clack,ac,mute=false,motor,volume,notice,winch,wire
 const coinHTML=$('coin').innerHTML
 function enableSound(){
@@ -749,7 +749,9 @@ function change(phase,msg){
   gain.gain.value=.24;click.connect(gain).connect(ac.destination);click.start()
  }
  if(['close','raise','release','idle'].includes(phase)){tone(132,.055);tone(71,.09,.036)}
- if(phase==='lower')attempts.drop(selected)
+ if(phase==='lower')g.attempt=attempts.drop(selected)
+ if(phase==='idle')g.attempt=0
+ if(phase!=='close')g.pivot=null
  if(phase==='lower'||phase==='idle')g.leanX=g.leanZ=g.blocked=0
  g.phase=phase;g.t=0
  $('studio').disabled=$('machines').disabled=phase!=='idle'
@@ -1015,7 +1017,7 @@ function versionInfo(){
   <h3>이번에 달라진 점</h3>
   <dl>${notes.map(({title,detail})=>`<dt>${title}</dt><dd>${detail}</dd>`).join('')}</dl>
   <h3>뽑힐 확률</h3>
-  <p>정해진 확률이나 성공이 보장되는 횟수는 없어요. 조준과 인형 배치에 따라 달라져요.</p>
+  <p>같은 기계에서 4번 연속 놓치면 5번째부터 성공할 때까지 집는 힘이 세져요. 조준과 인형 배치에 따라 달라지며, 성공이 보장되지는 않아요.</p>
   <p>정식판 기계 4종의 고정 조준 평균은 ${average}%예요.</p>
   <p>서울 날씨 제공 · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo</a></p>
   <button id="backToHelp">게임 방법으로 돌아가기</button>
@@ -1148,7 +1150,7 @@ function collect(toy){
  collection.set(name,prior+1)
  if(!prior)putPrize(shelves,name)
  window.claw?.record('win')
- if(!g.scored&&frames.length)replayTries=attempts.win(selected)
+ if(!g.scored&&g.attempt)replayTries=attempts.win(selected)
  points+=reward;g.scored=true;g.wins=(g.wins||0)+1;refresh()
  toast((g.wins>1?g.wins+'개 동시 획득 · ':replayTries?winCaption(replayTries)+' ':'')+name+(prior?' 획득':' 첫 수집')+'  +'+reward+' P')
  saveGame()
@@ -1171,7 +1173,8 @@ function engage(dt){
   const caught=closing&&prior?.joint&&prior.seat>.38
   // Independent motor travel slows as each loaded pad approaches stall.
   const resistance=prior?.limitN?prior.squeezeN/prior.limitN:0
-  const wanted=closing?Math.min(.185,angle+dt*(caught?.16:1.12)*(1-.46*resistance)):opening()
+  const rate=g.pivot?.arm===i?0:caught?.16:1.12
+  const wanted=closing?Math.min(.185,angle+dt*rate*(1-.46*resistance)):opening()
   jaws[i]=rimAngle(i,angle,limitJaw(i,wanted,p,s,toys,angle),p,s)
   const hit=contact(i,jaws[i],p,s,toys)
   if(!hit)return null
@@ -1206,12 +1209,18 @@ function engage(dt){
   return hit
  })
  if(g.phase==='close')hits.forEach((h,i)=>{
-  if(!h||hits.some((other,j)=>j!==i&&other?.t===h.t))return
-  tug(h,p,(jaws[i]-previous[i])*1.28*s,dt)
+  if(!h)return
+  const travel=(jaws[i]-previous[i])*1.28*s
+  const alone=!hits.some((other,j)=>j!==i&&other?.t===h.t)
+  const lip=g.pivot?.lip&&g.pivot.arm!==i
+  if(lip||alone)rollPrize(h,p,travel,dt,lip)
+  if(alone)tug(h,p,travel,dt)
  })
 }
-function grab(){
- const p=origin()
+function grab(dt){
+ const p=origin(),s=scale()
+ const tops=toys.filter(t=>!t.chute&&Math.abs(t.x-p.x)<s+t.size&&Math.abs(t.z-p.z)<s+t.size&&pickupBases(t,toys).length)
+ hits=topGrip(tops,hits,jaws,p,s,motors[selected],dt)??hits
  const touched=[...new Set(hits.filter(Boolean).map(h=>h.t))]
  const candidates=touched.map(t=>{
   const partner=touched.find(b=>braced(t,b,hits))
@@ -1222,7 +1231,7 @@ function grab(){
   const anchors=hits.filter(h=>h?.t===t)
   const joint=hangingJoint(anchors)
   const supports=joint?anchors.filter(h=>h.joint===joint.joint):anchors
-  grips.set(t,{assist:distanceAssist(t.x,t.z),joint:joint?.joint,parts:supports.map(h=>h.p),initialCount:anchors.length,x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
+  grips.set(t,{bases:pickupBases(t,toys),assist:distanceAssist(t.x,t.z),joint:joint?.joint,parts:supports.map(h=>h.p),initialCount:anchors.length,x:t.x-p.x,z:t.z-p.z,y:t.y-p.y,start:t.y,force,slip:0,speed:0})
   t.vx=t.vy=t.vz=0
   t.rig.pivot=new T.Vector3()
   for(const h of supports)t.rig.pivot.add(new T.Vector3(h.x-t.x,h.y-t.y,h.z-t.z))
@@ -1276,7 +1285,7 @@ function physics(dt){
    }
    pivot.copy(r.pivot).applyQuaternion(t.obj.quaternion)
    t.x=p.x+hold.x+r.start.x-pivot.x;t.z=p.z+hold.z+r.start.z-pivot.z
-   t.y=Math.max(t.rest,p.y+hold.y+r.start.y-pivot.y-hold.slip)
+   t.y=Math.max(pickupFloor(t,hold),p.y+hold.y+r.start.y-pivot.y-hold.slip)
    // A caught limb can snag on the acrylic while the cable rises.
    // Resolve the wall before deriving velocity from the constrained pose.
    t.previousY=oldY
@@ -1401,11 +1410,14 @@ function tick(dt){
   offsetInertia+=mass*((h.x+t.balanceX)**2+(h.z+t.balanceZ)**2)
  }
  const motor=motors[selected]
+ // Give the rubber time to seat before the winch takes the full load.
+ const pickup=g.phase==='raise'&&g.held?1-T.MathUtils.smoothstep(g.t,.12,.48):0
  const from=clawStep(g,scale(),jaws)
  windCable(g,motor,suspended,dt,offsetInertia)
  if(g.phase==='aim')aim(dt)
- if(g.phase!=='lower'){
-  const unwind=Math.exp(-dt*(g.phase==='close'?2:6))
+ checkPivot(g,scale(),jaws,floor)
+ if(g.phase!=='lower'&&!g.pivot){
+  const unwind=Math.exp(-dt*(g.phase==='close'?2:6-5.2*pickup))
   g.leanX*=unwind;g.leanZ*=unwind
  }
  const omega2=swingStep(g,dt,scale(),bounds[selected],grips)
@@ -1423,7 +1435,7 @@ function tick(dt){
    const h=contact(i,jaws[i],origin(),scale(),toys.filter(t=>!grips.has(t)),true)
    if(h&&h.ny>.15)drag+=h.depth/h.t.size*h.ny
   }
-  const a=14*profile().power*motor.winch/(1+.083*suspended)
+  const a=14*profile().power*motor.winch/(1+.083*suspended)*(1-.58*pickup)
   liftSpeed=Math.min(2.43*motor.winch/(1+drag*7+.027*suspended),liftSpeed+a*dt,Math.sqrt(2*a*Math.max(0,6.03-g.y)))
  }
  else liftSpeed=0
@@ -1439,7 +1451,8 @@ function tick(dt){
   jaws=jaws.map((angle,i)=>{
    const joint=hits[i]?.joint
    const follow=joint&&grips.get(hits[i].t)?.joint===joint
-   return rimAngle(i,angle,limitJaw(i,Math.min(.185,angle+dt*(follow?.84:.48+.25*reach)),p,s,carried,angle),p,s)
+   const speed=follow?.84:.48+.25*reach
+   return rimAngle(i,angle,limitJaw(i,Math.min(.185,angle+dt*(speed+(1.12-speed)*pickup)),p,s,carried,angle),p,s)
   })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried)
@@ -1452,13 +1465,14 @@ function tick(dt){
   for(const [t,hold] of grips){
    const other=carried.find(b=>b!==t&&grips.has(b))
    const moving=hold.speed>0
-   hold.force=gripFor(t,hits,p.x,p.z,moving,s,other)
-   const support=motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
+   const grip=gripFor(t,hits,p.x,p.z,moving,s,other)
+   hold.force=pickupForce(t,hits,grip,s,pickup)
+   const support=holdPower(g.attempt,rise,carry)*motor.retention*profile().power*carryPreload(hold.assist,carry,Math.max(0,g.haul-remaining),t.size)*haulSupport(g.haul,remaining,rise,carry,hold.slip/t.size,braced(t,other,hits))
    const eccentric=Math.hypot(hold.x+t.balanceX,hold.z+t.balanceZ)
    const spinLoad=metre*g.twist*g.twist*eccentric
    const accel=slipRate(hold.force*support,t.mass+(t.burden||0),(liftSpeed-lastLift)*metre/dt+cableRebound(carry),Math.hypot(lateral,spinLoad),moving)
    hold.speed=Math.max(0,hold.speed+dt*accel)/(1+dt*8)
-   const clearance=Math.max(0,g.y+hold.y-t.rest+liftSpeed*dt)
+   const clearance=Math.max(0,g.y+hold.y-pickupFloor(t,hold)+liftSpeed*dt)
    if(hold.slip+hold.speed*dt>clearance)hold.speed=Math.min(hold.speed,liftSpeed)
    hold.slip=Math.min(clearance,hold.slip+dt*hold.speed)
    if(!hits.some(h=>h?.t===t)||hold.slip>.32*t.size)releaseToy(t)
@@ -1484,7 +1498,7 @@ function tick(dt){
  }
  case 'close':
  g.close=Math.min(1,g.t/drive.dig)
- if(g.close===1){for(const t of toys)pose(t);engage(dt);grab();change('raise','들어 올리는 중')}
+ if(g.close===1){for(const t of toys)pose(t);engage(dt);grab(dt);change('raise','들어 올리는 중')}
  break
  case 'raise':
  g.y=Math.min(6.03,g.y+liftSpeed*dt)

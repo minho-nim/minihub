@@ -15,6 +15,7 @@ export function attemptRuns(count,store=null,key=''){
   drop(machine){
    pending[machine]++
    save()
+   return pending[machine]
   },
   win(machine){
    const tries=pending[machine]
@@ -26,4 +27,13 @@ export function attemptRuns(count,store=null,key=''){
 }
 export function winCaption(tries){
  return Number.isSafeInteger(tries)&&tries>0?tries+'회 만에 뽑았어요!':''
+}
+
+// Keep the initial lift strong. Reduce holding current only after the
+// prize clears the pile. Four misses give the next real grip extra current
+// until a win on this cabinet. A zero-contact grip still has zero capacity.
+export function holdPower(attempt,rise,carry){
+ const u=carry>=0?1:Math.max(0,Math.min(1,(rise-.38)/.55))
+ const fade=u*u*(3-2*u)
+ return attempt>=5?1.22-.28*fade:1-.28*fade
 }

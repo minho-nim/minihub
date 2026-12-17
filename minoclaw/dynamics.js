@@ -3,7 +3,7 @@ import {supported} from './pile.js'
 import {armContact,latches,padding} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
 // See docs/grip-calibration.md for measured proxies and model assumptions.
-import {metre,gravity,wallX,wallZ,lipX,lipZ,frontRail} from "./cabinet.js"
+import {metre,gravity,wallX,wallZ,lipX,lipZ,frontRail,travel} from "./cabinet.js"
 export {metre,gravity}
 export const referenceKg=.15
 // Cromptons X-Factor, manual p. 11. These are controller units, not newtons.
@@ -147,6 +147,40 @@ export function gripFor(t,hits,x,z,sliding=false,scale=1,other=null){
  const offset=t.rig?Math.hypot(t.x-x+t.rig.com.x,t.z-z+t.rig.com.z)/t.size:Math.hypot(t.x-x+t.size*(cx*Math.cos(t.roll??0)-cy*Math.sin(t.roll??0)),t.z-z)/t.size
  return Math.max(0,capacity)/(1+offset*.85+Math.hypot(balanceX,balanceZ)*.19)
 }
+// During take-up a loaded bend can bear on the fabric from below.
+// Taper to normal force as the cable tightens. A brush from above or a
+// lone, unhooked finger cannot create a grip.
+export function pickupForce(t,hits,force,scale,load){
+ if(!load||force<=0)return force
+ let cradle=0
+ for(const h of hits){
+  if(h?.t!==t||h.upperOnly||h.segment<4||h.ny<=0)continue
+  const seated=Math.min(1,h.depth/(.032*t.size))
+  const spare=Math.max(0,(h.limitN??peakN*scale*scale)-(h.squeezeN||0))
+  cradle+=Math.min(spare,peakN*scale*scale*seated*(h.rubber?.56:.28))*h.ny
+ }
+ return force+load*cradle
+}
+
+// At the end of closing a lower bystander may compress the same finger
+// more deeply. Recheck the upper prize on its own, without changing any
+// motor limit. Only a real opposing grip or a hooked seam can win.
+export function topGrip(tops,hits,jaws,p,s,motor,dt){
+ let highest=-Infinity,selected=null
+ for(const t of tops){
+  if(t.y<=highest||t.chute||Math.hypot(t.x-p.x,t.z-p.z)>.7*t.size+.38*s)continue
+  const local=jaws.map((angle,i)=>{
+   if(hits[i]?.t===t)return hits[i]
+   const h=contact(i,angle,p,s,[t])
+   if(!h||h.upperOnly)return null
+   jawDrive(motor,null,h,dt,s)
+   return h
+  })
+  if(gripFor(t,local,p.x,p.z,false,s)>0){selected=local;highest=t.y}
+ }
+ return selected
+}
+
 export function slipRate(capacity,mass,accelY,lateral,moving=false){
  const load=referenceKg*mass*Math.hypot(Math.max(0,9.81+accelY),lateral)
  return (moving?load-capacity:Math.max(0,load-capacity))/(referenceKg*mass*metre)
@@ -261,9 +295,15 @@ export function swingStep(g,dt,scale,bounds,grips=null){
  }
  const omega2=gravity/(length+drop/mass)
  const descending=g.phase==='lower'||g.phase==='close'
- const damping=descending?1.05:g.phase==='aim'?2.1:3.1
- g.wx-=(omega2*(g.sx+dx/mass)+damping*g.wx)*dt
- g.wz-=(omega2*(g.sz+dz/mass)+damping*g.wz)*dt
+ // A loaded pad resists lateral cable pull until it starts sliding.
+ if(descending&&g.pivot){
+  const friction=Math.exp(-dt*32)
+  g.wx*=friction;g.wz*=friction;g.twist*=friction
+ }else{
+  const damping=descending?1.05:g.phase==='aim'?2.1:3.1
+  g.wx-=(omega2*(g.sx+dx/mass)+damping*g.wx)*dt
+  g.wz-=(omega2*(g.sz+dz/mass)+damping*g.wz)*dt
+ }
  g.sx+=g.wx*dt;g.sz+=g.wz*dt
  if(descending||g.phase==='aim'){
   // The open fingers have only the remaining travel to swing into.
@@ -453,7 +493,7 @@ export function resolveJaws(origin,scale,jaws,toys){
 
 // Probe both sides of each descending finger. Keeping only its deepest
 // hit would let one side of a narrow gap mask the opposite cushion.
-export function probeDescent(origin,scale,jaws,toys,dt,seats=null){
+export function probeDescent(origin,scale,jaws,toys,dt,seats=null,supports=null){
  let blocked=false
  for(let i=0;i<jaws.length;i++){
   const points=armPoints(i,jaws[i],origin,scale)
@@ -463,6 +503,8 @@ export function probeDescent(origin,scale,jaws,toys,dt,seats=null){
    if(hit.excess>0){
     blocked=true
     if(seats)seats[i]=true
+    if(supports&&hit.excess>supports[i].depth&&!supports[i].hard)
+     supports[i]={arm:i,segment:hit.segment,along:hit.along,depth:hit.excess,t,normal:-hit.ny}
    }
    // Glancing pressure starts before the padding bottoms out.
    easeBlock(hit,dt*Math.min(1,hit.depth/(.09*t.size)))
@@ -501,7 +543,7 @@ export function landingRoll(t,normalX,normalZ,speed,base=null){
 
 // The curved fingers are .14 wide. Expand the acrylic by half that
 // width plus the small bow between control points of the metal strip.
-function railClearance(a,b,minX,maxX,minZ,maxZ,top){
+function railClearance(a,b,minX,maxX,minZ,maxZ,top,support,segment){
  let lo=0,hi=1
  for(const axis of [0,2]){
   const min=axis===0?minX:minZ,max=axis===0?maxX:maxZ
@@ -515,7 +557,10 @@ function railClearance(a,b,minX,maxX,minZ,maxZ,top){
   if(lo>hi)return 0
  }
  const dy=b[1]-a[1]
- return top-a[1]-dy*(dy<0?hi:lo)
+ const along=dy<0?hi:lo,height=top-a[1]-dy*along
+ if(support&&height>support.depth)
+  Object.assign(support,{depth:height,segment,along,hard:true,lip:top>2.9,normal:1})
+ return height
 }
 // Project the rounded pad and the metal strip on the vertical axis.
 // The glass needs lateral clearance, not the same gap above its rim.
@@ -556,18 +601,18 @@ export function rimAngle(i,previous,wanted,origin,s){
  }
  return lo
 }
-function rimLift(a,b,arm,i,origin,scale,pad){
+function rimLift(a,b,arm,i,origin,scale,pad,support=null){
  if(Math.min(a[1],b[1])>2.94+pad)return 0
  const front=Math.max(a[2],b[2])>=frontRail-pad
  const lip=Math.min(a[0],b[0])<=lipX+pad&&Math.max(a[2],b[2])>=lipZ-pad
  if(!front&&!lip)return 0
  const h=i===1?pad:jawHeight(a,b,arm,origin,i===5)*scale
- const rail=front?railClearance(a,b,-wallX,wallX,frontRail-pad,frontRail+pad,2.742+h):0
+ const rail=front?railClearance(a,b,-wallX,wallX,frontRail-pad,frontRail+pad,2.742+h,support,i):0
  return !lip?rail:Math.max(rail,
-  railClearance(a,b,lipX-pad,lipX+pad,lipZ-pad,wallZ,2.934+h),
-  railClearance(a,b,-wallX,lipX+pad,lipZ-pad,lipZ+pad,2.934+h))
+  railClearance(a,b,lipX-pad,lipX+pad,lipZ-pad,wallZ,2.934+h,support,i),
+  railClearance(a,b,-wallX,lipX+pad,lipZ-pad,lipZ+pad,2.934+h,support,i))
 }
-export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity,depths=null){
+export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity,depths=null,supports=null){
  const pad=.113*scale+.02,outerX=wallX-pad,outerZ=wallZ-pad
  let stopped=false
  // Correcting swing changes the pitch of the head too.
@@ -576,15 +621,18 @@ export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity,depths=null){
   let dx=0,dz=0,lift=0
   for(let arm=0;arm<jaws.length;arm++){
    const points=armPoints(arm,jaws[arm],origin,scale)
+   const support=supports?.[arm]
    let height=0
    for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i]
     if(Math.abs(b[0]+dx)>outerX)dx=Math.sign(b[0])*outerX-b[0]
     if(Math.abs(b[2]+dz)>outerZ)dz=Math.sign(b[2])*outerZ-b[2]
     if(Math.min(a[1],b[1])>Math.max(2.94,deck)+pad)continue
-    height=Math.max(height,rimLift(a,b,arm,i,origin,scale,pad))
+    height=Math.max(height,rimLift(a,b,arm,i,origin,scale,pad,support))
     if(b[1]<deck+pad){
      const h=i===1?pad:jawHeight(a,b,arm,origin,i===5)*scale
+     if(support&&deck+h-b[1]>support.depth)
+      Object.assign(support,{depth:deck+h-b[1],segment:i,along:1,hard:true,lip:false,normal:1})
      height=Math.max(height,deck+h-b[1])
     }
    }
@@ -655,28 +703,68 @@ export function distanceAssist(x,z){
  return u*u*(3-2*u)
 }
 
+// A contact may land partway along the rubber or on the bent link.
+function bearingPoint({arm,segment,along},jaws,pose){
+ const a=fingerPoint(arm,jaws[arm],segment-1,pose.turn,pose)
+ const b=fingerPoint(arm,jaws[arm],segment,pose.turn,pose)
+ return a.map((v,k)=>v+(b[k]-v)*along)
+}
+
+// Let the free jaws curl in first, only while the original foot is loaded.
+// Never carry an anchor into pickup or keep a moving prize glued to the pad.
+export function checkPivot(g,s,jaws,deck){
+ const foot=g.pivot
+ if(!foot||g.phase!=='close')return
+ const {arm,t}=foot
+ if(g.t>=.12){g.pivot=null;return}
+ const p=headPose(g,s)
+ p.y-=.01*s
+ const points=armPoints(arm,jaws[arm],p,s)
+ if(t){
+  const hit=panelOverlap(t,points,p,s)
+  if(!hit||hit.segment<4||hit.ny>-.32)g.pivot=null
+ }else{
+  const pad=.113*s+.02
+  for(let i=4;i<=5;i++){
+   const a=points[i-1],b=points[i]
+   if(rimLift(a,b,arm,i,p,s,pad)>0||b[1]<=deck+jawHeight(a,b,arm,p,i===5)*s)return
+  }
+  g.pivot=null
+ }
+}
+
 // Lower the suspended head about its loaded fingers. One arm defines a
 // pivot, two define a hinge, three carry the full load. The tilt is separate
 // from cable swing so a held contact does not spring back every tick.
 export function seatClaw(g,s,jaws,toys,deck,hubLimit,dt){
  const seats=[false,false,false],depths=[0,0,0]
+ const supports=jaws.map((_,arm)=>({arm,depth:0}))
  const start=g.y,startX=g.sx,startZ=g.sz
  g.y=Math.min(start,Math.max(hubLimit,start-2.65*dt))
- guardJaws(g,s,jaws,seats,deck,depths)
+ guardJaws(g,s,jaws,seats,deck,depths,supports)
  // Paying out cable slightly changes the angle. If this would push a tip
  // into the side of the rail, keep its last supported position.
  if(g.y>start){g.y=start;g.sx=startX;g.sz=startZ}
+ if(probeDescent(headPose(g,s),s,jaws,toys,dt,seats,supports))g.y=start
+ // Measure the pivot after the rejected downward step. Its cable angle
+ // differs from the trial pose, even when the motor has stalled.
  const p=headPose(g,s)
- if(probeDescent(p,s,jaws,toys,dt,seats))g.y=Math.max(start,g.y)
  // A grazing second support only carries part of the load. Switching it
  // straight to full support flips the tilt direction on alternate ticks.
  const deepest=Math.max(...depths,1e-6)
  let x=0,z=0,count=0
+ const loaded=[]
  for(let i=0;i<3;i++)if(seats[i]){
   const a=angles[i]+g.turn
   const load=depths[i]>1e-6?depths[i]/deepest:1
   x+=Math.sin(a)*load;z+=Math.cos(a)*load;count++
+  const foot=supports[i]
+  loaded.push({foot,load,before:bearingPoint(foot,jaws,p),stable:foot.segment>=4&&foot.normal>=.32})
  }
+ const previous=loaded.find(({foot,stable})=>stable&&foot.arm===g.pivot?.arm)
+ // With two simultaneous first contacts there is no leading jaw.
+ g.pivot=previous?.foot??(count===1&&loaded[0].stable?loaded[0].foot:null)
+
  if(count===3||g.y<=hubLimit+1e-5||g.t>=2.7)return true
  if(!count){g.blocked=0;return false}
  // Roll the unloaded side down without driving the perched tip through a
@@ -687,13 +775,24 @@ export function seatClaw(g,s,jaws,toys,deck,hubLimit,dt){
  const ax=rx-z*step,az=rz+x*step
  const limit=Math.max(1,Math.hypot(ax,az)/.34)
  g.leanX=ax/limit;g.leanZ=az/limit
- const after=headPose(g,s)
- let drop=2.65*dt
- for(let i=0;i<3;i++)if(seats[i]){
-  const height=pose=>fingerPoint(i,jaws[i],5,g.turn,pose)[1]
-  drop=Math.min(drop,s*(height(after)-height(p)))
+ // Rotate about the loaded segment, not the carriage. Translating the
+ // head changes cable tilt, so solve the three coordinates together.
+ const bounds=travel(s)
+ for(let pass=0;pass<8;pass++){
+  const after=headPose(g,s)
+  let drop=2.65*dt,dx=0,dz=0,weight=0
+  for(const {foot,load,before,stable} of loaded){
+   const v=bearingPoint(foot,jaws,after)
+   drop=Math.min(drop,s*(v[1]-before[1]))
+   if(!stable)continue
+   dx+=load*s*(before[0]-v[0]);dz+=load*s*(before[2]-v[2]);weight+=load
+  }
+  g.y=Math.max(hubLimit,baseY-Math.max(0,drop))
+  if(!weight)break
+  g.sx=Math.max(-bounds.x-g.x,Math.min(bounds.x-g.x,sx+dx/weight))
+  g.sz=Math.max(-bounds.z-g.z,Math.min(bounds.z-g.z,sz+dz/weight))
+  if(Math.abs(g.x+g.sx-after.x)+Math.abs(g.z+g.sz-after.z)+Math.abs(g.y-after.y)<1e-6)break
  }
- g.y=Math.max(hubLimit,g.y-Math.max(0,drop))
  guardJaws(g,s,jaws,null,deck)
  // A new support may oppose the proposed pivot. Do not rock back across
  // the same corner next tick, or reset the stall timer on each half-cycle.

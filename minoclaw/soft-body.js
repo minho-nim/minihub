@@ -263,7 +263,7 @@ export function latches(t,hits){
 export const padding=p=>p?Math.min(.087,p.r*.42):.087
 /**
  * @typedef {{t:any, p:any, x:number, y:number, z:number, nx:number, ny:number, nz:number,
- * depth:number, segment:number, hook:boolean, rubber?:boolean, excess?:number,
+ * depth:number, segment:number, along?:number, hook:boolean, rubber?:boolean, excess?:number,
  * squeezeN?:number, limitN?:number, joint?:string, seat?:number, wrap?:number,
  * upper?:JawHit, upperOnly?:boolean}} JawHit
  */
@@ -291,6 +291,7 @@ export function armContact(t,points,scale,deepest=false){
    if(depth<=0)continue
    const hit={t,p,depth,rubber,nx:rx/d,ny:d===1e-8?-1:ry/d,nz:rz/d,x:a[0]+dx*u,y:a[1]+dy*u,z:a[2]+dz*u,hook:false,segment:j}
    if(deepest){
+    hit.along=u
     hit.excess=depth-padding(p)*t.size
     if(!best||hit.excess>best.excess)best=hit
     continue
