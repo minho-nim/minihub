@@ -389,21 +389,15 @@ function loadBoard(){
  const rows=saved.get(selected)
  if(!rows){
   fill()
-  // Keep the first layout across a reload even before the first coin.
+  // Remember the initial stock before the first coin. Leave an unreadable save intact.
   if(!trial&&localStorage.getItem(boardKey(selected))===null)saveBoard()
   return
  }
- for(const row of rows){
-  addPlush(row.x,row.z,row.size,row.roll,row.yaw,row.index,row)
-  const t=toys.at(-1)
-  t.obj.rotation.set(row.pitch,row.yaw,row.roll)
-  t.y=row.y;t.roll=row.roll
-  if(row.bulk)[t.fill.x,t.fill.y,t.fill.z]=row.bulk
-  pose(t);t.rest=floor+deckHeight(t)
-  t.y=Math.max(t.y,t.rest)
-  clearChuteWall(t);containPads(t)
- }
- guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
+ // First opening per machine in this session. Restore the prizes, not
+ // yesterday's coordinates. Returning to a parked machine uses racks.
+ for(const row of rows)addPlush(0,0,row.size,0,0,row.index,row)
+ fill(Math.random,true)
+ saveBoard()
  saved.delete(selected)
 }
 const lineup=trial?[6,1,7,3,8,0,4,2,5]:[...rotation,...stock.slice(rotation.length).map((_,i)=>rotation.length+i)]
@@ -1044,7 +1038,7 @@ $('content').onclick=e=>{
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
 function gameHelp(){
- show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 기계 이름을 누르면 남은 인형을 무료로 랜덤 재배치하거나 10 P로 다시 채울 수 있어요.'+(trial?'':' 기계와 조명도 구매할 수 있어요.')+'</p>','확인')
+ show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 게임을 다시 켜면 남은 인형의 위치와 자세가 바뀌어요. 기계 이름을 누르면 남은 인형을 무료로 랜덤 재배치하거나 10 P로 다시 채울 수 있어요.'+(trial?'':' 기계와 조명도 구매할 수 있어요.')+'</p>','확인')
  $('releaseLink').onclick=versionInfo
  window.claw?.account($('content'))
 }
