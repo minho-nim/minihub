@@ -52,7 +52,8 @@ test('새 일정 → 사진으로: 찾은 일정을 고치고 고른 것만 한 
   const saved = await pc.evaluate(async () => {
     const db = await new Promise<IDBDatabase>(r => { const q = indexedDB.open('DayFlowDB'); q.onsuccess = () => r(q.result); });
     const all = await new Promise<{ title: string; date: string; startTime?: string; endTime?: string; category: string }[]>(r => { const q = db.transaction('schedules').objectStore('schedules').getAll(); q.onsuccess = () => r(q.result); });
-    db.close(); return all.filter(s => s.date === '2026-12-02' || s.date === '2026-12-18');
+    db.close(); // 다른 동기화 시험이 '오늘' 날짜로 일정을 넣으므로, 2026-12-18이 오늘인 날에도 겹치지 않게 사진 속 ‘송년회’만 본다
+    return all.filter(s => s.date === '2026-12-02' || (s.date === '2026-12-18' && s.title.includes('송년회')));
   });
   expect(saved.map(s => s.title).sort()).toEqual(['기존 회의', '치과 정기 검진']);
   expect(saved.find(s => s.title === '치과 정기 검진')).toMatchObject({ startTime: '15:00', endTime: '16:00', category: 'rose' });
