@@ -278,8 +278,8 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
     row=rest[i*3+1]
     section=tipSection(pose,T.MathUtils.clamp(row+length/2,0,length))
    }
-   const {radius,height}=section
-   positions.setXYZ(i,rest[i*3]*radius,height,rest[i*3+2]*radius)
+   const {radius,height,x,z}=section
+   positions.setXYZ(i,x+rest[i*3]*radius,height,z+rest[i*3+2]*radius)
   }
   positions.needsUpdate=true
   tip.geometry.computeVertexNormals()
@@ -403,7 +403,7 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   moving=active;lastAngle=angle
   for(const {mount} of prizes.values())mount.visible=false
   table.ids.forEach((id,i)=>{
-   const selected=shot?.index===i
+   const selected=shot?.index===i&&shot.time>=touch
    if(id==null||table.empty.has(i))return
    const {mount,hoop}=hanger(id)
    hoop.material=selected?litGold:gold

@@ -1,4 +1,4 @@
-import {clipTable,rotationClock,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
+import {clipTable,clipReplay,rotationClock,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
 import {ringCabinet} from './ring-cabinet.js'
 import {samePressure} from './pressure.js'
 import {attemptRuns,winCaption,gripPower} from './attempts.js'
@@ -318,7 +318,9 @@ const machines=[
 ]
 if(trial)machines.length=1
 const attempts=attemptRuns(machines.length,trial?null:localStorage,storageKey('minoAttempts'))
-let replayTries=0
+const ringAttempts=attemptRuns(1)
+let replayTries=0,ringWon=false
+const replayWon=()=>ringMode?ringWon:g.scored
 const rewards=new Array(stock.length)
 const scanStart=types.length,designs=trial?[]:loadDesigns()
 stock.forEach(({name,fur,reward},i)=>{types[i]=[name,fur,'봉제인형'];rewards[i]=reward})
@@ -838,7 +840,12 @@ function playback(active){
  $('coin').innerHTML=active?'0.5배 재생 중':coinHTML
  $('coin').classList.toggle('live',active)
  $('replay').textContent=active?'재생 종료':'다시 보기 ×0.5'
- $('side').hidden=!active
+ $('side').hidden=!active||ringMode
+ if(ringMode){
+  elapsed=0;before=active?{frame:null}:null
+  dirty=true
+  return
+ }
  if(active){
   // Physics is paused for replay. Save each live pose once, including
   // prizes that have already passed through the chute.
@@ -861,6 +868,12 @@ function playFrame(dt){
  before.frame=f
  const caption=capture?'GIF 만드는 중 '+Math.round(100*gifIndex/frames.length)+'%':loss&&elapsed>=lossTime&&elapsed<lossTime+.85?loss:'0.5배 재생 중'
  if($('coin').textContent!==caption)$('coin').textContent=caption
+ if(ringMode){
+  renderRing(renderer,f,camera.aspect,f.zoom)
+  dirty=false
+  encodeFrame()
+  return
+ }
  const live={...g},anglesNow=jaws,forceNow=padForce,bendNow=padBend,original=toys.splice(0)
  const {poses,jaws:recorded,padForce:forces,padBend:bends,...position}=f
  Object.assign(g,position);jaws=recorded;padForce=forces;padBend=bends
@@ -876,6 +889,9 @@ function playFrame(dt){
  for(const row of poses)applyPose(before.poses.get(row[0]))
  for(const t of original)if(!t.obj.parent)machine.add(t.obj,t.shadow)
  toys.splice(0,toys.length,...original);Object.assign(g,live);jaws=anglesNow;padForce=forceNow;padBend=bendNow
+ encodeFrame()
+}
+function encodeFrame(){
  if(capture){
   try{
    const last=gifIndex===frames.length-1
@@ -883,7 +899,7 @@ function playFrame(dt){
    if(last){
     const file=capture.finish()
     playback(false)
-    previewGif(file,show,replayTries,g.scored)
+    previewGif(file,show,replayTries,replayWon())
    }else gifIndex=Math.min(frames.length-1,gifIndex+6)
   }catch{
    playback(false);toast('GIF를 만들지 못했어요. 다시 시도해 주세요.')
@@ -894,7 +910,7 @@ $('gif').onclick=()=>{
  if(!frames.length||g.phase!=='idle'||capture||g.paused)return
  // Saving mid-replay always starts at frame zero. Keep the original
  // camera snapshot so cancelling or completing restores the live view.
- try{capture=gifCapture(canvas,replayTries,g.scored)}
+ try{capture=gifCapture(canvas,replayTries,replayWon())}
  catch{toast('GIF를 만들지 못했어요. 다시 시도해 주세요.');return}
  gifIndex=0
  if(!playing)playback(true)
@@ -956,12 +972,13 @@ function insert(){
  if(g.phase!=='idle'||g.paused||playing)return
  if(ringMode){
   if(ringArmed||carousel.shot||document.hidden)return
+  clearReplay()
   enableSound();tone(910);tone(1450,.28,.1)
   wheelClock.reset()
   ringArmed=ringInside=true
   ringControls()
   resize()
-  ringMessage('','','흰 클립 뒤쪽이 팁 아래에 오면 눌러요')
+  ringMessage('','','흰 클립이 팁 아래에 오기 전에 눌러요')
   aimRing()
   last=performance.now()
   $('ringPush').focus({preventScroll:true})
@@ -1049,6 +1066,7 @@ function ringControls(){
 }
 function switchRing(active){
  if(!trial)return
+ clearReplay()
  if(active){
   if(!carousel){
    const ids=stock.flatMap((item,i)=>item.model?[]:[i])
@@ -1111,9 +1129,10 @@ function aimRing(){
 }
 function pressRing(){
  if(!ringMode||!ringArmed||g.paused||document.hidden||carousel.shot)return
- // Freeze the last pose actually drawn. Advancing again here can turn
- // a visible hit into a miss on phones with uneven frame intervals.
+ // Start from the last visible pose. The wheel coasts during descent.
  if(!fire(carousel))return
+ replayTries=ringAttempts.drop(0)
+ frames.push(...clipReplay(carousel,ringZoom,ringInside))
  last=performance.now()
  aimRing()
  ringControls()
@@ -1140,7 +1159,7 @@ function stepRing(dt){
    ringMessage('empty','빈 클립','정확히 맞혔지만 인형이 없어요')
    tone(320,.09)
   }else{
-   const reason=(shot.contact?'가장자리 · ':'')+timingLabel(shot.error)
+   const reason=(shot.contact?'가장자리 미끄러짐 · ':'')+timingLabel(shot.error)
    ringMessage('miss','실패',reason)
    tone(290,.12);tone(155,.19,.10)
   }
@@ -1153,10 +1172,13 @@ function stepRing(dt){
  ringArmed=ringInside=false
  ringControls()
  $('coin').focus({preventScroll:true})
- if(result.outcome==='win'){
+ ringWon=result.outcome==='win'
+ $('gif').hidden=$('replay').hidden=false
+ if(ringWon){
+  replayTries=ringAttempts.win(0)
   const {name,reward}=award(result.id)
   $('ringWins').textContent=String(++ringWins)
-  ringMessage('win','성공',name+'  +'+reward+' P')
+  ringMessage('win','성공',winCaption(replayTries)+'\n'+name+'  +'+reward+' P')
   refresh();saveGame();winSound()
  }
 }
@@ -1220,7 +1242,7 @@ $('content').onclick=e=>{
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
 function gameHelp(){
  if(ringMode){
-  show('<h2>회전 클립 뽑기</h2><p>무료 코인 한 개로 한 번 눌러요. 코인을 넣으면 원판이 돌아가요. 시간 제한은 없어요.</p><p>인형이 달린 흰 클립을 보세요. 뒤쪽 손잡이의 가운데가 실리콘 팁 바로 아래에 올 때 누르기 버튼이나 스페이스 키를 누르면 그 위치에서 멈춰요.</p><p>팁이 손잡이 위에 온전히 올라가면 뒤가 내려가고 앞이 열려요. 가장자리에 걸치면 열리지 않아요. 빈 클립 5개에는 인형이 없어요.</p><p>시도가 끝나면 다시 코인을 넣거나 기계 이름을 눌러 집게 기계로 돌아갈 수 있어요.</p>','확인')
+  show('<h2>회전 클립 뽑기</h2><p>무료 코인 한 개로 한 번 눌러요. 코인을 넣으면 원판이 돌아가요. 시간 제한은 없어요.</p><p>인형이 달린 흰 클립을 보세요. 누르기 버튼이나 스페이스 키를 누르면 팁이 내려오는 0.46초 동안 원판이 더 돌아요. 뒤쪽 손잡이 가운데가 팁 아래로 들어오도록 미리 눌러요.</p><p>팁이 손잡이 위에 온전히 올라가면 뒤가 내려가고 앞이 열려요. 가장자리에 걸치면 팁이 옆으로 미끄러져요. 빈 클립 5개에는 인형이 없어요.</p><p>성공과 실패 모두 다시 보거나 GIF로 저장하고 공유할 수 있어요. 다시 코인을 넣거나 기계 이름을 눌러 집게 기계로 돌아갈 수 있어요.</p>','확인')
   window.claw?.account($('content'))
   return
  }
@@ -1990,6 +2012,11 @@ function loop(now){
   // Avoid repeated canvas reallocations on very slow frames.
   if(slow>=6&&quality>floorQuality){quality=dt>.08?floorQuality:Math.max(floorQuality,quality-.18);slow=fast=0;resize()}
   else if(fast>=150&&quality<1){quality=Math.min(1,quality+.18);fast=slow=0;resize()}
+ }
+ if(ringMode&&playing){
+  submitted=!g.paused
+  if(submitted)playFrame(Math.min(dt,.12))
+  requestAnimationFrame(loop);return
  }
  if(ringMode){
   submitted=dirty||!g.paused&&(ringArmed||ringZoom!==Number(ringInside))

@@ -352,6 +352,8 @@ main[inert] aside{opacity:.52}
 }
 
 #ringDeck,body[data-ring] :is(#view>.hints,#view>button,.top,.controls,#coin),#studio[hidden]{display:none}
+body[data-ring]:not([data-ring-play]) #view :is(#gif,#replay):not([hidden]){display:block}
+body[data-ring] #view #replay{left:auto;right:4%;translate:none}
 body[data-ring] #scene.closeup{mask-image:none;border-radius:0}
 body[data-ring] #view{cursor:default;overflow:hidden;border-radius:12px}
 body[data-ring]:not([data-ring-play]) #coin{display:flex;grid-column:1/-1;justify-content:center;align-items:center;margin-top:10px}
@@ -363,7 +365,7 @@ body[data-ring]:not([data-ring-play]) #ringDeck dd+dt{margin-left:24px}
 body[data-ring-play] #view #focus:not([hidden]){display:flex;top:auto;bottom:3%}
 body[data-ring-play] #ringPush:focus-visible{outline-offset:10px}
 body[data-ring] #ringFeedback{overflow-wrap:anywhere}
-body[data-ring] #ringText{min-width:0}
+body[data-ring] #ringText{min-width:0;white-space:pre-line}
 body[data-ring] #ringTarget{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(min-width:761px){body[data-ring] main{padding-block:80px 24px}body[data-ring] #view{width:min(62vw,81dvh)}}
 @media(max-height:550px) and (orientation:landscape){body[data-ring] main{padding-block:45px 8px}}
