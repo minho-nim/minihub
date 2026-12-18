@@ -1,10 +1,15 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.23",
+  "version": "0.29.24",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
+    {
+      "title": "회전 뽑기 조준판 숨김",
+      "detail": "위쪽 조준판을 치웠어요. 흰 클립 뒤쪽의 가운데가 실리콘 팁 바로 아래에 오면 눌러요.",
+      "trial": true
+    },
     {
       "title": "회전 뽑기 한 판",
       "detail": "전체 기계에서 무료 코인을 넣으세요. 원판이 천천히 돌고 누를 때 정면에서 조금 확대돼요.",
