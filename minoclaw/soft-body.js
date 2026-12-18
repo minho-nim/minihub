@@ -73,6 +73,12 @@ import {referenceIds} from './prize-patterns.js'
 import {pattern,hasCut,balance} from './sewn-patterns.js'
 // Dressed patterns include accessory pads. Use the matching cut for plain stock toys.
 export function patternFor(id,stockCut=id<6){
+ const parts=cutPads(id,stockCut)
+ // Legacy photo silhouettes already provide their own contact samples.
+ earSections(parts,stockCut||id>=15)
+ return parts
+}
+function cutPads(id,stockCut){
  if(id>=15||(stockCut&&hasCut(id))){
   const {head,headZ,body,pads}=pattern(id)
   return [part('head',0,head[3],headZ,(head[0]+head[1])/2,.51,1),
@@ -124,19 +130,39 @@ export function scanParts(solid,height,lift,n,volume,amount){
  }
  return parts
 }
-// Fill the long straight spans in a sewn hanging ear. The cuff, lining
-// and coloured end all follow this continuous chain, in seam order.
-// Subdivide the existing mass rather than adding weight to the ears.
-function longEarSections(parts){
+// Order each ear in its own rest space. Height reverses on a folded
+// hood, and the cut can list a middle pad before either end.
+function earSections(parts,subdivide=true){
+ const head=parts[0]
+ if(head?.kind!=='head')return
  for(const side of [-1,1]){
   const pads=parts.filter(p=>(p.kind==='ear'||p.kind==='earTip')&&p.rest.x*side>0)
-   .sort((a,b)=>b.rest.y-a.rest.y)
-  if(pads.length<3)continue
+  if(pads.length<2)continue
+  let anchor=head.rest
+  for(let i=0;i<pads.length;i++){
+   let nearest=i
+   for(let j=i+1;j<pads.length;j++){
+    if(anchor.distanceToSquared(pads[j].rest)<anchor.distanceToSquared(pads[nearest].rest))nearest=j
+   }
+   const p=pads[nearest]
+   pads[nearest]=pads[i];pads[i]=p
+   anchor=p.rest
+  }
+  // Arc length (not the straight root-to-tip distance) and the width
+  // along that arc govern how much leverage the free end has.
+  let length=0,area=0
+  for(let i=1;i<pads.length;i++){
+   const a=pads[i-1],b=pads[i],span=a.rest.distanceTo(b.rest)
+   length+=span;area+=span*(a.r+b.r)
+  }
+  if(length<.001)continue
+  const width=area/length
+  const bend=clamp(length/(1.35+2.9*width)*1.9,.08,1)
   const mass=pads.reduce((sum,p)=>sum+p.m,0)
   const chain=[pads[0]]
   for(let i=1;i<pads.length;i++){
    const a=pads[i-1],b=pads[i]
-   const count=Math.ceil(a.rest.distanceTo(b.rest)/.205)
+   const count=subdivide?Math.ceil(a.rest.distanceTo(b.rest)/.205):1
    for(let j=1;j<count;j++){
     const u=j/count
     const point=a.rest.clone().lerp(b.rest,u)
@@ -145,19 +171,21 @@ function longEarSections(parts){
    }
    chain.push(b)
   }
-  let length=0
-  for(let i=1;i<chain.length;i++)length+=chain[i].rest.distanceTo(chain[i-1].rest)
+  // Additional samples share the existing mass. The sewn edge stays
+  // close to the head and the lining follows the same links as the nap.
   let along=0
   for(let i=0;i<chain.length;i++){
-   const p=chain[i]
-   if(i)along+=p.rest.distanceTo(chain[i-1].rest)
+   const p=chain[i],prev=chain[i-1]
+   if(prev)along+=p.rest.distanceTo(prev.rest)
    const u=along/length
    p.m=mass/chain.length
-   p.previous=i?chain[i-1]:null
-   p.bend=.12+.88*u
-   p.hang=.57*u*u
-   p.mobility=.012+u*u
+   p.previous=prev??null
+   p.bend=.12+.88*bend*u
+   p.hang=.46*length*bend*u*u
+   p.mobility=.012+bend*u*u
+   p.foldTravel=.017+Math.min(.78,length)*p.mobility
    p.contactDepth=0
+   if(prev)p.axis=new Vector3().subVectors(p.rest,prev.rest).normalize()
   }
  }
 }
@@ -171,7 +199,7 @@ export function rigToy(t){
  const cutId=t.obj.userData.patternId
  const distribution=hasCut(cutId)?balance(cutId):null
  const joined=referenceIds.includes(cutId)||!!ganadiKey(cutId)||isOutfit(cutId)
- if(cutId===7||cutId===26)longEarSections(parts)
+ if(t.obj.userData.pads)earSections(parts)
  const volume=distribution?distribution.volume/.17:profile?(profile[0]**2*profile[1]*.905+profile[3]**2*profile[4]*.98)/.302:1
  const density=clamp(t.mass/(t.size/.93)**2/Math.sqrt(volume),.68,1.35)
  // A round pad is suitable for pile support. A finger passing the thin
@@ -189,7 +217,9 @@ export function rigToy(t){
    .sort((a,b)=>a.rest.distanceToSquared(p.rest)-b.rest.distanceToSquared(p.rest))[0]
   p.parent=parent||null
   if(joined&&['arm','foot','tail','skirt'].includes(p.kind))p.parent=parts[1]
-  if(joined&&['ear','earTip'].includes(p.kind))p.parent=parts[0]
+  // The seam starts on the head. Distal pads of the loose-panel cuts
+  // keep their nearest core for the claw's under-hook direction.
+  if((joined||p.previous===null)&&(p.kind==='ear'||p.kind==='earTip'))p.parent=parts[0]
  }
  const weight=parts.reduce((s,p)=>s+p.m,0)||1
  const center=new Vector3()
@@ -219,15 +249,14 @@ export function rigToy(t){
    const arm=p.rest.distanceTo(root.rest)
    if(chain===tails)p.bend=clamp((arm-.23)*1.6,.18,1)
    let neighbour=null,span=.5
-   for(const q of chain){
+   if(p.mobility){
+    neighbour=p.previous
+    if(neighbour)span=p.rest.distanceTo(neighbour.rest)
+   }else for(const q of chain){
     if(chain===ears&&q.rest.x*p.rest.x<0)continue
     if(q.rest.distanceTo(root.rest)>=arm)continue
     const d=p.rest.distanceTo(q.rest)
     if(d<span){span=d;neighbour=q}
-   }
-   if(p.hang!==undefined){
-    neighbour=p.previous
-    if(neighbour)span=p.rest.distanceTo(neighbour.rest)
    }
    if(neighbour){
     // Remember the second neighbour for a padded bend limit on tails
@@ -267,8 +296,8 @@ export function rigToy(t){
  for(const p of parts)reach=Math.max(reach,p.rest.length()+(p.reach??p.r))
  const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
  t.fill=stuffing()
- const longEars=ears.some(p=>p.mobility)
- const solidPanels=longEars?panels.filter(p=>!p.mobility):panels
+ const longEars=ears.some(p=>p.hang>.06||p.mobility&&p.rest.length()+p.r>1)
+ const solidPanels=ears.some(p=>p.mobility)?panels.filter(p=>!p.mobility):panels
  t.rig={parts,panels,solidPanels,supports,ears,details,links,limbs,flexible:ears.concat(tails),longEars,reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
@@ -564,6 +593,7 @@ export function drape(t,deck,dt){
  for(const p of rig.parts)if(!p.drape)core=Math.max(core,(p.vertical??p.r*size*fill.y)-p.world.y)
  const height=t.y-deck
  inv.copy(rig.q).invert()
+ up.set(0,1,0).applyQuaternion(inv)
  for(const p of rig.flexible){
   const w=p.world,r=p.r*size
   const x=t.x+w.x,y=t.y+w.y,z=t.z+w.z
@@ -576,8 +606,10 @@ export function drape(t,deck,dt){
    if(p.hang&&!t.falling){
     // Resolve gravity across the seam. A vertical ear is already
     // hanging, whereas a horizontal ear can drape over a shoulder.
-    const across=1-rig.down.y**2
-    dy=Math.max(-p.hang*size*(.12+.88*across),Math.min(0,reach-height))
+    // The stuffing holds the sewn angle inside 30 degrees of vertical.
+    // Outside that cone the transverse load rises to full at horizontal.
+    const across=Math.max(0,1-p.axis.dot(up)**2/.75)
+    dy=Math.max(-p.hang*size*across,Math.min(0,reach-height))
    }
    if(sink>0&&reach+.055*size>height){
     dy=sink
@@ -614,7 +646,7 @@ export function drape(t,deck,dt){
   }
   // At the deck the root has to turn around the cheek as well. The
   // skin at the actual sewn edge is held by the head in bind().
-  const travel=p.mobility&&!p.grounded ? .017+.78*p.mobility : .13+.57*bend
+  const travel=p.mobility&&!p.grounded ? p.foldTravel : .13+.57*bend
   foldTarget.clampLength(0,travel)
   const folding=foldTarget.lengthSq()>d.lengthSq()
   d.lerp(foldTarget,1-Math.exp(-dt/(folding?.041:.115)))
@@ -649,6 +681,9 @@ export function flex(t,dt,lift){
  // after integration. Do not turn their release into a spring kick.
  for(const p of rig.flexible??[]){
   p.delta.sub(p.drape).sub(p.correction)
+  // Keep the turn along the floor in the recovery target. Discarding
+  // it on lift would snap the tip back before the stuffing expands.
+  if(p.grounded&&p.mobility)p.drape.add(p.correction)
   p.correction.set(0,0,0)
  }
  // Equal and opposite spring/damper impulses along each sewn link.

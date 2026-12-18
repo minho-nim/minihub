@@ -4221,3 +4221,88 @@ test('차면 회전판이 잠깐 가속하고 고리에 달린 인형만 기울�
  assert.equal(drive.hit({},true,false,1,1800,1),false)
  assert.ok(Math.abs(prizePose(take.at(-1),1).tilt)<.002)
 })
+
+function stockEars(id,roll=0){
+ const t=plush(id,roll)
+ t.y=4
+ t.vx=t.vy=t.vz=0
+ t.obj.userData.patternId=id
+ rigToy(t)
+ return t
+}
+function earSide(t,sign){
+ return t.rig.ears.filter(p=>sign*p.rest.x>0).sort((a,b)=>a.mobility-b.mobility)
+}
+function stepEars(t){flex(t,.01,false);pose(t);drape(t,deckY,.01)}
+
+test('기계에 나오는 모든 귀를 좌우 봉제선에 따라 연결하고 질량과 접점을 유지한다',async()=>{
+ const {available}=await import('./lineup.js')
+ for(const id of available){
+  const t=stockEars(id)
+  for(const sign of [-1,1]){
+   const side=earSide(t,sign)
+   if(hasCut(id)){
+    const original=sewnCut(id).pads.filter(([kind,x])=>kind.startsWith('ear')&&x*sign>0)
+    assert.ok(Math.abs(side.reduce((s,p)=>s+p.m,0)-.015*original.length)<1e-7,id)
+   }
+   if(side.length<2){
+    assert.ok(!side[0]?.mobility)
+    continue
+   }
+   assert.equal(side[0].previous,null)
+   assert.equal(side[0].parent,t.rig.parts[0])
+   for(const [i,p] of side.entries()){
+    assert.ok(t.rig.panels.includes(p)&&!t.rig.solidPanels.includes(p))
+    if(!i)continue
+    assert.equal(p.previous,side[i-1])
+    const link=t.rig.links.find(l=>l.tip===p)
+    assert.ok(link.root===p.previous&&link.span>0&&link.span<=.205001,id)
+   }
+  }
+ }
+ const hood=earSide(stockEars(45),1)
+ assert.ok(hood[1].rest.y>hood[0].rest.y&&hood.at(-1).rest.y<hood[0].rest.y)
+ const bent=stockEars(47)
+ assert.ok(earSide(bent,-1).at(-1).rest.y>earSide(bent,1).at(-1).rest.y)
+})
+
+test('같은 인형에 긴 귀와 짧은 귀를 달면 길이와 두께, 중력 방향에 따라 처짐이 달라진다',()=>{
+ function sag(length,r,angle=0){
+  const t=plush(0,angle)
+  t.y=4
+  const [head,body,root,tip]=patternFor(0,true)
+  for(const [p,x] of [[root,.52],[tip,.52+length]]){
+   p.kind='ear';p.r=r;p.rest.set(x,head.rest.y,head.rest.z)
+  }
+  t.obj.userData.pads=[head,body,tip,root]
+  rigToy(t)
+  const start=tip.world.y
+  for(let i=0;i<100;i++)stepEars(t)
+  return start-tip.world.y
+ }
+ const long=sag(.68,.10)
+ assert.ok(long>sag(.24,.10)+.05)
+ assert.ok(long>sag(.68,.22)+.01)
+ assert.ok(long>sag(.68,.10,Math.PI/2)+.05)
+})
+
+test('선 귀, 늘어진 귀, 짧은 귀와 되접힌 귀는 누른 쪽만 휘고 원래 굽이로 돌아온다',()=>{
+ for(const id of [2,16,24,29,45,47])for(const sign of [-1,1]){
+  const t=stockEars(id),tip=earSide(t,sign).at(-1),other=earSide(t,-sign).at(-1)
+  for(let i=0;i<80;i++)stepEars(t)
+  const rest=tip.delta.clone(),opposite=other.delta.clone()
+  const n={size:1,x:tip.world.x,y:t.y+tip.world.y,z:tip.world.z+tip.r*t.size+.045,
+   vx:0,vy:0,vz:0,rig:{panels:[{r:.19,world:new Vector3()}]}}
+  for(let i=0;i<42;i++){brushEars(t,n);stepEars(t)}
+  assert.ok(tip.delta.distanceTo(rest)>.06&&other.delta.distanceTo(opposite)<.005,id)
+  for(const link of t.rig.links)if(link.tip.mobility){
+   const ratio=link.tip.world.distanceTo(link.root.world)/(t.size*link.span)
+   assert.ok(ratio>.86&&ratio<1.1,id)
+  }
+  const frame=capturePose(t),pressed=tip.world.clone()
+  for(let i=0;i<140;i++)stepEars(t)
+  assert.ok(tip.delta.distanceTo(rest)<.002,id)
+  applyPose(frame)
+  assert.ok(tip.world.distanceTo(pressed)<1e-6,id)
+ }
+})
