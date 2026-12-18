@@ -4409,3 +4409,75 @@ test('가는 꼬리와 큰 머리가 닿으면 머리의 넓은 삼각형 사이
  assert.ok(Math.abs(edge(b).getX(3)+.39)<1e-6)
  unbind(a);unbind(b)
 })
+
+test('꼬리 끝이 두 방향에서 동시에 눌려도 한쪽의 압력만 남지 않는다',()=>{
+ const t=stockEars(9)
+ for(let i=0;i<100;i++)stepEars(t)
+ const {tails}=t.rig
+ const tip=tails.find(p=>!tails.some(q=>q.previous===p))
+ const start=tip.world.clone()
+ const panels=[new Vector3(1,0,0),new Vector3(0,0,-1)].map(n=>({
+  r:.27,world:start.clone().addScaledVector(n,.27+tip.r*t.size-.084)
+ }))
+ const corner={size:1,x:0,y:t.y,z:0,vx:0,vy:0,vz:0,rig:{panels}}
+ brushNeighbours(t,corner,true)
+ stepEars(t)
+ for(const q of panels)assert.ok(tip.world.distanceTo(q.world)>q.r+tip.r*t.size-.05)
+ for(let i=0;i<180;i++)stepEars(t)
+ assert.ok(tip.world.distanceTo(start)<.002)
+})
+
+test('꼬리 안감과 겉감은 한 겹으로 이어지고 휘어도 같은 단면을 유지한다',async()=>{
+ const {sweep}=await import('./tailoring.js')
+ const t=stockEars(9)
+ sweep(t.obj,0xf77c23,[[0,-.433,-.12,0],[0,-.517,-.418,.149],[0,-.61,-.683,.118],
+  [.047,-.537,-.86,.096],[.075,-.368,-.947,.069],[.086,-.26,-.957,0]],1,2,0xffe69a)
+ const mesh=t.obj.children[0],geo=mesh.geometry
+ const {centres}=mesh.userData
+ const stride=geo.parameters.widthSegments+1
+ const {position,color}=geo.attributes
+ assert.equal(position.count,stride*centres.length/3)
+ const middle=Math.floor(position.count/stride/2)*stride
+ const lining=[color.getY(middle),color.getY(middle+(stride-1)/2)]
+ assert.ok(Math.max(...lining)>.5&&Math.min(...lining)<.3)
+ geo.userData.seams=new Uint8Array(position.count).fill(2)
+ geo.userData.sections=[{start:0,stride,centres}]
+ const tip=t.rig.tails.find(p=>!t.rig.tails.some(q=>q.previous===p))
+ const panel={r:.27,world:tip.world.clone().add(new Vector3(.18,0,-.13))}
+ const other={size:1,x:0,y:t.y,z:0,vx:0,vy:0,vz:0,rig:{panels:[panel]}}
+ for(let i=0;i<50;i++){brushNeighbours(t,other,true);stepEars(t)}
+ deform(t)
+ const after=mesh.geometry.attributes.position
+ const v=(attr,i)=>new Vector3().fromBufferAttribute(attr,i)
+ for(let j=0;j<position.count;j+=stride){
+  assert.ok(v(after,j).distanceTo(v(after,j+stride-1))<1e-5)
+  const k=j+(stride-1)/2
+  const original=v(position,j).distanceTo(v(position,k))
+  const pressed=v(after,j).distanceTo(v(after,k))
+  assert.ok(pressed>=original*.93-1e-6&&pressed<=original*1.02+1e-6)
+ }
+ unbind(t)
+})
+
+test('작은 손과 꼬리의 중심 간격이 커도 겉감이 닿으면 양쪽을 분리한다',()=>{
+ for(const reverse of [false,true]){
+  const a=clothSample('tail',0),b=clothSample('arm',.34)
+  a.rig.parts[0].mobility=.7
+  a.rig.tails=a.rig.parts
+  b.rig.tails=[]
+  for(const [t,r,x] of [[a,.13,.17],[b,.16,-.19]]){
+   t.y=4
+   t.rig.parts[0].r=t.rig.reach=r
+   const geo=new BufferGeometry()
+   geo.setAttribute('position',new Float32BufferAttribute([x,0,0,-x,0,0],3))
+   t.obj=new Mesh(geo)
+   pose(t)
+  }
+  const edge=t=>t.x+t.obj.geometry.attributes.position.getX(0)
+  assert.ok(a.x+a.rig.right<b.x+b.rig.left&&edge(a)>edge(b))
+  clothStops(reverse?[b,a]:[a,b])
+  deform(a);deform(b)
+  assert.ok(edge(a)<=edge(b))
+  unbind(a);unbind(b)
+ }
+})

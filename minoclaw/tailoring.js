@@ -444,8 +444,7 @@ export function sewExtra(parent,id){
   }
   if(id===9){
    sweep(parent,fur,[[0,-.433,-.12,0],[0,-.517,-.418,.149],[0,-.61,-.683,.118],
-    [.047,-.537,-.86,.096],[.075,-.368,-.947,.069],[.086,-.26,-.957,0]],1,2)
-   sweep(parent,0xffe69a,[[0,-.598,-.276,0],[0,-.659,-.432,.062],[0,-.712,-.68,.056],[.05,-.605,-.892,.044],[.075,-.387,-.997,0]],1,2)
+    [.047,-.537,-.86,.096],[.075,-.368,-.947,.069],[.086,-.26,-.957,0]],1,2,0xffe69a)
   }
   // Follow the surface of the stuffed tail with one continuous embroidered curl.
   if(id===23||id===24||id===25){
@@ -468,7 +467,11 @@ export function sewExtra(parent,id){
    part.rotation.z=p.angle
    if(p.kind==='ear'||p.kind==='earTip'||p.shape.startsWith('earPatch')||
       (id===22&&p.color===0xff822b))part.userData.seam=1
-   else if(p.kind==='tail'||(id===9&&p.shape==='cat'&&p.z<-.9))part.userData.seam=2
+   else if(p.kind==='tail'||(id===9&&p.shape==='cat'&&p.z<-.9)){
+    part.userData.seam=2
+    // The tips and lining of the flame share one sewn attachment.
+    if(id===9)part.userData.centres=[.086,-.214,-.948]
+   }
    else if(p.kind==='arm'||p.shape==='cuff')part.userData.seam=3
    else if(p.kind==='foot')part.userData.seam=4
    if(p.shape==='claw')part.rotation.x=-.79
@@ -1133,7 +1136,7 @@ function careLabel(vertices,normals,colors,indices,side,small=false,tag=false){
 export function finish(parent,id){
  const parts=parent.children.filter(item=>item.material===details)
  if(!decor.has(id)){
-  const vertices=[],normals=[],colors=[],indices=[],uv=[],seams=[]
+  const vertices=[],normals=[],colors=[],indices=[],uv=[],seams=[],sections=[]
   parent.children.forEach(o=>o.updateMatrix())
   {
    const meshes=parent.children.filter(o=>o.isMesh)
@@ -1144,6 +1147,12 @@ export function finish(parent,id){
   for(const o of parts){
    const geo=o.geometry.clone().applyMatrix4(o.matrix)
    const offset=vertices.length/3,c=o.userData.tint
+   const centres=o.userData.centres
+   if(centres){
+    const stride=geo.attributes.position.count*3/centres.length
+    const cols=centres.length===3?o.geometry.parameters.widthSegments+1:0
+    sections.push({start:offset,stride,centres,cols})
+   }
    if(o.userData.seam)seams.push([offset,geo.attributes.position.count,o.userData.seam])
    if(hasCut(id)){
     const source=o.geometry.attributes.uv
@@ -1166,6 +1175,7 @@ export function finish(parent,id){
   geo.setIndex(indices)
   if(hasCut(id))while(uv.length<vertices.length/3*2)uv.push(0,0)
   if(hasCut(id))geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  if(sections.length)geo.userData.sections=sections
   if(seams.length){
    const ranges=geo.userData.seams=new Uint8Array(vertices.length/3)
    for(const [start,count,kind] of seams)ranges.fill(kind,start,start+count)
@@ -1185,12 +1195,18 @@ export function finish(parent,id){
 }
 
 // Shape a closed panel around a curved centreline with varying cross sections.
-export function sweep(parent,color,points,depth=1,seam=0){
+export function sweep(parent,color,points,depth=1,seam=0,lining=0){
  const rear=points.every(p=>Math.abs(p[0])<.1)||points.every(p=>p[2]<-.25)
  const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)),false,'catmullrom')
  const radii=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(p[3],0,0)),false,'catmullrom')
  const item=stuffed(parent,color,0,0,0,1)
- const geo=points.length>6?new T.SphereGeometry(1,cabinet?7:20,points.length*(cabinet?2:5)):item.geometry.clone(),pos=geo.attributes.position
+ // A contrast panel is stitched into the same tube. A second, narrower
+ // tube can emerge through the outside of a bend and disappear again.
+ const cloth=item.userData.tint,trim=lining?new T.Color(lining):null
+ if(trim)item.userData.tint=new T.Color(0xffffff)
+ const tube=seam===2&&points.some(p=>p[3]>.04)
+ if(tube)item.userData.centres=[]
+ const geo=lining?new T.SphereGeometry(1,cabinet?14:32,cabinet?12:24):points.length>6?new T.SphereGeometry(1,cabinet?7:20,points.length*(cabinet?2:5)):item.geometry.clone(),pos=geo.attributes.position
  if(!geo.attributes.color)geo.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(pos.count*3).fill(1),3))
  for(let i=0;i<pos.count;i++){
   const t=Math.acos(-pos.getY(i))/Math.PI
@@ -1200,6 +1216,11 @@ export function sweep(parent,color,points,depth=1,seam=0){
   const across=rear?new T.Vector3(0,axis.z,-axis.y).normalize():new T.Vector3(axis.y,-axis.x,0).normalize()
   const out=new T.Vector3().crossVectors(across,axis)
   const angle=Math.atan2(pos.getZ(i),pos.getX(i)),r=radii.getPoint(t).x
+  if(tube&&i%(geo.parameters.widthSegments+1)===0)item.userData.centres.push(center.x,center.y,center.z)
+  if(trim){
+   const u=T.MathUtils.smoothstep(Math.cos(angle),.64,.9)*T.MathUtils.smoothstep(t,.14,.38)*(1-T.MathUtils.smoothstep(t,.75,.91))
+   geo.attributes.color.setXYZ(i,cloth.r+(trim.r-cloth.r)*u,cloth.g+(trim.g-cloth.g)*u,cloth.b+(trim.b-cloth.b)*u)
+  }
   center.addScaledVector(across,r*Math.cos(angle)).addScaledVector(out,depth*r*Math.sin(angle))
   pos.setXYZ(i,center.x,center.y,center.z)
  }
