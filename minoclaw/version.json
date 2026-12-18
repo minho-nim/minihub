@@ -1,6 +1,6 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.27",
+  "version": "0.29.28",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
@@ -11,8 +11,8 @@
       "trial": true
     },
     {
-      "title": "정면에서 한 번만 확대",
-      "detail": "코인을 넣으면 화면이 부드럽게 가까워져요. 뽑는 순간에는 선택한 배율을 유지해요.",
+      "title": "회전 뽑기 시점 유지",
+      "detail": "첫 코인에만 정면에서 확대돼요. 결과가 뜨거나 다음 코인을 넣어도 같은 거리에서 볼 수 있어요.",
       "trial": true
     },
     {

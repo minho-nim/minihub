@@ -1,4 +1,4 @@
-import {roundHistory,lensStep,lensEase,gifFrame} from './round.js'
+import {roundHistory,ringLens,lensStep,lensEase,gifFrame} from './round.js'
 import {clipTable,clipReplay,rotationClock,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
 import {ringCabinet} from './ring-cabinet.js'
 import {samePressure} from './pressure.js'
@@ -335,7 +335,7 @@ designs.forEach(register)
 function safeRead(s){try{return JSON.parse(s)}catch{return null}}
 let ringMode=false,carousel,renderRing
 let ringArmed=false
-const wheelClock=rotationClock()
+const wheelClock=rotationClock(),ringView=ringLens()
 let owned=[0],selected=0,points=0
 const profile=()=>machines[selected]
 const scale=()=>profile().size/.93
@@ -870,7 +870,7 @@ function finishRound(reason='',empty=false){
  const result=rounds.finish(reason,empty)
  if(!result)return
  resultCard=result
- inside=false
+ if(!ringMode)inside=false
  fullDetail=true
  document.body.setAttribute('data-result','')
  counters(ringMode?ringIndex:selected)
@@ -1034,7 +1034,7 @@ function insert(){
  if(document.hidden||ringMode&&(ringArmed||carousel.shot))return
  clearReplay()
  fullDetail=false
- inside=true
+ inside=ringMode?ringView.coin():true
  yaw=homeYaw;pitch=homePitch;zoom=1
  $('focus').textContent='전체 보기'
  if(ringMode){
@@ -1070,6 +1070,7 @@ function drop(){
 }
 $('focus').onclick=()=>{
  if(playing||(ringMode?!ringArmed||carousel.shot:g.phase!=='aim'))return
+ if(ringMode)ringView.release()
  inside=!inside;zoom=1;dirty=true
  $('focus').textContent=inside?'전체 보기':'내부 보기'
 }
@@ -1142,6 +1143,7 @@ function switchRing(active){
   boardReady=true
  }
  ringMode=active
+ ringView.release()
  focus=0;inside=false
  document.body.toggleAttribute('data-ring',active)
  if(active){
@@ -1192,6 +1194,7 @@ function pressRing(){
  // Start from the last visible pose. The wheel coasts during descent.
  if(!fire(carousel))return
  rounds.begin(ringIndex)
+ ringView.hold(focus)
  frames.push(...clipReplay(carousel,focus))
  last=performance.now()
  aimRing()
@@ -2070,7 +2073,7 @@ function loop(now){
  }
  // Never push in a second time on a drop. Stop the lens at the last
  // displayed view when a player fires during the initial transition.
- const canZoom=ringMode?!carousel.shot:g.phase==='idle'||g.phase==='aim'
+ const canZoom=ringMode?ringArmed&&!ringView.held:g.phase==='idle'||g.phase==='aim'
  const movingLens=!g.paused&&canZoom&&focus!==Number(inside)
  if(movingLens){
   focus=lensStep(focus,inside,dt,reducedMotion.matches)
