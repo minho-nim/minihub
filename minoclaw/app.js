@@ -1054,7 +1054,7 @@ function insert(){
  window.claw?.record('play')
  enableSound();tone(910);tone(1450,.28,.1)
  $('toast').hidden=true
- g.time=40;g.clockRunning=false;last=performance.now();acc=0
+ g.time=40;g.clockRunning=false;pileQuiet=false;last=performance.now();acc=0
  change('aim','조작 대기')
  resize()
 }
@@ -1824,6 +1824,7 @@ function settle(){
  guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
 }
 const resting=pileRest()
+let pileQuiet=false
 // The ring never reads the pile. An empty, played-out board is still
 // initialized and must not refill on subsequent machine switches.
 let boardReady=!startOnRing
@@ -1970,7 +1971,8 @@ function tick(dt){
  }
  break
  }
- if(!resting(toys,dt,g.phase==='aim'&&!grips.size))physics(dt)
+ pileQuiet=resting(toys,dt,g.phase==='aim'&&!grips.size)
+ if(!pileQuiet)physics(dt)
  guardStep(g,scale(),jaws,motorStart,floor)
  // Tall piles can reach the open rubber tips even at travel height.
  guardCloth(g,scale(),jaws,toys,grips,opening(),floor,dt)
@@ -2091,9 +2093,9 @@ function loop(now){
   if(submitted)renderRing(renderer,carousel,camera.aspect,focus)
   dirty=false;requestAnimationFrame(loop);return
  }
- // While waiting for the first direction only the lens and coin need
- // animation. The pile was already settled before controls unlocked.
- const waiting=g.phase==='aim'&&!g.clockRunning&&g.t>=.24&&!keys.size&&!touch.size
+ // Wait for actual rest before sleeping. Freezing a moving pile makes
+ // its remaining deformation restart all at once during the drop.
+ const waiting=g.phase==='aim'&&!g.clockRunning&&pileQuiet&&g.t>=.24&&!keys.size&&!touch.size
  if(waiting)acc=0
  if(!g.paused&&!waiting&&g.phase!=='idle'){
  if(dt>1&&g.phase==='aim'&&g.clockRunning)g.time=Math.max(.01,g.time-(dt-1))
