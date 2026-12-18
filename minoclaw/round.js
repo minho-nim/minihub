@@ -42,6 +42,18 @@ export function roundHistory(runs){
  }
 }
 
+// Keep even a partially completed zoom through the result, replay and
+// next coin. Only an explicit view change or switching machines unlocks it.
+export function ringLens(){
+ let frozen=null
+ return {
+  get held(){return frozen!==null},
+  coin(){return frozen===null||frozen>=.5},
+  hold(zoom){frozen=zoom},
+  release(){frozen=null}
+ }
+}
+
 // A single front view transition. A press locks the exact displayed zoom,
 // even if it comes before the coin-in transition ends.
 export function lensStep(value,target,dt,reduced=false){

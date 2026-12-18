@@ -421,6 +421,11 @@ body[data-ring] #ringSight:not([hidden]){display:block;position:absolute;top:10p
  #roundFeedback{min-height:46px;font-size:15px}
  #ringPush{width:clamp(68px,10dvh,86px);height:auto;aspect-ratio:1;font-size:18px}
  #roundDeck dl{padding-inline:12px}
+ /* Reserve the result rows so replacing the push button never resizes
+    the 3D view. Allow taller content when text is enlarged. */
+ body[data-ring] .panel:not(#tray){min-height:218px}
+ body[data-ring] #roundFeedback{min-height:56px}
+ body[data-ring-play] #roundDeck{grid-template-rows:auto 1fr}
 }
 body[data-result] #roundDeck{gap:8px}
 body[data-result] #roundFeedback{min-height:55px}

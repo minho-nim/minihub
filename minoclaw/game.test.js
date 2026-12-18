@@ -3646,7 +3646,7 @@ test('같은 원단을 공유해도 흰 천과 자수의 색, 요철은 다른 �
  for(let i=4;i<b.rgba.length;i+=8)assert.equal(a.rgba[i],b.rgba[i])
 })
 
-import {roundHistory,lensStep,lensEase,gifFrame} from './round.js'
+import {roundHistory,ringLens,lensStep,lensEase,gifFrame} from './round.js'
 
 test('두 기계는 같은 결과판을 쓰고 실패·빈 클립·동시 획득과 다음 기록을 따로 센다',()=>{
  const history=roundHistory(attemptRuns(2))
@@ -3671,6 +3671,22 @@ test('두 기계는 같은 결과판을 쓰고 실패·빈 클립·동시 획득
  assert.equal(history.finish().message,'1회 만에 뽑았어요!\n2개 동시 획득  +35 P')
  assert.deepEqual(history.stats(0),{plays:3,wins:3})
  assert.deepEqual(history.stats(1),{plays:2,wins:1})
+})
+
+test('회전 뽑기는 결과와 다음 코인에서 누른 배율을 유지하고 직접 바꿀 때만 풀린다',()=>{
+ const lens=ringLens()
+ assert.equal(lens.held,false)
+ assert.equal(lens.coin(),true)
+ for(const view of [1,0,.19,.72]){
+  lens.hold(view)
+  for(let n=0;n<3;n++){
+   assert.equal(lens.coin(),view>=.5)
+   assert.equal(lens.held,true)
+  }
+  lens.release()
+  assert.equal(lens.held,false)
+  assert.equal(lens.coin(),true)
+ }
 })
 
 test('정면 확대는 같은 시간에 같은 배율에 도착하고 움직임 줄이기를 따른다',()=>{
