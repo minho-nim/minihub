@@ -117,10 +117,24 @@ test('Gemini 호출 제한·한도 초과를 알기 쉽게 알린다', async ({ 
   await page.getByLabel(/직접 겪은 내용/).fill('QUOTA-OVER 시험용 경험 글입니다.');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
   await expect(page.getByRole('alert')).toContainText('사용 한도를 넘었어요');
+  // 실제 구글 429 모양: 한도 이름(PerDay·PerMinute)으로 구분하고, 분 한도는 구글이 알려 준 초를 안내한다(2026-12-18)
+  await page.getByLabel(/직접 겪은 내용/).fill('REAL-DAILY 시험용 경험 글입니다.');
+  await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
+  await expect(page.getByRole('alert')).toContainText('사용 한도를 넘었어요');
+  await page.getByLabel(/직접 겪은 내용/).fill('REAL-MINUTE 시험용 경험 글입니다.');
+  await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
+  await expect(page.getByRole('alert')).toContainText('41초쯤 뒤에');
   // 구글 서버가 잠깐 붐비면(503) 알아서 다시 불러 성공하고, 계속 붐비면 붐빈다고 알린다
   await page.getByLabel(/직접 겪은 내용/).fill('OVERLOAD-ONCE 시험용 경험 글입니다.');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
   await expect(page.getByLabel('제목')).toHaveValue(/가짜 Gemini가 쓴 제목/);
+  // 기본 모델만 한도에 걸리면 대체 모델로 다시 불러 초안이 만들어진다(무료 한도는 모델마다 따로)
+  await page.getByLabel('제목').fill('바뀌기 전 제목');
+  await page.getByLabel(/직접 겪은 내용/).fill('LITE-BUSY 시험용 경험 글입니다.');
+  await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '확인' }).click();
+  await expect(page.getByLabel('제목')).toHaveValue(/가짜 Gemini가 쓴 제목/);
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByLabel(/직접 겪은 내용/).fill('OVERLOAD-ALWAYS 시험용 경험 글입니다.');
   await page.getByRole('button', { name: 'AI로 초안 만들기' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: '확인' }).click(); // 이미 쓴 원고를 덮어쓸지 묻는 앱 확인 창
