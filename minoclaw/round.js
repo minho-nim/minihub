@@ -42,9 +42,18 @@ export function roundHistory(runs){
  }
 }
 
+// The joystick has already applied its dead zone. Camera gestures and a
+// finger resting on the knob do not consume any of the aiming time.
+export function advanceAimClock(round,x,z,dt){
+ if(!round.clockRunning&&!x&&!z)return false
+ round.clockRunning=true
+ round.time=Math.max(0,round.time-dt)
+ return true
+}
+
 // Keep even a partially completed zoom through the result, replay and
 // next coin. Only an explicit view change or switching machines unlocks it.
-export function ringLens(){
+export function roundLens(){
  let frozen=null
  return {
   get held(){return frozen!==null},
