@@ -45,7 +45,7 @@ for(const width of [390,1400]) test(`업데이트 뒤 핵심 변경을 바로 �
   const summary=notice.getByRole('list',{name:'핵심 변경'});
   await expect(summary).toBeVisible();
   expect(await summary.getByRole('listitem').count()).toBeLessThanOrEqual(3);
-  await expect(summary.getByRole('listitem').first()).toHaveText("사진은 기기에서 OCR로 먼저 읽고 AI가 분석해요. 복잡한 표·흐린 글씨는 사진으로 보완하고, 읽은 원문도 고칠 수 있어요.");
+  await expect(summary.getByRole('listitem').first()).toHaveText('달력 위에 ‘프리셋’ 버튼을 꺼내 두어 ⋯ 메뉴를 열지 않고 바로 프리셋을 관리할 수 있어요.');
   await expect(summary.getByRole('listitem').first()).toHaveCSS('font-size','14px');
   await expect(summary.getByRole('listitem').first()).toHaveCSS('line-height','24px');
   await expect(notice).not.toContainText('RELEASE-NOTES');
