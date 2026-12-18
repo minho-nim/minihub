@@ -1,4 +1,4 @@
-import {roundHistory,ringLens,lensStep,lensEase,gifFrame} from './round.js'
+import {advanceAimClock,roundHistory,roundLens,lensStep,lensEase,gifFrame} from './round.js'
 import {clipTable,clipReplay,rotationClock,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
 import {ringCabinet} from './ring-cabinet.js'
 import {samePressure} from './pressure.js'
@@ -24,7 +24,6 @@ import {openCatalog} from './catalog.js'
 import {studio as openStudio,loadDesigns,rebuild} from './workshop.js'
 
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 const trial=document.body.hasAttribute('data-trial')
@@ -152,20 +151,23 @@ cyl(shell,chrome,.71,-1.42,2.406,.105,.076).rotation.x=pi/2
 box(shell,graphite,.71,-1.42,2.45,.026,.104,.022,0)
 aroundChute(white,1.83,7.08,.38,4.74)
 aroundChute(0xacc7d8,1.98,6.6,.13,4.35)
-// Smoked rear mirror with a diffuse tint like the cabinet in the reference photos.
-const mirror=new Reflector(new T.PlaneGeometry(6.57,5.39),{
- textureWidth:256,textureHeight:256,multisample:0,
- shader:{...Reflector.ReflectorShader,fragmentShader:Reflector.ReflectorShader.fragmentShader.replace(
- 'blendOverlay( base.rgb, color )','base.rgb * vec3(.38,.42,.5) + vec3(.009,.015,.024)')}
+// Frosted glass carries only the soft light from the case. Paint it once
+// so even a full machine never needs a second scene or render target.
+const frost=texture(256,192,(c,w,h)=>{
+ const tint=c.createLinearGradient(0,0,0,h)
+ for(const [y,color] of /** @type {[number,string][]} */ ([[0,'#162535'],[.13,'#354d65'],[.48,'#384d65'],[1,'#1e2e42']]))tint.addColorStop(y,color)
+ c.fillStyle=tint;c.fillRect(0,0,w,h)
+ for(const x of [0,w]){
+  const edge=c.createLinearGradient(x,0,x===0?70:w-70,0)
+  edge.addColorStop(0,'#7ce6ff60');edge.addColorStop(1,'#7ce6ff00')
+  c.fillStyle=edge;c.fillRect(0,0,w,h)
+ }
+ const light=c.createLinearGradient(18,0,170,90)
+ light.addColorStop(0,'#cde7ff00');light.addColorStop(.46,'#cde7ff15')
+ light.addColorStop(.61,'#cde7ff04');light.addColorStop(1,'#cde7ff00')
+ c.fillStyle=light;c.fillRect(0,0,w,h)
 })
-put(shell,mirror,0,4.715,-2.12)
-const reflect=mirror.onBeforeRender
-let reflectionFrame=0
-mirror.onBeforeRender=function(...args){
- // The tinted reflection can reuse its last frame while the claw moves.
- const stride=quality<.65?9:quality<.9||focus>0&&focus<1?5:3
- if(reflectionFrame++%stride===0||g.phase==='idle'&&!playing&&focus===Number(inside))reflect.apply(this,args)
-}
+mesh(shell,new T.PlaneGeometry(6.57,5.39),new T.MeshBasicMaterial({map:frost}),0,4.715,-2.12)
 for(const side of [-1,1]){
  box(shell,enamel,side*2.97,4.69,-2.04,.32,5.32,.105)
  for(let n=0;n<12;n++)box(shell,trim,side*2.95,2.51+.38*n,-1.98,.032,.144,.012,0)
@@ -274,11 +276,11 @@ for(const i of [-1,1])mesh(shell,new T.PlaneGeometry(4.2,5.34),glass,i*wallX/wid
 mesh(shell,new T.PlaneGeometry(6.5,5.34),glass,0,4.71,wallZ/depthFactor)
 for(let x of [-2.91,-2.62,2.92])box(shell,new T.MeshBasicMaterial({color:white,transparent:true,opacity:.13,depthWrite:false}),x,x<0?6.46:3.08,2.16,x==-2.91?.16:.055,1.43,.01,0).rotation.z=-.39
 // Soft reflections from light strips on neighbouring cabinets.
-const reflectedLights=texture(512,512,(ctx,w,h)=>{
- ctx.filter='blur(3px)'
- for(const [x,y,l,a,b,color] of [[15,44,400,280,10,'#ffeccd'],[330,90,130,150,4,'#ff86c5'],[390,100,154,151,6,'#6e97ff'],[63,136,180,255,8,'#76f9ff']]){
- ctx.lineWidth=b;ctx.strokeStyle=color;ctx.strokeRect(x,y,l,a)
- }
+// Broad edge highlights leave the middle of the glass clear.
+const reflectedLights=texture(192,128,(ctx,w,h)=>{
+ const glow=ctx.createLinearGradient(0,0,w,h*.4)
+ for(const [x,color] of /** @type {[number,string][]} */ ([[0,'#ffffff00'],[.12,'#dbf9ff66'],[.18,'#dbf9ff05'],[.72,'#ffffff00'],[.9,'#ebeaff42'],[1,'#ebeaff00']]))glow.addColorStop(x,color)
+ ctx.fillStyle=glow;ctx.fillRect(0,0,w,h)
 })
 const glare=plane(shell,reflectedLights,0,4.74,2.155,6.4,5.35,.19)
 for(const side of [-1,1]){
@@ -290,7 +292,7 @@ for(const side of [-1,1]){
 function batchCabinet(root){
  const sections=[new Map(),new Map(),new Map()]
  for(const part of root.children){
-  if(!part.isMesh||part.material.transparent||part===mirror)continue
+  if(!part.isMesh||part.material.transparent)continue
   const groups=sections[part.position.y<1.9?0:part.position.y<7.4?1:2]
   if(!groups.has(part.material))groups.set(part.material,[])
   groups.get(part.material).push(part)
@@ -335,7 +337,7 @@ designs.forEach(register)
 function safeRead(s){try{return JSON.parse(s)}catch{return null}}
 let ringMode=false,carousel,renderRing
 let ringArmed=false
-const wheelClock=rotationClock(),ringView=ringLens()
+const wheelClock=rotationClock(),roundView=roundLens()
 let owned=[0],selected=0,points=0
 const profile=()=>machines[selected]
 const scale=()=>profile().size/.93
@@ -793,7 +795,7 @@ function frame(cameraOnly=false){
  if(!cameraOnly)batchBalls()
  renderer.render(scene,camera);dirty=false
 }
-const g={turn:0,twist:0,tipPitch:0,tipBank:0,leanX:0,leanZ:0,pitchRate:0,bankRate:0,blocked:0,pivot:null,attempt:0,phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
+const g={turn:0,twist:0,tipPitch:0,tipBank:0,leanX:0,leanZ:0,pitchRate:0,bankRate:0,blocked:0,pivot:null,attempt:0,phase:'idle',t:0,time:40,clockRunning:false,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
 let clack,ac,mute=false,motor,volume,notice,winch,wire
 const coinHTML=$('coin').innerHTML
 function enableSound(){
@@ -870,11 +872,11 @@ function finishRound(reason='',empty=false){
  const result=rounds.finish(reason,empty)
  if(!result)return
  resultCard=result
- if(!ringMode)inside=false
  fullDetail=true
  document.body.setAttribute('data-result','')
  counters(ringMode?ringIndex:selected)
  roundMessage(result.status,result.badge,result.message)
+ if(!ringMode)$('clawResult').textContent=result.badge+' · '+result.message
  $('replayActions').hidden=!frames.length
  resize()
  $('coin').focus({preventScroll:true})
@@ -1034,9 +1036,9 @@ function insert(){
  if(document.hidden||ringMode&&(ringArmed||carousel.shot))return
  clearReplay()
  fullDetail=false
- inside=ringMode?ringView.coin():true
- yaw=homeYaw;pitch=homePitch;zoom=1
- $('focus').textContent='전체 보기'
+ inside=roundView.coin()
+ if(!roundView.held){yaw=homeYaw;pitch=homePitch;zoom=1}
+ $('focus').textContent=inside?'전체 보기':'내부 보기'
  if(ringMode){
   enableSound();tone(910);tone(1450,.28,.1)
   wheelClock.reset()
@@ -1052,8 +1054,8 @@ function insert(){
  window.claw?.record('play')
  enableSound();tone(910);tone(1450,.28,.1)
  $('toast').hidden=true
- g.time=40;last=performance.now();acc=0
- change('aim','조준 중')
+ g.time=40;g.clockRunning=false;pileQuiet=false;last=performance.now();acc=0
+ change('aim','조작 대기')
  resize()
 }
 function drop(){
@@ -1065,12 +1067,13 @@ function drop(){
  brakeForDrop(g);stop()
  pointer=null
  for(const [id,input] of viewTouches)if(input.stick)viewTouches.delete(id)
+ roundView.hold(focus)
  shotView={focus,yaw,pitch,zoom}
  change('lower','집게 하강 중');recordFrame()
 }
 $('focus').onclick=()=>{
  if(playing||(ringMode?!ringArmed||carousel.shot:g.phase!=='aim'))return
- if(ringMode)ringView.release()
+ roundView.release()
  inside=!inside;zoom=1;dirty=true
  $('focus').textContent=inside?'전체 보기':'내부 보기'
 }
@@ -1143,7 +1146,7 @@ function switchRing(active){
   boardReady=true
  }
  ringMode=active
- ringView.release()
+ roundView.release()
  focus=0;inside=false
  document.body.toggleAttribute('data-ring',active)
  if(active){
@@ -1194,7 +1197,7 @@ function pressRing(){
  // Start from the last visible pose. The wheel coasts during descent.
  if(!fire(carousel))return
  rounds.begin(ringIndex)
- ringView.hold(focus)
+ roundView.hold(focus)
  frames.push(...clipReplay(carousel,focus))
  last=performance.now()
  aimRing()
@@ -1293,6 +1296,7 @@ $('content').onclick=e=>{
  }
  clearReplay();saveBoard();racks.set(selected,toys.splice(0))
  for(const t of racks.get(selected))machine.remove(t.obj)
+ roundView.release();focus=0;inside=false
  selected=id;Object.assign(g,hole);jaws.fill(opening())
  if(racks.has(id)){
  for(const t of racks.get(id)){toys.push(t);machine.add(t.obj)}
@@ -1307,7 +1311,7 @@ function gameHelp(){
   window.claw?.account($('content'))
   return
  }
- show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>코인을 넣으면 정면에서 한 번 확대돼요. 40초 동안 조준하고 원하는 시점에서 뽑아요. 코인은 계속 쓸 수 있어요.</p><p>한 판이 끝나면 결과 아래에서 다시 보거나 GIF로 저장하고 공유할 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 게임을 다시 켜면 남은 인형의 위치와 자세가 바뀌어요. 기계 이름을 누르면 남은 인형을 무료로 랜덤 재배치하거나 10 P로 다시 채울 수 있어요.'+(trial?' 대기 중 기계 이름을 눌러 회전 클립 뽑기로 바꿀 수도 있어요.':' 기계와 조명도 구매할 수 있어요.')+'</p>','확인')
+ show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>첫 코인을 넣으면 정면에서 한 번 확대돼요. 조이스틱이나 방향키로 처음 움직일 때부터 40초를 세요. 바로 뽑을 수도 있어요. 코인은 계속 쓸 수 있어요.</p><p>한 판이 끝나면 화면 위에서 다시 보거나 GIF로 저장하고 공유할 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 게임을 다시 켜면 남은 인형의 위치와 자세가 바뀌어요. 기계 이름을 누르면 남은 인형을 무료로 랜덤 재배치하거나 10 P로 다시 채울 수 있어요.'+(trial?' 대기 중 기계 이름을 눌러 회전 클립 뽑기로 바꿀 수도 있어요.':' 기계와 조명도 구매할 수 있어요.')+'</p>','확인')
  $('releaseLink').onclick=versionInfo
  window.claw?.account($('content'))
 }
@@ -1478,11 +1482,11 @@ function aim(dt){
  g.x=clamp(g.x+g.vx*dt,-bounds[selected].x,bounds[selected].x);g.z=clamp(g.z+g.vz*dt,-bounds[selected].z,bounds[selected].z)
  if(Math.abs(g.x)===bounds[selected].x&&g.vx*g.x>0)g.vx=0
  if(Math.abs(g.z)===bounds[selected].z&&g.vz*g.z>0)g.vz=0
+ const before=Math.ceil(g.time)
+ if(!advanceAimClock(g,a,b,dt))return
  const depthEnd=g.z===bounds[selected].z&&b>0?'앞쪽 끝':g.z===-bounds[selected].z&&b<0?'뒤쪽 끝':'조준 중'
  if($('coin').textContent!==depthEnd)$('coin').textContent=depthEnd
  steerCable(g,vx,vz)
- const before=Math.ceil(g.time)
- g.time=Math.max(0,g.time-dt)
  if(g.time<=5&&before!==Math.ceil(g.time))tone(850)
  if(g.time<1e-7){g.time=0;drop()}
 }
@@ -1820,6 +1824,7 @@ function settle(){
  guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
 }
 const resting=pileRest()
+let pileQuiet=false
 // The ring never reads the pile. An empty, played-out board is still
 // initialized and must not refill on subsequent machine switches.
 let boardReady=!startOnRing
@@ -1966,7 +1971,8 @@ function tick(dt){
  }
  break
  }
- if(!resting(toys,dt,g.phase==='aim'&&!grips.size))physics(dt)
+ pileQuiet=resting(toys,dt,g.phase==='aim'&&!grips.size)
+ if(!pileQuiet)physics(dt)
  guardStep(g,scale(),jaws,motorStart,floor)
  // Tall piles can reach the open rubber tips even at travel height.
  guardCloth(g,scale(),jaws,toys,grips,opening(),floor,dt)
@@ -2017,7 +2023,7 @@ function draw(){
    pad.drawn.copy(pad.delta)
   }
  }
- deform(toy)
+ deform(toy,!playing&&toys.length>=24&&!grips.has(toy))
  placePlush(toy)
  toy.drawnFill??=new T.Vector3()
  toy.drawnFill.copy(toy.fill)
@@ -2052,7 +2058,7 @@ function aimMoved(){
  }
  return false
 }
-let last=performance.now(),acc=0,submitted=false,stillTime=0
+let last=performance.now(),acc=0,submitted=false
 function loop(now){
  if(document.hidden){
   last=now;submitted=false;requestAnimationFrame(loop);return
@@ -2073,7 +2079,7 @@ function loop(now){
  }
  // Never push in a second time on a drop. Stop the lens at the last
  // displayed view when a player fires during the initial transition.
- const canZoom=ringMode?ringArmed&&!ringView.held:g.phase==='idle'||g.phase==='aim'
+ const canZoom=!roundView.held&&(ringMode?ringArmed:g.phase==='aim')
  const movingLens=!g.paused&&canZoom&&focus!==Number(inside)
  if(movingLens){
   focus=lensStep(focus,inside,dt,reducedMotion.matches)
@@ -2087,8 +2093,12 @@ function loop(now){
   if(submitted)renderRing(renderer,carousel,camera.aspect,focus)
   dirty=false;requestAnimationFrame(loop);return
  }
- if(!g.paused&&g.phase!=='idle'){
- if(dt>1&&g.phase==='aim')g.time=Math.max(.01,g.time-(dt-1))
+ // Wait for actual rest before sleeping. Freezing a moving pile makes
+ // its remaining deformation restart all at once during the drop.
+ const waiting=g.phase==='aim'&&!g.clockRunning&&pileQuiet&&g.t>=.24&&!keys.size&&!touch.size
+ if(waiting)acc=0
+ if(!g.paused&&!waiting&&g.phase!=='idle'){
+ if(dt>1&&g.phase==='aim'&&g.clockRunning)g.time=Math.max(.01,g.time-(dt-1))
  acc+=Math.min(dt,1)
  // Keep the 10 ms solver step. Yield to input and drawing on overloaded
  // devices instead of blocking for up to 100 consecutive physics ticks.
@@ -2100,7 +2110,7 @@ function loop(now){
  }
  if(g.phase==='idle')acc=0
  if(acc>.24){
-  if(g.phase==='aim')g.time=Math.max(.01,g.time-(acc-.24))
+  if(g.phase==='aim'&&g.clockRunning)g.time=Math.max(.01,g.time-(acc-.24))
   acc=.24
  }
  if(g.phase!=='aim'||dirty||aimMoved())dirty=true
@@ -2115,13 +2125,6 @@ function loop(now){
  volume.gain.setTargetAtTime(active?.032:0,ac.currentTime,.035)
  motor.frequency.setTargetAtTime(76+profile().speed*5+speed*31+(g.phase==='raise'?(g.held?34:54):g.phase==='lower'?28:0)+2*sin(39*g.t),ac.currentTime,.045)
  }
- // Refresh the mirror once at the final camera angle after movement stops.
- if(!g.paused&&g.phase==='aim'&&!dirty&&!movingLens){
-  if(stillTime<.25){
-   stillTime+=dt
-   if(stillTime>=.25){reflectionFrame=0;dirty=true}
-  }
- }else stillTime=0
  submitted=dirty||movingLens
  if(dirty)draw()
  else if(movingLens)frame(true)

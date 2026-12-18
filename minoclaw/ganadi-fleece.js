@@ -51,7 +51,9 @@ function coat(material,pattern){
    float clumps=texture2D(puppyPile,vec2(at.x+.48*at.z,at.y-.46*at.z)*.32).r-.502;
    float pileMask=coatRest.a;
    ${pattern?'':'pileMask*=smoothstep(.22,.76,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)));'}
-   diffuseColor.rgb*=1.+pileMask*(.66*grain+.15*clumps);
+   // Broad, directional tufts stay visible after the fine fibres mip out.
+   float tufts=texture2D(puppyPile,vec2(at.x-.33*at.z,at.y+.29*at.z)*.14).r-.502;
+   diffuseColor.rgb*=1.+pileMask*(.76*grain+.34*clumps+.21*tufts);
   `)
  }
  material.userData.ganadiPile=pattern

@@ -3646,7 +3646,7 @@ test('같은 원단을 공유해도 흰 천과 자수의 색, 요철은 다른 �
  for(let i=4;i<b.rgba.length;i+=8)assert.equal(a.rgba[i],b.rgba[i])
 })
 
-import {roundHistory,ringLens,lensStep,lensEase,gifFrame} from './round.js'
+import {advanceAimClock,roundHistory,roundLens,lensStep,lensEase,gifFrame} from './round.js'
 
 test('두 기계는 같은 결과판을 쓰고 실패·빈 클립·동시 획득과 다음 기록을 따로 센다',()=>{
  const history=roundHistory(attemptRuns(2))
@@ -3673,8 +3673,8 @@ test('두 기계는 같은 결과판을 쓰고 실패·빈 클립·동시 획득
  assert.deepEqual(history.stats(1),{plays:2,wins:1})
 })
 
-test('회전 뽑기는 결과와 다음 코인에서 누른 배율을 유지하고 직접 바꿀 때만 풀린다',()=>{
- const lens=ringLens()
+test('두 기계는 결과와 다음 코인에서 누른 배율을 유지하고 직접 바꿀 때만 풀린다',()=>{
+ const lens=roundLens()
  assert.equal(lens.held,false)
  assert.equal(lens.coin(),true)
  for(const view of [1,0,.19,.72]){
@@ -3725,4 +3725,19 @@ test('같은 GIF 저장 방식으로 짧은 판과 긴 판의 첫 장면·마지
   assert.equal(total,(count-1)*20)
   assert.ok(n<=121)
  }
+})
+
+test('방향 입력 전에는 40초를 보존하고 첫 이동부터 손을 떼도 시간이 흐른다',()=>{
+ const clock={time:40,clockRunning:false}
+ assert.equal(advanceAimClock(clock,0,0,60),false)
+ assert.equal(clock.time,40)
+ assert.equal(advanceAimClock(clock,0,-.2,.25),true)
+ assert.equal(clock.time,39.75)
+ advanceAimClock(clock,0,0,1)
+ assert.equal(clock.time,38.75)
+ advanceAimClock(clock,0,0,40)
+ assert.equal(clock.time,0)
+ const next={time:40,clockRunning:false}
+ assert.equal(advanceAimClock(next,1,0,1),true)
+ assert.equal(next.time,39)
 })

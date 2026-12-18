@@ -325,14 +325,18 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 #release summary{cursor:pointer;padding:13px 0;color:#fafaf7}
 #release p{margin-top:0}
 #backToHelp{margin-top:5px;font-size:15px}
-#replayActions{grid-column:1/-1;display:flex;gap:10px;margin:12px 0}
+#replayActions{position:absolute;display:flex;gap:8px;top:3%;left:4%;right:4%;justify-content:space-between;pointer-events:none}
+#view #replayActions button{flex:none;pointer-events:auto;color:#ffda79;background:#0e1e2ee8;border:1px solid #708498;border-radius:12px;padding:0 12px;min-height:44px}
+#clawResult{display:none}
+body[data-result]:not([data-ring],[data-replaying]) #clawResult{display:block;position:absolute;bottom:4%;left:50%;translate:-50% 0;max-width:94%;width:max-content;background:#081523eb;border:1px solid #678397;color:#ffda79;text-align:center;white-space:pre-line;word-break:keep-all;padding:8px 14px;border-radius:12px;font-size:14px;pointer-events:none}
+body[data-result]:not([data-replaying]) #view .hints{display:none}
+body[data-replaying] #view #side{top:auto;bottom:12%}
 #replayActions[hidden],#gif[hidden]{display:none}
 #replayActions button{flex:1;min-height:46px;padding:0 6px;border-radius:5px;border:1px solid #252c34;background:#303b45;color:#fff;font-size:14px;gap:7px;box-shadow:0 2px #141b22,inset 0 1px #ffffff2e;white-space:nowrap}
 #replayActions button:active{transform:translateY(2px);box-shadow:none}
 #replayActions svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 body[data-replaying] #replay svg{display:none}
-body[data-result] :is(.top,.controls,#ringPush){display:none}
-body[data-result] #coin{display:flex;grid-column:1/-1;justify-content:center;align-items:center}
+body[data-ring][data-result] #coin{display:flex;grid-column:1/-1;justify-content:center;align-items:center}
 @media(max-width:760px) and (orientation:portrait){
  #replayActions{margin:0 0 2px}
  #replayActions button{font-size:13px;gap:5px;min-height:44px}
@@ -363,10 +367,10 @@ body[data-ring] #scene.closeup{mask-image:none;border-radius:0}
 body[data-ring] #view{cursor:default;overflow:hidden;border-radius:12px}
 body[data-ring]:not([data-ring-play],[data-result]) #coin{display:flex;grid-column:1/-1;justify-content:center;align-items:center;margin-top:10px}
 body[data-ring]:not([data-ring-play]) :is(#ringSight,#ringPush){display:none}
-body:is([data-ring],[data-result]):not([data-ring-play]) #roundDeck{gap:9px}
-body:is([data-ring],[data-result]):not([data-ring-play]) #roundDeck dl{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px}
-body:is([data-ring],[data-result]):not([data-ring-play]) #roundDeck dd{font-size:19px}
-body:is([data-ring],[data-result]):not([data-ring-play]) #roundDeck dd+dt{margin-left:24px}
+body[data-ring]:not([data-ring-play]) #roundDeck{gap:9px}
+body[data-ring]:not([data-ring-play]) #roundDeck dl{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px}
+body[data-ring]:not([data-ring-play]) #roundDeck dd{font-size:19px}
+body[data-ring]:not([data-ring-play]) #roundDeck dd+dt{margin-left:24px}
 body[data-ring-play] #view #focus:not([hidden]){display:flex}
 body[data-ring-play] #ringPush:focus-visible{outline-offset:10px}
  #roundFeedback{overflow-wrap:anywhere}
@@ -374,7 +378,7 @@ body[data-ring-play] #ringPush:focus-visible{outline-offset:10px}
 body[data-ring] #ringTarget{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(min-width:761px){body[data-ring] main{padding-block:80px 24px}body[data-ring] #view{width:min(62vw,81dvh)}}
 @media(max-height:550px) and (orientation:landscape){body[data-ring] main{padding-block:45px 8px}}
-body:is([data-ring],[data-result]) #roundDeck{grid-column:1/-1;display:grid;grid-template-columns:1fr 116px;gap:18px 12px;align-items:center}
+body[data-ring] #roundDeck{grid-column:1/-1;display:grid;grid-template-columns:1fr 116px;gap:18px 12px;align-items:center}
 #ringSight{display:none}
 body[data-ring] #ringSight:not([hidden]){display:block;position:absolute;top:10px;left:50%;translate:-50% 0;width:min(88%,440px);padding:10px 17px 14px;border-radius:15px;pointer-events:none;background:linear-gradient(#292739,#10111c);box-shadow:0 4px 0 #0e0b18,0 7px 15px #130a287d,inset 0 1px 0 #ffffff4a;border:1px solid #79718a}
 .ringTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;min-height:28px;font-size:16px;white-space:nowrap;margin-bottom:10px}
@@ -417,13 +421,13 @@ body[data-ring] #ringSight:not([hidden]){display:block;position:absolute;top:10p
 #openRing{height:auto;min-height:65px;white-space:normal}
 #openRing small{line-height:1.5}#openRing em{color:#ffb9ca;white-space:nowrap}
 @media(max-width:760px) and (orientation:portrait){
- body:is([data-ring],[data-result]) #roundDeck{grid-template-columns:1fr 42%;gap:9px}
+ body[data-ring] #roundDeck{grid-template-columns:1fr 42%;gap:9px}
  #roundFeedback{min-height:46px;font-size:15px}
  #ringPush{width:clamp(68px,10dvh,86px);height:auto;aspect-ratio:1;font-size:18px}
  #roundDeck dl{padding-inline:12px}
  /* Reserve the result rows so replacing the push button never resizes
     the 3D view. Allow taller content when text is enlarged. */
- body[data-ring] .panel:not(#tray){min-height:218px}
+ body[data-ring] .panel:not(#tray){min-height:198px}
  body[data-ring] #roundFeedback{min-height:56px}
  body[data-ring-play] #roundDeck{grid-template-rows:auto 1fr}
 }
@@ -432,7 +436,7 @@ body[data-result] #roundFeedback{min-height:55px}
 body[data-result] #roundText{line-height:1.42}
 body[data-result] #roundDeck dl{font-size:13px}
 body[data-result] #roundDeck dd{font-size:16px}
-body[data-result] .panel:not(#tray){row-gap:10px}
+body[data-result][data-ring] .panel:not(#tray){row-gap:10px}
 @media(max-width:360px){
  #replayActions button{font-size:12px;padding-inline:3px}
  body[data-result] #roundText{font-size:12px}
@@ -445,6 +449,11 @@ body[data-result] .panel:not(#tray){row-gap:10px}
 <button id="studio" aria-label="인형 스캔"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg><span>인형 스캔</span></button><button id="book"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>인형 도감</button>
 <button id="sound" aria-label="소리 끄기"></button><button id="help" aria-label="게임 방법 및 버전 정보"><svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4q-3 2-3 4m0 4v.2" stroke-width="3"/></svg></button></header>
 <main><section id="view"><canvas id="scene" aria-label="미노클로 인형뽑기 기계"></canvas>
+<div id="replayActions" hidden>
+ <button id="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6"/><path fill="currentColor" stroke="none" d="M10 7.5v9l7-4.5z"/></svg><span id="replayLabel">다시 보기 ×0.5</span></button>
+ <button id="gif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>GIF 저장</button>
+</div>
+<div id="clawResult" role="status"></div>
 <div id="ringSight" hidden aria-hidden="true">
  <div class="ringTitle"><span id="ringTarget"></span><b id="ringCall"></b></div>
  <div class="ringScale"><i id="ringWindow"></i><i id="ringNeedle"></i></div>
@@ -458,10 +467,6 @@ body[data-result] .panel:not(#tray){row-gap:10px}
 </div>
 <div class="top"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 4V2m0 8v4l3 2M18 7l2-2"/></svg>남은 시간</span><strong id="time">00:40</strong><button id="pause" aria-label="일시정지" style="display:none">Ⅱ</button></div>
 <div class="controls"><div id="stickZone" role="group" aria-label="360도 조이스틱"><div class="pad"><i></i></div></div><button id="drop"><svg><use href="#clawIcon"/></svg>뽑기</button></div>
-<div id="replayActions" hidden>
- <button id="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6"/><path fill="currentColor" stroke="none" d="M10 7.5v9l7-4.5z"/></svg><span id="replayLabel">다시 보기 ×0.5</span></button>
- <button id="gif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>GIF 저장</button>
-</div>
 <button id="coin"><i>1</i>코인 넣기</button></div>
 <button class="panel" id="tray"><div class="between"><span><svg viewBox="0 0 24 24"><path d="M3 10v11h18V10M2 6h20v5H2Zm10 0v15M12 6C2 7 5-4 12 6c7-10 10 1 0 0"/></svg>내 진열장</span><em id="count">0개</em></div><div id="slots"></div></button>
 </aside></main>

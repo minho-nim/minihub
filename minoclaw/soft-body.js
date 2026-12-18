@@ -5,7 +5,7 @@ import {stuffing,compress,cushionImpact,radiusAlong} from './stuffing.js'
 import {keepsakes} from './keepsakes.js'
 // Positions and radii use the same local coordinates as the sewn panels.
 // Mass fractions, stiffness, stretch and nap are gameplay estimates.
-import {Matrix4, Vector3, Quaternion} from 'three'
+import {BufferGeometry, Matrix4, Vector3, Quaternion} from 'three'
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 function part(kind,x,y,z,r,m,k){
  return {kind,rest:new Vector3(x,y,z),r,m,k,delta:new Vector3(),v:new Vector3(),world:new Vector3(),load:new Vector3()}
@@ -919,7 +919,8 @@ function bind(mesh,t){
    offset[3*i+1]=Math.round(point.y*scale)
    offset[3*i+2]=Math.round(point.z*scale)
   }
-  weights.set(key,{index,blend,offset,sewn,radial})
+  // A cut can contain only rigid panels. No changed joint normals then.
+  weights.set(key,{index,blend,offset,sewn:sewn?.some(Boolean)?sewn:null,radial})
  }
  // Child meshes use their own rest axes. Undo both rotation and scale
  // when transferring panel displacements from the shared toy frame.
@@ -930,7 +931,8 @@ function bind(mesh,t){
   scale.setFromMatrixScale(mesh.matrix)
  }
  if(!original.boundingBox)original.computeBoundingBox()
- mesh.geometry=original.clone()
+ // Copy the finished buffers without reconstructing the source primitive.
+ mesh.geometry=new BufferGeometry().copy(original)
  return {mesh,original,source,inverse,scale,bent:false,...weights.get(key)}
 }
 export function unbind(t){
@@ -1053,7 +1055,7 @@ function sectionFrames(rig){
  }
  for(const p of rig.flexible)p.frame.normalize()
 }
-export function deform(t){
+export function deform(t,packed=false){
  const rig=t.rig
  const height=(t.y-deckY)/(t.size*t.fill.y)
  const deck=height>=0&&height<1.43&&!t.chute&&!(t.x<lipX&&t.z>lipZ)
@@ -1063,8 +1065,11 @@ export function deform(t){
  // accumulated seam displacement is visible, including during replay.
  const last=rig.lastSkin
  const normal=tmp.set(0,1,0).applyQuaternion(inv.copy(t.obj.quaternion).invert())
+ // Compare with the last submitted mesh. Tiny differences accumulate,
+ // and a changing contact, pressure mark or deck plane always wins.
+ const eps=packed&&!rig.surface&&!stops ? .0015 : .0005
  const samePlane=deck?rig.deckPlane&&Math.abs(rig.deckHeight-height)<.00025&&rig.deckPlane.distanceToSquared(normal)<6.25e-8:!rig.deckPlane
- if(last&&samePlane&&samePressure(rig.lastStops,stops,.00045)&&samePressure(rig.lastSurface,rig.surface,.00045)&&rig.parts.every((p,i)=>p.delta.distanceToSquared(last[i])<.00000025))return
+ if(last&&samePlane&&samePressure(rig.lastStops,stops,.00045)&&samePressure(rig.lastSurface,rig.surface,.00045)&&rig.parts.every((p,i)=>p.delta.distanceToSquared(last[i])<eps*eps))return
  if(deck){
   rig.deckPlane??=new Vector3()
   rig.deckPlane.copy(normal);rig.deckHeight=height

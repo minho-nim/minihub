@@ -55,7 +55,10 @@ export async function loadStitches(id,src){
 const whiteFleece=id=>(id>=16&&id<=21)||id===24||id===25
 const makeSkin=(kind,belly=false)=>{
  const canvas=document.createElement('canvas')
- const factor=cabinet?(belly?.5:1):1.5
+ // A mobile face generally covers fewer than 150 CSS pixels. Bake on the
+ // same 512 x 256 weave as its body, keeping the studio panels full size.
+ const small=typeof matchMedia==='function'&&matchMedia('(max-width:760px)').matches
+ const factor=cabinet?(belly||small ? .5 : 1):1.5
  canvas.width=1024*factor;canvas.height=512*factor
  const c=canvas.getContext('2d',{willReadFrequently:true})
  c.scale(factor,factor)
@@ -345,10 +348,22 @@ function sewStudioCut(parent,id){
    const offset=group.seams.length
    const {position,normal}=geo.attributes
    const color=new T.Color(tint)
+   // Shared cuts carry embroidery and fabric in one mesh. Leave small
+   // appliqués, eyes and thin stitched lines smooth. Keep the coloured
+   // hood and the main panels brushed, with a shorter nap on uniforms.
+   let pile=nap?1:0
+   if(!key){
+    geo.computeBoundingBox()
+    const size=geo.boundingBox.getSize(new T.Vector3())
+    const area=Math.max(size.x*size.y,size.x*size.z,size.y*size.z)
+    if(area>.016&&Math.max(color.r,color.g,color.b)>.045){
+     pile=name==='outfit'||name==='stripe' ? .48 : 1
+    }
+   }
    for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
     const factor=paint?paint(x,y,z,color,i):1
-    if(key)group.napRest.push(x,y,z,nap?1:0)
+    group.napRest.push(x,y,z,pile)
     group.positions.push(x,y,z)
     group.normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
     group.colors.push(factor*color.r,factor*color.g,factor*color.b)
@@ -371,13 +386,13 @@ function sewStudioCut(parent,id){
    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
    geo.setIndex(indices)
    geo.translate(0,-y,i===0?-headZ:0).scale(1/w,1/h,1/d)
-   if(key)geo.setAttribute('napRest',new T.Float32BufferAttribute(napRest,4))
+   geo.setAttribute('napRest',new T.Float32BufferAttribute(napRest,4))
    geo.userData.seams=Uint8Array.from(seams)
    return geo
   }))
  }
  cabinetCuts.get(id).forEach((geo,i)=>{
-  const mesh=new T.Mesh(geo,key?brushedGanadi(details,true):details),[w,h,d,y]=frames[i]
+  const mesh=new T.Mesh(geo,brushedGanadi(details,true)),[w,h,d,y]=frames[i]
   mesh.scale.set(w,h,d)
   mesh.position.set(0,y,i===0?headZ:0)
   parent.add(mesh)
@@ -513,9 +528,6 @@ export function sewExtra(parent,id){
   }
  }
  finish(parent,id)
- if(id>=16&&id<=21)for(const mesh of parent.children){
-  if(mesh.isMesh)mesh.material=brushedGanadi(mesh.material,false)
- }
 }
 export function sew(parent,id){
  const kind=faceIndex(id)
@@ -1163,6 +1175,11 @@ export function finish(parent,id){
  for(const o of parts)if(o.userData.temporary)o.geometry.dispose()
  parent.remove(...parts)
  parent.add(new T.Mesh(decor.get(id),hasCut(id)&&swatches.has(16)?brushedFabric():details))
+ // Match plain velour on pale faces, paws and tails to the sewn outfits.
+ // The face texture masks dark embroidery in the shared material.
+ if(cabinet||id>=16&&id<=21)for(const mesh of parent.children){
+  if(mesh.isMesh)mesh.material=brushedGanadi(mesh.material,false)
+ }
  if(!cabinet)parent.add(new T.LineSegments(fibers.get(id),strands))
 }
 
