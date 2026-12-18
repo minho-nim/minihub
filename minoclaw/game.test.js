@@ -4388,3 +4388,24 @@ test('맞닿은 꼬리의 봉제선은 두 접점 사이로 돌출돼도 상대 
   unbind(a);unbind(b)
  }
 })
+
+test('가는 꼬리와 큰 머리가 닿으면 머리의 넓은 삼각형 사이로 꼬리가 박히지 않는다',()=>{
+ const a=clothSample('tail',0),b=clothSample('head',.5)
+ a.rig.parts[0].mobility=.7
+ for(const [t,r,vertices] of [
+  [a,.06,[.077,0,0,-.06,0,0]],
+  [b,.44,[-.454,.12,0,-.454,-.12,0,-.454,0,.12,-.39,.24,0]]
+ ]){
+  t.y=4
+  t.rig.parts[0].r=t.rig.reach=r
+  const geo=new BufferGeometry()
+  geo.setAttribute('position',new Float32BufferAttribute(vertices,3))
+  t.obj=new Mesh(geo)
+  pose(t)
+ }
+ clothStops([a,b]);deform(a);deform(b)
+ const edge=t=>t.obj.geometry.attributes.position
+ assert.ok(edge(a).getX(0)<=b.x+(edge(b).getX(0)+edge(b).getX(1))/2)
+ assert.ok(Math.abs(edge(b).getX(3)+.39)<1e-6)
+ unbind(a);unbind(b)
+})
