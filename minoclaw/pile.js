@@ -1,5 +1,5 @@
 import {compress,cushionImpact} from './stuffing.js'
-import {nest} from './soft-body.js'
+import {nest,separateCores} from './soft-body.js'
 import {gravity,hole,lipX,lipZ,wallX,wallZ,frontRail,originalLip,lipY,frontTop,lipTop} from './cabinet.js'
 
 // The same rotated pads determine what touches the floor and the next
@@ -107,7 +107,9 @@ function bridge(top,near){
   const left=level(a),right=level(b)
   if(Math.abs(left-right)>.18*top.size||Math.abs(top.y-Math.max(left,right))>.1*top.size)continue
   best=side;top.bearing=a;top.second=b;top.share=ratio
-  top.bridgeY=(left+right)/2-.015*top.size
+  // The reaction follows the loaded centre. A heavy end settles closer
+  // to its own support instead of hovering at the midpoint.
+  top.bridgeY=left*(1-ratio)+right*ratio-.015*top.size
  }
 }
 // A stable triangle carries the vertical reaction at three contact points.
@@ -166,7 +168,9 @@ export function cushionLanding(top,base){
  const speed=Math.hypot(vx,vz),down=base.vy-top.vy
  // The remaining flat patch must be wide enough to stop sliding.
  if(margin<=0||speed>down*.66||speed*speed>2*margin*32*(top.friction??1))return false
- const transfer=top.mass/(top.mass+base.mass)
+ // The lower cushion carries any existing load. Absorb the impact
+ // before applying the residual tangential momentum to the whole base.
+ const transfer=top.mass/(top.mass+base.mass+(base.burden||0))
  const carried=transfer*(1-deckBrake(base,down,speed))
  top.vx=base.vx+=vx*carried
  top.vz=base.vz+=vz*carried
@@ -459,20 +463,26 @@ export function rim(t,dt=0,rail=originalLip){
   const center=Math.min(cx,cz)
   if(center>.14*t.size){t.chute=true;return}
   if(dt>0&&t.rig){
-   const edge=cx<cz?'x':'z',sign=edge==='x'?-1:1
+   // Share the moment between both edges over the contact width.
+   // A tiny change of the loaded centre must not switch the axis by 90°.
+   const mix=Math.max(0,Math.min(1,.5+(cz-cx)/(.16*t.size)))
    const height=Math.max(.18*t.size,ledge-(rail+.014)+t.rig.com.y)
    const inertia=t.rig.inertia*t.size**2+center**2+height**2
-   const roll=edge==='x'?'spin':'pitchSpeed'
-   const speed=t['v'+edge]*sign+(t[roll]||0)*height
+   const speed=mix*(-t.vx+(t.spin||0)*height)+(1-mix)*(t.vz+(t.pitchSpeed||0)*height)
    const resistance=(Math.abs(speed)>.1?.038:.095)*t.size*(t.friction??1)
    const lever=Math.sign(center)*Math.max(0,Math.abs(center)-resistance)
    const turn=gravity*lever*dt/inertia
-   t[roll]=(t[roll]||0)+turn
-   t['v'+edge]+=sign*height*turn
+   t.spin=(t.spin||0)+mix*turn
+   t.pitchSpeed=(t.pitchSpeed||0)+(1-mix)*turn
+   t.vx-=mix*height*turn;t.vz+=(1-mix)*height*turn
   }
-  t.y=ledge;t.vy=0;t.spin*=.88
-  const drag=1-.06*(t.friction??1)
-  t.vx*=drag;t.vz*=drag
+  t.y=ledge;t.vy=0
+  if(dt>0){
+   const damping=Math.pow(.88,dt/.01)
+   t.spin*=damping;t.pitchSpeed=(t.pitchSpeed||0)*damping
+   const drag=Math.pow(1-.06*(t.friction??1),dt/.01)
+   t.vx*=drag;t.vz*=drag
+  }
  }else{
   t[axis]=(axis==='x'?lipX:lipZ)-dir*.001
   if(t['v'+axis]*dir>0)t['v'+axis]=0
@@ -549,7 +559,7 @@ export function clearChuteWall(t){
   const x=Math.max(0,dx),z=Math.max(0,dz),dist=Math.hypot(x,z)
   if(dist>=margin)continue
   // A pad may have crossed the wall before this solver ran (old save).
-  const alongX=t.x-lipX>lipZ-t.z
+  const alongX=dx>dz
   const nx=dist?x/dist:alongX?1:0,nz=dist?-z/dist:alongX?0:-1
   const depth=margin-(dist||(alongX?dx:dz))
   t.x+=depth*nx;t.z+=depth*nz
@@ -762,4 +772,20 @@ export function pileRest(){
   elapsed=quiet?elapsed+dt:dt
   return elapsed>=.32
  }
+}
+
+// Two prizes can hang from separate fingers. Separate their actual
+// cushions and carry the correction into both constraints. A lower
+// cushion can slide down, but neither anchor can pull a toy up the wire.
+export function separateHeld(a,b,ha,hb){
+ const ax=a.x,ay=a.y,az=a.z,bx=b.x,by=b.y,bz=b.z
+ separateCores(a,b)
+ function constrain(t,h,x,y,z){
+  const drop=Math.min(Math.max(0,y-t.rest),Math.max(0,y-t.y))
+  t.y=y-drop;h.slip+=drop
+  clearChuteWall(t)
+  containPads(t)
+  h.x+=t.x-x;h.z+=t.z-z
+ }
+ constrain(a,ha,ax,ay,az);constrain(b,hb,bx,by,bz)
 }

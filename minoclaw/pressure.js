@@ -79,6 +79,31 @@ export function samePressure(a,b,epsilon=0){
 // The compact polynomial and its slope vanish at the edge of the patch.
 // Use the rest coordinates for both the fabric and the sewn-on details.
 export const dentProfile=u=>u>=1?0:(1-u)**2*(1-2.55*u)
+// Neighbouring vertices on a sewn panel are close in memory. Index
+// small runs once on the original cut, shared by identical prizes.
+const blocks=new WeakMap()
+export const blockSize=32
+function panelBounds(source){
+ let boxes=blocks.get(source)
+ if(boxes)return boxes
+ boxes=surfaceBounds(source.array)
+ blocks.set(source,boxes)
+ return boxes
+}
+export function surfaceBounds(a,boxes=null){
+ const length=6*Math.ceil(a.length/(3*blockSize))
+ if(!boxes||boxes.length<length)boxes=new Float32Array(length)
+ for(let start=0,j=0;start<a.length;start+=3*blockSize,j+=6){
+  let x=a[start],y=a[start+1],z=a[start+2],X=x,Y=y,Z=z
+  const end=Math.min(a.length,start+3*blockSize)
+  for(let k=start+3;k<end;k+=3){
+   x=Math.min(x,a[k]);y=Math.min(y,a[k+1]);z=Math.min(z,a[k+2])
+   X=Math.max(X,a[k]);Y=Math.max(Y,a[k+1]);Z=Math.max(Z,a[k+2])
+  }
+  boxes[j]=x;boxes[j+1]=y;boxes[j+2]=z;boxes[j+3]=X;boxes[j+4]=Y;boxes[j+5]=Z
+ }
+ return boxes
+}
 // One depth budget per vertex. Two nearby pressure samples describe
 // the same stuffing, so they must not excavate the same patch twice.
 let pressed=new Float64Array(0)
@@ -96,7 +121,7 @@ export function shapeSurface(skin,surface){
  if(!surface)return
  if(pressed.length<source.count)pressed=new Float64Array(source.count)
  else pressed.fill(0,0,source.count)
- const src=source.array,dst=position.array
+ const src=source.array,dst=position.array,boxes=panelBounds(source)
  const e=inverse.elements
  const scale=skin.scale
  for(let j=0;j<surface.length;j+=stride){
@@ -120,43 +145,49 @@ export function shapeSurface(skin,surface){
   if(box&&(cx+extent/scale.x<box.min.x||cx-extent/scale.x>box.max.x||
     cy+extent/scale.y<box.min.y||cy-extent/scale.y>box.max.y||
     cz+extent/scale.z<box.min.z||cz-extent/scale.z>box.max.z))continue
-  for(let i=0,k=0;i<source.count;i++,k+=3){
-   const a=src[k]-cx,b=src[k+1]-cy,c=src[k+2]-cz
-   const radial=ax*a*a+ay*b*b+az*c*c
-   if(radial>=2)continue
-   const axial=(ax*a*tx+ay*b*ty+az*c*tz)*r*r
-   const u=radial-.5*axial*axial/(r*r)
-   if(u>=1)continue
-   const edge=1-u,v=u*(1-flat*edge),w=dentProfile(v)
-   // Stuffing spreads beside the indentation. The centre and the seam
-   // outside the contact patch stay fixed in the tangential plane.
-   const amount=travel*edge*edge
-   const share=amount?Math.max(0,1-pressed[i]/amount):1
-   pressed[i]=Math.max(pressed[i],amount)
-   const spread=(.46+.31*flat)*travel/r*edge*edge
-   dst[k]+=share*(dx*w+(a-axial*tx)*spread)
-   dst[k+1]+=share*(dy*w+(b-axial*ty)*spread)
-   dst[k+2]+=share*(dz*w+(c-axial*tz)*spread)
-   // Reuse the local indentation for the contact shadow. Overlapping
-   // samples use the darkest contribution, never a darkening multiplier.
-   if(color){
-    const gain=1-.24*Math.min(1,depth/(.14*r))*edge*edge
-    const base=original.attributes.color
-    color.setXYZ(i,Math.min(color.getX(i),base.getX(i)*gain),
-     Math.min(color.getY(i),base.getY(i)*gain),Math.min(color.getZ(i),base.getZ(i)*gain))
-    skin.shaded=true
+  const ex=extent/scale.x,ey=extent/scale.y,ez=extent/scale.z
+  for(let first=0,block=0;first<source.count;first+=blockSize,block+=6){
+   if(cx+ex<boxes[block]||cy+ey<boxes[block+1]||cz+ez<boxes[block+2]||
+      cx-ex>boxes[block+3]||cy-ey>boxes[block+4]||cz-ez>boxes[block+5])continue
+   const end=Math.min(first+blockSize,source.count)
+   for(let i=first,k=i*3;i<end;i++,k+=3){
+    const a=src[k]-cx,b=src[k+1]-cy,c=src[k+2]-cz
+    const radial=ax*a*a+ay*b*b+az*c*c
+    if(radial>=2)continue
+    const axial=(ax*a*tx+ay*b*ty+az*c*tz)*r*r
+    const u=radial-.5*axial*axial/(r*r)
+    if(u>=1)continue
+    const edge=1-u,v=u*(1-flat*edge),w=dentProfile(v)
+    // Stuffing spreads beside the indentation. The centre and the seam
+    // outside the contact patch stay fixed in the tangential plane.
+    const amount=travel*edge*edge
+    const share=amount?Math.max(0,1-pressed[i]/amount):1
+    pressed[i]=Math.max(pressed[i],amount)
+    const spread=(.46+.31*flat)*travel/r*edge*edge
+    dst[k]+=share*(dx*w+(a-axial*tx)*spread)
+    dst[k+1]+=share*(dy*w+(b-axial*ty)*spread)
+    dst[k+2]+=share*(dz*w+(c-axial*tz)*spread)
+    // Reuse the local indentation for the contact shadow. Overlapping
+    // samples use the darkest contribution, never a darkening multiplier.
+    if(color){
+     const gain=1-.24*Math.min(1,depth/(.14*r))*edge*edge
+     const base=original.attributes.color
+     color.setXYZ(i,Math.min(color.getX(i),base.getX(i)*gain),
+      Math.min(color.getY(i),base.getY(i)*gain),Math.min(color.getZ(i),base.getZ(i)*gain))
+     skin.shaded=true
+    }
+    if(!normal||!share)continue
+    // Inverse transpose of the local deformation gradient. The fabric
+    // highlight should follow the indentation, including during recovery.
+    const slope=share*2*(1-v)*(7.65*v-4.55)*(1+flat*(2*u-1))
+    const gx=(a-.5*axial*tx)*ax*slope,gy=(b-.5*axial*ty)*ay*slope,gz=(c-.5*axial*tz)*az*slope
+    const vx=normal.getX(i),vy=normal.getY(i),vz=normal.getZ(i)
+    const f=(vx*dx+vy*dy+vz*dz)/Math.max(.35,1+gx*dx+gy*dy+gz*dz)
+    const ox=vx-gx*f,oy=vy-gy*f,oz=vz-gz*f
+    const len=Math.sqrt(ox*ox+oy*oy+oz*oz)||1
+    normal.setXYZ(i,ox/len,oy/len,oz/len)
+    skin.bent=true
    }
-   if(!normal||!share)continue
-   // Inverse transpose of the local deformation gradient. The fabric
-   // highlight should follow the indentation, including during recovery.
-   const slope=share*2*(1-v)*(7.65*v-4.55)*(1+flat*(2*u-1))
-   const gx=(a-.5*axial*tx)*ax*slope,gy=(b-.5*axial*ty)*ay*slope,gz=(c-.5*axial*tz)*az*slope
-   const vx=normal.getX(i),vy=normal.getY(i),vz=normal.getZ(i)
-   const f=(vx*dx+vy*dy+vz*dz)/Math.max(.35,1+gx*dx+gy*dy+gz*dz)
-   const ox=vx-gx*f,oy=vy-gy*f,oz=vz-gz*f
-   const len=Math.sqrt(ox*ox+oy*oy+oz*oz)||1
-   normal.setXYZ(i,ox/len,oy/len,oz/len)
-   skin.bent=true
   }
  }
 }

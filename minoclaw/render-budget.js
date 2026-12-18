@@ -117,3 +117,21 @@ export function frameBudget(){
   return next
  }
 }
+
+// Only defer subpixel motion on distant prizes. A changed contact set,
+// moving seam, fall or impact always takes priority over the budget.
+export function restingCloth(t,px){
+ const r=t.rig,last=r.lastSkin
+ if(t.chute||t.falling||!last||last.length!==r.parts.length||
+    (r.lastStops?.length||0)!==(r.stops?.length||0)||
+    (r.lastSurface?.length||0)!==(r.surface?.length||0))return false
+ const limit=Math.min(.014,.58/px)
+ if(Math.abs(t.vx)+Math.abs(t.vy)+Math.abs(t.vz)>.16*t.size||
+    Math.abs(t.spin)+Math.abs(t.pitchSpeed||0)+Math.abs(t.yawSpeed||0)>.22)return false
+ for(let i=0;i<last.length;i++)if(r.parts[i].delta.distanceToSquared(last[i])>limit*limit)return false
+ // A neighbour can press on a still toy. Check the actual plane and
+ // depression as well, against the last *rendered* mesh.
+ if(r.stops)for(let i=0;i<r.stops.length;i++)if(Math.abs(r.stops[i]-r.lastStops[i])>limit)return false
+ if(r.surface)for(let i=0;i<r.surface.length;i++)if(Math.abs(r.surface[i]-r.lastSurface[i])>limit)return false
+ return true
+}
