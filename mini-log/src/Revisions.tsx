@@ -1,3 +1,4 @@
+import { reveal } from './reveal';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../shared/client/api';
 
@@ -42,6 +43,7 @@ export function RevisionChecklist({ draftId, body }: { draftId: string; body: st
     const at = ta ? findInBody(ta.value || body, r.text) : null;
     if (!ta || !at) { setNote(`본문에서 '${r.text.slice(0, 20)}'에 맞는 곳을 못 찾았어요. 직접 찾아 고쳐 주세요.`); return; }
     setNote('');
+    reveal(ta, () => { ta.focus({ preventScroll: true }); ta.setSelectionRange(at.start, at.end); }); // 점검 단계에서 접힌 본문도 연다
     ta.focus();
     ta.setSelectionRange(at.start, at.end);
     // 고른 곳이 보이게: 앞 글자 줄 수로 대강 내린다

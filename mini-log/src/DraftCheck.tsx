@@ -1,3 +1,4 @@
+import { reveal } from './reveal';
 import { COUPANG_PLAIN } from './publishGaps';
 import { isPlacePost, publishGaps, type GapKey } from './publishGaps';
 import { useEffect, useState } from 'react';
@@ -216,10 +217,8 @@ export function relatedPosts(title: string, hashtags: string[], body: string, po
 function showInBody(text: string) {
   const el = document.getElementById('body');
   if (!(el instanceof HTMLTextAreaElement)) return;
-  const at = el.value.indexOf(text);
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  el.focus({ preventScroll: true });
-  if (at >= 0) el.setSelectionRange(at, at + text.length);
+  // 점검 단계에서 접혀 있는 본문을 열고(다른 단계면 그 단계로) 그 문장을 골라 준다
+  reveal(el, () => { const at = el.value.indexOf(text); el.focus({ preventScroll: true }); if (at >= 0) el.setSelectionRange(at, at + text.length); });
 }
 
 /**
@@ -274,9 +273,8 @@ function Ring({ done, total }: { done: number; total: number }) {
 /** 점검 항목을 고칠 칸으로 이동(해시태그·사진·제목·본문) */
 function goFix(label: string) {
   const id = /해시태그/.test(label) ? 'tags' : /사진/.test(label) && !/자리/.test(label) ? 's1' : /제목/.test(label) && !/비슷한/.test(label) ? 'title' : 'body';
-  const el = document.getElementById(id);
-  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus({ preventScroll: true });
+  // 한 단계씩 보기에서 사진 칸처럼 다른 단계에 있으면 그 단계로 넘겨서 데려간다
+  reveal(document.getElementById(id), el => { if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus({ preventScroll: true }); });
 }
 
 export function DraftCheck({ draftId, title, body, hashtags, photos, postType, sources, otherTitles = [], canAi = false, captures = 0, aiPhotos = 0, experience = '', onFill, privacyPending = 0, recentPublished = [], myPosts = [], onAppend, keyword = '' }: { /** K1 고른 메인 키워드 */ keyword?: string; /** 게시 주소가 있는 내 글(같이 보면 좋은 글) */ myPosts?: MyPost[]; /** 본문 끝에 글 붙이기 */ onAppend?: (text: string) => void; /** 최근 게시한 내 글 id(최신 5개, 이 원고 빼고) */ recentPublished?: string[]; draftId: string; title: string; body: string; hashtags: string[]; photos: number; captures?: number; aiPhotos?: number; experience?: string; onFill?: (key: GapKey) => void; /** 개인정보 확인을 안 한 사진 수 */ privacyPending?: number; postType?: string; sources?: string; otherTitles?: string[]; canAi?: boolean }) {
