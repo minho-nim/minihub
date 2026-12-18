@@ -1,3 +1,4 @@
+import { KeyGuide, KEY_GUIDES } from './KeyGuide';
 import { useEffect, useState } from 'react';
 import { askConfirm } from './confirm';
 import { api } from '../../shared/client/api';
@@ -68,11 +69,13 @@ export function TrendKey({ res, onChanged, inSettings = false }: { res: TrendRes
         : <div className="kit-buttons"><span className="muted small">네이버 API 키를 넣으면 주제마다 검색량 그래프를 보여 줘요(계정마다 자기 키).</span><button type="button" className="btn small" aria-expanded={open} onClick={() => setOpen(v => !v)}>{open ? '닫기' : '키 넣기'}</button></div>}
       {open && !res.connected && (
         <div className="trend-form">
-          <span className="muted small">네이버 클라우드 NAVER API HUB에서 '검색어 트렌드' 키를 받아 넣어 주세요. 비밀은 암호화해 이 계정에만 저장해요.</span>
-          <label className="small" htmlFor="tk-id">아이디</label>
-          <input id="tk-id" className="input" autoComplete="off" value={id} onChange={e => setId(e.target.value)} />
-          <label className="small" htmlFor="tk-secret">비밀 열쇠</label>
-          <input id="tk-secret" className="input" type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} />
+          <KeyGuide guide={KEY_GUIDES.trend} title="네이버 API" />
+          {/* 브라우저가 미니로그 로그인 아이디·비밀번호를 여기 채우지 않게(2026-12-18 실제로 채워짐): 이름을 따로 두고 비밀은 new-password */}
+          <label className="small" htmlFor="tk-id">Client ID</label>
+          <input id="tk-id" name="naver-client-id" className="input" autoComplete="off" spellCheck={false} value={id} onChange={e => setId(e.target.value)} />
+          <label className="small" htmlFor="tk-secret">Client Secret</label>
+          <input id="tk-secret" name="naver-client-secret" className="input" type="password" autoComplete="new-password" value={secret} onChange={e => setSecret(e.target.value)} />
+          <span className="muted small">비밀은 암호화해 이 계정에만 저장해요.</span>
           <div className="kit-buttons"><button type="button" className="btn small primary" disabled={busy || !id.trim() || !secret.trim() || res.can_save === false} onClick={() => { void save(); }}>{busy ? '저장 중…' : '저장'}</button>{res.can_save === false && <span className="muted small">아직 화면에서는 저장할 수 없어요. 관리자에게 네이버 키를 넣어 달라고 부탁해 주세요.</span>}</div>
         </div>
       )}

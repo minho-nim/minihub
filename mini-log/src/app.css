@@ -2382,3 +2382,23 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; } /* 위 막대·�
 }
 /* 넓은 화면에서 원고를 쓰는 동안: 단계 막대(← 경험 / 다음)를 아래 메뉴 위로 올려 겹치지 않게 */
 @media (min-width: 840px) { .ed-wiz-foot { bottom: 84px; } }
+
+/* 키 받는 법 그림 안내(KeyGuide): 단계 목록 + 작은 화면 그림 + 붙여 넣을 곳 짝 */
+.key-guide { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.kg-body { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 10px; align-items: start; }
+.kg-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.kg-steps .link-btn { text-decoration: none; display: flex; gap: 6px; align-items: flex-start; text-align: left; font-size: 0.85rem; min-height: 32px; padding: 4px 6px; border-radius: 8px; width: 100%; color: var(--muted); }
+.kg-steps li.now .link-btn { background: var(--app-soft); color: var(--text); font-weight: 700; }
+.kg-steps li.done .link-btn { color: var(--text); }
+.kg-steps .n { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 0.72rem; border: 1px solid var(--line); background: var(--surface-2); }
+.kg-steps li.now .n { background: var(--app-fill, var(--app)); color: var(--on-app-fill, #fff); border-color: var(--app-fill, var(--app)); }
+.key-guide .phone-sketch { min-height: 150px; border-width: 4px; border-radius: 18px; padding: 10px 8px; gap: 6px; }
+.kg-foot { display: flex; flex-wrap: wrap; gap: 6px; }
+.kg-map { margin: 0; display: grid; gap: 2px; }
+.kg-map div { display: flex; flex-wrap: wrap; gap: 4px; }
+.kg-map dt { font-weight: 700; }
+.kg-map dd { margin: 0; color: var(--muted); }
+@media (max-width: 480px) {
+  .kg-body { grid-template-columns: 1fr; }
+  .key-guide .phone-sketch { max-width: 220px; min-height: 0; }
+}

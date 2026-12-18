@@ -89,7 +89,7 @@ function KeyMaker() {
   );
 }
 
-function PhoneSketch({ screen, marks }: { screen: string; marks: string[] }) {
+export function PhoneSketch({ screen, marks }: { screen: string; marks: string[] }) {
   return (
     <div className="phone-sketch" aria-hidden="true">
       <div className="ps-title">{screen}</div>
