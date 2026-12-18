@@ -23,11 +23,10 @@ export function targetMark(table,lead){
 }
 // Only stretch the close-up, after the button is pressed. The wheel and
 // piston use one physical clock. Integrate across boundaries even at 10 Hz.
-export function slowStep(table,dt,touch,release,closeup=.52,advance=rotate){
+export function slowStep(table,dt,touch,release,closeup=.52,advance=rotate,approach=.26){
  const shot=table.shot
  if(!shot)return rotate(table,dt)
  shot.elapsed+=dt
- const approach=.26
  const t=shot.elapsed
  const time=t<approach?touch*t/approach:
   t<approach+closeup?touch+(release-touch)*(t-approach)/closeup:

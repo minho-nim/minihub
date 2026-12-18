@@ -3286,7 +3286,11 @@ test('뒤 손잡이가 내려갈 때만 앞이 벌어지며 금속 축 위치는
     }else{
      assert.equal(a,0)
      assert.equal(clipSpread(t,6),0)
-     assert.ok(Math.abs(p.depth-slotDrive.rearDepth(0,t.shot.error))<1e-10)
+     const slide=Math.hypot(p.offsetX,p.offsetZ)
+     const surface=slotDrive.rearDepth(0,t.shot.error,slide)
+     assert.ok(p.depth>=0&&p.depth<=surface+1e-10)
+     assert.ok(slide<=halfWidth+foot-x+1e-10)
+     assert.equal(Math.sign(p.offsetX),-Math.sign(ms))
     }
    }else{
     assert.equal(a,0)
@@ -3300,15 +3304,23 @@ test('뒤 손잡이가 내려갈 때만 앞이 벌어지며 금속 축 위치는
  }
 })
 
-test('팁은 곧게 눌리고 클립 사이에선 하중을 받지 않으며 가장자리에서는 고무만 살짝 눌린다',()=>{
+test('팁은 중앙에서 곧게 눌리고 클립 사이에선 하중을 받지 않으며 가장자리에서는 옆으로 밀린다',()=>{
  const {fire,advance,probePose,tipSection,radiusAt,length,prizePose,clipAngle,fullAngle,touch,hangerY}=slotDrive
- for(const [error,outcome] of [[-.36,'early'],[.098,'graze'],[.36,'late'],[0,'win']]){
+ for(const [error,outcome] of [[-.36,'early'],[-.098,'graze'],[.098,'graze'],[.36,'late'],[0,'win']]){
   const t=slotTrial(error)
   fire(t)
   assert.equal(t.shot.outcome,outcome)
   advance(t,touch+.095)
   const peak=probePose(t)
   assert.ok(peak.compression<=length*.07)
+  if(outcome==='graze'){
+   assert.ok(peak.offsetX*Math.sign(error)<-.09)
+   assert.ok(Math.abs(peak.offsetZ)<.005)
+   assert.equal(tipSection(peak,0).x,peak.offsetX)
+   assert.equal(tipSection(peak,length/2).x,peak.offsetX/2)
+   assert.ok(Math.abs(tipSection(peak,length).x)===0)
+   assert.ok(Math.abs(tipSection(peak,length).z)===0)
+  }else assert.equal(Math.hypot(peak.offsetX,peak.offsetZ),0)
   assert.equal(tipSection(peak,0).radius,radiusAt(0))
   assert.equal(tipSection(peak,length).height,length-peak.compression)
   if(outcome==='graze'||outcome==='win'){
@@ -3419,7 +3431,7 @@ test('16개 클립 중 빈 5곳은 눌러도 보상이 없고 뒤에서 인형�
   assert.equal(timingMark(t).index,i)
   assert.equal(timingMark(t).empty,vacant[i])
   fire(t)
-  advance(t,.368)
+  advance(t,slotDrive.touch+.153)
   assert.ok(clipSpread(t,i)>0)
   assert.equal(clipSpread(t,(i+1)%16),0)
   assert.equal(prizePose(t,i).y<hangerY,!vacant[i])
@@ -3433,15 +3445,17 @@ test('16개 클립 중 빈 5곳은 눌러도 보상이 없고 뒤에서 인형�
  }
 })
 
-test('화면에 그린 조준 위치를 누른 순간 고정하고 팁이 들리기 전까지 유지한다',()=>{
- const {clipTable,timingMark,clipPitch,clipPeriod,advance,fire,playStep,tolerance}=slotDrive
+test('누른 뒤 하강하는 동안 같은 속도로 돌고 접촉 위치에서 팁이 들릴 때까지 멈춘다',()=>{
+ const {clipTable,timingMark,clipPitch,clipPeriod,advance,fire,playStep,tolerance,lead,touch,omega}=slotDrive
+ assert.equal(lead,touch)
+ assert.equal(touch,.46)
  for(const hz of [10,30,60,120]){
   for(const drift of [-.024,-.023,-.021,-.020,0,.020,.021,.023,.024]){
    const t=clipTable([...Array(11).keys()])
    t.angle=0
-   advance(t,clipPeriod+drift)
+   advance(t,clipPeriod-lead+drift)
    const visible=t.angle
-   assert.ok(Math.abs(visible-clipPitch*(1+drift/clipPeriod))<1e-12)
+   assert.ok(Math.abs(visible-clipPitch*(1+(drift-lead)/clipPeriod))<1e-12)
    const frame=timingMark(t)
    assert.ok(Math.abs(frame.error-drift)<1e-12)
    fire(t)
@@ -3449,10 +3463,41 @@ test('화면에 그린 조준 위치를 누른 순간 고정하고 팁이 들리
    assert.equal(t.shot.seated,Math.abs(frame.error)<=tolerance)
    for(let f=0;f<hz*.8;f++){
     playStep(t,1/hz)
-    assert.equal(t.angle,visible)
+    const travel=omega*Math.min((f+1)/hz,touch)
+    assert.ok(Math.abs(t.angle-visible-travel)<1e-12)
     assert.equal(t.shot.index,frame.index)
    }
   }
+ }
+})
+
+test('성공·빈 클립·미끄러짐·빗나감 다시보기는 실제 시도와 같은 장면을 남기고 원판과 재고를 건드리지 않는다',()=>{
+ const {clipTable,clipReplay,fire,playStep,lead,omega,probePose,prizePose,chuteFloor}=slotDrive
+ for(const [index,error,outcome] of [[0,0,'win'],[2,0,'empty'],[1,-.05,'graze'],[4,.37,'late']]){
+  const t=clipTable([...Array(15).keys()])
+  t.angle=-index*t.pitch+(error-lead)*omega
+  t.empty.add((index+8)%16)
+  assert.deepEqual(clipReplay(t,0,true),[])
+  fire(t)
+  const before=structuredClone(t),take=clipReplay(t,.6,true)
+  assert.deepEqual(t,before)
+  assert.equal(take[0].zoom,.6)
+  assert.equal(take.at(-1).zoom,1)
+  assert.ok(take.length>75&&take.length<100)
+  let result
+  for(const frame of take){
+   assert.deepEqual(probePose(frame),probePose(t))
+   assert.deepEqual(prizePose(frame,index),prizePose(t,index))
+   assert.deepEqual(frame.ids,t.ids)
+   assert.deepEqual(frame.empty,t.empty)
+   assert.equal(frame.shot.outcome,outcome)
+   result=playStep(t,.02)
+  }
+  assert.equal(result.outcome,outcome)
+  assert.equal(prizePose(take.at(-1),index).y<chuteFloor,outcome==='win')
+  assert.deepEqual(take[0].ids,before.ids)
+  assert.deepEqual(take[0].empty,before.empty)
+  assert.deepEqual(take[0].shot,before.shot)
  }
 })
 
