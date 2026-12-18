@@ -1,4 +1,4 @@
-import {lensEase,lensHeight} from './round.js'
+import {lensEase,lensHeight,ringSlope} from './round.js'
 import {hangingFabric} from './ganadi-fleece.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -456,7 +456,7 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   camera.position.set(0,mix(2.65,4.55),lensHeight(18,11.48,inside))
   camera.lookAt(0,mix(.34,.15),mix(3.7,1.85))
   camera.aspect=aspect
-  const slope=lensHeight(Math.max(5.71,3.95/aspect)/13.6,Math.max(3.81,3.08/aspect)/10.3,inside)
+  const slope=ringSlope(aspect,inside)
   camera.fov=T.MathUtils.radToDeg(2*Math.atan(slope))
   camera.updateProjectionMatrix()
   renderer.render(scene,camera)

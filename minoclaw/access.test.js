@@ -12,6 +12,7 @@ const {outputFiles} = await build({
     export { onRequest as plush } from './functions/api/plush'
     export { onRequest as progress } from './functions/api/progress'
     export { onRequest as rooms } from './functions/api/rooms'
+    export { onRequest as trialRooms } from './functions/api/trial-rooms'
     export { sampleBudget } from './src/rooms'
     export { onRequest as gate } from './functions/_middleware'
     export { onRequestGet as me } from './functions/api/me'
@@ -23,7 +24,7 @@ const {outputFiles} = await build({
   `},
   platform:'node',format:'esm',bundle:true,write:false
 })
-const {readings,withSeoulSky,bindProgress,sampleBudget,rooms,studio,plush,progress,gate,login,logout,me,record,loginIdHandler,sha256Hex,sessionFinish} =
+const {readings,withSeoulSky,bindProgress,sampleBudget,rooms,trialRooms,studio,plush,progress,gate,login,logout,me,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
@@ -318,19 +319,7 @@ test('체험판에만 발로 차기 버튼 하나가 있고 다시보기 조작�
 })
 
 test('관전 코드는 8자리이고 읽기만 허용하며 방을 닫거나 새로 만들면 만료된다',async t=>{
- const sql=new DatabaseSync(':memory:')
- t.after(()=>sql.close())
- const DB={
-  prepare(query){
-   let args=[]
-   return {
-    bind(...values){args=values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v);return this},
-    async first(){return sql.prepare(query).get(...args)??null},
-    async run(){sql.prepare(query).run(...args)}
-   }
-  },
-  batch:statements=>Promise.all(statements.map(s=>s.run()))
- }
+ const {sql,DB}=roomDatabase(t)
  function send(user,action,{id='',key='',code=''}={},seq=0,body,origin='https://example.test'){
   const request=new Request('https://example.test/api/rooms',{method:'POST',body,headers:{
    origin,'x-room-id':id,'x-room-key':key,'x-room-action':action,'x-room-code':code,
@@ -389,4 +378,73 @@ test('느려지면 관전 전송 크기와 빈도부터 낮추고 충분히 빠�
  assert.ok(fast.interval<medium.interval&&medium.interval<slow.interval)
  assert.equal(sampleBudget(2000).interval,1000)
  assert.deepEqual(sampleBudget(16),fast)
+})
+
+function roomDatabase(t){
+ const sql=new DatabaseSync(':memory:')
+ t.after(()=>sql.close())
+ const DB={
+  prepare(query){
+   let args=[]
+   return {
+    bind(...values){args=values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v);return this},
+    async first(){return sql.prepare(query).get(...args)??null},
+    async run(){sql.prepare(query).run(...args)}
+   }
+  },
+  batch:statements=>Promise.all(statements.map(s=>s.run()))
+ }
+ return {sql,DB}
+}
+
+test('회원·체험 간 관전은 새 코드만 허용하고 발차기는 상대 한 명에게만 전달한다',async t=>{
+ const {DB,sql}=roomDatabase(t)
+ const origin='https://example.test'
+ const send=(user,action,ticket={},options={})=>{
+  const anon=user.length===64
+  const headers={origin,'x-room-action':action,'x-room-id':ticket.id??'','x-room-key':ticket.key??'',
+   'x-room-code':action==='join'?ticket.code??'':'','x-room-scope':'shared',
+   ...(anon?{'x-trial-guest':user}:{}),...options}
+  const request=new Request(origin+'/api/'+(anon?'trial-':'')+'rooms',{method:'POST',headers})
+  const ctx={request,env:{DB},data:anon?{}:{session:{user}},next:()=>trialRooms(ctx)}
+  return anon?gate(ctx):rooms(ctx)
+ }
+ const visitor='a'.repeat(64),other='b'.repeat(64)
+ assert.equal((await send(visitor,'create',{},{origin:'https://elsewhere.test'})).status,403)
+ assert.equal((await send(visitor,'create',{},{cookie:'demo=test'})).status,403)
+ assert.equal((await send(visitor,'create',{}, {'x-trial-guest':''})).status,403)
+ const legacy=await (await send('C','create',{}, {'x-room-scope':''})).json()
+ assert.equal((await send(visitor,'join',legacy)).status,404)
+ const member=await (await send('C','create')).json()
+ const ticket=await (await send(visitor,'join',member)).json()
+ assert.equal(ticket.id,member.id)
+ assert.equal((await send(other,'watch',ticket)).status,404)
+ assert.equal((await send(visitor,'ping',member)).status,404)
+ assert.equal((await send(visitor,'watch',ticket,{'x-room-kicks':'7'})).status,400)
+ assert.equal((await send(visitor,'watch',ticket,{'x-room-kicks':'3'})).status,204)
+ const ping=await send('C','ping',member,{'x-room-kicks':'2'})
+ assert.match(ping.headers.get('x-room-hit'),/^\d+\.3$/)
+ assert.deepEqual(await ping.json(),{viewers:1})
+ assert.match((await send(visitor,'watch',ticket)).headers.get('x-room-hit'),/^\d+\.2$/)
+ sql.exec('DELETE FROM minoclaw_room_kicks')
+ const second=await (await send(other,'join',member)).json()
+ await send('C','ping',member,{'x-room-kicks':'1'})
+ assert.equal((await send(visitor,'watch',ticket)).headers.get('x-room-hit'),'')
+ assert.equal((await send(other,'watch',second)).headers.get('x-room-hit'),'')
+ await send('C','end',member)
+ assert.equal((await send(visitor,'watch',ticket,{'x-room-kicks':'1'})).status,404)
+ const trial=await (await send(other,'create')).json()
+ assert.match(trial.code,/^\d{8}$/)
+ const viewer=await (await send('D','join',trial)).json()
+ assert.equal(viewer.id,trial.id)
+ const another=await (await send(visitor,'join',trial)).json()
+ assert.equal((await send(visitor,'watch',another)).status,204)
+ assert.equal((await send('D','watch',viewer,{'x-room-kicks':'1'})).status,204)
+ assert.match((await send(other,'ping',trial)).headers.get('x-room-hit'),/^\d+\.1$/)
+ sql.exec('UPDATE minoclaw_room_kicks SET stamp=1')
+ assert.equal((await send(other,'ping',trial)).headers.get('x-room-hit'),'')
+ assert.equal((await send(other,'end',trial)).status,200)
+ assert.equal((await send(visitor,'watch',another)).status,404)
+ for(let i=1;i<11;i++)await send(String(i).repeat(64).slice(0,64),'join',trial)
+ assert.equal((await send(other,'create')).status,429)
 })

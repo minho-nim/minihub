@@ -26,6 +26,9 @@ export async function onRequest(ctx: Context) {
       }
       if (auth instanceof Response && auth.status !== 401) return auth;
     }
+  } else if (pathname === '/api/trial-rooms' && ctx.request.method === 'POST') {
+    // The guest endpoint authenticates a separate room-only capability.
+    if (ctx.request.headers.has('cookie')) return json({error:'체험판에서 다시 시도해 주세요.'},403);
   } else if (!trial && !trialAsset && !open.has(pathname)) {
     const auth = await requireSession(ctx, 'minoclaw');
     if (auth instanceof Response) {
@@ -51,6 +54,11 @@ export async function onRequest(ctx: Context) {
     ? 'private, max-age=31536000, immutable' : 'private, no-store');
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
+  if (trialAsset && pathname.endsWith('.js')) {
+    // The optional room worker has one network destination. The trial page
+    // itself keeps its no-connect policy, including for first-party APIs.
+    response.headers.set('Content-Security-Policy', "default-src 'none'; connect-src " + url.origin + "/api/trial-rooms");
+  }
   if (trial) response.headers.set('Content-Security-Policy', "connect-src 'none'; form-action 'none'; frame-ancestors 'none'");
   if (ctx.request.method === 'GET' && (trial || pathname === '/' || pathname === '/index.html')) return withSeoulSky(response, true);
   return response;

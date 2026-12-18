@@ -49,7 +49,7 @@ export function protectGameSurface(root){
  root.addEventListener('click',e=>{
   if(!e.detail||!(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents))return
   const button=e.target.closest('button')
-  if(!button||button.id==='drop'||button.id==='kick')return
+  if(!button||button.id==='drop'||button.id==='kick'||button.id==='peerKick')return
   if(previous===button&&e.timeStamp-when<320){
    cancel(e)
    e.stopPropagation()

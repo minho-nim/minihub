@@ -97,36 +97,56 @@ const standalone=script=>read('index.html')
 if (offline) {
 writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('three-license.txt')+read('font-license.txt')+read('pokeapi-license.txt')).replaceAll('--','—')+'-->')
 } else {
+  const roomButton=`<button type="button" id="roomButton" aria-haspopup="dialog">
+       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6m2 3q4 1 4 5"/></svg>
+       <span id="roomLabel">같이 보기</span>
+      </button>`
+  const peerKick=`<button type="button" id="peerKick" aria-label="상대 기계 차기" title="상대 기계 차기" hidden>
+   <span><strong>상대 차기</strong><i>
+    <svg viewBox="0 0 34 28" aria-hidden="true">
+     <g transform="rotate(-24 17 16)" fill="currentColor" stroke="none">
+      <path d="M5 8q0-2 2-2h3l1 3q1 2 4 0l2-1.5q1-.5 1.8.3l4.8 5.5 4.5 1q2.9.7 2.9 3.8v.9H4.5ZM4 20.5h27v.7c0 1.5-2 2.8-6 2.8H6c-1.4 0-2-.6-2-1.8Z"/>
+      <path stroke="#dc2418" stroke-width="1.7" d="m18.9 10-2 1.7m4.4.9-2 1.7"/>
+     </g><path d="m26 2 .1 3.5m5-1.3-2 2.7m4 2.3-2.5.4"/>
+    </svg>
+   </i></span>
+  </button>`
+  const watchPanel=`<section id="watchPanel" hidden aria-label="친구 기계">
+      <div id="watchBar"><button id="watchSize" type="button" aria-label="같은 크기로 보기" title="같은 크기로 보기" aria-pressed="false">
+        <span>관전</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+       </button><button id="foldWatch" type="button" aria-label="관전 접기" aria-expanded="true">−</button></div>
+      <img id="watchFrame" alt="친구 기계" draggable="false"><span id="watchPhase" role="status">연결 중…</span>
+    </section>`
+  function withRooms(html,worker=''){
+    const dialog=readFileSync('src/rooms.html','utf8')
+    const page=html
+      .replace('</style>',()=>readFileSync('src/rooms.css','utf8')+'</style>')
+      .replace('</body>',()=>(worker?dialog.replace(' 사진 인형도 보여요.',''):dialog)+'</body>')
+      .replace('<main inert>',()=>'<main inert>'+watchPanel)
+    if(worker)return page
+      .replace('<div id="kickZone">',()=>peerKick+'<div id="kickZone">')
+      .replace('<body data-trial>',`<body data-trial data-room-worker="${worker}">`)
+      .replace('<button id="studio"',()=>roomButton+'<button id="studio"')
+    return page.replace(/<aside>(<button id="machines">.*?<\/button>)/,`<aside><div class="machineRow">$1${roomButton}${peerKick}</div>`)
+  }
+  const worker=asset((await build({entryPoints:['src/trial-room-worker.ts'],write:false,bundle:true,minify:true})).outputFiles[0].contents,'js')
   // Only the trial selection is public. A new file gets a new URL.
   const trialScript=(await build({...game([],true),write:false})).outputFiles[0].contents
   const script=asset(trialScript,'js')
   const font=asset(readFileSync('dist/korean.woff2'),'woff2')
-  writeFileSync('dist/try.html',trialDocument(read('index.html'),script,font))
+  writeFileSync('dist/try.html',withRooms(trialDocument(read('index.html'),script,font),worker))
   const {cpSync}=await import('node:fs')
   cpSync('node_modules/@mediapipe/tasks-vision/wasm','dist/wasm',{recursive:true})
   rmSync('dist/MinoClaw.html',{force:true})
   await build({entryPoints:['src/signin.ts'],outdir:'dist',bundle:true,minify:true})
   await build({entryPoints:['src/boot.ts'],outdir:'dist',bundle:true,minify:true,format:'esm',splitting:true})
   for (const file of ['signin.html','signin.css']) copy('src/'+file,'dist/'+file)
-  writeFileSync('dist/index.html',readFileSync('index.html','utf8')
+  writeFileSync('dist/index.html',withRooms(readFileSync('index.html','utf8')
     .replace('</title>', '</title><link rel="preload" as="script" href="/game.js">')
     .replace('url(korean.woff2)','local("Apple SD Gothic Neo SemiBold"),local("Noto Sans KR SemiBold"),url(korean.woff2)')
-    .replace('</style>',()=>readFileSync('src/rooms.css','utf8')+'</style>')
-    .replace('</body>',()=>readFileSync('src/rooms.html','utf8')+'</body>')
-    .replace(/<aside>(<button id="machines">.*?<\/button>)/,`<aside><div class="machineRow">$1
-      <button type="button" id="roomButton" aria-haspopup="dialog">
-       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6m2 3q4 1 4 5"/></svg>
-       <span id="roomLabel">같이 보기</span>
-      </button></div>`)
     .replace('<header>','<header inert>')
     .replace('<main><section id="view">','<main inert><section id="view"><div id="gameStatus" role="status">저장한 기록을 불러오고 있어요…</div>')
-    .replace('<main inert>',`<main inert><section id="watchPanel" hidden aria-label="친구 기계">
-      <div id="watchBar"><button id="watchSize" type="button" aria-label="같은 크기로 보기" title="같은 크기로 보기" aria-pressed="false">
-        <span>관전</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
-       </button><button id="foldWatch" type="button" aria-label="관전 접기" aria-expanded="true">−</button></div>
-      <img id="watchFrame" alt="친구 기계" draggable="false"><span id="watchPhase" role="status">연결 중…</span>
-    </section>`)
-    .replace('<script src="game.js"></script>', '<script async type="module" src="/boot.js" onerror="document.getElementById(\'gameStatus\').textContent=\'게임을 불러오지 못했어요. 새로고침해 주세요.\'"></script><div id="trialForecast" hidden></div>'))
+    .replace('<script src="game.js"></script>', '<script async type="module" src="/boot.js" onerror="document.getElementById(\'gameStatus\').textContent=\'게임을 불러오지 못했어요. 새로고침해 주세요.\'"></script><div id="trialForecast" hidden></div>')))
   const preview=readFileSync('src/preview.html','utf8')
   rmSync('dist/samples',{recursive:true,force:true})
   for(const folder of ['portraits','turns']){
