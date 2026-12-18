@@ -27,7 +27,8 @@ export function ShootChecklist({ draftId }: { draftId: string }) {
   );
 }
 
-interface Stats { count: number; avgTitle: number; words: { word: string; n: number }[]; posts: { title: string; link: string; blogger: string; date: string }[] }
+interface Stats { count: number; avgTitle: number; words: { word: string; n: number }[]; posts: { title: string; link: string; blogger: string; date: string; desc?: string }[] }
+interface Summary { covers: { point: string; n: number | null }[]; adds: string[] }
 
 export function TopPosts({ topic, titleLen }: { topic: string; titleLen: number }) {
   // 직접 고치기 전에는 지금 제목에서 뽑은 말을 따라간다(편집기를 연 뒤 제목을 써도 비지 않게)
@@ -36,10 +37,21 @@ export function TopPosts({ topic, titleLen }: { topic: string; titleLen: number 
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<{ connected: boolean; stats: Stats | null } | null>(null);
   const [err, setErr] = useState('');
+  // 2026-12-18 소유자 '상위글 요약 정리도 해서': 찾은 상위 글을 AI로 한 번에 정리(공통으로 다룬 것·내 글에 더 넣을 것)
+  const [sum, setSum] = useState<Summary | null>(null);
+  const [sumBusy, setSumBusy] = useState(false);
+  async function summarize() {
+    const word = q.trim();
+    if (!word) return;
+    setSumBusy(true); setErr('');
+    try { setSum((await api<{ summary: Summary }>('/api/top-posts/summary', { body: { q: word } })).summary); }
+    catch (e) { setErr(e instanceof Error ? e.message : '요약하지 못했어요.'); }
+    finally { setSumBusy(false); }
+  }
   async function find() {
     const word = q.trim();
     if (!word) { setErr('찾을 말을 적어 주세요.'); return; }
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setSum(null);
     try { setRes(await api<{ connected: boolean; stats: Stats | null }>(`/api/top-posts?q=${encodeURIComponent(word)}`)); }
     catch (e) { setErr(e instanceof Error ? e.message : '불러오지 못했어요.'); }
     finally { setBusy(false); }
@@ -58,7 +70,18 @@ export function TopPosts({ topic, titleLen }: { topic: string; titleLen: number 
         <div className="top-sum">
           <p className="small" style={{ margin: 0 }}>상위 {s.count}개 제목 평균 <b>{s.avgTitle}자</b>{titleLen > 0 && <span className="muted"> · 내 제목 {titleLen}자</span>}</p>
           {s.words.length > 0 && <p className="small" style={{ margin: 0 }}>자주 나온 말: {s.words.map(w => <span key={w.word} className="tag">{w.word} {w.n}</span>)}</p>}
-          <ol className="top-list small">{s.posts.slice(0, 5).map((p, i) => <li key={i}>{p.link ? <a href={p.link} target="_blank" rel="noopener noreferrer">{p.title}</a> : p.title}{p.date && <span className="muted"> · {p.date.slice(5)}</span>}</li>)}</ol>
+          <ol className="top-list small">{s.posts.slice(0, 5).map((p, i) => <li key={i} title={p.desc || undefined}>{p.link ? <a href={p.link} target="_blank" rel="noopener noreferrer">{p.title}</a> : p.title}{p.date && <span className="muted"> · {p.date.slice(5)}</span>}</li>)}</ol>
+          {!sum && <button type="button" className="btn small" disabled={sumBusy || s.count < 2} onClick={() => void summarize()}>{sumBusy ? '정리하는 중…' : `상위 ${s.count}개 AI로 요약`}</button>}
+          {sum && (
+            <div className="top-summary" role="region" aria-label="상위 글 요약">
+              <p className="small" style={{ margin: 0 }}><b>상위 글이 많이 다룬 것</b></p>
+              <ul className="small">{sum.covers.map((c, i) => <li key={i}>{c.point}{c.n ? <span className="muted"> · {c.n}개 글</span> : null}</li>)}</ul>
+              {sum.adds.length > 0 && <>
+                <p className="small" style={{ margin: 0 }}><b>내 글에 더 넣어 볼 것</b> <span className="muted">· 상위 글에 적거나 빠진 것</span></p>
+                <ul className="small">{sum.adds.map((a, i) => <li key={i}>{a}</li>)}</ul>
+              </>}
+            </div>
+          )}
           <p className="muted small" style={{ margin: 0 }}>참고만 해요. 제목·문장을 그대로 따라 쓰지 마세요.</p>
         </div>
       ))}

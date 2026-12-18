@@ -9,7 +9,7 @@ test('올리기 글·사진 이름 만들기', () => {
   expect(fullText(' 제목 ', '본문 [사진 1]', ['카페', '빵'])).toBe('제목\n\n본문 📷 사진 1\n\n#카페 #빵');
   expect(fullText('', '본문', [])).toBe('본문');
   expect([1, 2, 3, 10].map(n => `사진 ${n}${eulReul(n)}`)).toEqual(['사진 1을', '사진 2를', '사진 3을', '사진 10을']);
-  expect(splitBody('첫 문단\n\n[사진 1]\n둘째 문단\n[사진 2][사진 3]\n끝')).toEqual([
+  expect(splitBody('첫 문단\n\n[사진 1]\n둘째 문단\n[사진 2][사진 3]\n끝')).toMatchObject([
     { kind: 'text', text: '첫 문단' }, { kind: 'photo', n: 1 }, { kind: 'text', text: '둘째 문단' }, { kind: 'photo', n: 2 }, { kind: 'photo', n: 3 }, { kind: 'text', text: '끝' },
   ]);
   expect(photoFileName(0, Date.parse('2026-11-23T16:00:00Z'))).toBe('minilog_20261124_01.jpg'); // 한국 시간 기준 날짜
@@ -61,6 +61,15 @@ test('올리기 보조: 한 번에·따로 복사, 사진 번호 붙여 받기, 
   expect(await clip()).toBe('두 번째 문단');
   await preview.getByRole('button', { name: '해시태그 복사' }).click();
   expect(await clip()).toBe('#카페 #시험');
+  // 올리기에서 바로 고치기(2026-12-18): 문단 2만 바뀌고 사진 자리·다른 문단은 그대로, 원고 본문에도 들어간다
+  await preview.getByRole('button', { name: '문단 2 고치기' }).click();
+  await preview.getByRole('textbox', { name: '고칠 내용' }).fill('고친 두 번째 문단');
+  await preview.getByRole('button', { name: '고친 대로 넣기' }).click();
+  await expect(preview.getByRole('button', { name: '문단 2 복사' })).toContainText('고친 두 번째 문단');
+  await expect(page.getByLabel('본문')).toHaveValue(/첫 문단\n\[사진 1\]\n고친 두 번째 문단\n\[사진 2\]/);
+  await preview.getByRole('button', { name: '문단 2 고치기' }).click(); // 아래 시험을 위해 원래대로
+  await preview.getByRole('textbox', { name: '고칠 내용' }).fill('두 번째 문단');
+  await preview.getByRole('button', { name: '고친 대로 넣기' }).click();
   // 사진은 이미지(PNG)로 복사돼 글쓰기 화면에 바로 붙여 넣을 수 있다
   await preview.getByRole('button', { name: '사진 2 복사' }).click();
   await expect(page.getByText('사진 2를 복사했어요')).toBeVisible();

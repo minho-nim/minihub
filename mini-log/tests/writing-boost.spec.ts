@@ -104,6 +104,31 @@ test('상위 글 참고: 키 없으면 안내, 키 있으면 평균 제목 길�
   await box.getByRole('button', { name: '보기' }).click();
   await expect(box).toContainText('상위 4개 제목 평균');
   await expect(box.getByRole('link', { name: '성수 소금빵 맛집 웨이팅 꿀팁' })).toHaveAttribute('rel', 'noopener noreferrer');
+  // 상위 글 요약(2026-12-18): AI가 공통으로 다룬 것·더 넣을 것을 정리, 빈 줄은 빼고 태그 글자는 글자로만
+  expect((await request.post('/api/top-posts/summary', { data: { q: '소금빵' } })).status()).toBe(401);
+  await box.getByRole('button', { name: '상위 4개 AI로 요약' }).click();
+  await expect(box.getByRole('alert')).toContainText('Gemini 키'); // 이 계정은 Gemini 키가 없다
+  await call(page, '/api/ideas/trend', 'DELETE');
+  await call(page, `/api/drafts/${tid}`, 'DELETE');
+});
+
+test('상위 글 요약(2026-12-18): 공통으로 다룬 것·더 넣을 것, 빈 줄은 빼고 글자만', async ({ page }) => {
+  await login(page, CODE_C);
+  await call(page, '/api/ideas/trend', 'PUT', { client_id: 'test-id', client_secret: 'test-secret' });
+  expect((await call(page, '/api/top-posts/summary', 'POST', { q: ' ' })).status).toBe(400);
+  const got = await call(page, '/api/top-posts/summary', 'POST', { q: '소금빵' });
+  expect(got.data.summary.covers).toEqual([{ point: '웨이팅 시간과 줄 서는 꿀팁', n: 3 }, { point: '소금빵 가격', n: 2 }]);
+  expect(got.data.summary.adds[0]).toBe('주차 가능 여부');
+  expect(got.data.summary.adds[1]).not.toContain('<');
+  const tid = await newDraft(page);
+  const box = page.locator('details.top-posts');
+  await box.locator('summary').click();
+  await box.getByLabel('상위 글 찾을 말').fill('소금빵');
+  await box.getByRole('button', { name: '보기' }).click();
+  await box.getByRole('button', { name: '상위 4개 AI로 요약' }).click();
+  const sum = box.getByRole('region', { name: '상위 글 요약' });
+  await expect(sum).toContainText('웨이팅 시간과 줄 서는 꿀팁 · 3개 글');
+  await expect(sum.getByRole('listitem')).toHaveCount(4);
   await call(page, '/api/ideas/trend', 'DELETE');
   await call(page, `/api/drafts/${tid}`, 'DELETE');
 });

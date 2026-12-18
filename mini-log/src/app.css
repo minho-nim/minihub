@@ -1,3 +1,5 @@
+/* 위 막대(.lg-top, 높이 약 61px)가 따라 붙으므로, 따라오는 옆 칸은 그 아래에서 멈춘다(2026-12-18 소유자 '잘려': 도움말 칸 윗부분이 막대에 가려짐) */
+:root { --stick-top: 72px; }
 /* 미니로그: 미니허브 공통 기준(shared/ui/base.css) + 미니로그 색 */
 :root { --app: #E37D12; --app-soft: #FFEBD6; --font-hand: "Nanum Pen Script", cursive;
   /* I-B(2026-12-06 소유자): 글자를 얹는 주황 면은 진한 주황 + 흰 글자(4.7:1). 선·막대·점 같은 장식은 --app 그대로 */
@@ -404,7 +406,7 @@ select.input { appearance: auto; }
 .pitch-layout { display: grid; gap: var(--gap-lg); align-items: start; min-width: 0; }
 @media (min-width: 1200px) {
   .pitch-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); }
-  .pitch-preview { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow: auto; }
+  .pitch-preview { position: sticky; top: var(--stick-top); max-height: calc(100dvh - var(--stick-top) - 12px); overflow: auto; }
 }
 .pitch-preview { min-width: 0; }
 .pitch-meter { display: grid; gap: 6px; }
@@ -850,7 +852,7 @@ select.input { appearance: auto; }
 .deal-strip b { font-size: 1.05rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mail-app.has-deal { grid-template-columns: var(--mail-list, 340px) 12px minmax(0, 1fr) 300px; column-gap: 12px; }
 .mail-app.has-deal .mail-resize { margin-right: -12px; }
-.deal-card { display: grid; gap: 10px; align-self: start; position: sticky; top: 12px; }
+.deal-card { display: grid; gap: 10px; align-self: start; position: sticky; top: var(--stick-top); }
 .deal-brand { font-size: 1.1rem; }
 .deal-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .deal-steps li { text-align: center; padding: 5px 0; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 0.8rem; font-weight: 700; }
@@ -918,7 +920,7 @@ select.input { appearance: auto; }
   .ed-resize::after { content: ''; position: absolute; top: 12px; bottom: 12px; left: 5px; width: 2px; border-radius: 2px; background: var(--line); }
   .ed-resize:hover::after, .ed-resize:focus-visible::after { background: var(--app); }
   .editor-cols.focus .ed-resize { display: none; }
-  .editor-side { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 0 2px 48px 0; }
+  .editor-side { position: sticky; top: var(--stick-top); max-height: calc(100vh - var(--stick-top) - 12px); overflow-y: auto; overscroll-behavior: contain; padding: 0 2px 48px 0; }
   .focus-toggle { display: inline-flex !important; }
   .editor-cols.focus { grid-template-columns: minmax(0, 1fr); }
   .editor-cols.focus .editor-side { display: none; }
@@ -1239,7 +1241,7 @@ body { background: var(--page-bg); }
 .mine-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--surface); font: inherit; color: var(--text); cursor: pointer; text-align: left; }
 .mine-row b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mine-row.on { box-shadow: 0 0 0 2px var(--app); }
-.mine-preview { position: sticky; top: 16px; display: grid; gap: 8px; }
+.mine-preview { position: sticky; top: var(--stick-top); display: grid; gap: 8px; }
 .mine-preview h2 { margin: 0; font-size: 1.1rem; }
 .mine-meta { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mine-text { margin: 0; line-height: 1.65; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1261,7 +1263,7 @@ body { background: var(--page-bg); }
 /* 원고 '한 단계씩': 고른 단계 칸만 보인다(data-wstep), 아래 이동 막대는 화면 아래에 붙어 자리 고정 */
 .wiz-mode.ws-0 [data-wstep]:not([data-wstep~="0"]), .wiz-mode.ws-1 [data-wstep]:not([data-wstep~="1"]), .wiz-mode.ws-2 [data-wstep]:not([data-wstep~="2"]),
 .wiz-mode.ws-3 [data-wstep]:not([data-wstep~="3"]), .wiz-mode.ws-4 [data-wstep]:not([data-wstep~="4"]) { display: none; }
-.ed-wiz-foot { position: sticky; bottom: 12px; z-index: 5; display: flex; justify-content: space-between; gap: 10px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--card-line); box-shadow: 0 6px 20px rgb(40 30 20 / 0.08); }
+.ed-wiz-foot { position: sticky; bottom: 12px; z-index: 5; display: flex; justify-content: space-between; gap: 10px; padding: 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--card-line); box-shadow: 0 6px 20px rgb(40 30 20 / 0.08); }
 .ed-wiz-foot .btn { min-height: 44px; }
 /* 마지막 단계: 아래 막대가 썸네일 버튼을 가리지 않게 제자리에(2026-12-18) */
 .ed-wiz-foot.last { position: static; align-items: center; padding: 6px 10px; box-shadow: none; }
@@ -2382,6 +2384,8 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; } /* 위 막대·�
 }
 /* 넓은 화면에서 원고를 쓰는 동안: 단계 막대(← 경험 / 다음)를 아래 메뉴 위로 올려 겹치지 않게 */
 @media (min-width: 840px) { .ed-wiz-foot { bottom: 84px; } }
+/* 2026-12-18 소유자 '어색': 단계 막대가 옆 칸(점검)까지 덮고 뒤 글자가 비쳐 보였다 → 막대는 쓰기 칸 폭만, 바탕은 불투명 */
+@media (min-width: 1200px) { .ed-wiz-foot.with-side:not(.last) { margin-right: calc(var(--ed-side, 400px) + 12px); } }
 
 /* 키 받는 법 그림 안내(KeyGuide): 단계 목록 + 작은 화면 그림 + 붙여 넣을 곳 짝 */
 .key-guide { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
@@ -2402,3 +2406,14 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; } /* 위 막대·�
   .kg-body { grid-template-columns: 1fr; }
   .key-guide .phone-sketch { max-width: 220px; min-height: 0; }
 }
+
+/* 상위 글 요약(2026-12-18) */
+.top-summary { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--app-soft, color-mix(in srgb, var(--app) 8%, transparent)); }
+.top-summary ul { margin: 0 0 4px; padding-left: 18px; display: grid; gap: 2px; }
+/* 올리기 미리보기에서 바로 고치기(2026-12-18) */
+.pv-fixable { position: relative; }
+.pv-fixable > .pv-block { padding-right: 96px; }
+.pv-fix { position: absolute; top: 6px; right: 34px; min-height: 28px; padding: 2px 8px; opacity: 0.75; }
+.pv-fixable:hover .pv-fix, .pv-fix:focus-visible { opacity: 1; }
+.pv-edit { display: grid; gap: 6px; padding: 8px 0; }
+.pv-edit-row { display: flex; justify-content: flex-end; gap: 6px; }
