@@ -369,7 +369,7 @@ body[data-ring] #ringTarget{min-width:0;overflow:hidden;white-space:nowrap;text-
 @media(max-height:550px) and (orientation:landscape){body[data-ring] main{padding-block:45px 8px}}
 body[data-ring] #ringDeck{grid-column:1/-1;display:grid;grid-template-columns:1fr 116px;gap:18px 12px;align-items:center}
 #ringSight{display:none}
-body[data-ring] #ringSight{display:block;position:absolute;top:10px;left:50%;translate:-50% 0;width:min(88%,440px);padding:10px 17px 14px;border-radius:15px;pointer-events:none;background:linear-gradient(#292739,#10111c);box-shadow:0 4px 0 #0e0b18,0 7px 15px #130a287d,inset 0 1px 0 #ffffff4a;border:1px solid #79718a}
+body[data-ring] #ringSight:not([hidden]){display:block;position:absolute;top:10px;left:50%;translate:-50% 0;width:min(88%,440px);padding:10px 17px 14px;border-radius:15px;pointer-events:none;background:linear-gradient(#292739,#10111c);box-shadow:0 4px 0 #0e0b18,0 7px 15px #130a287d,inset 0 1px 0 #ffffff4a;border:1px solid #79718a}
 .ringTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;min-height:28px;font-size:16px;white-space:nowrap;margin-bottom:10px}
 #ringTarget{overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
 #ringCall{font-weight:700;color:#ffd567;letter-spacing:.1px;font-variant-numeric:tabular-nums}
@@ -423,7 +423,7 @@ body[data-ring] #ringSight{display:block;position:absolute;top:10px;left:50%;tra
 <button id="studio" aria-label="인형 스캔"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg><span>인형 스캔</span></button><button id="book"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>인형 도감</button>
 <button id="sound" aria-label="소리 끄기"></button><button id="help" aria-label="게임 방법 및 버전 정보"><svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4q-3 2-3 4m0 4v.2" stroke-width="3"/></svg></button></header>
 <main><section id="view"><canvas id="scene" aria-label="미노클로 인형뽑기 기계"></canvas>
-<div id="ringSight" aria-hidden="true">
+<div id="ringSight" hidden aria-hidden="true">
  <div class="ringTitle"><span id="ringTarget"></span><b id="ringCall"></b></div>
  <div class="ringScale"><i id="ringWindow"></i><i id="ringNeedle"></i></div>
 </div>

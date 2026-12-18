@@ -950,7 +950,7 @@ function insert(){
   enableSound();tone(910);tone(1450,.28,.1)
   ringArmed=ringInside=true
   ringControls()
-  ringMessage('','','노란 선이 초록 칸에 오면 눌러요')
+  ringMessage('','','흰 클립 뒤쪽이 팁 아래에 오면 눌러요')
   aimRing()
   last=performance.now()
   $('ringPush').focus({preventScroll:true})
@@ -1081,6 +1081,8 @@ function ringMessage(status,heading,message){
  $('ringText').textContent=message
 }
 function aimRing(){
+ // Keep the optional gauge dormant while players aim by the physical clip.
+ if(sight.hidden)return
  const shot=carousel.shot
  const {index,error,empty}=shot||timingMark(carousel)
  // Latch the actual press until the close-up ends. Don't let a later hook
@@ -1207,7 +1209,7 @@ $('content').onclick=e=>{
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
 function gameHelp(){
  if(ringMode){
-  show('<h2>회전 클립 뽑기</h2><p>무료 코인 한 개로 한 번 눌러요. 코인을 넣으면 원판이 돌아가요. 시간 제한은 없어요.</p><p>인형이 달린 흰 클립의 뒤쪽을 노리세요. 노란 선의 중심이 초록 칸 안에 있을 때 누르기 버튼이나 스페이스 키를 누르면 그 위치에서 멈춰요.</p><p>팁이 손잡이 위에 온전히 올라가면 뒤가 내려가고 앞이 열려요. 가장자리에 걸치면 열리지 않아요. 빈 클립 5개에는 인형이 없어요.</p><p>시도가 끝나면 다시 코인을 넣거나 기계 이름을 눌러 집게 기계로 돌아갈 수 있어요.</p>','확인')
+  show('<h2>회전 클립 뽑기</h2><p>무료 코인 한 개로 한 번 눌러요. 코인을 넣으면 원판이 돌아가요. 시간 제한은 없어요.</p><p>인형이 달린 흰 클립을 보세요. 뒤쪽 손잡이의 가운데가 실리콘 팁 바로 아래에 올 때 누르기 버튼이나 스페이스 키를 누르면 그 위치에서 멈춰요.</p><p>팁이 손잡이 위에 온전히 올라가면 뒤가 내려가고 앞이 열려요. 가장자리에 걸치면 열리지 않아요. 빈 클립 5개에는 인형이 없어요.</p><p>시도가 끝나면 다시 코인을 넣거나 기계 이름을 눌러 집게 기계로 돌아갈 수 있어요.</p>','확인')
   window.claw?.account($('content'))
   return
  }
