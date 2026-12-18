@@ -21,31 +21,37 @@ const parts=id=>!hasCut(id)?'기본 재단':studio(id)?'전용 재단':
  [...new Set(pattern(id).pieces.filter(p=>p.kind).map(p=>p.shape))].join(' · ')
 
 if(args.length===1&&args[0]==='--list'){
- for(const id of ids)console.log(id,names[id],parts(id))
+ for(const id of ids)console.log(id,'· 참고용 ·',names[id],parts(id))
  process.exit(0)
 }
-if(args.some(a=>!ids.some(id=>String(id)===a))){
+const details=args[0]==='--details'
+if(details)args.shift()
+if(!args.length||args.some(a=>!ids.some(id=>String(id)===a))){
  console.error('참고 번호를 확인하세요. --list로 현재 기계에 들어가는 번호를 볼 수 있습니다.')
  process.exit(1)
 }
 
-const rows=[blank.trimEnd(),'','## 참고 모델의 게임 재단','',
- '기존 모델의 로컬 좌표다. 새 인형의 목표치와 원본 사진에서 잰 값은 별도로 적는다.']
+const rows=[blank.trimEnd(),'','## 참고용 · 기존 인형 예시','',
+ '아래 예시는 선택 사항이다. 새 원본의 비율과 색을 우선하고 필요한 제작 방법만 참고한다.']
 const xyz=values=>values.map(n=>Number(n.toFixed(4))).join(' / ')
 for(const id of new Set(args.map(Number))){
- rows.push('','### '+id+' · '+names[id],'')
+ rows.push('','### 참고용 · '+id+' · '+names[id],'')
+ if(!details){
+  rows.push('참고할 부위와 이유 ______ / 새 원본에 따라 다르게 만들 점 ______')
+  continue
+ }
  if(!hasCut(id)){
   rows.push('기본 재단. plush.js의 buildPlush에서 원단과 소품 경로를 확인한다.')
   continue
  }
  const cut=pattern(id)
- rows.push('머리·몸통 기준은 반폭 / 반높이 / 반깊이 / 중심 Y 순서다.','',
+ rows.push('기존 모델의 참고 치수다. 표기 단위는 게임 로컬 좌표이고 순서는 반폭 / 반높이 / 반깊이 / 중심 Y 순서다.','',
   '- 머리 '+xyz(cut.head),'- 몸통 '+xyz(cut.body))
  if(studio(id)){
   rows.push('- 전용 재단. 실제 색과 윤곽은 '+(ganadiKey(id)?'stock/ganadi.js':id===29?'stock/pikachu.js':'stock/collection.js')+'에서 확인한다.')
  }else{
   rows.push('- 몸통 재단 '+cut.torsoCut,'',
-   '| 부위 | 재단 | 중심 X / Y / Z | 반폭 / 반높이 / 반깊이 | 각도(rad) | 바탕색 |',
+   '| 참고 부위 | 재단 | 중심 X / Y / Z | 반폭 / 반높이 / 반깊이 | 각도(rad) | 바탕색 |',
    '|---|---|---|---|---|---|')
   for(const p of cut.pieces){
    const color='#'+p.color.toString(16).padStart(6,'0').toUpperCase()
