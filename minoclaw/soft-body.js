@@ -1063,25 +1063,30 @@ function sealSkin(t,skin,stops){
 function flattenPatch(t,skin,n,h,centre=null,radius=0){
  const attr=skin.mesh.geometry.attributes.position
  const m=skin.mesh===t.obj?null:skin.mesh.matrix.elements,e=skin.inverse.elements
- const scale=skin.scale,span=radius*1.55
+ const scale=skin.scale,span=radius*1.55,vertices=attr.array
  const {x,y,z}=n
  const a=m?x*m[0]+y*m[1]+z*m[2]:x,b=m?x*m[4]+y*m[5]+z*m[6]:y
  const c=m?x*m[8]+y*m[9]+z*m[10]:z,k=m?h+x*m[12]+y*m[13]+z*m[14]:h
  const u=e[0]*x+e[4]*y+e[8]*z,v=e[1]*x+e[5]*y+e[9]*z,w=e[2]*x+e[6]*y+e[10]*z
- for(let i=0;i<attr.count;i++){
-  const px=attr.getX(i),py=attr.getY(i),pz=attr.getZ(i)
+ for(let i=0;i<vertices.length;i+=3){
+  const px=vertices[i],py=vertices[i+1],pz=vertices[i+2]
   const gap=a*px+b*py+c*pz+k
   if(gap>=.025)continue
   let move=gap<-.025?-gap:(.025-gap)**2/.1
   if(centre){
+   // The contact disk is tangent to the seam. Euclidean falloff alone
+   // misses a deeply embedded tip directly under its centre. Extend
+   // inward along the normal, keeping the far side of the toy intact.
+   if(gap< -2.1*radius)continue
    const d2=((px-centre.x)*scale.x)**2+((py-centre.y)*scale.y)**2+((pz-centre.z)*scale.z)**2
+    -Math.min(1.96*radius*radius,gap*gap)
    if(d2>=span*span)continue
    if(d2>radius*radius){
     const f=(span*span-d2)/(span*span-radius*radius)
     move*=f*f*(3-2*f)
    }
   }
-  attr.setXYZ(i,px+u*move,py+v*move,pz+w*move)
+  vertices[i]=px+u*move;vertices[i+1]=py+v*move;vertices[i+2]=pz+w*move
  }
 }
 // Rotate the padded cross-section as the stitched centreline bends.
@@ -1105,7 +1110,7 @@ function sectionFrames(rig){
  }
  for(const p of rig.flexible)p.frame.normalize()
 }
-export function deform(t,packed=false){
+export function deform(t,packed=false,tolerance=0){
  const rig=t.rig
  const height=(t.y-deckY)/(t.size*t.fill.y)
  const deck=height>=0&&height<1.43&&!t.chute&&!(t.x<lipX&&t.z>lipZ)
@@ -1117,9 +1122,10 @@ export function deform(t,packed=false){
  const normal=tmp.set(0,1,0).applyQuaternion(inv.copy(t.obj.quaternion).invert())
  // Compare with the last submitted mesh. Tiny differences accumulate,
  // and a changing contact, pressure mark or deck plane always wins.
- const eps=packed&&!rig.surface&&!stops ? .0015 : .0005
- const samePlane=deck?rig.deckPlane&&Math.abs(rig.deckHeight-height)<.00025&&rig.deckPlane.distanceToSquared(normal)<6.25e-8:!rig.deckPlane
- if(last&&samePlane&&samePressure(rig.lastStops,stops,.00045)&&samePressure(rig.lastSurface,rig.surface,.00045)&&rig.parts.every((p,i)=>p.delta.distanceToSquared(last[i])<eps*eps))return
+ const eps=Math.max(tolerance,packed&&!rig.surface&&!stops ? .0015 : .0005)
+ const contact=Math.max(.00045,tolerance*.5)
+ const samePlane=deck?rig.deckPlane&&Math.abs(rig.deckHeight-height)<eps*.5&&rig.deckPlane.distanceToSquared(normal)<eps*eps*.25:!rig.deckPlane
+ if(last&&samePlane&&samePressure(rig.lastStops,stops,contact)&&samePressure(rig.lastSurface,rig.surface,contact)&&rig.parts.every((p,i)=>p.delta.distanceToSquared(last[i])<eps*eps))return
  if(deck){
   rig.deckPlane??=new Vector3()
   rig.deckPlane.copy(normal);rig.deckHeight=height

@@ -56,7 +56,7 @@ renderer.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderO
  a.z-b.z||a.id-b.id)
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(35,1,.1,100)
 const pi=Math.PI,clamp=T.MathUtils.clamp, sin=Math.sin,cos=Math.cos
-const enamel=0xe4ebf3,trim=0x273346,alloy=0x8997aa,white=0xfaffff,milk=0xfff3df,graphite=0x192537,dark=0x232134
+const enamel=0xe4ebf3,trim=0x273346,alloy=0x8997aa,white=0xfaffff,graphite=0x192537,dark=0x232134
 const studio=texture(512,256,(c,w,h)=>{
  const g=c.createLinearGradient(0,0,0,h)
  for(const [a,b] of [[0,'#192436'],[.21,'#f7fdff'],[.31,'#67869f'],[.45,'#eefbff'],[.48,'#17263c'],[.52,'#536881'],[.54,'#fff'],[.75,'#a3c8e9'],[1,'#253554']])g.addColorStop(a,b)
@@ -802,6 +802,7 @@ function resize(){
  dirty=true
 }
 new ResizeObserver(resize).observe(canvas);if(!startOnRing)resize()
+const clothView=new T.Frustum(),clipMatrix=new T.Matrix4(),envelope=new T.Box3()
 function frame(cameraOnly=false){
  const blend=lensEase(focus)
  marquee.material.opacity=1-T.MathUtils.smoothstep(blend,.36,.77)
@@ -832,10 +833,28 @@ function frame(cameraOnly=false){
  const pixels=lastHeight*zoom*distance/height
  camera.updateMatrixWorld()
  const eye=camera.matrixWorldInverse.elements
+ clothView.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
  for(const t of toys){
   const depth=-(eye[2]*t.x+eye[6]*t.y+eye[10]*t.z+eye[14])
   const near=(t.x-claw.position.x)**2+(t.z-claw.position.z)**2<(scale()+t.size)**2
-  setDetail(t,1.32*t.size*pixels/Math.max(1,depth),near||grips.has(t)||playing||zoom>1.15)
+  const px=1.32*t.size*pixels/Math.max(1,depth)
+  const precise=near||grips.has(t)||playing||zoom>1.15
+  const r=t.rig
+  if(!precise&&toys.length>=40){
+   // Include the entire flexible rig plus the surrounding nap. Only
+   // defer vertices, never the position, contact solver or replay pose.
+   const pad=.32*t.size
+   envelope.min.set(t.x+r.left-pad,t.y+r.low-pad,t.z+r.back-pad)
+   envelope.max.set(t.x+r.right+pad,t.y+r.ceiling+pad,t.z+r.front+pad)
+   if(!clothView.intersectsBox(envelope)){r.deferred=true;continue}
+  }
+  if(!cameraOnly||r.deferred||precise&&r.coarse){
+   // Accumulate subpixel motion against the last completed skin.
+   const coarse=!precise&&toys.length>=40&&px<95
+   deform(t,!playing&&toys.length>=24&&!grips.has(t),coarse?Math.min(.005,.29/px):0)
+   r.deferred=false;r.coarse=coarse
+  }
+  setDetail(t,px,precise)
  }
  if(!cameraOnly)batchBalls()
  renderer.render(scene,camera);dirty=false
@@ -1029,52 +1048,6 @@ $('replay').onclick=()=>{if(resultCard&&frames.length&&g.phase==='idle'&&!g.paus
 $('side').onclick=()=>{
  yaw=Math.abs(yaw)>1.3?0:pi/2;pitch=.165;zoom=1;dirty=true
  $('side').textContent=yaw?'정면 보기':'측면 보기'
-}
-// Keep the manual placement implementation out of the player menu.
-function arrange(){
- show('<h2>인형 재배치</h2><p id="moveHint" role="status">위에서 본 기계예요. 옮길 인형을 고르세요.</p><div id="pileMap"><span>배출구</span></div><p>빈 곳에 놓거나 다른 인형을 눌러 위에 쌓을 수 있어요. 기울어진 인형은 굴러 떨어질 수 있어요.</p>','닫기')
- const map=$('pileMap')
- let chosen=null
- for(const t of [...toys].sort((a,b)=>a.y-b.y)){
-  const btn=document.createElement('button')
-  btn.setAttribute('aria-label',types[t.id][0]+' 이동')
-  btn.style.left=(50+50*t.x/wallX)+'%';btn.style.top=(50+50*t.z/wallZ)+'%'
-  btn.style.width=64*t.size/wallX+'%'
-  const img=document.createElement('img');img.src=icons[t.id];img.alt=''
-  btn.append(img);map.append(btn)
-  btn.onclick=e=>{
-   e.stopPropagation()
-   if(chosen===t)return arrange()
-   if(chosen)return place(t.x,t.z)
-   chosen=t;btn.classList.add('active')
-   $('moveHint').textContent=types[t.id][0]+' · 놓을 자리나 받칠 인형을 고르세요.'
-  }
- }
- map.onclick=e=>{
-  if(!chosen)return
-  const r=map.getBoundingClientRect()
-  place(((e.clientX-r.left)/r.width*2-1)*wallX,((e.clientY-r.top)/r.height*2-1)*wallZ)
- }
- function place(x,z){
-  const t=chosen
-  const edge=wallX-.6*t.size,side=wallZ-.6*t.size
-  x=clamp(x,-edge,edge);z=clamp(z,-side,side)
-  if(x<lipX+.38*t.size&&z>lipZ-.38*t.size){
-   $('moveHint').textContent='배출구에서 조금 더 떨어진 곳을 골라 주세요.';return
-  }
-  let y=t.rest
-  const placed={...t,x,z}
-  for(const b of toys)if(b!==t){
-   const height=stackHeight(placed,b,true)
-   if(height>0)y=Math.max(y,b.y+height)
-  }
-  if(y+t.size*.8>6.1){
-   $('moveHint').textContent='집게에 닿아요. 더 낮은 자리를 골라 주세요.';return
-  }
-  clearReplay()
-  Object.assign(t,{x,y,z,vx:0,vy:0,vz:0,spin:0,pitchSpeed:0})
-  settle();saveBoard();dirty=true;arrange()
- }
 }
 function insert(){
  if(g.phase!=='idle'||g.paused||playing)return
@@ -2068,7 +2041,6 @@ function draw(){
    pad.drawn.copy(pad.delta)
   }
  }
- deform(toy,!playing&&toys.length>=24&&!grips.has(toy))
  placePlush(toy)
  toy.drawnFill??=new T.Vector3()
  toy.drawnFill.copy(toy.fill)
@@ -2091,11 +2063,13 @@ function aimMoved(){
   const o=t.obj
   // Compressed stuffing may stay awake indefinitely under a pile.
   // Redraw only if it deforms, including the final return to rest.
-  if(!samePressure(t.rig.lastSurface,t.rig.surface,.0015))return true
-  if(t.rig.awake){
-   if(!t.rig.skins)return true
-   for(const pad of t.rig.parts)if(!pad.drawn||pad.delta.distanceToSquared(pad.drawn)>.000009)return true
-  }else if(t.rig.skins&&!t.rig.surface&&!t.rig.deckPlane)return true
+  if(!t.rig.deferred){
+   if(!samePressure(t.rig.lastSurface,t.rig.surface,t.rig.coarse?.0025:.0015))return true
+   if(t.rig.awake){
+    if(!t.rig.skins)return true
+    for(const pad of t.rig.parts)if(!pad.drawn||pad.delta.distanceToSquared(pad.drawn)>.000009)return true
+   }else if(t.rig.skins&&!t.rig.surface&&!t.rig.deckPlane)return true
+  }
   if(!t.drawnQ||Math.abs(o.position.x-t.x)>.0015||
      Math.abs(o.position.y-t.y)>.0015||Math.abs(o.position.z-t.z)>.0015||
      !t.drawnFill||t.drawnFill.distanceToSquared(t.fill)>.00000225||

@@ -79,6 +79,9 @@ export function samePressure(a,b,epsilon=0){
 // The compact polynomial and its slope vanish at the edge of the patch.
 // Use the rest coordinates for both the fabric and the sewn-on details.
 export const dentProfile=u=>u>=1?0:(1-u)**2*(1-2.55*u)
+// One depth budget per vertex. Two nearby pressure samples describe
+// the same stuffing, so they must not excavate the same patch twice.
+let pressed=new Float64Array(0)
 export function shapeSurface(skin,surface){
  const {source,original,mesh,inverse}=skin
  const {position,normal,color}=mesh.geometry.attributes
@@ -91,6 +94,9 @@ export function shapeSurface(skin,surface){
  }
  skin.bent=false
  if(!surface)return
+ if(pressed.length<source.count)pressed=new Float64Array(source.count)
+ else pressed.fill(0,0,source.count)
+ const src=source.array,dst=position.array
  const e=inverse.elements
  const scale=skin.scale
  for(let j=0;j<surface.length;j+=stride){
@@ -103,7 +109,10 @@ export function shapeSurface(skin,surface){
   const tx=e[0]*nx+e[4]*ny+e[8]*nz
   const ty=e[1]*nx+e[5]*ny+e[9]*nz
   const tz=e[2]*nx+e[6]*ny+e[10]*nz
-  const dx=tx*depth,dy=ty*depth,dz=tz*depth
+  // The core under a broad patch is firmer than the narrow nap on
+  // ears or paws. Keep the first few millimetres compliant.
+  const travel=depth/(1+.38*flat*depth/r)
+  const dx=tx*travel,dy=ty*travel,dz=tz*travel
   const ax=scale.x**2/(r*r),ay=scale.y**2/(r*r),az=scale.z**2/(r*r)
   // Let the nap and its lining bend together across small differences
   // between the collision pad and the cut of the fabric.
@@ -111,18 +120,23 @@ export function shapeSurface(skin,surface){
   if(box&&(cx+extent/scale.x<box.min.x||cx-extent/scale.x>box.max.x||
     cy+extent/scale.y<box.min.y||cy-extent/scale.y>box.max.y||
     cz+extent/scale.z<box.min.z||cz-extent/scale.z>box.max.z))continue
-  for(let i=0;i<source.count;i++){
-   const a=source.getX(i)-cx,b=source.getY(i)-cy,c=source.getZ(i)-cz
+  for(let i=0,k=0;i<source.count;i++,k+=3){
+   const a=src[k]-cx,b=src[k+1]-cy,c=src[k+2]-cz
+   const radial=ax*a*a+ay*b*b+az*c*c
+   if(radial>=2)continue
    const axial=(ax*a*tx+ay*b*ty+az*c*tz)*r*r
-   const u=ax*a*a+ay*b*b+az*c*c-.5*axial*axial/(r*r)
+   const u=radial-.5*axial*axial/(r*r)
    if(u>=1)continue
    const edge=1-u,v=u*(1-flat*edge),w=dentProfile(v)
    // Stuffing spreads beside the indentation. The centre and the seam
    // outside the contact patch stay fixed in the tangential plane.
-   const spread=(.46+.31*flat)*depth/r*edge*edge
-   position.setXYZ(i,position.getX(i)+dx*w+(a-axial*tx)*spread,
-    position.getY(i)+dy*w+(b-axial*ty)*spread,
-    position.getZ(i)+dz*w+(c-axial*tz)*spread)
+   const amount=travel*edge*edge
+   const share=amount?Math.max(0,1-pressed[i]/amount):1
+   pressed[i]=Math.max(pressed[i],amount)
+   const spread=(.46+.31*flat)*travel/r*edge*edge
+   dst[k]+=share*(dx*w+(a-axial*tx)*spread)
+   dst[k+1]+=share*(dy*w+(b-axial*ty)*spread)
+   dst[k+2]+=share*(dz*w+(c-axial*tz)*spread)
    // Reuse the local indentation for the contact shadow. Overlapping
    // samples use the darkest contribution, never a darkening multiplier.
    if(color){
@@ -132,10 +146,10 @@ export function shapeSurface(skin,surface){
      Math.min(color.getY(i),base.getY(i)*gain),Math.min(color.getZ(i),base.getZ(i)*gain))
     skin.shaded=true
    }
-   if(!normal)continue
+   if(!normal||!share)continue
    // Inverse transpose of the local deformation gradient. The fabric
    // highlight should follow the indentation, including during recovery.
-   const slope=2*(1-v)*(7.65*v-4.55)*(1+flat*(2*u-1))
+   const slope=share*2*(1-v)*(7.65*v-4.55)*(1+flat*(2*u-1))
    const gx=(a-.5*axial*tx)*ax*slope,gy=(b-.5*axial*ty)*ay*slope,gz=(c-.5*axial*tz)*az*slope
    const vx=normal.getX(i),vy=normal.getY(i),vz=normal.getZ(i)
    const f=(vx*dx+vy*dy+vz*dz)/Math.max(.35,1+gx*dx+gy*dy+gz*dz)

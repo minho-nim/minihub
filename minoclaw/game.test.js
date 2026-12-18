@@ -2638,6 +2638,37 @@ test('테리어몬과 로프몬의 귀는 뿌리부터 색이 다른 끝까지 �
   assert.ok(left[0].delta.distanceTo(left.at(-1).delta)>.08)
  }
 })
+test('같은 접촉이 두 번 보고돼도 솜과 테두리는 한 번만 눌린다',()=>{
+ const geometry=new BufferGeometry()
+ geometry.setAttribute('position',new Float32BufferAttribute([0,.5,0,.126,.5,0,.21,.5,0],3))
+ const obj=new Mesh(geometry),t={id:0,size:1,mass:1,obj}
+ rigToy(t)
+ t.rig.awake=true
+ t.rig.surface=new Float32Array([0,.5,0,.25,0,-1,0,.06])
+ deform(t)
+ const once=obj.geometry.attributes.position.array.slice()
+ assert.ok(once[1]<.5&&once[3]>.126)
+ t.rig.surface=new Float32Array([...t.rig.surface,...t.rig.surface])
+ deform(t)
+ assert.deepEqual(obj.geometry.attributes.position.array,once)
+ unbind(t)
+})
+test('깊이 파고든 귀 끝만 접촉면으로 돌리고 반대편과 바깥은 그대로 둔다',()=>{
+ const t=clothSample('earTip',0)
+ t.y=4
+ const geometry=new BufferGeometry()
+ geometry.setAttribute('position',new Float32BufferAttribute([.16,0,0,-.16,0,0,.16,.25,0],3))
+ t.obj=new Mesh(geometry)
+ pose(t)
+ t.rig.stops=[-1,0,0,0,0,0,.1]
+ deform(t)
+ const p=t.obj.geometry.attributes.position
+ assert.ok(Math.abs(p.getX(0))<.001&&p.getX(1)<-.15&&p.getX(2)>.15)
+ t.rig.stops=[]
+ deform(t)
+ assert.deepEqual(t.obj.geometry.attributes.position.array,geometry.attributes.position.array)
+ unbind(t)
+})
 test('원단이 맞닿은 곳의 그림자는 멀리 번지지 않고 압력을 풀면 사라진다',()=>{
  const geo=new BufferGeometry()
  geo.setAttribute('position',new Float32BufferAttribute([0,.5,0,.45,.5,0],3))
@@ -2852,7 +2883,7 @@ test('신규 삼면도는 받침을 제외한 원본 높이로 맞췄을 때 각
   const id=i+39
   const outline=await sharp('stock/turns/ref-'+id+'.svg').metadata()
   assert.deepEqual([outline.width,outline.height],[1632,544])
-  const images=[id===39?'ganadi-post':id]
+  const images=id===46?[46,8]:[id===39?'ganadi-post':id]
   if(id<=45)images.push('base-'+id)
   for(const key of images){
    const {data,info:{width,height}}=await sharp('stock/turns/'+key+'.webp').extractChannel(3).raw().toBuffer({resolveWithObject:true})
@@ -2866,7 +2897,7 @@ test('신규 삼면도는 받침을 제외한 원본 높이로 맞췄을 때 각
     }
     assert.ok(l>0&&t>0&&r<height-1&&b<height-1&&r>l&&b>t,key+' '+j)
     if(j===0)span=b-t
-    if(key===images[0])assert.ok(Math.abs((r-l)/span*ref[3]/ref[j]-1)<=.03,key+' '+j)
+    if(key===images[0]||key===8)assert.ok(Math.abs((r-l)/span*ref[3]/ref[j]-1)<=.03,key+' '+j)
    }
   }
  }
@@ -2895,7 +2926,7 @@ test('의상을 가려도 주요 봉제면과 꼬리 자수가 몸통까지 연�
   }
   return false
  }
- for(const key of ['post',...outfits.map(([key])=>key)]){
+ for(const key of ['post','veemonClassic',...outfits.map(([key])=>key)]){
   const panels=[]
   cutOutfit(key,true,(name,geometry)=>{
    geometry.computeBoundingBox()

@@ -174,7 +174,7 @@ export async function rebuild(d){
  return inflate(src,mask,d.amount,d.volume)
 }
 export function studio({show,designs,plushStyle,modelStyles,insert,restore}){
- const modal=$('modal'),panel=$('content')
+ const modal=$('modal')
  let cleanup=()=>{},closed=false
  modal.addEventListener('close',()=>{closed=true;cleanup()},{once:true})
  function home(){

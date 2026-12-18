@@ -3,7 +3,7 @@ import {hangingFabric} from './ganadi-fleece.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {buildPlush} from './plush.js'
-import {clipCount as slots,clipPitch as pitch,touch,unlock,railHeight,chuteFloor,chuteHalf,axis,halfWidth,bevel,clipTop,pivotY,pivotZ,preload,noseRise,length,tipSection,probePose,hangerRadius,hangerY,clipAngle,prizePose} from './slot-drive.js'
+import {clipCount as slots,clipPitch as pitch,touch,unlock,railHeight,chuteFloor,chuteHalf,axis,halfWidth,bevel,clipTop,pivotY,pivotZ,preload,noseRise,length,tipSection,probePose,hangerY,clipAngle,prizePose} from './slot-drive.js'
 
 // Combine fixed trim once. Leave the plate, plunger and hanging prizes independent.
 function batch(root,glass=false,paint=null){

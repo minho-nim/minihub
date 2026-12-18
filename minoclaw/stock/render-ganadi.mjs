@@ -20,12 +20,12 @@ for(const [color,power,x,y,z] of [[0xfff7f2,1.65,-3,6,5],[0xe8f3ff,.55,5,1,3],[0
 }
 const cam=new T.OrthographicCamera(-1.22,1.22,1.36,-1.08,.1,12)
 cam.position.z=5
-window.keys=designs.map(row=>row[0]).concat(outfits.map(row=>row[0]))
+window.keys=designs.map(row=>row[0]).concat(outfits.map(row=>row[0]),'veemonClassic')
 window.drawSheet=([id,bare])=>{
  const root=new T.Group()
  room.add(root)
  const add=(name,...args)=>panel(root,...args)
- if(id==='post'||outfits.some(([key])=>id===key))cutOutfit(id,false,add,bare)
+ if(id==='veemonClassic'||id==='post'||outfits.some(([key])=>id===key))cutOutfit(id,false,add,bare)
  else buildGanadi(root,id)
  const sheet=document.createElement('canvas')
  sheet.width=size*3
@@ -49,13 +49,13 @@ try{
  await page.addScriptTag({content:outputFiles[0].text})
  const keys=await page.evaluate(()=>window.keys)
  for(const id of keys){
-  const index=ganadiStart+keys.indexOf(id)
+  const index=id==='veemonClassic'?8:ganadiStart+keys.indexOf(id)
   const selection=process.argv.slice(2).filter(arg=>!arg.startsWith('--'))
   if(selection.length&&!selection.includes(id)&&!selection.includes(String(index)))continue
   const [data,portrait]=await page.evaluate(key=>window.drawSheet([key,false]),id)
   await writeFile('stock/portraits/'+index+'.webp',Buffer.from(portrait.split(',')[1],'base64'))
   if(!process.argv.includes('--icons')){
-   const file=index<kittyStart?'ganadi-'+id:index
+   const file=index>=ganadiStart&&index<kittyStart?'ganadi-'+id:index
    await writeFile('stock/turns/'+file+'.webp',Buffer.from(data.split(',')[1],'base64'))
    if(index>=kittyStart-1&&index<=45){
     const bare=await page.evaluate(key=>window.drawSheet([key,true])[0],id)

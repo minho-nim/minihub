@@ -19,7 +19,7 @@ try{
  for(let i=0;i<styles.length+stockAdditions.length;i++){
   if(only.length&&!only.includes(String(i)))continue
   // Keep the catalogue and the comparison views on the same high-detail cut.
-  if(i>=ganadiStart){await import('./render-ganadi.mjs');continue}
+  if(i===8||i>=ganadiStart){await import('./render-ganadi.mjs');continue}
   if(i===29){await import('./render-pikachu.mjs');continue}
   const data=await page.evaluate(([i,turns])=>turns?window.turnaround(i):window.picture(i),[i,turns])
   await writeFile((turns?'stock/turns/':'stock/portraits/')+i+'.webp',Buffer.from(data.split(',')[1],'base64'))

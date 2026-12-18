@@ -381,6 +381,7 @@ function sewStudioCut(parent,id){
    geo.dispose()
   }
   if(key)buildGanadi(parent,key,panel)
+  else if(id===8)cutOutfit('veemonClassic',true,panel)
   else if(isOutfit(id))cutOutfit(outfitKey(id),true,panel)
   else cutPikachu(panel,true)
   cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams,napRest,grids},i)=>{
@@ -405,7 +406,7 @@ function sewStudioCut(parent,id){
 }
 
 export function sewExtra(parent,id){
- if(id===29||ganadiKey(id)||isOutfit(id))return sewStudioCut(parent,id)
+ if(id===8||id===29||ganadiKey(id)||isOutfit(id))return sewStudioCut(parent,id)
  const {head:h,headZ,body:b,fur,suit,pieces,torsoCut}=cut(id)
  const kind=faceIndex(id)
  const shared=[17,18,21].includes(id)?16:id===25?24:id
@@ -422,7 +423,7 @@ export function sewExtra(parent,id){
  if(updated&&!torsoPanels.has(profile))torsoPanels.set(profile,panel(true,'',id))
  const face=new T.Mesh(updated?torsoPanels.get(profile):id>=16&&id<=21?puppy:head,faces[kind])
  face.scale.set(...h.slice(0,3));face.position.set(0,h[3],headZ)
- const jacket=id<=2||id===28||id===22||id===23||id===7||id===8||id===9||id===26
+ const jacket=id<=2||id===28||id===22||id===23||id===7||id===9||id===26
  preparePanels(kind,jacket)
  if(jacket&&!torsos[kind]){
   torsos[kind]=id===1&&torsos[24]?torsos[24]:new T.MeshPhongMaterial({...makeSkin(kind,true),vertexColors:true,shininess:4,specular:0x131112})
@@ -434,22 +435,6 @@ export function sewExtra(parent,id){
  torso.scale.set(...b.slice(0,3));torso.position.y=b[3]
  parent.add(face,torso)
  if(!decor.has(id)){
-  if(id===8){
-   for(const s of [-1,1]){
-    sweep(parent,fur,[[s*.201,.5,0,0],[s*.301,.622,-.049,.122],[s*.416,.729,-.1,.126],[s*.469,.788,-.156,.081],[s*.506,.922,-.185,.048],[s*.52,.976,-.187,0]])
-   }
-   // Run the black thread directly over the projecting cheek panel.
-   const line=[[-.335,.135],[-.255,.055],[-.195,.111],[-.104,.046],[0,-.004],[.104,.046],[.195,.111],[.255,.055],[.335,.135]]
-   const onCheek=(x,y,r)=>[x,y,.363+.203*Math.sqrt(Math.max(0,1-(x/.399)**2-((y-.087)/.163)**2)),r]
-   const path=[]
-   for(let i=1;i<line.length;i++){
-    const [x,y]=line[i-1],[a,b]=line[i]
-    for(let j=0;j<3;j++)path.push(onCheek(x+(a-x)*j/3,y+(b-y)*j/3,.0056))
-   }
-   path.push(onCheek(.335,.135,.0056))
-   sweep(parent,0x241928,path)
-   for(const s of [-1,1])sweep(parent,0x241928,[onCheek(s*.32,.12,.0029),onCheek(s*.313,.071,.0029),onCheek(s*.29,.09,.0029)])
-  }
   if(id===7||id===26){
    for(const s of [-1,1]){
     const x=s*(id===7?.208:.211),z=id===7?.218:.204
@@ -457,11 +442,6 @@ export function sewExtra(parent,id){
     sweep(parent,0x30212a,arc.map(([u,v,w])=>[x+u,v,z+w,.0065]))
     sweep(parent,0x30212a,[[x,-.87,z,.006],[x,-.85,z+.005,.006],[x,-.836,z+.008,.005]])
    }
-  }
-  if(id===8){
-   sweep(parent,fur,[[0,-.47,-.1,0],[0,-.481,-.295,.15],[0,-.49,-.473,.139],
-    [0,-.443,-.667,.108],[0,-.308,-.795,.09],[0,-.228,-.881,.081],
-    [0,-.211,-.982,.058],[0,-.201,-1.022,.039],[0,-.2,-1.041,0]])
   }
   if(id===9){
    sweep(parent,fur,[[0,-.433,-.12,0],[0,-.517,-.418,.149],[0,-.61,-.683,.118],
