@@ -144,7 +144,7 @@ export function sampleBudget(ms:number){
 }
 
 export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
- heightFor:(w:number,h:number,blend:number,machine:number)=>number,lights:(ctx:CanvasRenderingContext2D,w:number,h:number)=>void,names:string[],impact:(hits:number,preview:boolean)=>void){
+ heightFor:(w:number,h:number,blend:number,machine:number)=>number,lights:(ctx:CanvasRenderingContext2D,w:number,h:number)=>void,names:string[],impact:(hits:number,preview:boolean,local?:boolean)=>void){
  const panel=byId('watchPanel'),viewer=byId('watchFrame') as HTMLImageElement,phase=byId('watchPhase')
  const dialog=byId('roomDialog') as HTMLDialogElement,input=byId('roomInput') as HTMLInputElement
  const note=byId('roomNote'),message=byId('roomStatus'),label=byId('roomLabel')
@@ -170,7 +170,7 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
  function kick(){
   if(!active||!allow.checked||button.disabled||document.body.hasAttribute('data-replaying'))return
   active.kicks=Math.min(6,active.kicks+1)
-  if(!active.host)impact(1,true)
+  impact(1,!active.host,true)
   // Bring the next batch forward for a kick, without a second polling loop.
   if(timer&&active.kicks===1){
    const r=active

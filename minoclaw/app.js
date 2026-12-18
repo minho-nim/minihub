@@ -877,22 +877,52 @@ function frame(cameraOnly=false){
 }
 const g={turn:0,twist:0,tipPitch:0,tipBank:0,leanX:0,leanZ:0,pitchRate:0,bankRate:0,blocked:0,pivot:null,attempt:0,phase:'idle',t:0,time:40,clockRunning:false,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
 let clack,ac,mute=false,motor,volume,notice,winch,wire
-const resetKick=trial?wireKick(canvas,reducedMotion,()=>playing||g.paused):null
+const kickBlocked=()=>playing||g.paused||document.hidden||encoding
+const resetKick=trial?wireKick(canvas,reducedMotion,()=>kickBlocked()||document.body.hasAttribute('data-room'),()=>{
+ kickFeedback(true)
+ applyHit(1)
+}):null
 const impactDrive=peerImpact()
 const remoteShake=$('watchFrame')?cabinetShake($('watchFrame')):null
 const incomingShake=$('peerKick')?cabinetShake(canvas):null
-function roomImpact(hits,preview){
+function applyHit(hits){
+ if(!impactDrive.hit(g,ringMode,ringArmed&&!carousel?.shot,hits,performance.now(),scale(),toys,grips))return
+ if(ringMode)carousel.swingTime=0
+ dirty=true
+}
+function roomImpact(hits,preview,local=false){
  if(!hits){
   incomingShake?.reset();remoteShake?.reset();impactDrive.reset()
   return
  }
- if(playing||g.paused||document.hidden||encoding)return
- if(preview){
-  if(!reducedMotion.matches)remoteShake?.strike(hits)
+ if(kickBlocked())return
+ kickFeedback(local)
+ if(local){
+  if(preview&&!reducedMotion.matches)remoteShake?.strike(hits)
   return
  }
  if(!reducedMotion.matches)incomingShake?.strike(hits)
- if(impactDrive.hit(g,ringMode,ringArmed&&!carousel?.shot,hits,performance.now(),scale()))dirty=true
+ applyHit(hits)
+}
+let thud
+function kickFeedback(local){
+ if(mute)return
+ if(local&&!reducedMotion.matches)navigator.vibrate?.(22)
+ if(local)enableSound()
+ if(!ac||ac.state==='closed')return
+ // Cache the short knock and descending cabinet resonance across taps.
+ if(!thud){
+  thud=ac.createBuffer(1,Math.round(ac.sampleRate*.19),ac.sampleRate)
+  const samples=thud.getChannelData(0)
+  for(let i=0;i<samples.length;i++){
+   const t=i/ac.sampleRate,phase=2*pi*(70*t+2*(1-Math.exp(-48*t)))
+   samples[i]=Math.min(1,t*900)*(
+    (.46*sin(phase)+.21*sin(2.07*phase))*Math.exp(-24*t)+
+    (.23*sin(2*pi*631*t)+.1*sin(2*pi*1286*t))*Math.exp(-105*t))
+  }
+ }
+ const source=ac.createBufferSource()
+ source.buffer=thud;source.connect(ac.destination);source.start()
 }
 const coinHTML=$('coin').innerHTML
 function enableSound(){
@@ -1926,6 +1956,7 @@ function tick(dt){
   const unwind=Math.exp(-dt*(g.phase==='close'?2:6-5.2*pickup))
   g.leanX*=unwind;g.leanZ*=unwind
  }
+ impactDrive.cableStep(g,dt,scale())
  const omega2=swingStep(g,dt,scale(),bounds[selected],grips)
  if(g.phase!=='aim')guardStep(g,scale(),jaws,from,floor)
  let motorStart=clawStep(g,scale(),jaws)

@@ -1,5 +1,5 @@
-// The cabinet animation itself never advances the game. A peer impact is
-// applied separately, once, by the receiving machine's simulation.
+// The cabinet animation itself never advances the game. A kick is
+// applied separately, once, by the affected machine's simulation.
 export function nextKick(previous,now){
  const count=previous&&now-previous.time<520?previous.count+1:1
  return {time:now,count,power:1+.14*Math.min(4,count-1)}
@@ -16,8 +16,10 @@ function spring(x,v,drag,w,t){
 }
 export function impulse(previous,elapsed,power){
  const [x,v,a,r]=previous&&elapsed<.56?previous(elapsed):[0,0,0,0]
- const speed=limit(v-392*power,610),spin=limit(r-50*power,72)
- return t=>[...spring(x,speed,23,63,t),...spring(a,spin,10,26,t)]
+ // Cap the spring energy left after a strike, including displacement.
+ const speed=limit(v-715*power,65*Math.sqrt(Math.max(0,144-x*x)))
+ const spin=limit(r-92*power,29*Math.sqrt(Math.max(0,3.6**2-a*a)))
+ return t=>[...spring(x,speed,22,62,t),...spring(a,spin,10,28,t)]
 }
 
 export function cabinetShake(canvas){
@@ -39,16 +41,16 @@ export function cabinetShake(canvas){
    const [x,,a]=motion(.56*i/42)
    // Start the base moving before the body rocks back onto its feet.
    const lift=inside?0:base*Math.sin(Math.abs(a)*Math.PI/180)
-   return {transform:i===42?'none':'translate('+x+'px,'+(-lift)+'px) rotate('+(inside?a*.44:a)+'deg)'}
+   return {transform:i===42?'none':'translate('+x+'px,'+(-lift)+'px) rotate('+(inside?a*.68:a)+'deg)'}
   })
   shake=canvas.animate(frames,{duration:560})
  }
  return {strike,reset}
 }
-export function wireKick(canvas,reduced,blocked){
+export function wireKick(canvas,reduced,blocked,onStrike){
  const button=document.getElementById('kick')
  const {strike:shake,reset}=cabinetShake(canvas)
- const strike=()=>{if(!blocked()&&!reduced.matches)shake()}
+ const strike=()=>{if(!blocked()&&!reduced.matches){shake();onStrike()}}
  // A second finger may never produce a click while the stick has capture.
  button.onpointerdown=e=>{if(e.button===0){e.preventDefault();strike()}}
  button.onclick=e=>{if(!e.detail)strike()}
@@ -58,36 +60,63 @@ export function wireKick(canvas,reduced,blocked){
  return reset
 }
 
-// Only peer play couples the impact to the cable or wheel. Never teleport
-// the gantry, change an input, or alter a latched clip or an awarded prize.
+// Impart momentum at the supports once. The normal pile solver handles
+// sliding, rolling off an edge, contacts with the glass and the chute.
+function joltPile(toys,grips,x,z,force){
+ for(const t of toys){
+  if(grips.has(t)||t.chute||t.falling||(!t.bearing&&t.y>t.rest+.02))continue
+  const free=t.mass/(t.mass+(t.burden||0))
+  const leverage=t.bearing?(t.second?1.45:2.1):1.12
+  const speed=force*leverage*free*t.size
+  t.vx+=x*speed
+  t.vz+=z*speed
+  const roll=.88*speed/t.size
+  t.spin-=x*roll
+  t.pitchSpeed=(t.pitchSpeed||0)+z*roll
+ }
+}
+
+// Never teleport the gantry, change an input, or alter a latched clip.
+const active=g=>g.phase==='aim'?g.clockRunning:['lower','close','raise','carry'].includes(g.phase)
 export function peerImpact(){
- let next=-Infinity,boost=0
- function hit(g,ring,spinning,hits,now,size){
+ let next=-Infinity,drive=0,boost=0,left=0,pushX=0,pushZ=0
+ function hit(g,ring,spinning,hits,now,size,toys,grips){
   if(now<next||g.paused)return false
   const force=1+Math.min(5,Math.max(0,hits-1))*.08
   if(ring){
    if(!spinning)return false
-   boost=.34*force
+   boost=force;drive=1
   }else{
-   if(g.phase==='aim'?!g.clockRunning:!['lower','close','raise','carry'].includes(g.phase))return false
-   const speed=1.32*force*size
-   const impulse=(v,n)=>Math.max(-1.9*size,Math.min(1.9*size,v+n))
-   // Lead toward open space near the acrylic. The ordinary swing solver,
-   // contact limits and grip friction still decide how far the load moves.
-   const transfer=g.pivot ? .45 : 1
-   g.wx=impulse(g.wx,(g.x>0?-1:1)*speed*transfer)
-   g.wz=impulse(g.wz,(g.z>0?-1:1)*speed*.34*transfer)
+   if(!active(g))return false
+   // Lead toward open space near the acrylic. A braced finger absorbs
+   // part of the impact and prevents further travel of the cable.
+   const x=g.x>0?-1:1,z=g.z>0?-.48:.48
+   const speed=1.78*force*size*(g.pivot ? .45:1)
+   g.wx=limit(g.wx+x*speed,1.9*size)
+   g.wz=limit(g.wz+z*speed,1.9*size)
+   left=g.pivot?0:.06
+   pushX=x*force*size;pushZ=z*force*size
+   if(toys)joltPile(toys,grips,x,z,force)
   }
   next=now+1600
   return true
  }
- function wheelStep(dt){
-  if(!boost)return dt
-  // Exact integral of a brief motor-speed change, independent of frame rate.
-  const remaining=boost*Math.exp(-dt*6)
-  const step=dt+(boost-remaining)/6
-  boost=remaining>.001?remaining:0
-  return step
+ // Resolve the rest of the impulse over the first six physics steps.
+ function cableStep(g,dt,size){
+  if(!left)return
+  if(g.pivot||g.paused||!active(g)){left=0;return}
+  const part=Math.min(left,dt)
+  left-=part
+  g.wx=limit(g.wx+pushX*part/.06,3.35*size)
+  g.wz=limit(g.wz+pushZ*part/.06,3.35*size)
  }
- return {hit,wheelStep,reset(){boost=0}}
+ function wheelStep(dt){
+  if(!drive)return dt
+  // Integrate a short overspeed and the motor braking back to cruise.
+  const remaining=drive*Math.exp(-4*dt)
+  const extra=boost*(drive-remaining)*(.1875*(drive+remaining)-.12)
+  drive=remaining<.0005?0:remaining
+  return dt+extra
+ }
+ return {hit,cableStep,wheelStep,reset(){drive=left=0}}
 }

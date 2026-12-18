@@ -54,7 +54,13 @@ export function advance(table,dt){
  const shot=table.shot
  return shot?rotate(table,dt,driveTime(shot.time+dt)-driveTime(shot.time)):rotate(table,dt)
 }
-export const playStep=(table,dt)=>slowStep(table,dt,touch,raised,.79,advance,touch)
+export function playStep(table,dt){
+ if(table.swingTime!=null){
+  table.swingTime+=dt
+  if(table.swingTime>=1.2)table.swingTime=null
+ }
+ return slowStep(table,dt,touch,raised,.79,advance,touch)
+}
 
 // Sample the same clock as the live wheel. Rear refills and the release
 // mutate only the private copy. Frames own their clip contents, so even a
@@ -65,7 +71,7 @@ export function clipReplay(table,zoom){
  const take=[]
  while(wheel.shot){
   const {angle,shot,ids,empty,pitch}=wheel
-  take.push({angle,shot:{...shot},ids:ids.slice(),empty:new Set(empty),pitch,zoom})
+  take.push({angle,shot:{...shot},ids:ids.slice(),empty:new Set(empty),pitch,zoom,swingTime:wheel.swingTime})
   playStep(wheel,.02)
  }
  return take
@@ -151,6 +157,10 @@ export function prizePose(table,index){
  // The disc was stationary at release. Only the empty clip follows it
  // when it restarts. The freed cord drops straight into the chute.
  const angle=falling?omega*shot.error:table.angle+index*table.pitch
+ // The loop stays pinned to the moving clip. A sudden acceleration
+ // leaves the attached prize behind, then it swings back under gravity.
+ const t=table.swingTime
+ const sway=t==null||falling?0:-.21*Math.sin(12*t)*(1-t/1.2)**3
  return {x:hangerRadius*Math.sin(angle),y:hangerY-.5*gravity*elapsed**2,
-  z:hangerRadius*Math.cos(angle),angle,tilt:-.07*Math.sin(elapsed*4.4)}
+  z:hangerRadius*Math.cos(angle),angle,tilt:sway-.07*Math.sin(elapsed*4.4)}
 }

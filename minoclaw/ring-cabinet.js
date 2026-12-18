@@ -365,7 +365,7 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
  const tab=box(trim,0xf87998,0,0,0,.078,.102,.048)
  const rack=group(scene),hardware=[],mounted=[]
  const inverseRack=new T.Matrix4(),relative=new T.Matrix4()
- let releasing=false
+ let releasing=false,swinging=false
  for(const root of [trim,tag])for(const part of root.children){
   const copies=new T.InstancedMesh(part.geometry,part.material,slots)
   copies.frustumCulled=false
@@ -431,9 +431,9 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   // instance data only for changed stock and an independently falling toy.
   rack.rotation.y=table.angle
   const falling=!!shot?.clears&&shot.time>=unlock
-  const changed=falling||releasing||mounted.length!==table.ids.length||
+  const changed=falling||releasing||swinging||table.swingTime!=null||mounted.length!==table.ids.length||
    table.ids.some((id,i)=>mounted[i]!==(table.empty.has(i)?null:id))
-  releasing=falling
+  releasing=falling;swinging=table.swingTime!=null
   if(changed){
    inverseRack.makeRotationY(-table.angle)
    for(const {copies} of hardware)copies.count=0
