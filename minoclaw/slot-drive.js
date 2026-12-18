@@ -59,7 +59,7 @@ export const playStep=(table,dt)=>slowStep(table,dt,touch,raised,.79,advance,tou
 // Sample the same clock as the live wheel. Rear refills and the release
 // mutate only the private copy. Frames own their clip contents, so even a
 // replay across the end of a revolution cannot change the prize or score.
-export function clipReplay(table,zoom,inside){
+export function clipReplay(table,zoom){
  if(!table.shot)return []
  const wheel={...table,shot:{...table.shot},ids:table.ids.slice(),queue:table.queue.slice(),empty:new Set(table.empty)}
  const take=[]
@@ -67,7 +67,6 @@ export function clipReplay(table,zoom,inside){
   const {angle,shot,ids,empty,pitch}=wheel
   take.push({angle,shot:{...shot},ids:ids.slice(),empty:new Set(empty),pitch,zoom})
   playStep(wheel,.02)
-  zoom+=Math.max(-.04,Math.min(.04,Number(inside)-zoom))
  }
  return take
 }

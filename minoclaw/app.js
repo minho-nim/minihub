@@ -1,7 +1,8 @@
+import {roundHistory,lensStep,lensEase,gifFrame} from './round.js'
 import {clipTable,clipReplay,rotationClock,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
 import {ringCabinet} from './ring-cabinet.js'
 import {samePressure} from './pressure.js'
-import {attemptRuns,winCaption,gripPower} from './attempts.js'
+import {attemptRuns,gripPower} from './attempts.js'
 import {compress,relax} from './stuffing.js'
 import {startStick,direction,protectGameSurface,canStartStick} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
@@ -162,8 +163,8 @@ const reflect=mirror.onBeforeRender
 let reflectionFrame=0
 mirror.onBeforeRender=function(...args){
  // The tinted reflection can reuse its last frame while the claw moves.
- const stride=quality<.65?9:quality<.9?5:3
- if(reflectionFrame++%stride===0||g.phase==='idle'&&!playing)reflect.apply(this,args)
+ const stride=quality<.65?9:quality<.9||focus>0&&focus<1?5:3
+ if(reflectionFrame++%stride===0||g.phase==='idle'&&!playing&&focus===Number(inside))reflect.apply(this,args)
 }
 for(const side of [-1,1]){
  box(shell,enamel,side*2.97,4.69,-2.04,.32,5.32,.105)
@@ -286,9 +287,9 @@ for(const side of [-1,1]){
 }
 // Batch fixed opaque panels once. Keep the base, case and canopy
 // separate so a close-up can still cull everything above or below it.
-function batchCabinet(){
+function batchCabinet(root){
  const sections=[new Map(),new Map(),new Map()]
- for(const part of shell.children){
+ for(const part of root.children){
   if(!part.isMesh||part.material.transparent||part===mirror)continue
   const groups=sections[part.position.y<1.9?0:part.position.y<7.4?1:2]
   if(!groups.has(part.material))groups.set(part.material,[])
@@ -299,13 +300,13 @@ function batchCabinet(){
   const geometry=mergeGeometries(parts.map(part=>{
    part.updateMatrix()
    const g=part.geometry
-   return (g.index?g.toNonIndexed():g).applyMatrix4(part.matrix)
+   return (g.index?g.toNonIndexed():g.clone()).applyMatrix4(part.matrix)
   }))
-  shell.remove(...parts)
-  mesh(shell,geometry,material,0,0,0)
+  root.remove(...parts)
+  mesh(root,geometry,material,0,0,0)
  }
 }
-batchCabinet()
+batchCabinet(shell)
 // Preserve scan IDs starting at 9, including in legacy offline saves.
 const types=new Array(stock.length)
 const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
@@ -317,10 +318,9 @@ const machines=[
  {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.21,rows:[9,9,9,8,7],accent:0x38eac7}
 ]
 if(trial)machines.length=1
-const attempts=attemptRuns(machines.length,trial?null:localStorage,storageKey('minoAttempts'))
-const ringAttempts=attemptRuns(1)
-let replayTries=0,ringWon=false
-const replayWon=()=>ringMode?ringWon:g.scored
+const ringIndex=machines.length
+const rounds=roundHistory(attemptRuns(machines.length+Number(trial),trial?null:localStorage,storageKey('minoAttempts')))
+let resultCard=null
 const rewards=new Array(stock.length)
 const scanStart=types.length,designs=trial?[]:loadDesigns()
 stock.forEach(({name,fur,reward},i)=>{types[i]=[name,fur,'봉제인형'];rewards[i]=reward})
@@ -333,8 +333,8 @@ function register(d){
 }
 designs.forEach(register)
 function safeRead(s){try{return JSON.parse(s)}catch{return null}}
-let ringMode=false,carousel,renderRing,ringPlays=0,ringWins=0
-let ringArmed=false,ringInside=false,ringZoom=0
+let ringMode=false,carousel,renderRing
+let ringArmed=false
 const wheelClock=rotationClock()
 let owned=[0],selected=0,points=0
 const profile=()=>machines[selected]
@@ -343,6 +343,30 @@ const bounds=machines.map(m=>travel(m.size/.93))
 const toys=[],racks=new Map()
 const boardVersion=6
 const heads=Array.from({length:Math.max(...machines.map(m=>cabinetLimit(m.size,boardVersion)))},()=>new T.Vector4(0,-20,0,0))
+// One transparent draw for the whole pile. Rebuild the active range
+// from the visible poses, including retired prizes shown in a replay.
+const shadePlanes=mergeGeometries(heads.map(()=>new T.PlaneGeometry(1,1)))
+const shadeAlpha=new T.BufferAttribute(new Float32Array(heads.length*16).fill(1),4)
+shadePlanes.setAttribute('color',shadeAlpha)
+const pileShadow=mesh(machine,shadePlanes,new T.MeshBasicMaterial({
+ map:shade,vertexColors:true,transparent:true,depthWrite:false
+}),0,2.064,0)
+pileShadow.frustumCulled=false
+function updateShadows(){
+ const attr=shadePlanes.attributes.position
+ let n=0
+ for(const t of toys){
+  if(t.y<floor)continue
+  const w=t.size,d=.76*w,opacity=clamp(.93-(t.y-t.rest)*.34,.12,.93)
+  attr.setXYZ(n,t.x-w,0,t.z-d)
+  attr.setXYZ(n+1,t.x+w,0,t.z-d)
+  attr.setXYZ(n+2,t.x-w,0,t.z+d)
+  attr.setXYZ(n+3,t.x+w,0,t.z+d)
+  for(let k=0;k<4;k++)shadeAlpha.setW(n++,opacity)
+ }
+ shadePlanes.setDrawRange(0,n/4*6)
+ attr.needsUpdate=shadeAlpha.needsUpdate=true
+}
 const jawTips=angles.map(()=>new T.Vector4(0,-20,0,1))
 const jawSpans=angles.map(()=>new T.Vector3())
 const treadSpans=angles.map(()=>new T.Vector4())
@@ -430,7 +454,7 @@ function addPlush(x,z,size,roll,yaw,index,row){
  roll*=centered?.58:.85
  obj.rotation.set(-.10-.20*Math.abs(sin(index*1.3)),yaw*(centered?.67:1.13),roll)
  const rest=floor+size*(.9-.09*Math.abs(sin(roll)))
- toys.push({obj,id,index,spin:0,center:obj.userData.center,mass:Number(item.mass??obj.userData.mass)*(size/.93)**2*Math.min(1,size/profile().size),size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll,shadow:shadow(machine,x,2.063,z,2*size,1.52*size)})
+ toys.push({obj,id,index,spin:0,center:obj.userData.center,mass:Number(item.mass??obj.userData.mass)*(size/.93)**2*Math.min(1,size/profile().size),size,x,z,y:rest,rest,vx:0,vz:0,vy:0,roll})
  rigToy(toys.at(-1))
 }
 function fill(random=Math.random,rearrange=false){
@@ -601,6 +625,9 @@ for(let i=0;i<3;i++){
  pads.push(mesh(grip,tread.clone(),elastomer))
  fingers.push(arm)
 }
+// Merge only siblings with a rigid local pose. Hinges, coil, moving
+// rubber pads and the three driven fingers keep independent transforms.
+for(const root of [rail,cart,claw,...fingers])batchCabinet(root)
 const guide=group(machine)
 for(let i=0;i<7;i++)ball(guide,0x69faff,0,4.05+i*.11,0,.028)
 const mark=mesh(machine,new T.RingGeometry(.43,.47,48),new T.MeshBasicMaterial({color:0x80fff5,side:T.DoubleSide}),0,2.07,0);mark.rotation.x=-pi/2
@@ -714,18 +741,22 @@ function batchBalls(){
   b.instanceMatrix.needsUpdate=true;b.instanceColor.needsUpdate=true
  }
 }
-let focus=0,inside=false,viewChosen=false
-const homeYaw=.258,homePitch=.105
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let focus=0,inside=false,shotView
+const homeYaw=0,homePitch=.105
 let yaw=homeYaw,pitch=homePitch,zoom=1,dirty=true
 let quality=1,slow=0,fast=0,viewHeight=14.38
-let lastWidth=0,lastHeight=0
+let lastWidth=0,lastHeight=0,fullDetail=true,encoding=false
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
  if(!w||!h)return
  const base=Math.min(devicePixelRatio,ringMode?1.55:1.4,(ringMode?860:960)/Math.max(w,h))
  // Preserve the edge of the narrow clip on low-DPI screens. Restore
  // clarity at rest without resetting the measured playing quality.
- const ratio=ringMode?(!ringArmed&&ringZoom===0?base:Math.max(Math.min(.8,base),base*quality)):base*quality
+ // Encode at the GIF's actual resolution. At rest restore the full
+ // image on both machines, without resetting the measured play budget.
+ const ratio=encoding?Math.min(1,448/Math.max(w,h)):
+  fullDetail?base:Math.max(Math.min(ringMode?.8:.72,base),base*quality)
  if(w===lastWidth&&h===lastHeight&&ratio===renderer.getPixelRatio())return
  lastWidth=w;lastHeight=h
  renderer.setDrawingBufferSize(w,h,ratio)
@@ -734,31 +765,33 @@ function resize(){
  dirty=true
 }
 new ResizeObserver(resize).observe(canvas);if(!startOnRing)resize()
-function frame(){
- marquee.material.opacity=1-T.MathUtils.smoothstep(focus,.36,.77)
+function frame(cameraOnly=false){
+ const blend=lensEase(focus)
+ marquee.material.opacity=1-T.MathUtils.smoothstep(blend,.36,.77)
  marquee.visible=marquee.material.opacity>0
- canvas.classList.toggle('closeup',focus>.32||zoom>1.15)
+ canvas.classList.toggle('closeup',blend>.32||zoom>1.15)
  const sideText=Math.abs(yaw)>1.3?'정면 보기':'측면 보기'
  if($('side').textContent!==sideText)$('side').textContent=sideText
  const mobile=canvas.clientWidth<760&&canvas.clientHeight>canvas.clientWidth
- const y=1.91+focus*(mobile?2.31:2.45)
- const follow=focus*clamp(g.x*.93,-2.98,2.98)
- const depth=focus*g.z*.84
- const distance=30-17*focus
- const elevation=pitch+.094*focus
+ const y=1.91+blend*(mobile?2.31:2.45)
+ const follow=blend*clamp(g.x*.93,-2.98,2.98)
+ const depth=blend*g.z*.84
+ const distance=30-17*blend
+ const elevation=pitch+.094*blend
  const width=viewHeight*camera.aspect
  const fit=Math.min(1,width/(8.65*Math.abs(cos(yaw))+6.35*Math.abs(sin(yaw))+.38))
  const full=viewHeight*1.105/fit
  const close=Math.max(mobile?5.4:5.86,(mobile?4.14:4.54)/camera.aspect)
- const height=full+(close-full)*focus
+ const height=full+(close-full)*blend
  camera.position.set(follow+distance*sin(yaw)*cos(elevation),y+distance*sin(elevation),depth+distance*cos(yaw)*cos(elevation))
- glare.material.opacity=(.13+.11*Math.abs(sin(yaw)))*(1-.52*focus)
+ glare.material.opacity=(.13+.11*Math.abs(sin(yaw)))*(1-.52*blend)
  glare.position.x=.14*sin(yaw)
  camera.lookAt(follow,y,depth)
  camera.fov=2*Math.atan(height/(2*distance))*180/pi
  camera.zoom=zoom
  camera.updateProjectionMatrix()
- batchBalls();renderer.render(scene,camera);dirty=false
+ if(!cameraOnly)batchBalls()
+ renderer.render(scene,camera);dirty=false
 }
 const g={turn:0,twist:0,tipPitch:0,tipBank:0,leanX:0,leanZ:0,pitchRate:0,bankRate:0,blocked:0,pivot:null,attempt:0,phase:'idle',t:0,time:40,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
 let clack,ac,mute=false,motor,volume,notice,winch,wire
@@ -803,13 +836,13 @@ function change(phase,msg){
  }
  if(['close','raise','release','idle'].includes(phase)){tone(132,.055);tone(71,.09,.036)}
  if(phase==='close')upperLayer=upperPrizes()
- if(phase==='lower')g.attempt=attempts.drop(selected)
+ if(phase==='lower')g.attempt=rounds.begin(selected)
  if(phase==='idle')g.attempt=0
  if(phase!=='close')g.pivot=null
  if(phase==='lower'||phase==='idle')g.leanX=g.leanZ=g.blocked=g.seated=0
  g.phase=phase;g.t=0
  $('studio').disabled=$('machines').disabled=phase!=='idle'
- $('focus').hidden=false
+ $('focus').hidden=phase!=='aim'
  $('side').hidden=phase==='idle'
  $('coin').disabled=phase!=='idle'
  $('coin').classList.toggle('live',phase!=='idle')
@@ -824,7 +857,28 @@ let playing=false,elapsed=0,sample=0,before,capture=null,gifIndex=0
 const frames=[],retired=[]
 function clearReplay(){
  for(const t of retired.splice(0))disposePrize(t)
- replayTries=0;frames.length=0;sample=0;$('gif').hidden=true;loss='';lossTime=0;$('replay').hidden=true
+ resultCard=null;frames.length=0;sample=0;loss='';lossTime=0
+ document.body.removeAttribute('data-result')
+ $('replayActions').hidden=true
+}
+function counters(index){
+ const {plays,wins}=rounds.stats(index)
+ $('roundPlays').textContent=String(plays)
+ $('roundWins').textContent=String(wins)
+}
+function finishRound(reason='',empty=false){
+ const result=rounds.finish(reason,empty)
+ if(!result)return
+ resultCard=result
+ inside=false
+ fullDetail=true
+ document.body.setAttribute('data-result','')
+ counters(ringMode?ringIndex:selected)
+ roundMessage(result.status,result.badge,result.message)
+ $('replayActions').hidden=!frames.length
+ resize()
+ $('coin').focus({preventScroll:true})
+ dirty=true
 }
 function recordFrame(){
  if(frames.length>=600)return
@@ -834,13 +888,18 @@ function recordFrame(){
 }
 function playback(active){
  playing=active
+ fullDetail=!active
+ encoding=!!capture&&active
+ resize()
  if(!active){capture?.dispose();capture=null}
- $('gif').hidden=!!capture||!frames.length
+ $('gif').hidden=!!capture
  $('coin').disabled=$('machines').disabled=$('studio').disabled=active
  $('coin').innerHTML=active?'0.5배 재생 중':coinHTML
  $('coin').classList.toggle('live',active)
- $('replay').textContent=active?'재생 종료':'다시 보기 ×0.5'
+ $('replayLabel').textContent=active?'재생 종료':'다시 보기 ×0.5'
  $('side').hidden=!active||ringMode
+ $('toast').hidden=true
+ document.body.toggleAttribute('data-replaying',active)
  if(ringMode){
   elapsed=0;before=active?{frame:null}:null
   dirty=true
@@ -850,18 +909,19 @@ function playback(active){
   // Physics is paused for replay. Save each live pose once, including
   // prizes that have already passed through the chute.
   const poses=new Map([...toys,...retired].map(t=>[t,capturePose(t,true)]))
-  elapsed=0;before={focus,yaw,pitch,zoom,poses,frame:null};focus=1;zoom=1
+  elapsed=0;before={focus,yaw,pitch,zoom,poses,frame:null}
+  ;({focus,yaw,pitch,zoom}=shotView)
  }else{
   ;({focus,yaw,pitch,zoom}=before)
   before=null
-  for(const t of retired)machine.remove(t.obj,t.shadow)
+  for(const t of retired)machine.remove(t.obj)
   dirty=true
  }
 }
 function playFrame(dt){
  // Encode fixed simulation times irrespective of device refresh rate.
  if(capture)elapsed=gifIndex*.02
- else elapsed+=dt*.5
+ else elapsed+=Math.min(dt,.12)*.5
  const f=frames[capture?gifIndex:Math.floor(elapsed/.02)]
  if(!f)return playback(false)
  if(!capture&&!dirty&&before.frame===f)return
@@ -877,47 +937,48 @@ function playFrame(dt){
  const live={...g},anglesNow=jaws,forceNow=padForce,bendNow=padBend,original=toys.splice(0)
  const {poses,jaws:recorded,padForce:forces,padBend:bends,...position}=f
  Object.assign(g,position);jaws=recorded;padForce=forces;padBend=bends
- for(const t of retired)machine.remove(t.obj,t.shadow)
- for(const t of original)if(!poses.some(row=>row[0]===t))machine.remove(t.obj,t.shadow)
+ for(const t of retired)machine.remove(t.obj)
+ for(const t of original)if(!poses.some(row=>row[0]===t))machine.remove(t.obj)
  for(const row of poses){
   const t=row[0]
-  if(!t.obj.parent)machine.add(t.obj,t.shadow)
+  if(!t.obj.parent)machine.add(t.obj)
   toys.push(t)
   applyPose(row)
  }
  draw()
  for(const row of poses)applyPose(before.poses.get(row[0]))
- for(const t of original)if(!t.obj.parent)machine.add(t.obj,t.shadow)
+ for(const t of original)if(!t.obj.parent)machine.add(t.obj)
  toys.splice(0,toys.length,...original);Object.assign(g,live);jaws=anglesNow;padForce=forceNow;padBend=bendNow
  encodeFrame()
 }
 function encodeFrame(){
  if(capture){
   try{
-   const last=gifIndex===frames.length-1
-   capture.add(last?600:120)
+   const {last,delay,next}=gifFrame(gifIndex,frames.length)
+   capture.add(delay)
    if(last){
     const file=capture.finish()
     playback(false)
-    previewGif(file,show,replayTries,replayWon())
-   }else gifIndex=Math.min(frames.length-1,gifIndex+6)
+    previewGif(file,show,resultCard.tries,resultCard.won)
+   }else gifIndex=next
   }catch{
    playback(false);toast('GIF를 만들지 못했어요. 다시 시도해 주세요.')
   }
  }
 }
 $('gif').onclick=()=>{
- if(!frames.length||g.phase!=='idle'||capture||g.paused)return
+ if(!resultCard||!frames.length||g.phase!=='idle'||capture||g.paused)return
  // Saving mid-replay always starts at frame zero. Keep the original
  // camera snapshot so cancelling or completing restores the live view.
- try{capture=gifCapture(canvas,replayTries,replayWon())}
+ try{capture=gifCapture(canvas,resultCard.tries,resultCard.won)}
  catch{toast('GIF를 만들지 못했어요. 다시 시도해 주세요.');return}
  gifIndex=0
  if(!playing)playback(true)
+ else{encoding=true;resize()}
  $('gif').hidden=true
- $('replay').textContent='만들기 취소'
+ $('replayLabel').textContent='만들기 취소'
 }
-$('replay').onclick=()=>{if(frames.length&&g.phase==='idle')playback(!playing)}
+$('replay').onclick=()=>{if(resultCard&&frames.length&&g.phase==='idle'&&!g.paused)playback(!playing)}
 $('side').onclick=()=>{
  yaw=Math.abs(yaw)>1.3?0:pi/2;pitch=.165;zoom=1;dirty=true
  $('side').textContent=yaw?'정면 보기':'측면 보기'
@@ -970,28 +1031,30 @@ function arrange(){
 }
 function insert(){
  if(g.phase!=='idle'||g.paused||playing)return
+ if(document.hidden||ringMode&&(ringArmed||carousel.shot))return
+ clearReplay()
+ fullDetail=false
+ inside=true
+ yaw=homeYaw;pitch=homePitch;zoom=1
+ $('focus').textContent='전체 보기'
  if(ringMode){
-  if(ringArmed||carousel.shot||document.hidden)return
-  clearReplay()
   enableSound();tone(910);tone(1450,.28,.1)
   wheelClock.reset()
-  ringArmed=ringInside=true
+  ringArmed=true
   ringControls()
   resize()
-  ringMessage('','','흰 클립이 팁 아래에 오기 전에 눌러요')
+  roundMessage('','','흰 클립이 팁 아래에 오기 전에 눌러요')
   aimRing()
   last=performance.now()
   $('ringPush').focus({preventScroll:true})
   return
  }
- clearReplay()
  window.claw?.record('play')
  enableSound();tone(910);tone(1450,.28,.1)
  $('toast').hidden=true
- if(!viewChosen){inside=true;viewChosen=true}
- $('focus').textContent=inside?'전체 보기':'내부 보기'
- g.time=40;g.scored=false;g.wins=0;last=performance.now();acc=0
+ g.time=40;last=performance.now();acc=0
  change('aim','조준 중')
+ resize()
 }
 function drop(){
  if(g.paused||playing)return
@@ -1002,17 +1065,12 @@ function drop(){
  brakeForDrop(g);stop()
  pointer=null
  for(const [id,input] of viewTouches)if(input.stick)viewTouches.delete(id)
+ shotView={focus,yaw,pitch,zoom}
  change('lower','집게 하강 중');recordFrame()
 }
 $('focus').onclick=()=>{
- if(ringMode){
-  if(!ringArmed||carousel.shot)return
-  ringInside=!ringInside
-  $('focus').textContent=ringInside?'전체 보기':'내부 보기'
-  dirty=true
-  return
- }
- viewChosen=true;inside=!inside;zoom=1;dirty=true
+ if(playing||(ringMode?!ringArmed||carousel.shot:g.phase!=='aim'))return
+ inside=!inside;zoom=1;dirty=true
  $('focus').textContent=inside?'전체 보기':'내부 보기'
 }
 // A second touch need not generate a click while the stick has capture.
@@ -1045,7 +1103,7 @@ $('studio').onclick=()=>{
   const front=t=>Math.hypot(t.x,t.z-1.5)+(t.id>=scanStart?3:0)
   const spot=existing||toys.reduce((a,b)=>front(a)<front(b)?a:b)
   spot.rest=spot.y=floor+spot.size*.96
-  disposePrizeModel(spot)
+  disposePrize(spot)
   machine.remove(spot.obj)
   spot.obj=model;spot.id=id;spot.roll=0;spot.mass=model.userData.mass*(spot.size/.93)**2;spot.center=model.userData.center;spot.spin=0
   model.rotation.set(-.17,-.22,0)
@@ -1061,7 +1119,7 @@ function ringControls(){
  $('coin').disabled=ringArmed
  $('machines').disabled=ringArmed
  $('focus').hidden=!ringArmed||!!carousel.shot
- $('focus').textContent=ringInside?'전체 보기':'내부 보기'
+ $('focus').textContent=inside?'전체 보기':'내부 보기'
  dirty=true
 }
 function switchRing(active){
@@ -1084,30 +1142,32 @@ function switchRing(active){
   boardReady=true
  }
  ringMode=active
+ focus=0;inside=false
  document.body.toggleAttribute('data-ring',active)
  if(active){
-  ringZoom=0
+  counters(ringIndex)
+  roundMessage('','','코인을 넣으면 원판이 돌아가요')
   ringControls()
  }else{
-  $('focus').hidden=!viewChosen
+  $('focus').hidden=true
   $('focus').textContent=inside?'전체 보기':'내부 보기'
  }
  canvas.ariaLabel=active?'회전 클립 뽑기 기계':'미노클로 인형뽑기 기계'
  quality=1;slow=fast=0;dirty=true
  resize();last=performance.now();refresh()
 }
-const sight=$('ringSight'),needle=$('ringNeedle'),feedback=$('ringFeedback')
+const sight=$('ringSight'),needle=$('ringNeedle'),feedback=$('roundFeedback')
 $('ringWindow').style.width=(200*tolerance/period)+'%'
 function timingLabel(error){
  const ms=Math.round(Math.abs(error)*1000)
  if(!ms)return '정중앙'
  return (ms/1000).toFixed(3)+'초 '+(error<0?'빠름':'늦음')
 }
-function ringMessage(status,heading,message){
+function roundMessage(status,heading,message){
  if(status)feedback.dataset.outcome=status
  else delete feedback.dataset.outcome
- $('ringBadge').textContent=heading
- $('ringText').textContent=message
+ $('roundBadge').textContent=heading
+ $('roundText').textContent=message
 }
 function aimRing(){
  // Keep the optional gauge dormant while players aim by the physical clip.
@@ -1131,13 +1191,13 @@ function pressRing(){
  if(!ringMode||!ringArmed||g.paused||document.hidden||carousel.shot)return
  // Start from the last visible pose. The wheel coasts during descent.
  if(!fire(carousel))return
- replayTries=ringAttempts.drop(0)
- frames.push(...clipReplay(carousel,ringZoom,ringInside))
+ rounds.begin(ringIndex)
+ frames.push(...clipReplay(carousel,focus))
  last=performance.now()
  aimRing()
  ringControls()
- ringMessage('','','실리콘 팁이 내려가는 중')
- $('ringPlays').textContent=String(++ringPlays)
+ roundMessage('','','실리콘 팁이 내려가는 중')
+ counters(ringIndex)
  window.claw?.record('play')
  enableSound();tone(186,.09);tone(108,.1,.08)
 }
@@ -1146,6 +1206,10 @@ $('ringPush').onpointerdown=e=>{
  e.preventDefault();pressRing()
 }
 $('ringPush').onclick=e=>{if(!e.detail)pressRing()}
+function missReason(shot){
+ if(shot.seated)return '정확히 맞혔지만 인형이 없어요'
+ return (shot.contact?'가장자리 미끄러짐 · ':'')+timingLabel(shot.error)
+}
 function stepRing(dt){
  const shot=carousel.shot
  const previous=shot?.time
@@ -1153,37 +1217,31 @@ function stepRing(dt){
  aimRing()
  if(shot&&previous<shot.decision&&shot.time>=shot.decision){
   if(shot.clears){
-   ringMessage('win','명중','클립이 열렸어요')
+   roundMessage('win','명중','클립이 열렸어요')
    tone(740,.08)
   }else if(shot.seated){
-   ringMessage('empty','빈 클립','정확히 맞혔지만 인형이 없어요')
+   roundMessage('empty','빈 클립',missReason(shot))
    tone(320,.09)
   }else{
-   const reason=(shot.contact?'가장자리 미끄러짐 · ':'')+timingLabel(shot.error)
-   ringMessage('miss','실패',reason)
+   roundMessage('miss','실패',missReason(shot))
    tone(290,.12);tone(155,.19,.10)
   }
  }
  if(shot?.clears&&previous<unlock&&shot.time>=unlock){
-  ringMessage('win','명중','인형이 떨어지고 있어요')
+  roundMessage('win','명중','인형이 떨어지고 있어요')
   tone(132,.055);tone(71,.09,.036)
  }
  if(!result)return
- ringArmed=ringInside=false
+ ringArmed=false
  ringControls()
- $('coin').focus({preventScroll:true})
- ringWon=result.outcome==='win'
- $('gif').hidden=$('replay').hidden=false
- if(ringWon){
-  replayTries=ringAttempts.win(0)
-  const {name,reward}=award(result.id)
-  $('ringWins').textContent=String(++ringWins)
-  ringMessage('win','성공',winCaption(replayTries)+'\n'+name+'  +'+reward+' P')
+ if(result.outcome==='win'){
+  award(result.id)
   refresh();saveGame();winSound()
  }
+ finishRound(shot.clears?'':missReason(shot),result.outcome==='empty')
 }
 $('machines').onclick=()=>{
- if(g.phase!=='idle'||ringArmed)return
+ if(g.phase!=='idle'||ringArmed||playing)return
  if(ringMode){
   show('<h2>기계 선택</h2><div class="shop"><button class="active" disabled>회전 클립 뽑기<em>사용 중</em></button><button id="leaveRing">'+profile().name+' 기계<em>돌아가기</em></button></div><p>집게 기계에 남겨 둔 인형은 그대로예요.</p>','닫기')
   return
@@ -1220,7 +1278,7 @@ $('content').onclick=e=>{
  }
  if(e.target.id==='restock'&&g.phase==='idle'&&points>=10){
   clearReplay();points-=10
-  for(const t of toys.splice(0)){machine.remove(t.obj,t.shadow);disposePrize(t)}
+  for(const t of toys.splice(0)){machine.remove(t.obj);disposePrize(t)}
   fill();saveBoard();refresh();saveGame();$('modal').close();return
  }
  const btn=e.target.closest('[data-i]')
@@ -1231,10 +1289,10 @@ $('content').onclick=e=>{
  points-=model.cost;owned.push(id)
  }
  clearReplay();saveBoard();racks.set(selected,toys.splice(0))
- for(const t of racks.get(selected))machine.remove(t.obj,t.shadow)
+ for(const t of racks.get(selected))machine.remove(t.obj)
  selected=id;Object.assign(g,hole);jaws.fill(opening())
  if(racks.has(id)){
- for(const t of racks.get(id)){toys.push(t);machine.add(t.obj,t.shadow)}
+ for(const t of racks.get(id)){toys.push(t);machine.add(t.obj)}
  racks.delete(id)
  }else loadBoard()
  refresh();saveGame();$('modal').close();$('reset').click()
@@ -1242,11 +1300,11 @@ $('content').onclick=e=>{
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
 function gameHelp(){
  if(ringMode){
-  show('<h2>회전 클립 뽑기</h2><p>무료 코인 한 개로 한 번 눌러요. 코인을 넣으면 원판이 돌아가요. 시간 제한은 없어요.</p><p>인형이 달린 흰 클립을 보세요. 누르기 버튼이나 스페이스 키를 누르면 팁이 내려오는 0.46초 동안 원판이 더 돌아요. 뒤쪽 손잡이 가운데가 팁 아래로 들어오도록 미리 눌러요.</p><p>팁이 손잡이 위에 온전히 올라가면 뒤가 내려가고 앞이 열려요. 가장자리에 걸치면 팁이 옆으로 미끄러져요. 빈 클립 5개에는 인형이 없어요.</p><p>성공과 실패 모두 다시 보거나 GIF로 저장하고 공유할 수 있어요. 다시 코인을 넣거나 기계 이름을 눌러 집게 기계로 돌아갈 수 있어요.</p>','확인')
+  show('<h2>회전 클립 뽑기</h2><p>무료 코인 한 개로 한 번 눌러요. 코인을 넣으면 정면에서 한 번 확대되고 원판이 돌아가요. 누를 때는 시점이 유지돼요.</p><p>인형이 달린 흰 클립을 보세요. 누르기 버튼이나 스페이스 키를 누르면 팁이 내려오는 0.46초 동안 원판이 더 돌아요. 뒤쪽 손잡이 가운데가 팁 아래로 들어오도록 미리 눌러요.</p><p>팁이 손잡이 위에 온전히 올라가면 뒤가 내려가고 앞이 열려요. 가장자리에 걸치면 팁이 옆으로 미끄러져요. 빈 클립 5개에는 인형이 없어요.</p><p>성공과 실패 모두 다시 보거나 GIF로 저장하고 공유할 수 있어요. 다시 코인을 넣거나 기계 이름을 눌러 집게 기계로 돌아갈 수 있어요.</p>','확인')
   window.claw?.account($('content'))
   return
  }
- show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 게임을 다시 켜면 남은 인형의 위치와 자세가 바뀌어요. 기계 이름을 누르면 남은 인형을 무료로 랜덤 재배치하거나 10 P로 다시 채울 수 있어요.'+(trial?' 대기 중 기계 이름을 눌러 회전 클립 뽑기로 바꿀 수도 있어요.':' 기계와 조명도 구매할 수 있어요.')+'</p>','확인')
+ show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>코인을 넣으면 정면에서 한 번 확대돼요. 40초 동안 조준하고 원하는 시점에서 뽑아요. 코인은 계속 쓸 수 있어요.</p><p>한 판이 끝나면 결과 아래에서 다시 보거나 GIF로 저장하고 공유할 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 게임을 다시 켜면 남은 인형의 위치와 자세가 바뀌어요. 기계 이름을 누르면 남은 인형을 무료로 랜덤 재배치하거나 10 P로 다시 채울 수 있어요.'+(trial?' 대기 중 기계 이름을 눌러 회전 클립 뽑기로 바꿀 수도 있어요.':' 기계와 조명도 구매할 수 있어요.')+'</p>','확인')
  $('releaseLink').onclick=versionInfo
  window.claw?.account($('content'))
 }
@@ -1299,6 +1357,7 @@ window.onblur=blur;document.onvisibilitychange=()=>{
 const keyMap={ArrowUp:0,ArrowLeft:1,ArrowRight:2,ArrowDown:3,KeyW:0,KeyA:1,KeyD:2,KeyS:3}
 window.onkeydown=e=>{
  if(g.paused||playing)return
+ if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('#replayActions'))return
  if(ringMode){
   if(e.code==='Space'||e.code==='Enter'){
    if(e.target instanceof HTMLButtonElement&&e.target!==$('ringPush')&&e.target!==$('coin')&&e.target.matches(':focus-visible'))return
@@ -1435,13 +1494,6 @@ function moveTo(x,z,dt,limit=Infinity){
  g.x=x;g.z=z;g.vx=g.vz=0;return true
 }
 function disposePrize(toy){
- disposePrizeModel(toy)
- // Each prize owns its shadow plane and material. The map is shared.
- toy.shadow.geometry.dispose()
- toy.shadow.material.dispose()
-}
-// A scan replaces the model in place and keeps the same shadow.
-function disposePrizeModel(toy){
  unbind(toy)
  if(toy.id>=scanStart){
   toy.obj.geometry.dispose()
@@ -1455,15 +1507,13 @@ function award(id){
  if(!prior)putPrize(shelves,name)
  window.claw?.record('win')
  points+=reward
- return {name,reward,prior}
+ rounds.prize({name,reward})
 }
 function winSound(){[523,659,784,1046].forEach((f,i)=>tone(f,.4,i*.11))}
 function collect(toy){
- toys.splice(toys.indexOf(toy),1);machine.remove(toy.obj,toy.shadow);retired.push(toy);saveBoard()
- const {name,reward,prior}=award(toy.id)
- if(!g.scored&&g.attempt)replayTries=attempts.win(selected)
- g.scored=true;g.wins=(g.wins||0)+1;refresh()
- toast((g.wins>1?g.wins+'개 동시 획득 · ':replayTries?winCaption(replayTries)+' ':'')+name+(prior?' 획득':' 첫 수집')+'  +'+reward+' P')
+ toys.splice(toys.indexOf(toy),1);machine.remove(toy.obj);retired.push(toy);saveBoard()
+ award(toy.id)
+ refresh()
  saveGame()
  winSound()
 }
@@ -1906,10 +1956,10 @@ function tick(dt){
  }
  if(g.t>1.1){
   if(toys.some(t=>t.chute))break
-  if(!g.scored){replayTries=g.attempt;tone(330);tone(247,.21,.15);toast(loss||'인형을 잡지 못했어요')}
   if(!toys.length)fill()
   g.time=40;g.wx=g.wz=g.sx=g.sz=0
-  change('idle');$('gif').hidden=$('replay').hidden=!frames.length
+  change('idle');finishRound(loss)
+  if(!resultCard?.won){tone(330);tone(247,.21,.15)}
  }
  break
  }
@@ -1968,8 +2018,8 @@ function draw(){
  placePlush(toy)
  toy.drawnFill??=new T.Vector3()
  toy.drawnFill.copy(toy.fill)
- toy.shadow.position.set(toy.x,2.064,toy.z);toy.shadow.material.opacity=toy.y<floor?0:clamp(.93-(toy.y-toy.rest)*.34,.12,.93)
  }
+ updateShadows()
  updateClock()
  frame()
 }
@@ -2005,30 +2055,33 @@ function loop(now){
   last=now;submitted=false;requestAnimationFrame(loop);return
  }
  let dt=Math.max(0,(now-last)/1000);last=Math.max(now,last)
- if(submitted&&!g.paused&&(ringMode||g.phase!=='idle'||playing)&&!document.hidden){
-  slow=dt>(ringMode?.026:.033)?slow+(dt>.08?2:1):Math.max(0,slow-1)
+ if(submitted&&!g.paused&&!capture&&(ringArmed||g.phase!=='idle'||playing)){
+  slow=dt>.026?slow+(dt>.08?2:1):Math.max(0,slow-1)
   fast=dt<.021?fast+1:0
   const floorQuality=ringMode?(dt>.08?.64:.76):dt>.08?.5:.64
   // Avoid repeated canvas reallocations on very slow frames.
   if(slow>=6&&quality>floorQuality){quality=dt>.08?floorQuality:Math.max(floorQuality,quality-.18);slow=fast=0;resize()}
   else if(fast>=150&&quality<1){quality=Math.min(1,quality+.18);fast=slow=0;resize()}
  }
- if(ringMode&&playing){
+ if(playing){
   submitted=!g.paused
-  if(submitted)playFrame(Math.min(dt,.12))
+  if(submitted)playFrame(dt)
   requestAnimationFrame(loop);return
  }
+ // Never push in a second time on a drop. Stop the lens at the last
+ // displayed view when a player fires during the initial transition.
+ const canZoom=ringMode?!carousel.shot:g.phase==='idle'||g.phase==='aim'
+ const movingLens=!g.paused&&canZoom&&focus!==Number(inside)
+ if(movingLens){
+  focus=lensStep(focus,inside,dt,reducedMotion.matches)
+ }
  if(ringMode){
-  submitted=dirty||!g.paused&&(ringArmed||ringZoom!==Number(ringInside))
-  if(!g.paused){
+  submitted=dirty||movingLens||!g.paused&&ringArmed
+  if(!g.paused&&ringArmed){
    const elapsed=Math.min(dt,.12)
-   const motion=ringArmed&&!carousel.shot?wheelClock.step(elapsed):elapsed
-   if(ringArmed)stepRing(motion)
-   const returning=!ringArmed&&ringZoom>0
-   ringZoom+=clamp(Number(ringInside)-ringZoom,-motion*2,motion*2)
-   if(returning&&!ringZoom)resize()
+   stepRing(carousel.shot?elapsed:wheelClock.step(elapsed))
   }
-  if(submitted)renderRing(renderer,carousel,camera.aspect,ringZoom)
+  if(submitted)renderRing(renderer,carousel,camera.aspect,focus)
   dirty=false;requestAnimationFrame(loop);return
  }
  if(!g.paused&&g.phase!=='idle'){
@@ -2050,7 +2103,6 @@ function loop(now){
  if(g.phase!=='aim'||dirty||aimMoved())dirty=true
  else updateClock()
  }
- if(playing&&!g.paused)playFrame(dt)
  if(volume){
  const winding=['lower','raise'].includes(g.phase)
  wire.gain.setTargetAtTime(winding&&!mute&&!g.paused?.009:0,ac.currentTime,.04)
@@ -2060,26 +2112,22 @@ function loop(now){
  volume.gain.setTargetAtTime(active?.032:0,ac.currentTime,.035)
  motor.frequency.setTargetAtTime(76+profile().speed*5+speed*31+(g.phase==='raise'?(g.held?34:54):g.phase==='lower'?28:0)+2*sin(39*g.t),ac.currentTime,.045)
  }
- if(!playing&&!g.paused&&focus!==Number(inside)){
- focus+=(Number(inside)-focus)*(1-Math.exp(-dt*6))
- if(Math.abs(focus-Number(inside))<.003)focus=Number(inside)
- dirty=true
- }
  // Refresh the mirror once at the final camera angle after movement stops.
- if(!g.paused&&g.phase==='aim'&&!dirty&&!playing){
+ if(!g.paused&&g.phase==='aim'&&!dirty&&!movingLens){
   if(stillTime<.25){
    stillTime+=dt
    if(stillTime>=.25){reflectionFrame=0;dirty=true}
   }
  }else stillTime=0
- submitted=dirty||playing
- if(dirty&&!playing)draw()
+ submitted=dirty||movingLens
+ if(dirty)draw()
+ else if(movingLens)frame(true)
  requestAnimationFrame(loop)
 }
 document.fonts.ready.then(()=>{if(!ringMode)dirty=true})
 if(startOnRing){
  switchRing(true)
- if(renderRing)renderRing(renderer,carousel,camera.aspect,ringZoom)
+ if(renderRing)renderRing(renderer,carousel,camera.aspect,focus)
  dirty=false
 }else draw()
 requestAnimationFrame(loop)
