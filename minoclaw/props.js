@@ -2,9 +2,9 @@ import {$} from './dom.js'
 import atlas from './assets/props.png'
 import extra from './assets/props-extra.webp'
 const labels=['하트','꽃다발','파란 모자','꽃목걸이','딸기','당근','별 쿠션','미니 가방']
-const sheets=[atlas,extra].map(src=>{const img=new Image();img.src=src;return img})
 const canvas=n=>Object.assign(document.createElement('canvas'),{width:n,height:n})
 export function dress({show,photo,trim,back,finish,initial=0}){
+ const sheets=[atlas,extra].map(src=>{const img=new Image();img.src=src;return img})
  const n=512,base=canvas(n),front=canvas(n),layer=canvas(n),lift=canvas(n),originalLift=canvas(n)
  const b=base.getContext('2d'),f=front.getContext('2d'),l=layer.getContext('2d'),m=lift.getContext('2d')
  b.drawImage(photo,48,82,416,416)
@@ -40,8 +40,8 @@ export function dress({show,photo,trim,back,finish,initial=0}){
   f.clearRect(0,0,n,n);tool(false);render()
   $('propDone').disabled=true
   sheets[i>>2].decode().then(()=>{
-   if(id===i){render();$('propDone').disabled=false}
-  }).catch(()=>{if(id===i)$('propTip').textContent='소품을 불러오지 못했어요.'})
+   if(id===i&&$('dress')===view){render();$('propDone').disabled=false}
+  }).catch(()=>{if(id===i&&$('dress')===view)$('propTip').textContent='소품을 불러오지 못했어요.'})
  }
  $('props').onclick=e=>{if(!(e.target instanceof Element))return;const btn=e.target.closest('[data-prop]');if(btn instanceof HTMLElement)pick(+btn.dataset.prop)}
  $('moveProp').onclick=()=>tool(false);$('paws').onclick=()=>tool(true)

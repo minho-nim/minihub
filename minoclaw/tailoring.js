@@ -322,9 +322,24 @@ function panel(head,cut='',profile=-1){
  return geo
 }
 const head=panel(true),body=panel(false,'seatedBody'),torsoPanels=new Map()
-const faces=fabrics.map((_,i)=>new T.MeshPhongMaterial({...makeSkin(i),vertexColors:true,shininess:6,specular:0x151010}))
+const baseFabrics=fabrics.length
+const faces=[],torsos=[]
 const cloth=new T.MeshPhongMaterial({color:0xfffaf3,vertexColors:true,shininess:5,specular:0x100f0e})
-const torsos=fabrics.map((color,i)=>i>=3?new T.MeshPhongMaterial({...makeSkin(i,true),vertexColors:true,shininess:5,specular:0x100f0e}):Object.assign(cloth.clone(),{color:new T.Color(color)}))
+// A face costs half a million fibre samples. Bake a panel only when a
+// prize on this board actually wears it. Late materials share the same
+// cabinet shader as the patches initialized by shadePlush.
+function preparePanels(kind,body){
+ if(kind>=baseFabrics)return
+ if(!faces[kind]){
+  faces[kind]=new T.MeshPhongMaterial({...makeSkin(kind),vertexColors:true,shininess:6,specular:0x151010})
+  faces[kind].onBeforeCompile=details.onBeforeCompile
+ }
+ if(body&&!torsos[kind]){
+  torsos[kind]=kind>=3?new T.MeshPhongMaterial({...makeSkin(kind,true),vertexColors:true,shininess:5,specular:0x100f0e}):
+   Object.assign(cloth.clone(),{color:new T.Color(fabrics[kind])})
+  torsos[kind].onBeforeCompile=details.onBeforeCompile
+ }
+}
 // Rounded crown and a fuller lower cheek, matched to the six plush portraits.
 const puppy=head.clone()
 const points=puppy.attributes.position
@@ -393,10 +408,11 @@ export function sewExtra(parent,id){
  const kind=faceIndex(id)
  const shared=[17,18,21].includes(id)?16:id===25?24:id
  const key=faceIndex(shared)
+ preparePanels(key,false)
  if(!faces[key]){
   fabrics[key]=whiteFleece(id)?'#ffffff':'#'+fur.toString(16).padStart(6,'0')
   faces[key]=new T.MeshPhongMaterial({...makeSkin(key),vertexColors:true,shininess:5,specular:0x151010})
-  faces[key].onBeforeCompile=faces[0].onBeforeCompile
+  faces[key].onBeforeCompile=details.onBeforeCompile
  }
  fabrics[kind]=fabrics[key];faces[kind]=faces[key]
  const updated=referenceIds.includes(id)
@@ -405,9 +421,10 @@ export function sewExtra(parent,id){
  const face=new T.Mesh(updated?torsoPanels.get(profile):id>=16&&id<=21?puppy:head,faces[kind])
  face.scale.set(...h.slice(0,3));face.position.set(0,h[3],headZ)
  const jacket=id<=2||id===28||id===22||id===23||id===7||id===8||id===9||id===26
+ preparePanels(kind,jacket)
  if(jacket&&!torsos[kind]){
   torsos[kind]=id===1&&torsos[24]?torsos[24]:new T.MeshPhongMaterial({...makeSkin(kind,true),vertexColors:true,shininess:4,specular:0x131112})
-  torsos[kind].onBeforeCompile=faces[0].onBeforeCompile
+  torsos[kind].onBeforeCompile=details.onBeforeCompile
  }
  if(!torsoPanels.has(torsoCut))torsoPanels.set(torsoCut,panel(false,torsoCut))
  const torso=new T.Mesh(torsoPanels.get(torsoCut),jacket?torsos[kind]:details)
@@ -520,6 +537,7 @@ export function sewExtra(parent,id){
 }
 export function sew(parent,id){
  const kind=faceIndex(id)
+ preparePanels(kind,true)
  const face=new T.Mesh(head,faces[kind])
  face.position.y=.214;face.scale.set(.711,.613,.616)
  const torso=new T.Mesh(body,torsos[kind])

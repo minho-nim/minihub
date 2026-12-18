@@ -3237,7 +3237,9 @@ function slotTrial(error,index=0){
 
 test('흰 클립 윗판에 실리콘 팁이 온전히 닿는 범위가 초록 칸 양끝을 결정한다',()=>{
  const {slots,timingMark,tolerance,fire,axis,omega,foot,bevel,halfWidth}=slotDrive
- assert.ok(tolerance>.035&&tolerance<.036)
+ assert.ok(tolerance>.023&&tolerance<.024)
+ assert.equal(halfWidth,.129)
+ assert.equal(foot,.069)
  for(let i=0;i<slots;i++)for(const side of [-1,1])for(const delta of [-.00001,.00001]){
   const error=side*(tolerance+delta)
   const t=slotTrial(error,i)
@@ -3273,13 +3275,19 @@ test('뒤 손잡이가 내려갈 때만 앞이 벌어지며 금속 축 위치는
    assert.ok(a<=fullAngle)
    assert.equal(clipAngle(t,5),0)
    assert.equal(clipAngle(t,7),0)
+   assert.equal(t.shot.contact,contact)
    if(contact){
-    assert.ok(p.depth>0&&a>0)
+    assert.ok(p.compression>0)
     if(t.shot.seated){
+     assert.ok(p.depth>0&&a>0)
      const bearing=axis*Math.cos(omega*ms/1000)+foot
      const surface=railHeight+pivotY+(clipTop-pivotY)/Math.cos(a)+(bearing-pivotZ)*Math.tan(a)
      assert.ok(Math.abs(p.y-surface)<1e-10)
-    }else assert.equal(clipSpread(t,6),0)
+    }else{
+     assert.equal(a,0)
+     assert.equal(clipSpread(t,6),0)
+     assert.ok(Math.abs(p.depth-slotDrive.rearDepth(0,t.shot.error))<1e-10)
+    }
    }else{
     assert.equal(a,0)
     assert.equal(p.compression,0)
@@ -3292,9 +3300,9 @@ test('뒤 손잡이가 내려갈 때만 앞이 벌어지며 금속 축 위치는
  }
 })
 
-test('팁은 곧게 눌리고 클립 사이에선 하중을 받지 않으며 가장자리에서는 손잡이만 조금 내려간다',()=>{
+test('팁은 곧게 눌리고 클립 사이에선 하중을 받지 않으며 가장자리에서는 고무만 살짝 눌린다',()=>{
  const {fire,advance,probePose,tipSection,radiusAt,length,prizePose,clipAngle,fullAngle,touch,hangerY}=slotDrive
- for(const [error,outcome] of [[-.31,'early'],[.098,'graze'],[.307,'late'],[0,'win']]){
+ for(const [error,outcome] of [[-.36,'early'],[.098,'graze'],[.36,'late'],[0,'win']]){
   const t=slotTrial(error)
   fire(t)
   assert.equal(t.shot.outcome,outcome)
@@ -3355,14 +3363,14 @@ test('앞쪽 고무가 끈 두께만큼 벌어진 순간에만 끈이 빠지고 
   assert.equal(prizePose(t,(i+1)%slots).y,hangerY)
   assert.deepEqual(advance(t,.06),{outcome:'win',id:i})
   assert.ok(t.empty.has(i))
-  for(let k=0;k<50;k++)assert.equal(advance(t,.1),undefined)
+  for(let k=0;k<100;k++)assert.equal(advance(t,.1),undefined)
   assert.equal(t.ids[i],9)
   assert.equal(new Set([...t.ids,...t.queue]).size,11)
  }
 })
 
 test('회전 클립의 빈자리와 중복 입력은 지급되지 않고 확대 중 주사율이 판정을 바꾸지 않는다',()=>{
- for(const hz of [10,30,60,120])for(const error of [-.33,-.04,0,.035,.036,.21,.42]){
+ for(const hz of [10,30,60,120])for(const error of [-.35,-.33,-.04,-.024,-.023,0,.023,.024,.035,.036,.21,.42]){
   for(const empty of [true,false]){
    const t=slotTrial(error,4)
    if(empty)t.empty.add(4)
@@ -3373,7 +3381,7 @@ test('회전 클립의 빈자리와 중복 입력은 지급되지 않고 확대 
     const result=slotDrive.playStep(t,1/hz)
     if(result)events.push(result)
    }
-   const expected=Math.abs(error)<=.035?(empty?'empty':'win'):Math.abs(error)<.29?'graze':error<0?'early':'late'
+   const expected=Math.abs(error)<=.023?(empty?'empty':'win'):Math.abs(error)<.335?'graze':error<0?'early':'late'
    assert.deepEqual(events,[{outcome:expected,id:4}])
    assert.equal(t.empty.has(4),empty||expected==='win')
   }
@@ -3425,9 +3433,32 @@ test('16개 클립 중 빈 5곳은 눌러도 보상이 없고 뒤에서 인형�
  }
 })
 
+test('화면에 그린 조준 위치를 누른 순간 고정하고 팁이 들리기 전까지 유지한다',()=>{
+ const {clipTable,timingMark,clipPitch,clipPeriod,advance,fire,playStep,tolerance}=slotDrive
+ for(const hz of [10,30,60,120]){
+  for(const drift of [-.024,-.023,0,.023,.024]){
+   const t=clipTable([...Array(11).keys()])
+   t.angle=0
+   advance(t,clipPeriod+drift)
+   const visible=t.angle
+   assert.ok(Math.abs(visible-clipPitch*(1+drift/clipPeriod))<1e-12)
+   const frame=timingMark(t)
+   assert.ok(Math.abs(frame.error-drift)<1e-12)
+   fire(t)
+   assert.equal(t.shot.index,frame.index)
+   assert.equal(t.shot.seated,Math.abs(frame.error)<=tolerance)
+   for(let f=0;f<hz*.8;f++){
+    playStep(t,1/hz)
+    assert.equal(t.angle,visible)
+    assert.equal(t.shot.index,frame.index)
+   }
+  }
+ }
+})
+
 test('16개 클립의 윗판 모서리와 팁 반지름으로 양쪽 경계를 판정한다',()=>{
  const {clipTable,clipPeriod,omega,lead,tolerance,fire}=slotDrive
- assert.ok(Math.abs(clipPeriod-.75375)<1e-10)
+ assert.ok(Math.abs(clipPeriod-1.12)<1e-10)
  for(let i=0;i<16;i++)for(const side of [-1,1])for(const delta of [-.00001,.00001]){
   const t=clipTable(Array.from({length:11},(_,j)=>j))
   t.angle=(16-i)*t.pitch+omega*(side*(tolerance+delta)-lead)

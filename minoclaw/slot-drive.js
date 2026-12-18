@@ -1,9 +1,11 @@
 // One solid spring clip per station. The plunger bears directly on its lid.
-import {turntable,omega,railHeight,chuteFloor,chuteHalf,gravity,targetMark,rotate,slowStep} from './carousel.js'
-export {slots,pitch,omega,period,railHeight,chuteFloor,chuteHalf,turntable} from './carousel.js'
+import {turntable as wheel,slots,railHeight,chuteFloor,chuteHalf,gravity,targetMark,rotate,slowStep} from './carousel.js'
+export {slots,pitch,railHeight,chuteFloor,chuteHalf} from './carousel.js'
 // Five bare clips are part of the wheel. They must never join the
 // replenishment queue when a won prize cycles through the rear.
-export const clipCount=16,clipPitch=2*Math.PI/clipCount,clipPeriod=clipPitch/omega
+export const clipCount=16,clipPitch=2*Math.PI/clipCount,clipPeriod=1.12
+export const omega=clipPitch/clipPeriod
+export const turntable=(ids,capacity=slots)=>wheel(ids,capacity,omega)
 const bare=new Set([2,5,8,11,15])
 export function clipTable(ids){
  let next=0
@@ -12,29 +14,24 @@ export function clipTable(ids){
 }
 // The round rubber foot must land completely on the flat part of the lid.
 // These same dimensions are used by the render geometry.
-export const axis=1.69, halfWidth=.172, bevel=.055, clipTop=.46
+export const axis=1.69, halfWidth=.129, bevel=.046, clipTop=.46
 export const pivotZ=2.18,pivotY=.249,fullAngle=.269
-export const length=.378, foot=.086
+export const length=.378, foot=.069
 export const radiusAt=h=>foot-.01*Math.min(1,h/.045)+.008*Math.min(1,h/length)
 export const tolerance=Math.asin((halfWidth-bevel-foot)/axis)/omega
 export const hangerRadius=2.733, hangerY=railHeight+.203
 const brake=.06,clearance=.365
-export const touch=.215,lead=touch-brake/2,release=touch+.036,unlock=touch+.046
+export const touch=.215,lead=0,release=touch+.036,unlock=touch+.046
 const lift=unlock+.092,raised=lift+.055
 const bottom=unlock+Math.sqrt(2*(hangerY-chuteFloor+.6)/gravity)
 export const timingMark=table=>targetMark(table,lead)
 const clamp=u=>Math.max(0,Math.min(1,u))
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
-// Integrate the motor speed exactly through braking, dwell and restart.
-// Rotation pauses while the foot bears on a clip. The target cannot drag
-// the bottom of the rubber sideways or run through a neighbouring clip.
+// The visible station is locked at button-down, including the descent.
+// Resume the drive only after the tip has lifted clear of the clips.
 function driveTime(t){
- const start=touch-brake
- if(t<=start)return t
- if(t<touch)return t-(t-start)**2/(2*brake)
- if(t<=raised)return lead
- const d=t-raised
- return lead+(d<brake?d*d/(2*brake):d-brake/2)
+ const d=Math.max(0,t-raised)
+ return d<brake?d*d/(2*brake):d-brake/2
 }
 export function advance(table,dt){
  const shot=table.shot
@@ -46,14 +43,15 @@ export function fire(table){
  if(table.shot)return false
  const {index,error,empty}=timingMark(table)
  const x=Math.abs(axis*Math.sin(omega*error))
- // Full support on the rear handle overcomes the spring. On its curved
- // shoulder the foot slips after taking up only the preload in the pads.
- const coverage=clamp((halfWidth+foot-x)/(2*foot+bevel))
- const seated=coverage>=1-1e-12
- const angle=seated?fullAngle:.031*coverage**2
- const clears=!empty&&noseRise(angle)-preload>=cordClearance
- const outcome=seated?(empty?'empty':'win'):angle>0?'graze':error<0?'early':'late'
- table.shot={index,error,empty,time:0,elapsed:0,angle,seated,clears,outcome,
+ // The rigid shoulder takes a glancing blow without pivoting. Only
+ // a supported tip depresses the handle. Derive the latch from the
+ // same clearance the rendered jaw reaches at the release instant.
+ const contact=x<halfWidth+foot
+ const seated=Math.abs(error)<=tolerance+1e-12
+ const angle=seated?fullAngle:0
+ const clears=!empty&&noseRise(angle*load(unlock))-preload>=cordClearance
+ const outcome=seated?(empty?'empty':'win'):contact?'graze':error<0?'early':'late'
+ table.shot={index,error,empty,time:0,elapsed:0,angle,contact,seated,clears,outcome,
   decision:seated?unlock:release,end:clears?bottom:.74}
  return true
 }
@@ -85,11 +83,11 @@ export function probePose(table){
  let depth=-clearance,compression=0
  if(shot){
   const t=shot.time,angle=clipAngle(table,shot.index)
-  const edge=shot.angle?rearDepth(0,shot.error):0
+  const edge=shot.contact?rearDepth(0,shot.error):0
   depth=t<touch?-clearance+(clearance+edge)*t/touch:
    t>raised?edge-(clearance+edge)*smooth((t-raised)/.115):
-   shot.angle?rearDepth(angle,shot.error):rearDepth(fullAngle,0)*load(t)
-  compression=.023*angle/fullAngle
+   shot.contact?rearDepth(angle,shot.error):rearDepth(fullAngle,0)*load(t)
+  compression=shot.seated?.023*angle/fullAngle:shot.contact?.003*load(t):0
  }
  return {y:railHeight+clipTop-depth,depth,compression}
 }

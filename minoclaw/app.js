@@ -1,4 +1,4 @@
-import {clipTable,fire,advance,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
+import {clipTable,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
 import {ringCabinet} from './ring-cabinet.js'
 import {samePressure} from './pressure.js'
 import {attemptRuns,winCaption,gripPower} from './attempts.js'
@@ -27,6 +27,7 @@ import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 const trial=document.body.hasAttribute('data-trial')
+const startOnRing=trial&&document.body.hasAttribute('data-ring')
 const stock=trial?trialIds.map(i=>allStock[i]):allStock
 ;prepareStock(stock).then(start).catch(error=>{
  console.error(error)
@@ -330,6 +331,7 @@ function register(d){
 designs.forEach(register)
 function safeRead(s){try{return JSON.parse(s)}catch{return null}}
 let ringMode=false,carousel,renderRing,ringPlays=0,ringWins=0
+let ringArmed=false,ringInside=false,ringZoom=0
 let owned=[0],selected=0,points=0
 const profile=()=>machines[selected]
 const scale=()=>profile().size/.93
@@ -942,8 +944,18 @@ function arrange(){
  }
 }
 function insert(){
- if(ringMode)return
  if(g.phase!=='idle'||g.paused||playing)return
+ if(ringMode){
+  if(ringArmed||carousel.shot||document.hidden)return
+  enableSound();tone(910);tone(1450,.28,.1)
+  ringArmed=ringInside=true
+  ringControls()
+  ringMessage('','','노란 선이 초록 칸에 오면 눌러요')
+  aimRing()
+  last=performance.now()
+  $('ringPush').focus({preventScroll:true})
+  return
+ }
  clearReplay()
  window.claw?.record('play')
  enableSound();tone(910);tone(1450,.28,.1)
@@ -965,6 +977,13 @@ function drop(){
  change('lower','집게 하강 중');recordFrame()
 }
 $('focus').onclick=()=>{
+ if(ringMode){
+  if(!ringArmed||carousel.shot)return
+  ringInside=!ringInside
+  $('focus').textContent=ringInside?'전체 보기':'내부 보기'
+  dirty=true
+  return
+ }
  viewChosen=true;inside=!inside;zoom=1;dirty=true
  $('focus').textContent=inside?'전체 보기':'내부 보기'
 }
@@ -1008,6 +1027,15 @@ $('studio').onclick=()=>{
  }})
 }
 const ringOption='<div class="shop"><button id="openRing"><span>회전 클립 뽑기<small>흰 클립 뒤쪽 손잡이의 가운데를 눌러요</small></span><em>무료</em></button></div>'
+function ringControls(){
+ document.body.toggleAttribute('data-ring-play',ringArmed)
+ $('ringPush').disabled=!ringArmed||!!carousel.shot
+ $('coin').disabled=ringArmed
+ $('machines').disabled=ringArmed
+ $('focus').hidden=!ringArmed||!!carousel.shot
+ $('focus').textContent=ringInside?'전체 보기':'내부 보기'
+ dirty=true
+}
 function switchRing(active){
  if(!trial)return
  if(active){
@@ -1022,8 +1050,19 @@ function switchRing(active){
   }
   stop();viewTouches.clear();$('toast').hidden=true
  }
+ if(!active&&!boardReady){
+  loadBoard()
+  boardReady=true
+ }
  ringMode=active
  document.body.toggleAttribute('data-ring',active)
+ if(active){
+  ringZoom=0
+  ringControls()
+ }else{
+  $('focus').hidden=!viewChosen
+  $('focus').textContent=inside?'전체 보기':'내부 보기'
+ }
  canvas.ariaLabel=active?'회전 클립 뽑기 기계':'미노클로 인형뽑기 기계'
  quality=1;slow=fast=0
  resize();last=performance.now();refresh()
@@ -1053,21 +1092,18 @@ function aimRing(){
  sight.dataset.pin=String(index)
  sight.dataset.outcome=state
  sight.toggleAttribute('data-empty',empty)
- $('ringTarget').textContent=decided?(shot.clears?'✓ 명중':shot.seated?'✓ 빈 클립':shot.angle>0?'✕ 가장자리':'✕ 클립 사이'):
+ $('ringTarget').textContent=decided?(shot.clears?'✓ 명중':shot.seated?'✓ 빈 클립':shot.contact?'✕ 가장자리':'✕ 클립 사이'):
   empty?'빈 클립':types[carousel.ids[index]][0]
  $('ringCall').textContent=decided?timingLabel(error):shot?'하강 중':empty?'다음 인형을 노려요':'조준 중  →'
 }
-function pressRing(timestamp){
- if(!ringMode||g.paused||document.hidden||carousel.shot)return
- // Sample input between animation frames, before starting slow motion.
- const now=performance.now()
- const pressed=timestamp>0&&timestamp<=now?Math.max(timestamp,last):now
- advance(carousel,Math.min(.12,Math.max(0,(pressed-last)/1000)))
- last=pressed
- fire(carousel)
+function pressRing(){
+ if(!ringMode||!ringArmed||g.paused||document.hidden||carousel.shot)return
+ // Freeze the last pose actually drawn. Advancing again here can turn
+ // a visible hit into a miss on phones with uneven frame intervals.
+ if(!fire(carousel))return
+ last=performance.now()
  aimRing()
- $('machines').disabled=true
- $('ringPush').setAttribute('aria-disabled','true')
+ ringControls()
  ringMessage('','','실리콘 팁이 내려가는 중')
  $('ringPlays').textContent=String(++ringPlays)
  window.claw?.record('play')
@@ -1075,9 +1111,9 @@ function pressRing(timestamp){
 }
 $('ringPush').onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0)return
- e.preventDefault();pressRing(e.timeStamp)
+ e.preventDefault();pressRing()
 }
-$('ringPush').onclick=e=>{if(!e.detail)pressRing(e.timeStamp)}
+$('ringPush').onclick=e=>{if(!e.detail)pressRing()}
 function stepRing(dt){
  const shot=carousel.shot
  const previous=shot?.time
@@ -1091,7 +1127,7 @@ function stepRing(dt){
    ringMessage('empty','빈 클립','정확히 맞혔지만 인형이 없어요')
    tone(320,.09)
   }else{
-   const reason=(shot.angle>0?'가장자리 · ':'')+timingLabel(shot.error)
+   const reason=(shot.contact?'가장자리 · ':'')+timingLabel(shot.error)
    ringMessage('miss','실패',reason)
    tone(290,.12);tone(155,.19,.10)
   }
@@ -1101,8 +1137,9 @@ function stepRing(dt){
   tone(132,.055);tone(71,.09,.036)
  }
  if(!result)return
- $('machines').disabled=false
- $('ringPush').setAttribute('aria-disabled','false')
+ ringArmed=ringInside=false
+ ringControls()
+ $('coin').focus({preventScroll:true})
  if(result.outcome==='win'){
   const {name,reward}=award(result.id)
   $('ringWins').textContent=String(++ringWins)
@@ -1111,7 +1148,7 @@ function stepRing(dt){
  }
 }
 $('machines').onclick=()=>{
- if(g.phase!=='idle'||carousel?.shot)return
+ if(g.phase!=='idle'||ringArmed)return
  if(ringMode){
   show('<h2>기계 선택</h2><div class="shop"><button class="active" disabled>회전 클립 뽑기<em>사용 중</em></button><button id="leaveRing">'+profile().name+' 기계<em>돌아가기</em></button></div><p>집게 기계에 남겨 둔 인형은 그대로예요.</p>','닫기')
   return
@@ -1128,9 +1165,9 @@ $('machines').onclick=()=>{
 $('content').onclick=e=>{
  if(!(e.target instanceof Element))return
  const ring=e.target.closest('#openRing,#leaveRing')
- if(trial&&ring&&g.phase==='idle'&&!playing&&!carousel?.shot){
+ if(trial&&ring&&g.phase==='idle'&&!playing&&!ringArmed){
   switchRing(ring.id==='openRing');$('modal').close()
-  if(ringMode)$('ringPush').focus({preventScroll:true})
+  if(ringMode)$('coin').focus({preventScroll:true})
   return
  }
  if(e.target.id==='randomize'&&g.phase==='idle'&&!playing){
@@ -1170,7 +1207,7 @@ $('content').onclick=e=>{
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
 function gameHelp(){
  if(ringMode){
-  show('<h2>회전 클립 뽑기</h2><p>인형이 달린 흰 클립 뒤쪽 손잡이의 가운데를 노리세요. 노란 선이 초록 칸에 올 때 누르기 버튼이나 스페이스 키를 누르면 위에서 실리콘 팁이 내려와요.</p><p>회전판이 잠시 멈추고 팁이 뒤쪽을 누르면 앞쪽이 벌어지면서 인형 끈이 빠져요. 가장자리에 걸치면 살짝 눌렸다 돌아오고 클립 사이에선 헛눌러요.</p><p>눈금은 팁이 내려가는 시간을 반영해요. 누른 순간의 위치와 중앙에서 얼마나 빨랐거나 늦었는지 확인할 수 있어요.</p><p>클립 16개 중 5개는 처음부터 비어 있어요. 빈 클립은 맞혀도 인형이 나오지 않아요. 뽑은 인형의 자리는 뒤편에서 다시 채워져요. 기계 이름을 누르면 집게 기계로 돌아갈 수 있어요.</p>','확인')
+  show('<h2>회전 클립 뽑기</h2><p>무료 코인 한 개로 한 번 눌러요. 코인을 넣으면 원판이 돌아가요. 시간 제한은 없어요.</p><p>인형이 달린 흰 클립의 뒤쪽을 노리세요. 노란 선의 중심이 초록 칸 안에 있을 때 누르기 버튼이나 스페이스 키를 누르면 그 위치에서 멈춰요.</p><p>팁이 손잡이 위에 온전히 올라가면 뒤가 내려가고 앞이 열려요. 가장자리에 걸치면 열리지 않아요. 빈 클립 5개에는 인형이 없어요.</p><p>시도가 끝나면 다시 코인을 넣거나 기계 이름을 눌러 집게 기계로 돌아갈 수 있어요.</p>','확인')
   window.claw?.account($('content'))
   return
  }
@@ -1229,8 +1266,8 @@ window.onkeydown=e=>{
  if(g.paused||playing)return
  if(ringMode){
   if(e.code==='Space'||e.code==='Enter'){
-   if(e.target instanceof HTMLButtonElement&&e.target!==$('ringPush')&&e.target.matches(':focus-visible'))return
-   e.preventDefault();if(!e.repeat)pressRing(e.timeStamp)
+   if(e.target instanceof HTMLButtonElement&&e.target!==$('ringPush')&&e.target!==$('coin')&&e.target.matches(':focus-visible'))return
+   e.preventDefault();if(!e.repeat){if(ringArmed)pressRing();else insert()}
   }
   return
  }
@@ -1241,7 +1278,7 @@ window.onkeydown=e=>{
  }
  if(e.code==='Escape'&&g.phase==='aim')$('pause').click()
 }
-window.onkeyup=e=>keys.delete(keyMap[e.code])
+window.onkeyup=e=>{keys.delete(keyMap[e.code])}
 for(const surface of document.querySelectorAll('header,main'))protectGameSurface(surface)
 let pointer=null,stickOrigin
 function steer(e){
@@ -1695,7 +1732,10 @@ function settle(){
  guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
 }
 const resting=pileRest()
-loadBoard()
+// The ring never reads the pile. An empty, played-out board is still
+// initialized and must not refill on subsequent machine switches.
+let boardReady=!startOnRing
+if(boardReady)loadBoard()
 function tick(dt){
  g.t+=dt
  let suspended=0,offsetInertia=0
@@ -1939,9 +1979,12 @@ function loop(now){
   else if(fast>=150&&quality<1){quality=Math.min(1,quality+.18);fast=slow=0;resize()}
  }
  if(ringMode){
-  submitted=!g.paused||dirty
-  if(!g.paused)stepRing(Math.min(dt,.12))
-  if(submitted)renderRing(renderer,carousel,camera.aspect)
+  submitted=dirty||!g.paused&&(ringArmed||ringZoom!==Number(ringInside))
+  if(!g.paused){
+   if(ringArmed)stepRing(Math.min(dt,.12))
+   ringZoom+=clamp(Number(ringInside)-ringZoom,-dt*2,dt*2)
+  }
+  if(submitted)renderRing(renderer,carousel,camera.aspect,ringZoom,ringArmed)
   dirty=false;requestAnimationFrame(loop);return
  }
  if(!g.paused&&g.phase!=='idle'){
@@ -1990,8 +2033,11 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 document.fonts.ready.then(()=>dirty=true)
-if(trial&&new URLSearchParams(location.search).get('machine')==='ring')switchRing(true)
-else draw()
+if(startOnRing){
+ switchRing(true)
+ if(renderRing)renderRing(renderer,carousel,camera.aspect,ringZoom,ringArmed)
+ dirty=false
+}else draw()
 requestAnimationFrame(loop)
 if(trial){
  $('trialStatus').remove()
