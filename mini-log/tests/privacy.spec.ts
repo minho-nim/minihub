@@ -46,6 +46,20 @@ for (const width of [1400, 390]) test(`사진 개인정보 확인(1A, ${width}px
   expect(px.mid[2]).toBeGreaterThan(60); // 빨강 칸에 파랑이 섞였다
   expect(px.out[0]).toBeGreaterThan(180); expect(px.out[2]).toBeLessThan(80);
   expect(px.orig).toBe(1);
+  // 흐리게 취소(2026-12-18): 흐리게 하기 전 사진으로 돌아가고, 그렸던 칸도 다시 보인다
+  await dlg.getByRole('button', { name: '흐리게 취소' }).click();
+  await expect(dlg.getByRole('status').filter({ hasText: '흐리게 하기 전으로 되돌렸어요' })).toBeVisible();
+  await expect(dlg.getByRole('button', { name: '사진 1 그린 칸 1 지우기' })).toBeVisible();
+  await expect(dlg.getByRole('button', { name: '흐리게 취소' })).toHaveCount(0);
+  const back = await page.evaluate(async id => {
+    const photos = (await (await fetch(`/api/drafts/${id}/photos`)).json()).photos;
+    const bmp = await createImageBitmap(await (await fetch(`/api/photos/${photos[0].id}?t=${Date.now()}`, { cache: 'no-store' })).blob());
+    const c = new OffscreenCanvas(bmp.width, bmp.height); const ctx = c.getContext('2d')!; ctx.drawImage(bmp, 0, 0);
+    return [...ctx.getImageData(95, 60, 1, 1).data].slice(0, 3);
+  }, id);
+  expect(back[0]).toBeGreaterThan(180); expect(back[2]).toBeLessThan(80); // 다시 빨강
+  await dlg.getByRole('button', { name: '칸 모두 지우기' }).click();
+  await expect(dlg.getByRole('button', { name: '사진 1 그린 칸 1 지우기' })).toHaveCount(0);
   await dlg.getByRole('button', { name: '닫기' }).first().click().catch(() => page.keyboard.press('Escape'));
   await expect(row).toHaveCount(0); // 다 확인하면 '못 지킨 것' 목록에서 빠진다
   expect(errs).toEqual([]);

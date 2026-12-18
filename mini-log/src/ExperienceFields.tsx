@@ -120,6 +120,9 @@ export function ExperienceFields({ outline, value, onChange, sponsor = null }: {
 /** 내용만큼 자라는 칸(한 줄부터) */
 function AutoText({ id, label, value, onChange, placeholder }: { id: string; label: string; value: string; onChange: (v: string) => void; placeholder: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { const el = ref.current; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; } }, [value]);
+  // 접힌 칸 안에서 처음 그려지면 높이를 0으로 재서 둘째 줄부터 잘렸다 → 폭·보임이 바뀔 때도 다시 잰다
+  const fit = () => { const el = ref.current; if (el && el.offsetParent !== null) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; } };
+  useEffect(fit, [value]);
+  useEffect(() => { const el = ref.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => fit()); ro.observe(el); return () => ro.disconnect(); }, []);
   return <textarea ref={ref} id={id} aria-label={label} className="input exp-input" rows={1} value={value} maxLength={800} placeholder={placeholder} onChange={e => onChange(e.target.value)} />;
 }

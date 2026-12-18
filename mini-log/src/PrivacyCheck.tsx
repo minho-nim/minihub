@@ -14,6 +14,9 @@ export function PrivacyCheck({ photos, ver, onSaved, onChecked, onClose }: { pho
   const [msg, setMsg] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const drag = useRef<{ id: string; x: number; y: number; el: HTMLElement } | null>(null);
   const [draft, setDraft] = useState<{ id: string; box: Box } | null>(null);
+  // 2026-12-18 소유자 '흐리게는 취소 기능이 없네': 흐리게 하기 전 사진을 이 창이 열려 있는 동안 기억해 한 번씩 되돌린다
+  const undo = useRef<Record<string, { blob: Blob; boxes: Box[] }[]>>({});
+  const [undoN, setUndoN] = useState<Record<string, number>>({});
   const src = (id: string) => `/api/photos/${id}${ver[id] ? `?v=${ver[id]}` : ''}`;
 
   async function scan() {
@@ -33,12 +36,31 @@ export function PrivacyCheck({ photos, ver, onSaved, onChecked, onClose }: { pho
     if (!list.length) return;
     setBusy('흐리게 하는 중'); setMsg(null);
     try {
+      const before = await fetch(src(id)).then(r => (r.ok ? r.blob() : null)).catch(() => null);
       const blob = await blurBoxes(src(id), list);
-      const r = await fetch(`/api/photos/${id}`, { method: 'PUT', body: blob, headers: { 'content-type': 'image/jpeg' } });
-      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || '저장하지 못했어요.');
+      await put(id, blob);
+      if (before) { undo.current[id] = [...(undo.current[id] ?? []), { blob: before, boxes: list }]; setUndoN(n => ({ ...n, [id]: undo.current[id].length })); }
       setBoxes(b => ({ ...b, [id]: [] })); onSaved(id);
-      setMsg({ kind: 'info', text: `${list.length}칸을 흐리게 했어요. 원본은 '사진 고치기'에서 되돌릴 수 있어요.` });
+      setMsg({ kind: 'info', text: `${list.length}칸을 흐리게 했어요. 마음에 안 들면 '흐리게 취소'를 눌러요.` });
     } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '흐리게 하지 못했어요.' }); }
+    finally { setBusy(''); }
+  }
+  async function put(id: string, blob: Blob) {
+    const r = await fetch(`/api/photos/${id}`, { method: 'PUT', body: blob, headers: { 'content-type': blob.type || 'image/jpeg' } });
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error || '저장하지 못했어요.');
+  }
+  async function revert(id: string) {
+    const stack = undo.current[id] ?? [];
+    const last = stack[stack.length - 1];
+    if (!last) return;
+    setBusy('되돌리는 중'); setMsg(null);
+    try {
+      await put(id, last.blob);
+      setBoxes(b => ({ ...b, [id]: last.boxes }));
+      undo.current[id] = stack.slice(0, -1); setUndoN(n => ({ ...n, [id]: undo.current[id].length }));
+      onSaved(id);
+      setMsg({ kind: 'info', text: '흐리게 하기 전으로 되돌렸어요. 칸을 고쳐 다시 흐리게 할 수 있어요.' });
+    } catch (e) { setMsg({ kind: 'error', text: e instanceof Error ? e.message : '되돌리지 못했어요.' }); }
     finally { setBusy(''); }
   }
   const at = (e: RPE, el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
@@ -66,6 +88,8 @@ export function PrivacyCheck({ photos, ver, onSaved, onChecked, onClose }: { pho
                 </div>
                 <div className="kit-buttons">
                   <span className="small">사진 {i + 1}{scanned[p.id] ? ` · 얼굴 ${faces}개` : ''}{list.length - faces ? ` · 그린 칸 ${list.length - faces}개` : ''}</span>
+                  {list.length > 0 && <button type="button" className="btn small ghost" disabled={!!busy} onClick={() => setBoxes(b => ({ ...b, [p.id]: [] }))}>칸 모두 지우기</button>}
+                  {(undoN[p.id] ?? 0) > 0 && <button type="button" className="btn small ghost" disabled={!!busy} onClick={() => { void revert(p.id); }}>흐리게 취소</button>}
                   <button type="button" className="btn small" disabled={!!busy || !list.length} onClick={() => { void blur(p.id); }}>흐리게{list.length ? ` (${list.length}칸)` : ''}</button>
                 </div>
               </li>

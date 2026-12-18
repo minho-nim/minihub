@@ -4,20 +4,20 @@ import { hashtagLine } from './publishKit';
 // 올리기 미리보기: 블로그에 올라간 모습처럼 보여 주고, 제목·문단·사진·해시태그를 눌러 바로 복사한다.
 // 글쓰기 화면에서 위에서부터 '눌러 복사 → 붙여 넣기'를 반복하면 사진 위치까지 그대로 옮겨진다.
 interface PreviewPhoto { id: string; name: string }
-type Part = { kind: 'text'; text: string } | { kind: 'photo'; n: number };
+type Part = { kind: 'text'; text: string; from?: number; to?: number } | { kind: 'photo'; n: number };
 
 /** 본문을 [사진 n] 표시 기준으로 문단 덩어리와 사진 자리로 나눈다. */
 export function splitBody(body: string): Part[] {
   const parts: Part[] = [];
   let last = 0;
+  // from·to: 다듬은 문단이 본문의 어디인지(올리기 미리보기에서 그 문단만 고쳐 넣을 때 쓴다)
+  const push = (a: number, b: number) => { const raw = body.slice(a, b), text = raw.trim(); if (text) { const from = a + raw.indexOf(text); parts.push({ kind: 'text', text, from, to: from + text.length }); } };
   for (const m of body.matchAll(/\[사진\s*(\d+)\]/g)) {
-    const text = body.slice(last, m.index).trim();
-    if (text) parts.push({ kind: 'text', text });
+    push(last, m.index ?? 0);
     parts.push({ kind: 'photo', n: Number(m[1]) });
     last = (m.index ?? 0) + m[0].length;
   }
-  const rest = body.slice(last).trim();
-  if (rest) parts.push({ kind: 'text', text: rest });
+  push(last, body.length);
   return parts;
 }
 
@@ -52,11 +52,33 @@ const CheckIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
 );
 
-export function PostPreview({ title, body, hashtags, photos, onMessage }: {
+export function PostPreview({ title, body, hashtags, photos, onMessage, onEdit }: {
   title: string; body: string; hashtags: string[]; photos: PreviewPhoto[];
   onMessage: (message: { kind: 'error' | 'info'; text: string }) => void;
+  /** 2026-12-18 소유자 '올리기가 최종인데 여기서 수정도 되게': 있으면 제목·문단 옆 '고치기'로 그 자리에서 고친다 */
+  onEdit?: (patch: { title?: string; body?: string }) => void;
 }) {
   const [done, setDone] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ key: string; value: string } | null>(null);
+  const fix = (key: string, label: string, value: string, save: (v: string) => void, view: React.ReactNode) => {
+    if (editing?.key === key) return (
+      <div className="pv-edit">
+        <label className="sr-only" htmlFor={`pv-edit-${key}`}>고칠 내용</label>
+        <textarea id={`pv-edit-${key}`} className="textarea" rows={key === 'title' ? 2 : Math.min(12, Math.max(3, Math.ceil(editing.value.length / 40)))} value={editing.value} autoFocus
+          onChange={e => setEditing({ key, value: e.target.value })} onKeyDown={e => { if (e.key === 'Escape') setEditing(null); }} />
+        <div className="pv-edit-row">
+          <button type="button" className="btn small ghost" onClick={() => setEditing(null)}>취소</button>
+          <button type="button" className="btn small primary" disabled={!editing.value.trim()} onClick={() => { save(editing.value.trim()); setEditing(null); onMessage({ kind: 'info', text: `${label}을 고쳤어요. 원고에도 저장돼요.` }); }}>고친 대로 넣기</button>
+        </div>
+      </div>
+    );
+    return (
+      <div className="pv-fixable">
+        {view}
+        {onEdit && <button type="button" className="pv-fix btn small ghost" onClick={() => setEditing({ key, value })}>{/* aria-label을 쓰면 편집 칸 '제목'·'본문' 라벨 찾기와 겹쳐 숨은 글자로 */}<span className="sr-only">{label} </span>고치기</button>}
+      </div>
+    );
+  };
   const parts = splitBody(body);
 
   async function run(key: string, label: string, action: () => Promise<void>) {
@@ -82,14 +104,15 @@ export function PostPreview({ title, body, hashtags, photos, onMessage }: {
 
   return (
     <div className="post-preview" aria-label="올릴 글 미리보기">
-      <p className="pv-help muted small">누르면 바로 복사돼요. 위에서부터 하나씩 눌러 글쓰기 화면에 붙여 넣으면 사진 위치까지 그대로예요.</p>
-      {title.trim() ? block('title', '제목', () => { void text('title', '제목을', title.trim()); }, <h3 className="pv-title">{title.trim()}</h3>) : <p className="pv-empty muted">제목이 없어요</p>}
+      <p className="pv-help muted small">누르면 바로 복사돼요. 위에서부터 하나씩 눌러 글쓰기 화면에 붙여 넣으면 사진 위치까지 그대로예요.{onEdit ? ' 고칠 곳은 옆 \'고치기\'로 여기서 바로 고쳐요.' : ''}</p>
+      {title.trim() ? fix('title', '제목', title.trim(), v => onEdit?.({ title: v }), block('title', '제목', () => { void text('title', '제목을', title.trim()); }, <h3 className="pv-title">{title.trim()}</h3>)) : <p className="pv-empty muted">제목이 없어요</p>}
       <div className="pv-body">
         {parts.length === 0 && <p className="pv-empty muted">본문이 없어요</p>}
         {parts.map((part, i) => {
           if (part.kind === 'text') {
             const n = parts.slice(0, i + 1).filter(p => p.kind === 'text').length;
-            return <div key={`t${i}`}>{block(`t${i}`, `문단 ${n}`, () => { void text(`t${i}`, `문단 ${n}${eulReul(n)}`, part.text); }, <p className="pv-text">{part.text}</p>)}</div>;
+            return <div key={`t${i}`}>{fix(`t${i}`, `문단 ${n}`, part.text, v => onEdit?.({ body: body.slice(0, part.from ?? 0) + v + body.slice(part.to ?? body.length) }),
+              block(`t${i}`, `문단 ${n}`, () => { void text(`t${i}`, `문단 ${n}${eulReul(n)}`, part.text); }, <p className="pv-text">{part.text}</p>))}</div>;
           }
           const photo = photos[part.n - 1];
           if (!photo) return <p key={`p${i}`} className="pv-missing small">📷 사진 {part.n} — 올린 사진이 없어요</p>;

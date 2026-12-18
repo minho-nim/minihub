@@ -106,7 +106,7 @@ createServer((req, res) => {
     // 네이버 블로그 검색 흉내(/search/v1/blog): 상위 글 참고(시안 ⑤A)
     if ((req.url ?? '').startsWith('/search/v1/blog')) {
       if (req.headers['x-ncp-apigw-api-key-id'] !== 'test-id' || req.headers['x-ncp-apigw-api-key'] !== 'test-secret') { res.writeHead(401); return res.end('{}'); }
-      const items = ['성수 <b>소금빵</b> 맛집 웨이팅 꿀팁', '<b>소금빵</b> 맛집 성수 웨이팅 후기 &amp; 가격', '성수 <b>소금빵</b> 가격 정리', '소금빵 성수 주차 정보'].map((t, i) => ({ title: t, link: i === 3 ? 'http://bad.example/x' : `https://blog.naver.com/test/${i}`, bloggername: `블로거${i}`, postdate: '20261120' }));
+      const items = ['성수 <b>소금빵</b> 맛집 웨이팅 꿀팁', '<b>소금빵</b> 맛집 성수 웨이팅 후기 &amp; 가격', '성수 <b>소금빵</b> 가격 정리', '소금빵 성수 주차 정보'].map((t, i) => ({ title: t, link: i === 3 ? 'http://bad.example/x' : `https://blog.naver.com/test/${i}`, bloggername: `블로거${i}`, postdate: '20261120', description: `줄이 길었지만 <b>소금빵</b>이 맛있었어요 ${i}` }));
       // total: 검색어에 '없는말'이 있으면 0(키워드 고르기에서 'AI 제안'으로 남는지 본다), 아니면 82,000
       const query = new URL(req.url, 'http://x').searchParams.get('query') ?? '';
       res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(query.includes('없는말') ? { total: 0, items: [] } : { total: 82000, items }));
@@ -353,6 +353,7 @@ createServer((req, res) => {
       const count = (prompt.match(/<글 \d+>/g) ?? []).length;
       return ok({ subject: prompt.includes('이웃에게 보여 줄 공지 글') ? '이달의 글 모음' : '이달의 소식', intro: '이번 달도 찾아 주셔서 고마워요.', items: Array.from({ length: count }, (_, i) => ({ n: i + 1, line: `가짜 한 줄 소개 ${i + 1}` })), outro: '다음 달에 또 만나요.' });
     }
+    if (prompt.includes('블로그 상위 글을 짧게 정리해 주는 도우미')) return ok({ covers: [{ point: '웨이팅 시간과 줄 서는 꿀팁', n: 3 }, { point: '소금빵 가격', n: 2 }, { point: '', n: 1 }], adds: ['주차 가능 여부', '<script>빼기</script> 포장 방법'] });
     if (prompt.includes('제목 후보를 만드는 도우미')) {
       const top = prompt.includes('<내 인기 제목>') ? ' · 인기 제목 참고' : '';
       return ok({ titles: [{ title: '성수 소금빵 맛집 솔직 후기', reason: `핵심어가 앞에${top}` }, { title: '역대급 충격 빵집 다녀옴', reason: '과장 예시' }, { title: '성수 소금빵 맛집 솔직 후기', reason: '같은 제목(서버가 뺌)' }, { title: '주말 아침 성수동 빵집 산책, 소금빵 세 개', reason: '긴 제목' }] });

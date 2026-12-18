@@ -100,7 +100,7 @@ export function OutlinePlanner({ draftId, experience, postType, structure, disab
             <textarea id={`ol-p-${i}`} className="textarea outline-points" value={s.points} maxLength={300} rows={2} placeholder="이 소제목에 들어갈 내용(비워도 돼요)" onChange={e => edit(i, { points: e.target.value })} />
             {photos > 0 && (
               <div className="outline-photos" role="group" aria-label={`${i + 1}번에 넣을 사진`}>
-                <span className="muted small">사진</span>
+                <span className="muted small" title="올린 사진 순서 번호예요. 고른 사진을 이 소제목 근처에 넣어요.">이 칸에 넣을 사진</span>
                 {Array.from({ length: photos }, (_, k) => k + 1).map(n => (
                   <button key={n} type="button" className="chip-btn small" aria-pressed={s.photos.includes(n)}
                     onClick={() => edit(i, { photos: s.photos.includes(n) ? s.photos.filter(x => x !== n) : [...s.photos, n].sort((a, b) => a - b) })}>{n}</button>

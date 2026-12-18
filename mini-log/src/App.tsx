@@ -1517,6 +1517,9 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         latestFields.current = { ...latestFields.current, title: made.title, body: made.body, experience: made.experience, hashtags: made.hashtags, status: made.status, style_id: made.style_id, post_type: made.post_type ?? 'none', planned_on: made.planned_on };
         change({ body: `${made.body.replace(/\s+$/, '')}\n\n${RELATED_HEAD}\n${rel.map(p => `${p.title}\n${p.url}`).join('\n')}` });
       }
+      // 2026-12-18 소유자 '토몽이가 썼다 하고 바로 이거임?': 다 쓰면 버튼 줄에 머물지 않고 쓴 본문(3 초안)으로 데려간다
+      if (wmode === 'step') setWstep(w => Math.max(w, 2));
+      window.setTimeout(() => jump('s3'), 80);
       setMessage({ kind: 'info', text: `AI 초안을 넣었어요${photos?.length ? `(사진 ${Math.min(photos.length, 8)}장 분석)` : ''}${outline ? ' · 고친 개요대로' : ''}${kwChoice ? ` · 키워드 '${kwChoice.main}'` : ''}${guide ? ` · ${guide} 협찬 가이드(필수 키워드·해시태그·광고 표시) 반영` : ''}${rel.length ? ` · 끝에 '${RELATED_HEAD}' ${rel.length}개를 붙였어요(고치거나 지워도 돼요)` : ''}. [작성자 확인 필요] 표시가 있으면 꼭 고쳐 주세요.` });
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : 'AI 초안을 만들지 못했어요.' });
@@ -1659,7 +1662,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const approveBlock = wstep === 3 && fields.status === 'draft' ? (!fields.body.trim() ? '본문을 먼저 써 주세요' : !fields.title.trim() ? '제목을 먼저 써 주세요' : '') : '';
   const goNextStep = () => {
     if (approveBlock) return;
-    if (aiNext) { void generate().then(ok => { if (ok) { setWstep(2); window.scrollTo({ top: 0, behavior: 'smooth' }); } }); return; }
+    if (aiNext) { void generate(); return; }
     if (wstep === 3 && fields.status === 'draft') change({ status: 'approved' });
     setWstep(w => Math.min(4, w + 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1973,6 +1976,17 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
             </div>
             {/* ② 올리기 순서(2026-12-05 소유자): 꼭 할 것 1 글 복사 → 2 사진 받기 → 3 게시 완료, 나머지는 '더 올리기'로 접기 */}
             <ol className="post-kit">
+              <li className="kit-wide kit-sub" id="ed-thumb">
+                {/* 2026-12-18 소유자 '위에 있어야 할 것만 같은?': 대표 이미지는 글 맨 위에 들어가므로 올리기 순서의 맨 앞으로 */}
+                <span className="kit-label">썸네일</span>
+                <div className="kit-buttons">
+                  <button className="btn small" aria-expanded={thumbOpen} onClick={() => { setThumbPreset(undefined); setThumbOpen(v => !v); }} disabled={!photos}>{thumbOpen ? '썸네일 닫기' : '썸네일 만들기'}</button>
+                  <span className="muted small">{photos?.length ? '사진 위에 제목을 얹어 대표 이미지(1:1·4:3)로' : '휴대폰 사진을 바로 골라서 만들 수 있어요.'}</span>
+                </div>
+                {thumbOpen && photos && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker key={`${thumbPhoto ?? 'first'}-${thumbPreset?.pick ?? ''}`} photos={photos} title={fields.title} onMessage={setMessage} initialPhotoId={thumbPhoto} draftId={draft.id} canAi={gemini} onAddPhoto={addThumbPhoto} preset={thumbPreset} /></Suspense>}
+                {/* 시안 1A: 제목·사진이 생기면 썸네일을 열지 않아도 시안을 미리 만들어 둔다 */}
+                {!thumbOpen && photos && photos.length > 0 && fields.title.trim() && <Suspense fallback={null}><ThumbReady draftId={draft.id} title={fields.title} photoId={chosenThumbPhoto(draft.id, thumbPhoto, photos)} canAi={gemini} onUse={p => { setThumbPreset(p); setThumbOpen(true); }} /></Suspense>}
+              </li>
               <li className={`kit-wide kit-step${kitDone.copy ? ' done' : ''}${kitNow === 1 ? ' now' : ''}`} data-kit-step="1">
                 <span className="kit-label">글 복사</span>
                 <div className="kit-buttons">
@@ -1998,7 +2012,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                   <Help short="어떤 걸 눌러요?">글자만 복사: 서식 없는 글자예요. 메모장·워드를 거치지 말고 네이버 글쓰기에 바로 붙여 넣으세요(숨은 서식이 같이 들어가면 유사문서로 볼 수 있어요). 네이버에 붙여넣기(서식째): 소제목·굵게·인용·구분선이 네이버 서식으로 들어가요. 아래 미리보기에서 제목·문단·사진·해시태그를 하나씩 눌러 복사할 수도 있어요.</Help>
                 </div>
                 <span id="ed-preview" className="jump-target" />
-                <PostPreview title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos ?? []} onMessage={setMessage} />
+                <PostPreview title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos ?? []} onMessage={setMessage} onEdit={editLocked ? undefined : patch => change(patch)} />
               </li>
               <li className="kit-sub">
                 <span className="kit-label">글쓰기 열기</span>
@@ -2013,16 +2027,6 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                   <button className="btn small" onClick={() => { void downloadPhotos(); }} disabled={!photos?.length || downloading}>{downloading ? '받는 중…' : `번호 붙여 받기${photos?.length ? `(${photos.length}장)` : ''}`}</button>
                   <span className="muted small">{photos?.length ? `${photoFileName(0)}부터 순서대로. 글쓰기에서 사진을 한꺼번에 골라 넣으면 순서가 맞아요.` : '올린 사진이 없어요.'}</span>
                 </div>
-              </li>
-              <li className="kit-wide kit-sub" id="ed-thumb">
-                <span className="kit-label">썸네일</span>
-                <div className="kit-buttons">
-                  <button className="btn small" aria-expanded={thumbOpen} onClick={() => { setThumbPreset(undefined); setThumbOpen(v => !v); }} disabled={!photos}>{thumbOpen ? '썸네일 닫기' : '썸네일 만들기'}</button>
-                  <span className="muted small">{photos?.length ? '사진 위에 제목을 얹어 대표 이미지(1:1·4:3)로' : '휴대폰 사진을 바로 골라서 만들 수 있어요.'}</span>
-                </div>
-                {thumbOpen && photos && <Suspense fallback={<Skeleton rows={2} />}><ThumbnailMaker key={`${thumbPhoto ?? 'first'}-${thumbPreset?.pick ?? ''}`} photos={photos} title={fields.title} onMessage={setMessage} initialPhotoId={thumbPhoto} draftId={draft.id} canAi={gemini} onAddPhoto={addThumbPhoto} preset={thumbPreset} /></Suspense>}
-                {/* 시안 1A: 제목·사진이 생기면 썸네일을 열지 않아도 시안을 미리 만들어 둔다 */}
-                {!thumbOpen && photos && photos.length > 0 && fields.title.trim() && <Suspense fallback={null}><ThumbReady draftId={draft.id} title={fields.title} photoId={chosenThumbPhoto(draft.id, thumbPhoto, photos)} canAi={gemini} onUse={p => { setThumbPreset(p); setThumbOpen(true); }} /></Suspense>}
               </li>
               <li className={`kit-wide kit-step${kitNow === 3 ? ' now' : ''}`} data-kit-step="3">
                 <span className="kit-label">게시 완료</span>
@@ -2110,7 +2114,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       </nav>}
       {/* 한 단계씩: 아래 버튼은 단계가 바뀌어도 같은 자리(이전 칸은 비어도 자리 유지) */}
       {wmode === 'step' && (
-        <div className={`wiz-foot ed-wiz-foot${wstep >= 4 ? ' last' : ''}`} role="group" aria-label="단계 이동">
+        <div className={`wiz-foot ed-wiz-foot${wstep >= 4 ? ' last' : ''}${focus ? '' : ' with-side'}`} style={{ ['--ed-side' as string]: `${sideW}px` }} role="group" aria-label="단계 이동">
           <button type="button" className="btn ghost" style={{ visibility: wstep > 0 ? 'visible' : 'hidden' }} disabled={wstep === 0} onClick={() => { setWstep(w => Math.max(0, w - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>← {steps[Math.max(0, wstep - 1)].label}</button>
           {wstep < 4 ? <button type="button" className="btn primary" onClick={goNextStep} disabled={Boolean(approveBlock) || (aiNext && aiBusy)}>{approveBlock || (aiNext ? (aiBusy ? 'AI가 쓰는 중…' : 'AI 초안 만들기 →') : `다음: ${wizNext(wstep)} →`)}</button> : <span className="small muted">마지막 단계예요</span>}
         </div>
