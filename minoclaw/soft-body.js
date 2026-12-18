@@ -1174,7 +1174,10 @@ export function clothStops(toys){
     // The smaller and more tightly filled side retains more thickness.
     const ca=ra/(p.k*ar.density),cb=rb/(q.k*br.density)
     const at=clamp(ra-overlap*ca/(ca+cb),0,d)
-    const width=tail?1.55*Math.min(ra,rb):
+    // A large curved panel can span a narrow tip with a single face.
+    // Include its adjacent vertices without flattening the whole panel.
+    const narrow=Math.min(ra,rb)
+    const width=tail?clamp(.29*Math.max(ra,rb),1.55*narrow,2.35*narrow):
      Math.min(1.28*Math.min(ra,rb),Math.sqrt(2*overlap*ra*rb/(ra+rb))+.038*Math.min(a.size,b.size))
     if(ac.dirty)addStop(a,p,u,v,w,at,width)
     if(bc.dirty)addStop(b,q,-u,-v,-w,d-at,width)
