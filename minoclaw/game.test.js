@@ -4157,3 +4157,67 @@ test('공유 발차기의 원판 가속은 프레임과 무관하게 감쇠하�
  }
  assert.ok(Math.abs(duration(30)-duration(120))<.0001)
 })
+
+test('발차기는 받침이 있는 인형에만 수평 충격을 주고 무게가 실린 아래쪽을 덜 민다',async()=>{
+ const {peerImpact}=await import('./kick.js')
+ const drive=peerImpact(),g={phase:'lower',x:1,z:-1,wx:0,wz:0}
+ const body={x:1,y:1,z:1,rest:1,size:.8,mass:1,vx:0,vy:0,vz:0,spin:0}
+ const base={...body,burden:1},top={...body,bearing:base,y:2},floor={...body}
+ const excluded=[{...body},{...body,chute:true},{...body,falling:true},{...body,y:2}]
+ const pile=[base,top,floor,...excluded],grips=new Map([[excluded[0],{}]])
+ assert.ok(drive.hit(g,false,false,1,0,1,pile,grips))
+ assert.ok(top.vx<floor.vx&&floor.vx<base.vx&&base.vx<0)
+ assert.ok(top.vz>0&&top.spin>0&&top.pitchSpeed>0)
+ for(const t of pile)assert.deepEqual([t.x,t.z,t.vy],[1,1,0])
+ for(const t of excluded)assert.deepEqual([t.vx,t.vz,t.spin,t.pitchSpeed],[0,0,0,undefined])
+ const speed=top.vx
+ assert.equal(drive.hit(g,false,false,6,1599,1,pile,grips),false)
+ assert.equal(top.vx,speed)
+})
+
+test('한 번 찼을 때 집게는 크게 흔들리지만 걸리거나 초기화한 뒤에는 추가 힘이 없다',async()=>{
+ const {peerImpact,impulse}=await import('./kick.js')
+ const motion=impulse(null,0,1)
+ assert.ok(Math.abs(motion(.02)[0])>6&&Math.abs(motion(.04)[2])>1.8)
+ for(const size of [.55/.93,.69/.93,1,1.18/.93]){
+  const drive=peerImpact(),g={phase:'aim',clockRunning:true,x:0,z:0,y:6.03,wx:0,wz:0,sx:0,sz:0}
+  drive.hit(g,false,false,1,0,size)
+  let peak=0
+  for(let i=0;i<60;i++){
+   drive.cableStep(g,.01,size)
+   swingStep(g,.01,size,travel(size))
+   peak=Math.max(peak,Math.hypot(g.sx,g.sz)/size)
+  }
+  assert.ok(peak>.3&&peak<.48)
+  for(const pivot of [true,false]){
+   assert.ok(drive.hit(g,false,false,1,pivot?1600:3200,size))
+   const {wx,wz}=g
+   if(pivot)g.pivot={}
+   else drive.reset()
+   drive.cableStep(g,.01,size)
+   g.pivot=null
+   drive.cableStep(g,.01,size)
+   assert.deepEqual([g.wx,g.wz],[wx,wz])
+  }
+ }
+})
+
+test('차면 회전판이 잠깐 가속하고 고리에 달린 인형만 기울며 다시보기에도 반동이 남는다',async()=>{
+ const {peerImpact}=await import('./kick.js')
+ const {clipTable,prizePose,playStep,clipReplay,fire,hangerY}=slotDrive
+ const drive=peerImpact(),table=clipTable([0,1,2,3,4,5])
+ assert.ok(drive.hit({},true,true,1,0,1))
+ table.swingTime=0
+ const elapsed=drive.wheelStep(.08)
+ assert.ok(elapsed>.13&&elapsed<.17)
+ playStep(table,elapsed)
+ const pose=prizePose(table,0)
+ assert.ok(pose.tilt<-.1)
+ assert.equal(pose.y,hangerY)
+ assert.ok(fire(table))
+ const take=clipReplay(table,0)
+ assert.deepEqual(prizePose(take[0],0),pose)
+ assert.deepEqual(take[0].shot,table.shot)
+ assert.equal(drive.hit({},true,false,1,1800,1),false)
+ assert.ok(Math.abs(prizePose(take.at(-1),1).tilt)<.002)
+})
