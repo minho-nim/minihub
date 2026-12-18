@@ -25,7 +25,9 @@ for (const width of [1400, 390]) {
     await page.getByLabel('제목').fill('제주바다');
     await expect(page.getByText('저장됨')).toBeVisible();
     await page.getByRole('button', { name: '썸네일 만들기' }).click();
+    await page.getByRole('button', { name: /^틀에서 직접 시작/ }).click();
     await page.getByRole('button', { name: '틀: 글자 속 사진' }).click();
+    await page.getByRole('tab', { name: '사진' }).click(); // 바깥 색·글자 위치는 사진 칸
     const preview = page.getByRole('img', { name: /^썸네일 미리보기/ });
     await expect(preview).toHaveAttribute('aria-label', '썸네일 미리보기: 솔직 후기 / 제주바다');
     const outside = page.getByRole('group', { name: '글자 속 사진 바깥' });

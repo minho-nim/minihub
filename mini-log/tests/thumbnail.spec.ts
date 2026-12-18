@@ -26,6 +26,7 @@ test('썸네일: 틀 2개·글자 더하기·끌어 옮기기·비율 바꾸기 
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
   const preview = page.getByRole('img', { name: /^썸네일 미리보기/ });
   await expect(preview).toHaveAttribute('aria-label', '썸네일 미리보기: 성수 소금빵 맛집');
+  await page.getByRole('button', { name: /^틀에서 직접 시작/ }).click();
   await page.getByRole('button', { name: '틀: 가운데 큰 글씨' }).click();
   await expect(preview).toHaveAttribute('aria-label', '썸네일 미리보기: 성수 소금빵 맛집 / 솔직 후기');
   await page.getByRole('button', { name: '+ 글자' }).click();
@@ -38,6 +39,8 @@ test('썸네일: 틀 2개·글자 더하기·끌어 옮기기·비율 바꾸기 
   await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.8, { steps: 5 });
   await page.mouse.up();
   // 글자 밖(왼쪽 아래 구석)을 끌면 사진이 움직이고 글자는 그대로
+  await page.getByRole('tab', { name: '사진' }).click();
+  await page.getByRole('button', { name: /^더 보기/ }).click();
   await page.getByLabel('확대').fill('2');
   await preview.scrollIntoViewIfNeeded();
   const b2 = (await preview.boundingBox())!;
@@ -47,9 +50,9 @@ test('썸네일: 틀 2개·글자 더하기·끌어 옮기기·비율 바꾸기 
   await page.mouse.up();
   await expect(preview).toHaveAttribute('data-view', /^2\.00,-0\.\d+,0\.\d+$/); // 오른쪽 위로 끌면 사진의 왼쪽 아래가 보인다
   await expect(preview).toHaveAttribute('aria-label', /12월 신메뉴$/);
-  await page.getByRole('group', { name: '비율' }).getByRole('button', { name: '4:5' }).click();
+  await page.getByLabel('비율', { exact: true }).selectOption('4:5');
   await expect(page.getByLabel('목록 영역 보기')).toBeChecked();
-  await page.getByRole('group', { name: '비율' }).getByRole('button', { name: '4:3' }).click();
+  await page.getByLabel('비율', { exact: true }).selectOption('4:3');
   await page.getByRole('group', { name: '사진 고르기' }).getByRole('button', { name: '사진 2' }).click();
   await page.screenshot({ path: 'test-results/thumbnail.png' });
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '썸네일 받기(JPG)' }).click()]);

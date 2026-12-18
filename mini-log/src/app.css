@@ -541,6 +541,26 @@ select.input { appearance: auto; }
 .thumb-colors { display: flex; gap: 6px; }
 .thumb-colors button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; }
 .thumb-colors button[aria-pressed="true"] { outline: 3px solid var(--app); outline-offset: 1px; }
+/* 썸네일 도구 칸(2026-12-18 2차 시안): 시작·글자·사진 칸, 접는 칸, 캔버스 위 아이콘 */
+.thumb-view { position: relative; }
+.thumb-icons { position: absolute; top: 8px; right: 8px; z-index: 2; display: flex; gap: 6px; }
+.thumb-icons button { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--text); font-size: 1.1rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgb(40 30 20 / 0.12); }
+.thumb-icons button:disabled { opacity: 0.45; cursor: default; }
+.thumb-icons button:focus-visible { outline: 3px solid var(--app); outline-offset: 1px; }
+.thumb-busy { margin: 0; }
+.thumb-tabs button { flex: 1; justify-content: center; }
+.thumb-panel { display: grid; gap: 10px; min-width: 0; }
+.thumb-wide { width: 100%; }
+.thumb-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.thumb-fold .muted { font-weight: 400; font-size: 0.85em; }
+.thumb-fold::after { content: '▾'; margin-left: auto; color: var(--muted); }
+.thumb-fold[aria-expanded="true"]::after { content: '▴'; }
+.thumb-tpls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.thumb-tpls .btn { white-space: normal; }
+.thumb-more { display: grid; gap: 8px; min-width: 0; }
+.thumb-foot { justify-content: space-between; }
+.thumb-danger { color: #B3261E; }
+@media (max-width: 600px) { .thumb-icons button { width: 44px; height: 44px; } .thumb-fold { min-height: 44px; } }
 /* 블로그 구조 */
 .st-layout { display: grid; gap: var(--gap-lg); grid-template-columns: minmax(0, 320px) minmax(0, 1fr); align-items: start; }
 @media (max-width: 839px) { .st-layout { grid-template-columns: minmax(0, 1fr); } }
@@ -1243,6 +1263,8 @@ body { background: var(--page-bg); }
 .wiz-mode.ws-3 [data-wstep]:not([data-wstep~="3"]), .wiz-mode.ws-4 [data-wstep]:not([data-wstep~="4"]) { display: none; }
 .ed-wiz-foot { position: sticky; bottom: 12px; z-index: 5; display: flex; justify-content: space-between; gap: 10px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--card-line); box-shadow: 0 6px 20px rgb(40 30 20 / 0.08); }
 .ed-wiz-foot .btn { min-height: 44px; }
+/* 마지막 단계: 아래 막대가 썸네일 버튼을 가리지 않게 제자리에(2026-12-18) */
+.ed-wiz-foot.last { position: static; align-items: center; padding: 6px 10px; box-shadow: none; }
 .ed-wiz-foot .btn.primary { min-width: 220px; }
 /* 2026-12-06 점검: 한 단계씩 보기에서는 아래 바로가기 막대를 빼서 이 막대 하나만. 휴대폰은 끝낸 단계 줄도 위 단계 칸(✓)으로 대신 */
 @media (max-width: 839px) { .ed-wiz-foot { bottom: calc(8px + env(safe-area-inset-bottom)); } .ed-wiz-foot .btn.primary { min-width: 0; flex: 1; } .ed-wiz-foot .btn.ghost { white-space: nowrap; } }

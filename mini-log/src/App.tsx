@@ -2110,9 +2110,9 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       </nav>}
       {/* 한 단계씩: 아래 버튼은 단계가 바뀌어도 같은 자리(이전 칸은 비어도 자리 유지) */}
       {wmode === 'step' && (
-        <div className="wiz-foot ed-wiz-foot" role="group" aria-label="단계 이동">
+        <div className={`wiz-foot ed-wiz-foot${wstep >= 4 ? ' last' : ''}`} role="group" aria-label="단계 이동">
           <button type="button" className="btn ghost" style={{ visibility: wstep > 0 ? 'visible' : 'hidden' }} disabled={wstep === 0} onClick={() => { setWstep(w => Math.max(0, w - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>← {steps[Math.max(0, wstep - 1)].label}</button>
-          {wstep < 4 ? <button type="button" className="btn primary" onClick={goNextStep} disabled={Boolean(approveBlock) || (aiNext && aiBusy)}>{approveBlock || (aiNext ? (aiBusy ? 'AI가 쓰는 중…' : 'AI 초안 만들기 →') : `다음: ${wizNext(wstep)} →`)}</button> : <span className="small muted">마지막 단계예요. 복사해서 블로그에 올린 뒤 게시 완료를 눌러 주세요.</span>}
+          {wstep < 4 ? <button type="button" className="btn primary" onClick={goNextStep} disabled={Boolean(approveBlock) || (aiNext && aiBusy)}>{approveBlock || (aiNext ? (aiBusy ? 'AI가 쓰는 중…' : 'AI 초안 만들기 →') : `다음: ${wizNext(wstep)} →`)}</button> : <span className="small muted">마지막 단계예요</span>}
         </div>
       )}
     </article>

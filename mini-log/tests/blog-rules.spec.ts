@@ -71,6 +71,7 @@ test('원고 화면: 캡처 사진 표시·직접 찍은 사진 점검, 유의�
   await expect(picks).toContainText('■ 메뉴');
   await picks.getByRole('button', { name: '이 사진으로 썸네일 만들기' }).click();
   await expect(page.getByRole('button', { name: '썸네일 닫기' })).toBeVisible();
+  await page.getByRole('tab', { name: '사진' }).click();
   await expect(page.getByRole('group', { name: '사진 고르기' }).getByRole('button', { name: '사진 2' })).toHaveAttribute('aria-pressed', 'true');
 
   // 게시 완료 → 24시간 잠금, 고칠 것 메모 저장, '지금 고치기'로 풀림
