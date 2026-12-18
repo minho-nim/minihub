@@ -461,5 +461,8 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   camera.updateProjectionMatrix()
   renderer.render(scene,camera)
  }
+ // The outgoing preview can project the lamp positions using the same
+ // camera that just drew the wheel, including replay and zoom.
+ draw.camera=camera
  return draw
 }
