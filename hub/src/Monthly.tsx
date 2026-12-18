@@ -19,6 +19,17 @@ const ROWS: Row[] = [
   { label: 'AI 토큰', pick: s => s.ai_tokens, ai: true },
 ];
 
+// 다른 앱(미노클로·미모티콘) 횟수: 서버가 사람별로 그달·지난달을 따로 준다
+type AppCounts = { user: string; claw_play: number; claw_win: number; claw_scan: number; moticon_made: number; moticon_exports: number };
+type AppKey = Exclude<keyof AppCounts, 'user'>;
+const APP_ROWS: { label: string; key: AppKey; unit: string }[] = [
+  { label: '미노클로 플레이', key: 'claw_play', unit: '번' },
+  { label: '미노클로 획득', key: 'claw_win', unit: '개' },
+  { label: '미모티콘 캐릭터', key: 'moticon_made', unit: '개' },
+  { label: '미모티콘 내보내기', key: 'moticon_exports', unit: '번' },
+];
+const appValue = (list: AppCounts[] | undefined, user: string, key: AppKey) => list?.find(a => a.user === user)?.[key] ?? 0;
+
 /** 사람 칸에는 그 줄에서 가장 큰 값 대비 막대를 함께 그린다(누가 더 많은지 한눈에) */
 // 칸 색(Big-O Cheat Sheet처럼): 지난달보다 10% 넘게 늘면 좋음, 10% 넘게 줄면 살펴보기, 그 사이는 보통.
 // AI 호출·토큰은 많고 적음이 좋고 나쁨이 아니라 색을 칠하지 않는다. 색만이 아니라 ▲▼ 글자로도 보인다.
@@ -37,14 +48,19 @@ export function Monthly({ compare = false }: { compare?: boolean }) {
   const nameOf = useNameOf();
   const [month, setMonth] = useState(thisMonthKst);
   const [reports, setReports] = useState<MonthlyReport[] | null>(null);
+  const [apps, setApps] = useState<{ now: AppCounts[]; prev: AppCounts[] } | null>(null);
   const [error, setError] = useState('');
   const [withRevenue, setWithRevenue] = useState(true);
   const [withAi, setWithAi] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    setReports(null); setError('');
-    api<{ reports: MonthlyReport[] }>(`/api/report?month=${month}`).then(d => { if (alive) setReports(d.reports); }).catch(e => { if (alive) setError(e instanceof Error ? e.message : '불러오지 못했어요.'); });
+    setReports(null); setApps(null); setError('');
+    api<{ reports: MonthlyReport[]; apps?: AppCounts[]; apps_prev?: AppCounts[] }>(`/api/report?month=${month}`).then(d => {
+      if (!alive) return;
+      setReports(d.reports);
+      if (d.apps) setApps({ now: d.apps, prev: d.apps_prev ?? [] });
+    }).catch(e => { if (alive) setError(e instanceof Error ? e.message : '불러오지 못했어요.'); });
     return () => { alive = false; };
   }, [month]);
 
@@ -106,6 +122,18 @@ export function Monthly({ compare = false }: { compare?: boolean }) {
                       <Cell now={row.pick(total)} before={row.pick(totalPrev)} unit={row.unit} neutral={row.ai} />
                     </tr>
                   ))}
+                  {apps && APP_ROWS.map(row => {
+                    const now = reports.map(r => appValue(apps.now, r.user, row.key));
+                    const before = reports.map(r => appValue(apps.prev, r.user, row.key));
+                    const all = now.reduce((a, b) => a + b, 0), allBefore = before.reduce((a, b) => a + b, 0);
+                    return (
+                      <tr key={row.key} className="app-row">
+                        <th scope="row">{row.label}</th>
+                        {reports.map((r, i) => <Cell key={r.user} now={now[i]} before={before[i]} unit={row.unit} max={Math.max(...now)} color={PERSON_COLORS[i % PERSON_COLORS.length]} />)}
+                        <Cell now={all} before={allBefore} unit={row.unit} />
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
