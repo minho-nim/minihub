@@ -1,8 +1,9 @@
+import {brushedGanadi} from './ganadi-fleece.js'
 import {cutOutfit} from './stock/collection.js'
 import {ganadiKey,outfitKey,isOutfit} from './lineup.js'
 import {buildGanadi} from './stock/ganadi.js'
 import {cutPikachu} from './stock/pikachu.js'
-import {lipX,lipZ,frontRail,wallX,wallZ,deckY,hole} from './cabinet.js'
+import {lipX,lipZ,frontRail,frontTop,lipTop,wallX,wallZ,deckY,hole} from './cabinet.js'
 import {referenceIds,prizeStitches} from './prize-patterns.js'
 import {pattern as cut,embroider,hasCut,sections,station} from './sewn-patterns.js'
 import {sizes,headX} from './panel-sizes.js'
@@ -340,8 +341,8 @@ function sewStudioCut(parent,id){
  const key=ganadiKey(id)
  const frames=[head,body,[1,1,1,0]]
  if(!cabinetCuts.has(id)){
-  const groups=frames.map(()=>({positions:[],normals:[],colors:[],indices:[],seams:[]}))
-  function panel(name,geo,tint,paint){
+  const groups=frames.map(()=>({positions:[],normals:[],colors:[],indices:[],seams:[],napRest:[]}))
+  function panel(name,geo,tint,paint,nap=false){
    const seam=({ear:1,tail:2,paw:3,foot:4})[name]||0
    const group=groups[seam?2:['body','stripe','outfit'].includes(name)?1:0]
    const offset=group.seams.length
@@ -350,6 +351,7 @@ function sewStudioCut(parent,id){
    for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
     const factor=paint?paint(x,y,z,color,i):1
+    if(key)group.napRest.push(x,y,z,nap?1:0)
     group.positions.push(x,y,z)
     group.normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
     group.colors.push(factor*color.r,factor*color.g,factor*color.b)
@@ -365,19 +367,20 @@ function sewStudioCut(parent,id){
   if(key)buildGanadi(parent,key,panel)
   else if(isOutfit(id))cutOutfit(outfitKey(id),true,panel)
   else cutPikachu(panel,true)
-  cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams},i)=>{
+  cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams,napRest},i)=>{
    const [w,h,d,y]=frames[i],geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
    geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
    geo.setIndex(indices)
    geo.translate(0,-y,i===0?-headZ:0).scale(1/w,1/h,1/d)
+   if(key)geo.setAttribute('napRest',new T.Float32BufferAttribute(napRest,4))
    geo.userData.seams=Uint8Array.from(seams)
    return geo
   }))
  }
  cabinetCuts.get(id).forEach((geo,i)=>{
-  const mesh=new T.Mesh(geo,details),[w,h,d,y]=frames[i]
+  const mesh=new T.Mesh(geo,key?brushedGanadi(details,true):details),[w,h,d,y]=frames[i]
   mesh.scale.set(w,h,d)
   mesh.position.set(0,y,i===0?headZ:0)
   parent.add(mesh)
@@ -511,6 +514,9 @@ export function sewExtra(parent,id){
   }
  }
  finish(parent,id)
+ if(id>=16&&id<=21)for(const mesh of parent.children){
+  if(mesh.isMesh)mesh.material=brushedGanadi(mesh.material,false)
+ }
 }
 export function sew(parent,id){
  const kind=faceIndex(id)
@@ -548,9 +554,9 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
     // deformations. The real deck is open over the rectangular prize shaft.
     vec3 cabinetSkin(vec3 p){
      vec2 bounds=vec2(${wallX.toFixed(6)},${wallZ.toFixed(6)});
-     if(p.y<2.742)bounds.y=${(frontRail-.011).toFixed(6)};
+     if(p.y<${frontTop.toFixed(6)})bounds.y=${(frontRail-.011).toFixed(6)};
      p.xz=clamp(p.xz,vec2(-${wallX.toFixed(6)},-${wallZ.toFixed(6)}),bounds);
-     if(p.y>=2.934)return p;
+     if(p.y>=${lipTop.toFixed(6)})return p;
      vec2 edge=vec2(${lipX.toFixed(6)},${lipZ.toFixed(6)});
      vec2 shaft=vec2(${hole.x.toFixed(6)},${hole.z.toFixed(6)});
      vec3 center=modelMatrix[3].xyz;
@@ -565,8 +571,8 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
      if(p.x>edge.x+.018 || p.z<edge.y-.015)return p;
      if(inside){
       p.xz=clamp(p.xz,shaft-vec2(.8,.772),shaft+vec2(.8,.772));
-     }else if(center.y>=2.934 && p.y>2.85){
-      p.y=2.934;
+     }else if(center.y>=${lipTop.toFixed(6)} && p.y>${(lipTop-.084).toFixed(6)}){
+      p.y=${lipTop.toFixed(6)};
      }else if(center.x-edge.x>edge.y-center.z){
       p.x=edge.x+.018;
      }else{
@@ -665,9 +671,9 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
      vec2 gap=(skin.xz-vec2(${lipX.toFixed(6)},${lipZ.toFixed(6)}))*vec2(1.,-1.);
      float side=max(abs(gap.x)-.018,gap.y);
      float back=max(abs(gap.y)-.015,gap.x);
-     float lip=max(min(side,back),skin.y-2.934);
+     float lip=max(min(side,back),skin.y-${lipTop.toFixed(6)});
      occlusion*=.66+.34*smoothstep(0.,.078,lip);
-     if(skin.y<2.742)occlusion*=.72+.28*smoothstep(0.,.1,${(frontRail-.011).toFixed(6)}-skin.z);
+     if(skin.y<${frontTop.toFixed(6)})occlusion*=.72+.28*smoothstep(0.,.1,${(frontRail-.011).toFixed(6)}-skin.z);
     }
     dent=cabinetSkin(skin)-p;
     if(dot(dent,dent)>1e-9)transformed+=inverse(mat3(modelMatrix))*dent;
@@ -791,7 +797,9 @@ function pattern(part,side=1){
  const key=side<0?part+'Left':part
  if(patterns.has(key))return patterns.get(key)
  const n=part==='pleats'?(cabinet?48:96):part==='foxEar'?(cabinet?20:56):part==='ruff'?(cabinet?24:48):part==='plume'?(cabinet?16:48):Object.hasOwn(sections,part)?(cabinet?14:32):part==='star'||part==='heart'||part==='patch'||part==='muzzle'?(cabinet?20:60):part==='bead'?(cabinet?6:12):(cabinet?12:32)
- const rows=part==='pleats'?(cabinet?12:40):part==='earEnd'?(cabinet?18:48):part==='plume'||part==='sock'?(cabinet?10:30):n/2+(cabinet?1:4)
+ // Sample each flexible span at least twice. With only seven latitude
+ // rings a whole bend could land between rows and split the embroidery.
+ const rows=part==='flop'&&cabinet?22:part==='pleats'?(cabinet?12:40):part==='earEnd'?(cabinet?18:48):part==='plume'||part==='sock'?(cabinet?10:30):n/2+(cabinet?1:4)
  if(part==='loop'){
   const ring=new T.TorusGeometry(.78,.18,6,20)
   ring.setAttribute('color',new T.Float32BufferAttribute(new Array(ring.attributes.position.count*3).fill(1),3))

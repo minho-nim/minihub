@@ -1,6 +1,6 @@
 import {compress,cushionImpact} from './stuffing.js'
 import {nest} from './soft-body.js'
-import {gravity,hole,lipX,lipZ,wallX,wallZ,frontRail} from './cabinet.js'
+import {gravity,hole,lipX,lipZ,wallX,wallZ,frontRail,originalLip,lipY,frontTop,lipTop} from './cabinet.js'
 
 // The same rotated pads determine what touches the floor and the next
 // layer. A toy lying on its back rests lower than one on its feet.
@@ -138,22 +138,38 @@ function distribute(top,b,load){
  b.balanceX+=(top.x+top.balanceX-b.x-b.balanceX)*fraction
  b.balanceZ+=(top.z+top.balanceZ-b.z-b.balanceZ)*fraction
 }
+// As the lower cushion flattens, its contact patch can sustain a larger
+// moment. Use the same footprint at impact and at rest. This only widens
+// the balance test; stackHeight still requires a touching head, belly or foot.
+function supportWidth(top,base){
+ if(!top.rig?.supports?.length||!base.rig?.supports?.length||!base.fill)return .44
+ const strain=Math.max(0,1-base.fill.y)
+ return .44+Math.min(.09,.28*Math.sqrt(strain/(base.rig.density||1)))
+}
 // A descending cushion can settle on a stable centre even when it is
 // moving too fast for the resting-contact solver. Catch the first crossing
 // of the support plane, then let the usual balance checks decide stability.
+// A cushion resting on the deck transmits part of a landing impulse
+// to the floor. Bound friction by the incoming normal momentum. Never
+// use this brake on an airborne pair or to cancel pre-existing motion.
+function deckBrake(base,down,speed){
+ if(!(base.y<=base.rest+.01*base.size)||base.vy>.1||base.bearing||speed<=0)return 0
+ return Math.min(1,.32*(base.friction??1)*down/speed)
+}
 export function cushionLanding(top,base){
  if(!top.falling||base.falling||base.chute||top.vy>=base.vy)return false
  const height=stackHeight(top,base),dy=top.y-base.y
  if(dy>height||dy<height*.84||top.previousY<base.y+height-.025*top.size)return false
  const dx=top.x+(top.rig?.com.x||0)-base.x,dz=top.z+(top.rig?.com.z||0)-base.z
- const margin=.44*Math.min(top.size,base.size)-Math.hypot(dx,dz)
+ const margin=supportWidth(top,base)*Math.min(top.size,base.size)-Math.hypot(dx,dz)
  const vx=top.vx-base.vx,vz=top.vz-base.vz
  const speed=Math.hypot(vx,vz),down=base.vy-top.vy
  // The remaining flat patch must be wide enough to stop sliding.
  if(margin<=0||speed>down*.66||speed*speed>2*margin*32*(top.friction??1))return false
  const transfer=top.mass/(top.mass+base.mass)
- top.vx=base.vx+=vx*transfer
- top.vz=base.vz+=vz*transfer
+ const carried=transfer*(1-deckBrake(base,down,speed))
+ top.vx=base.vx+=vx*carried
+ top.vz=base.vz+=vz*carried
  top.y=base.y+height-.02*top.size
  top.vy=base.vy
  top.spin*=.35
@@ -200,9 +216,13 @@ function landAcross(top,levels,index,held,partner){
  const nap=top.friction??1
  if(down<=0||speed>Math.min(.7*down,Math.sqrt(.28*gravity*size*nap)))return false
  const brake=Math.min(1,.55*nap*down/Math.max(speed,.001))
- const ix=(top.vx-vx)*brake/inverse,iz=(top.vz-vz)*brake/inverse
- for(const [b,f] of supports){
-  b.vx+=ix*f/b.mass;b.vz+=iz*f/b.mass
+ // Include only the mobile share of each support in the closing speed.
+ const drag=supports.map(([b])=>deckBrake(b,down,speed))
+ const mobility=supports.reduce((sum,[b,f],i)=>sum-drag[i]*f*f/b.mass,inverse)
+ const ix=(top.vx-vx)*brake/mobility,iz=(top.vz-vz)*brake/mobility
+ for(const [i,[b,f]] of supports.entries()){
+  const gain=(1-drag[i])*f/b.mass
+  b.vx+=ix*gain;b.vz+=iz*gain
   cushionImpact(b,down*.022*f*top.mass/(b.mass+top.mass*f))
  }
  cushionImpact(top,down*.013)
@@ -238,7 +258,7 @@ export function pileLoads(toys,held,partner=null){
    const x=top.x+top.balanceX-base.x,z=top.z+top.balanceZ-base.z
    const d=(x*x+z*z)/(r*r)
    if(d<=1.04**2)near.push(base)
-   if(d<best&&d<=.44**2){best=d;top.bearing=base;top.supportY=height}
+   if(d<best&&d<=supportWidth(top,base)**2){best=d;top.bearing=base;top.supportY=height}
   }
   if(near.length>=3)tripod(top,near)
   if(!top.bearing&&near.length>1)bridge(top,near)
@@ -344,7 +364,7 @@ export function supported(a,b,x,y,z){
  }
  if(top.bearing&&top.bearing!==base)return false
  const dx=x*sign+(top.balanceX??top.rig?.com.x??0),dz=z*sign+(top.balanceZ??top.rig?.com.z??0)
- if(Math.hypot(dx,dz)>.44*radius)return false
+ if(Math.hypot(dx,dz)>supportWidth(top,base)*radius)return false
  const height=(top.bearing===base?top.supportY:null)??stackHeight(top,base)
  if(Math.abs(y)>height+.005)return false
  const load=Math.min(.065,.024*(top.mass+(top.burden||0))/base.mass)
@@ -394,11 +414,11 @@ export function rollPrize(h,origin,travel,dt,lip){
  const perched=lip&&Math.abs(edge)<.82*s&&t.rig.parts.some(p=>{
   const x=t.x+p.world.x,z=t.z+p.world.z
   if(onX?z<lipZ:x>lipX)return false
-  return Math.hypot(onX?x-lipX:z-lipZ,t.y+p.world.y-2.934)<=p.r*s+.04*s
+  return Math.hypot(onX?x-lipX:z-lipZ,t.y+p.world.y-lipTop)<=p.r*s+.04*s
  })
  if(!perched&&!t.bearing&&t.y>t.rest+.1*s)return
  const x=perched&&onX?lipX:cx,z=perched&&!onX?lipZ:cz
- const y=perched?2.934:cy
+ const y=perched?lipTop:cy
  const dx=origin.x-h.x,dz=origin.z-h.z,d=Math.hypot(dx,dz)
  if(d<.01)return
  // Only the inward component sticks. A retreating tip cannot drag the cloth.
@@ -421,10 +441,10 @@ export function rollPrize(h,origin,travel,dt,lip){
  }
 }
 
-export function rim(t,dt=0){
+export function rim(t,dt=0,rail=originalLip){
  if(t.chute)return
  const x=lipX-t.x,z=t.z-lipZ,over=Math.min(x,z)
- const ledge=2.92+.66*t.size
+ const ledge=rail+.66*t.size
  if(over<0||t.y>=ledge)return
  const axis=x<z?'x':'z',dir=x<z?-1:1
  if((t.previousY>=ledge||t.y>=ledge-.12*t.size)&&t.vy<=0){
@@ -436,7 +456,7 @@ export function rim(t,dt=0){
   if(center>.14*t.size){t.chute=true;return}
   if(dt>0&&t.rig){
    const edge=cx<cz?'x':'z',sign=edge==='x'?-1:1
-   const height=Math.max(.18*t.size,ledge-2.934+t.rig.com.y)
+   const height=Math.max(.18*t.size,ledge-(rail+.014)+t.rig.com.y)
    const inertia=t.rig.inertia*t.size**2+center**2+height**2
    const roll=edge==='x'?'spin':'pitchSpeed'
    const speed=t['v'+edge]*sign+(t[roll]||0)*height
@@ -467,7 +487,7 @@ export function guideChute(t){
  let left=hole.x-.45,right=hole.x+.45,back=hole.z-.41,front=hole.z+.41
  for(const p of t.rig.parts){
   if(p.r<.065&&p.kind!=='tail')continue
-  const up=Math.max(0,t.y+p.world.y-2.92)
+  const up=Math.max(0,t.y+p.world.y-lipTop)
   const radius=acrylicRadius(t,p)
   if(up>=radius)continue
   const reach=Math.sqrt(radius*radius-up*up)
@@ -494,9 +514,12 @@ export function layout(toys){
  }))
 }
 // Keep the old upper bound for regular and large cabinets, including legacy saves.
-export const cabinetLimit=size=>size===.55?50:size===.69?40:31
-export function validLayout(rows,size,count){
- return Array.isArray(rows)&&rows.length>0&&rows.length<=cabinetLimit(size)&&rows.every(t=>t&&
+export const cabinetLimit=(size,version=5)=>version<=4?31:
+ version===5?(size===.55?50:size===.69?40:31):Math.max(31,stockCount(size))
+export const stockCount=size=>size===.55?60:size===.69?48:size===1.18?18:30
+export const oldStockCount=size=>size===.55?50:size===.69?40:size===1.18?16:25
+export function validLayout(rows,size,count,version=5){
+ return Array.isArray(rows)&&rows.length>0&&rows.length<=cabinetLimit(size,version)&&rows.every(t=>t&&
   [t.x,t.y,t.z,t.size,t.pitch,t.roll,t.yaw].every(Number.isFinite)&&
   (t.bulk===undefined||Array.isArray(t.bulk)&&t.bulk.length===3&&
     t.bulk.every(s=>Number.isFinite(s)&&s>=.81&&s<=1.11))&&
@@ -508,14 +531,14 @@ export function validLayout(rows,size,count){
 // descending from above can still balance on the rim or enter the chute.
 export function clearChuteWall(t){
  if(t.chute||!t.rig||t.x>lipX+1.65*t.size||t.z<lipZ-1.65*t.size)return
- const ledge=2.92+.66*t.size
+ const ledge=lipY+.66*t.size
  // Only allow entry over the lip from above. A pad outside the
  // opening can hang below the centre even when the centre clears it.
  if(t.x<=lipX&&t.z>=lipZ&&(t.y>=ledge-.12*t.size||t.previousY>=ledge))return
  for(const p of t.rig.parts){
   if(p.r<.065&&p.kind!=='tail')continue
   const dx=t.x+p.world.x-lipX,dz=lipZ-t.z-p.world.z
-  const up=Math.max(0,t.y+p.world.y-2.92)
+  const up=Math.max(0,t.y+p.world.y-lipTop)
   const radius=acrylicRadius(t,p)
   if(up>=radius)continue
   const margin=Math.sqrt(radius*radius-up*up)
@@ -543,7 +566,7 @@ export function containPads(t){
   if(p.r<.065&&p.kind!=='tail')continue
   const r=p.r*s
   w=Math.max(w,sx*p.world.x+r*(t.fill?.x??1))
-  const front=sz>0&&t.y+p.world.y-r*(t.fill?.y??1)<2.742
+  const front=sz>0&&t.y+p.world.y-r*(t.fill?.y??1)<frontTop
   d=Math.max(d,sz*p.world.z+r*(t.fill?.z??1)+(front?wallZ-frontRail+.011:0))
  }
  glass(t,'x',wallX-w)
@@ -573,9 +596,9 @@ export function glass(t,axis,limit){
 
 // Resolve a real downward jaw force about the nearer edge of the chute.
 // A push on the outside must not award a prize.
-export function pressRim(t,h,dt){
+export function pressRim(t,h,dt,rail=originalLip){
  const x=lipX-t.x,z=t.z-lipZ
- if(t.chute||Math.min(x,z)<0||Math.abs(t.y-2.92-.66*t.size)>.1*t.size||h.ny>=0)return
+ if(t.chute||Math.min(x,z)<0||Math.abs(t.y-rail-.66*t.size)>.1*t.size||h.ny>=0)return
  const side=x<z,lever=side?lipX-h.x:h.z-lipZ
  if(lever<=0)return
  const push=Math.min(1,h.depth/(.08*t.size))*(-h.ny)*Math.min(1,lever/t.size)

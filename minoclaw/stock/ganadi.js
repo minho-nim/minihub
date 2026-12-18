@@ -111,12 +111,12 @@ export function buildGanadi(root,id,emit=null){
  let part='body'
  /** @param {boolean|number} nap */
  const add=(parent,geo,tint,paint=null,nap=true)=>compact?
-  emit(part,geo,tint,paint):panel(parent,geo,tint,paint,nap)
+  emit(part,geo,tint,paint,nap):panel(parent,geo,tint,paint,nap)
  if(id==='post'){
   root.name='우편배달부'
   return postalOutfit(compact,(name,geo,tint,paint=null)=>{
    part=name
-   add(root,geo,tint,paint)
+   add(root,geo,tint,paint,tint===white)
   })
  }
  const [,name,fur=white]=designs.find(a=>a[0]===id)

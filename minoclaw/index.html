@@ -350,6 +350,60 @@ body[data-trial] main[inert] aside{opacity:.52}
  body[data-trial] #book svg{display:none}
  #gif{padding:0 8px;font-size:12px}
 }
+
+#ringDeck,body[data-ring] :is(#view>.hints,#view>button,.top,.controls,#coin),#studio[hidden]{display:none}
+body[data-ring] #scene.closeup{mask-image:none;border-radius:0}
+body[data-ring] #view{cursor:default;overflow:hidden;border-radius:12px;box-shadow:0 9px 36px #0006;background:#100c1a}
+@media(min-width:761px){body[data-ring] main{padding-block:80px 24px}body[data-ring] #view{width:min(62vw,81dvh)}}
+@media(max-height:550px) and (orientation:landscape){body[data-ring] main{padding-block:45px 8px}}
+body[data-ring] #ringDeck{grid-column:1/-1;display:grid;grid-template-columns:1fr 116px;gap:18px 12px;align-items:center}
+#ringSight{display:none}
+body[data-ring] #ringSight{display:block;position:absolute;top:10px;left:50%;translate:-50% 0;width:min(88%,440px);padding:10px 17px 14px;border-radius:15px;pointer-events:none;background:linear-gradient(#292739,#10111c);box-shadow:0 4px 0 #0e0b18,0 7px 15px #130a287d,inset 0 1px 0 #ffffff4a;border:1px solid #79718a}
+.ringTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;min-height:28px;font-size:16px;white-space:nowrap;margin-bottom:10px}
+#ringTarget{overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
+#ringCall{font-weight:700;color:#ffd567;letter-spacing:.1px;font-variant-numeric:tabular-nums}
+#ringSight[data-outcome=win] #ringCall{color:#70ffcf}
+#ringSight[data-outcome=miss] #ringCall{color:#ff91a0}
+.ringScale{position:relative;height:25px;border-radius:4px;background:repeating-linear-gradient(to right,#adabc2aa 0 1px,transparent 1px 5%) center/100% 62% no-repeat,repeating-linear-gradient(to right,#adabc27a 0 1px,transparent 1px 1.25%) center/100% 24% no-repeat,#080912;box-shadow:0 1px 0 #ffffff35,inset 0 3px 6px #000}
+#ringWindow{position:absolute;top:0;bottom:0;left:50%;translate:-50% 0;background:#17aa83a8;border:2px solid #53ffce;border-radius:3px;box-shadow:0 0 10px #37ffac44}
+#ringWindow:before{content:'';position:absolute;left:50%;height:100%;border-left:1px dashed #c3ffed}
+#ringNeedle{position:absolute;top:-2px;bottom:-2px;width:3px;translate:-50% 0;background:#ffdd5a;box-shadow:0 0 7px #fca329,0 0 0 1px #372107}
+#ringNeedle:before,#ringNeedle:after{content:'';position:absolute;border:7px solid transparent;border-block-width:6px;top:-3px;left:50%;translate:-50% 0;border-top-color:#ffdd5a}
+#ringNeedle:after{top:auto;bottom:-3px;rotate:180deg}
+#ringSight[data-empty] #ringNeedle{filter:grayscale(1)}
+#ringSight[data-empty] #ringWindow{background:#ae854744;border-color:#ffc667;box-shadow:none}
+#ringSight[data-empty] #ringTarget{color:#ffce79}
+#ringFeedback{grid-column:1/-1;border:2px solid #464448;border-radius:5px;box-shadow:inset 0 2px 4px #000,0 1px white;background:#181a1b;color:#ffce79;display:flex;align-items:center;justify-content:center;gap:9px;text-align:center;font-size:16px;min-height:57px;padding:6px 8px;word-break:keep-all}
+#ringBadge:empty{display:none}
+#ringBadge{flex:none;padding:4px 8px;font-size:16px;color:#10121b;background:#ffcd66;border-radius:4px}
+#ringFeedback[data-outcome=win] #ringBadge{background:#69f7c8}
+#ringFeedback[data-outcome=miss] #ringBadge{background:#ff8596}
+#ringFeedback[data-outcome] #ringText{color:#fffbf3;font-size:14px}
+@media(max-width:520px),(max-height:580px){
+ body[data-ring] #ringSight{padding:6px 13px 10px;top:3%;border-radius:11px}
+ .ringTitle{min-height:22px;font-size:14px;margin-bottom:7px}
+ .ringScale{height:20px}
+ #ringBadge{font-size:14px;padding:4px 6px}
+ #ringFeedback[data-outcome] #ringText{font-size:13px}
+}
+@media(max-height:650px) and (orientation:portrait),(max-height:480px) and (orientation:landscape){
+ body[data-ring] #ringSight{top:2%;padding-block:2px 7px}
+ .ringTitle{font-size:12px;min-height:19px;margin-bottom:4px}
+ .ringScale{height:15px}
+}
+#ringDeck dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:0 8px;color:#464441;font-size:15px}
+#ringDeck dd{margin:0;font:700 24px monospace;color:#201e21}
+#ringPush{width:94px;height:94px;justify-self:center;border-radius:50%;font-size:21px;font-weight:700;color:white;background:radial-gradient(ellipse at 41% 16%,#ff7f90,#e02051 62%,#b01c40);box-shadow:inset 0 3px #ffacb9,0 4px #9a152e,0 2px 0 9px #27262b,0 5px 0 10px #a09d98;text-shadow:0 1px #850c32;margin:8px 0 11px}
+#ringPush[aria-disabled=true]{transform:translateY(4px);box-shadow:inset 0 3px #941632,0 0 0 9px #27262b;filter:brightness(.88);cursor:default}
+.shop+.shop{margin-top:9px}.shop button.active :is(em,small){color:#49310b}
+#openRing{height:auto;min-height:65px;white-space:normal}
+#openRing small{line-height:1.5}#openRing em{color:#ffb9ca;white-space:nowrap}
+@media(max-width:760px) and (orientation:portrait){
+ body[data-ring] #ringDeck{grid-template-columns:1fr 42%;gap:9px}
+ #ringFeedback{min-height:46px;font-size:15px}
+ #ringPush{width:clamp(68px,10dvh,86px);height:auto;aspect-ratio:1;font-size:18px}
+ #ringDeck dl{padding-inline:12px}
+}
 </style></head>
 <body>
 <svg style="position:absolute;width:0;height:0"><defs><symbol id="clawIcon" viewBox="0 0 32 32"><path d="M16 2v6m-5 5L4 21l6 7m11-15 7 8-6 7M16 15v9l3 3"/><rect x="10" y="7" width="12" height="9" rx="4" fill="currentColor"/></symbol></defs></svg>
@@ -358,8 +412,17 @@ body[data-trial] main[inert] aside{opacity:.52}
 <button id="studio" aria-label="인형 스캔"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg><span>인형 스캔</span></button><button id="book"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>인형 도감</button>
 <button id="sound" aria-label="소리 끄기"></button><button id="help" aria-label="게임 방법 및 버전 정보"><svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4q-3 2-3 4m0 4v.2" stroke-width="3"/></svg></button></header>
 <main><section id="view"><canvas id="scene" aria-label="미노클로 인형뽑기 기계"></canvas>
+<div id="ringSight" aria-hidden="true">
+ <div class="ringTitle"><span id="ringTarget"></span><b id="ringCall"></b></div>
+ <div class="ringScale"><i id="ringWindow"></i><i id="ringNeedle"></i></div>
+</div>
 <button id="side" hidden>측면 보기</button><button id="gif" hidden>GIF 저장</button><button id="replay" hidden>다시 보기 ×0.5</button><button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
 <aside><button id="machines"><span><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 16h16M12 2v5l-3 4 2 2m1-6 3 4-2 2M8 19h3"/></svg><span id="model"></span> ▾</span><b id="points"></b></button><div class="panel">
+<div id="ringDeck">
+ <div id="ringFeedback" role="status" aria-atomic="true"><b id="ringBadge"></b><span id="ringText">노란 선이 초록 칸에 오면 눌러요</span></div>
+ <dl><dt>시도</dt><dd id="ringPlays">0</dd><dt>획득</dt><dd id="ringWins">0</dd></dl>
+ <button id="ringPush" aria-keyshortcuts="Space Enter">누르기</button>
+</div>
 <div class="top"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 4V2m0 8v4l3 2M18 7l2-2"/></svg>남은 시간</span><strong id="time">00:40</strong><button id="pause" aria-label="일시정지" style="display:none">Ⅱ</button></div>
 <div class="controls"><div id="stickZone" role="group" aria-label="360도 조이스틱"><div class="pad"><i></i></div></div><button id="drop"><svg><use href="#clawIcon"/></svg>뽑기</button></div>
 <button id="coin"><i>1</i>코인 넣기</button></div>
