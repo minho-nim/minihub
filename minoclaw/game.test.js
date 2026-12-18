@@ -1031,8 +1031,14 @@ test('수정한 여덟 인형의 목·팔다리 연결과 외형 비율을 유�
  }
 })
 
-test('시안에 기존 30종과 수정 전 8종의 투명 삼면도가 있고 각 방향에 인형이 보인다',async()=>{
- const ids=[...Array.from({length:30},(_,i)=>i),...[0,1,2,12,14,27,28,29].map(id=>'prev-'+id)]
+test('시안의 현행 47종과 수정 전 8종은 세 방향으로 보이고 퇴역한 기본형은 빠진다',async()=>{
+ const {available,ganadiKey}=await import('./lineup.js')
+ const {existsSync}=await import('node:fs')
+ assert.equal(existsSync('stock/turns/8.webp'),false)
+ assert.equal(existsSync('stock/portraits/8.webp'),false)
+ const sheets=available.map(id=>ganadiKey(id)?'ganadi-'+ganadiKey(id):id)
+ assert.equal(new Set(sheets).size,47)
+ const ids=[...sheets,...[0,1,2,12,14,27,28,29].map(id=>'prev-'+id)]
  for(const id of ids){
   const pic=sharp('stock/turns/'+id+'.webp')
   const {width,height,hasAlpha}=await pic.metadata()
@@ -2883,7 +2889,7 @@ test('신규 삼면도는 받침을 제외한 원본 높이로 맞췄을 때 각
   const id=i+39
   const outline=await sharp('stock/turns/ref-'+id+'.svg').metadata()
   assert.deepEqual([outline.width,outline.height],[1632,544])
-  const images=id===46?[46,8]:[id===39?'ganadi-post':id]
+  const images=[id===39?'ganadi-post':id]
   if(id<=45)images.push('base-'+id)
   for(const key of images){
    const {data,info:{width,height}}=await sharp('stock/turns/'+key+'.webp').extractChannel(3).raw().toBuffer({resolveWithObject:true})
@@ -2897,7 +2903,7 @@ test('신규 삼면도는 받침을 제외한 원본 높이로 맞췄을 때 각
     }
     assert.ok(l>0&&t>0&&r<height-1&&b<height-1&&r>l&&b>t,key+' '+j)
     if(j===0)span=b-t
-    if(key===images[0]||key===8)assert.ok(Math.abs((r-l)/span*ref[3]/ref[j]-1)<=.03,key+' '+j)
+    if(key===images[0])assert.ok(Math.abs((r-l)/span*ref[3]/ref[j]-1)<=.03,key+' '+j)
    }
   }
  }
@@ -2926,7 +2932,7 @@ test('의상을 가려도 주요 봉제면과 꼬리 자수가 몸통까지 연�
   }
   return false
  }
- for(const key of ['post','veemonClassic',...outfits.map(([key])=>key)]){
+ for(const key of ['post',...outfits.map(([key])=>key)]){
   const panels=[]
   cutOutfit(key,true,(name,geometry)=>{
    geometry.computeBoundingBox()
@@ -2950,6 +2956,20 @@ test('의상을 가려도 주요 봉제면과 꼬리 자수가 몸통까지 연�
   for(const panel of panels)panel.geometry.dispose()
  }
  material.dispose()
+})
+
+test('기본 브이몬은 새 재고와 보충에서 빠지고 이전 배치의 미획득 자리만 벨벳으로 바뀐다',async()=>{
+ const {available,retiredId,replaceRetired,expandStock,outfitKey,prizeName}=await import('./lineup.js')
+ assert.equal(retiredId,8)
+ assert.deepEqual([...available].sort((a,b)=>a-b),Array.from({length:48},(_,i)=>i).filter(i=>i!==8))
+ const rows=[{id:8,index:3,size:.55},{id:9,index:6,size:.55},{id:48,index:14,size:.55}]
+ const restored=replaceRetired(rows)
+ assert.equal(outfitKey(restored[0].id),'veemon')
+ assert.deepEqual(restored,[{...rows[0],id:46},rows[1],rows[2]])
+ assert.equal(rows[0].id,8)
+ assert.equal(prizeName('브이몬'),'브이몬')
+ assert.equal(trialIds[8],19)
+ assert.ok(!expandStock(restored,.55,55,()=>.25).some(t=>t.id===8))
 })
 
 test('여섯 번째 배치에서는 새로 생긴 자리만 채우고 옛 인형과 스캔·획득 공백은 보존한다',async()=>{

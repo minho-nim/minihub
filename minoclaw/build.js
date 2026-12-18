@@ -1,4 +1,4 @@
-import {mkdirSync} from 'node:fs'
+import {mkdirSync,readdirSync,rmSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {trialDocument} from './trial-entry.js'
 mkdirSync('dist',{recursive:true})
@@ -8,14 +8,16 @@ import {pack} from './stock/pack.js'
 const stock=await pack('stock')
 const offline=process.argv.includes('--offline')
 import {styles} from './plush-styles.js'
-import {stockAdditions,trialIds,ganadiDesigns} from './lineup.js'
+import {stockAdditions,trialIds,ganadiDesigns,retiredId} from './lineup.js'
 const stockNames=[...styles.map(([name])=>name),...stockAdditions]
-const portraitIds=stockNames.map((_,i)=>i)
+// Keep numeric save slots stable. Never publish a retired portrait or sheet.
+const publicAssets=new Set()
 import artwork from './stock/art.json' with {type:'json'}
 // Portraits load only on a win or when opening the collection.
 function asset(bytes,extension){
   const digest=createHash('sha256').update(bytes).digest('hex').slice(0,20)
   const url='/trial-'+digest+'.'+extension
+  publicAssets.add(url.slice(1))
   writeFileSync('dist'+url,bytes)
   return url
 }
@@ -30,14 +32,24 @@ const stockPlugin=(items,trial)=>({name:'stock',setup(b){
    contents:readFileSync(path),loader:'file'
   }))
  }
+ // Guest builds never open the scanner or the account name search. Do
+ // not evaluate those modules or their databases when opening a machine.
+ if(!trial){
+  // Only the guest route can switch to the clip cabinet.
+  b.onLoad({filter:/ring-cabinet\.js$/},()=>({contents:"export const ringCabinet=null"}))
+ }else{
+  b.onLoad({filter:/workshop\.js$/},()=>({contents:`
+   const unavailable=()=>{throw Error('로그인 후 사용할 수 있어요.')}
+   export {unavailable as studio,unavailable as loadDesigns,unavailable as rebuild,unavailable as inflate}`}))
+  b.onLoad({filter:/catalog\.js$/},()=>({contents:"export function openCatalog(){throw Error('로그인 후 사용할 수 있어요.')}" }))
+ }
  if(trial)b.onLoad({filter:/cloth[/\\]20\.webp$/},()=>({contents:"export default ''"}))
  if(trial)b.onLoad({filter:/stock[/\\]pikachu\.js$/},()=>({contents:"export function cutPikachu(){}"}))
  if(trial)b.onLoad({filter:/stock[/\\]collection\.js$/},()=>({contents:"export function cutOutfit(){}"}))
  if(trial)b.onLoad({filter:/stock[/\\]postman\.js$/},()=>({contents:"export function postalOutfit(){}"}))
- if(trial)b.onLoad({filter:/props\.js$/},()=>({contents:"export function dress(){}"}))
  b.onLoad({filter:/portraits\.json$/},()=>({
-  contents:JSON.stringify(portraitIds.map(id=>{
-   if(trial&&!trialIds.includes(id))return null
+  contents:JSON.stringify(stockNames.map((_,id)=>{
+   if(id===retiredId||trial&&!trialIds.includes(id))return null
    if(!trial&&!offline)return '/portraits/'+id+'.webp'
    const image=readFileSync('stock/portraits/'+id+'.webp')
    return trial?asset(image,'webp'):'data:image/webp;base64,'+image.toString('base64')
@@ -55,7 +67,7 @@ await import("./export-list.js")
 import {copyFileSync as copy} from 'node:fs'
 import {createRequire} from 'node:module'
 const req=createRequire(import.meta.url)
-const game=(items,trial=false)=>({loader:{'.png':'dataurl','.webp':'dataurl'},plugins:[stockPlugin(items,trial)],entryPoints:['app.js'],bundle:true,minify:true})
+const game=(items,trial=false)=>({define:{__MINO_TRIAL__:String(trial)},loader:{'.png':'dataurl','.webp':'dataurl'},plugins:[stockPlugin(items,trial)],entryPoints:['app.js'],bundle:true,minify:true})
 await build({...game(stock),outfile:'dist/game.js'})
 copy('version.json','dist/version.json')
 copy('index.html','dist/index.html')
@@ -92,7 +104,6 @@ writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('t
   writeFileSync('dist/try.html',trialDocument(read('index.html'),script,font))
   const {cpSync}=await import('node:fs')
   cpSync('node_modules/@mediapipe/tasks-vision/wasm','dist/wasm',{recursive:true})
-  const { rmSync } = await import('node:fs')
   rmSync('dist/MinoClaw.html',{force:true})
   await build({entryPoints:['src/signin.ts'],outdir:'dist',bundle:true,minify:true})
   await build({entryPoints:['src/boot.ts'],outdir:'dist',bundle:true,minify:true,format:'esm',splitting:true})
@@ -105,14 +116,21 @@ writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('t
     .replace('<script src="game.js"></script>', '<script async type="module" src="/boot.js" onerror="document.getElementById(\'gameStatus\').textContent=\'게임을 불러오지 못했어요. 새로고침해 주세요.\'"></script><div id="trialForecast" hidden></div>'))
   const preview=readFileSync('src/preview.html','utf8')
   rmSync('dist/samples',{recursive:true,force:true})
-  cpSync('stock/portraits','dist/portraits',{recursive:true})
-  cpSync('stock/turns','dist/turns',{recursive:true})
+  for(const folder of ['portraits','turns']){
+   cpSync('stock/'+folder,'dist/'+folder,{recursive:true})
+   rmSync('dist/'+folder+'/'+retiredId+'.webp',{force:true})
+  }
   for(const id of [16,20])copy('stock/cloth/'+id+'.webp','dist/turns/cloth-'+id+'.webp')
   for(const url of Object.values(artwork)){
    const file=new URL(url).pathname.split('/').pop()
    copy('stock/art/'+file,'dist/turns/'+file)
   }
-  writeFileSync('dist/preview.html',preview.replace('/*stockNames*/[]',JSON.stringify(stockNames))
+  writeFileSync('dist/preview.html',preview.replace('/*stockNames*/[]',JSON.stringify(stockNames.map((name,id)=>id===retiredId?null:name)))
     .replace('/*ganadiKeys*/[]',JSON.stringify(ganadiDesigns.map(([key])=>key))))
+  // Prune only obsolete content-addressed assets from previous local
+  // builds, after all replacements have been written successfully.
+  for(const file of readdirSync('dist')){
+   if(/^trial-[a-f0-9]{20}\.(js|webp|woff2)$/.test(file)&&!publicAssets.has(file))rmSync('dist/'+file)
+  }
   writeFileSync('dist/_routes.json',JSON.stringify({version:1,include:['/*'],exclude:[]}))
 }
