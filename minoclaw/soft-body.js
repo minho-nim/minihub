@@ -1,3 +1,4 @@
+import {prepareDetail,beginPatch,endPatch} from './render-budget.js'
 import {ganadiKey,isOutfit} from './lineup.js'
 import {deckY,wallX,wallZ,frontRail,frontTop,lipTop,lipX,lipZ} from './cabinet.js'
 import {indent,stepPressure,samePressure,shapeSurface,dentProfile} from './pressure.js'
@@ -933,7 +934,8 @@ function bind(mesh,t){
  if(!original.boundingBox)original.computeBoundingBox()
  // Copy the finished buffers without reconstructing the source primitive.
  mesh.geometry=new BufferGeometry().copy(original)
- return {mesh,original,source,inverse,scale,bent:false,...weights.get(key)}
+ const detail=prepareDetail(mesh.geometry,original)
+ return {mesh,original,source,inverse,scale,bent:false,detail,...weights.get(key)}
 }
 export function unbind(t){
  for(const {mesh,original} of t.rig?.skins||[]){
@@ -964,13 +966,61 @@ function addStop(t,p,x,y,z,reach,radius){
  }
  stops.push(n.x,n.y,n.z,c.x,c.y,c.z,width)
 }
+// Sleep only the cloth contact calculation. Gravity, supports, pressure
+// and the claw still run at the same fixed step. Use exact world poses
+// (also for replays), so a folded ear can wake a motionless neighbour.
+let revision=0
+function sampleCloth(t){
+ const {rig:r,fill:f}=t
+ const c=r.clothCache??={neighbours:[],pose:new Float64Array(11+r.parts.length*3)}
+ const v=c.pose
+ let changed=!c.revision
+ let i=0
+ function check(n){
+  if(n!==v[i]){v[i]=n;changed=true}
+  i++
+ }
+ check(t.x);check(t.y);check(t.z);check(t.size)
+ check(r.q.x);check(r.q.y);check(r.q.z);check(r.q.w)
+ check(f.x);check(f.y);check(f.z)
+ for(const p of r.parts){check(p.world.x);check(p.world.y);check(p.world.z)}
+ if(changed)c.revision=++revision
+ c.dirty=changed;c.count=0
+}
+function neighbour(c,other){
+ const i=c.count++
+ if(c.neighbours[i]!==other.revision){
+  c.neighbours[i]=other.revision
+  c.dirty=true
+ }
+}
+// Reuse only numeric offsets, never retain toys from a previous board.
+const clothPairs=[]
 export function clothStops(toys){
- for(const t of toys)(t.rig.stops??=[]).length=0
+ let count=0
+ for(const t of toys)sampleCloth(t)
+ // Record both ends in solver order. Replacing, moving or losing a
+ // support invalidates even a stationary toy's previous contact plane.
  for(let i=0;i<toys.length;i++)for(let j=0;j<i;j++){
   const a=toys[i],b=toys[j],ar=a.rig,br=b.rig
   const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
   if(dx+ar.right<br.left||dx+ar.left>br.right||dy+ar.ceiling<br.low||
     dy+ar.low>br.ceiling||dz+ar.front<br.back||dz+ar.back>br.front)continue
+  clothPairs[count++]=i;clothPairs[count++]=j
+  neighbour(ar.clothCache,br.clothCache)
+  neighbour(br.clothCache,ar.clothCache)
+ }
+ for(const t of toys){
+  const c=t.rig.clothCache
+  if(c.neighbours.length!==c.count)c.dirty=true
+  c.neighbours.length=c.count
+  if(c.dirty)(t.rig.stops??=[]).length=0
+ }
+ for(let pair=0;pair<count;pair+=2){
+  const a=toys[clothPairs[pair]],b=toys[clothPairs[pair+1]],ar=a.rig,br=b.rig
+  const ac=ar.clothCache,bc=br.clothCache
+  if(!ac.dirty&&!bc.dirty)continue
+  const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
   for(const p of ar.parts){
    const px=dx+p.world.x,py=dy+p.world.y,pz=dz+p.world.z
    const bound=1.11*(p.reach??p.r)*a.size
@@ -989,8 +1039,8 @@ export function clothStops(toys){
     const ca=ra/(p.k*ar.density),cb=rb/(q.k*br.density)
     const at=clamp(ra-overlap*ca/(ca+cb),0,d)
     const width=Math.min(1.28*Math.min(ra,rb),Math.sqrt(2*overlap*ra*rb/(ra+rb))+.038*Math.min(a.size,b.size))
-    addStop(a,p,u,v,w,at,width)
-    addStop(b,q,-u,-v,-w,d-at,width)
+    if(ac.dirty)addStop(a,p,u,v,w,at,width)
+    if(bc.dirty)addStop(b,q,-u,-v,-w,d-at,width)
    }
   }
  }
@@ -1088,6 +1138,7 @@ export function deform(t,packed=false){
   const {mesh,source,index,blend,offset,sewn,radial,inverse}=skin
   const attr=mesh.geometry.attributes.position
   const normal=mesh.geometry.attributes.normal
+  beginPatch(skin,rig.surface)
   if(sewn&&normal&&skin.bent){
    normal.array.set(skin.original.attributes.normal.array)
    skin.bent=false
@@ -1120,11 +1171,10 @@ export function deform(t,packed=false){
     source.getY(i)+(e[1]*dx+e[5]*dy+e[9]*dz)*yieldScale,
     source.getZ(i)+(e[2]*dx+e[6]*dy+e[10]*dz)*yieldScale)
   }
-  if(sewn&&normal)normal.needsUpdate=true
   if(rig.surface||skin.bent||skin.shaded)shapeSurface(skin,rig.surface)
   if(stops)sealSkin(t,skin,stops)
   if(deck)flattenPatch(t,skin,rig.deckPlane,height)
-  attr.needsUpdate=true
+  endPatch(skin)
  }
 }
 

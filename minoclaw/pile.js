@@ -252,11 +252,15 @@ export function pileLoads(toys,held,partner=null){
    const base=levels[j],dy=top.y-base.y,r=Math.min(top.size,base.size)
    if(dy<.58*r||dy>top.size+base.size)continue
    if(Math.abs(top.x-base.x)>1.5*r||Math.abs(top.z-base.z)>1.5*r)continue
-   const height=stackHeight(top,base)
-   if(dy>height+.005)continue
-   if(Math.abs(top.vy-base.vy)>1.5&&!cushionLanding(top,base))continue
    const x=top.x+top.balanceX-base.x,z=top.z+top.balanceZ-base.z
    const d=(x*x+z*z)/(r*r)
+   // Reject outside the widest bridge before the expensive pad pairs.
+   // Fast landings still exchange momentum at the unloaded centre.
+   const landing=Math.abs(top.vy-base.vy)>1.5
+   if(!landing&&d>1.04**2)continue
+   const height=stackHeight(top,base)
+   if(dy>height+.005)continue
+   if(landing&&!cushionLanding(top,base))continue
    if(d<=1.04**2)near.push(base)
    if(d<best&&d<=supportWidth(top,base)**2){best=d;top.bearing=base;top.supportY=height}
   }

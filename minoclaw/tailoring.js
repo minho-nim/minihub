@@ -1,3 +1,4 @@
+import {panelGrid} from './render-budget.js'
 import {applyGrain} from './cloth-grain.js'
 import {brushedGanadi} from './ganadi-fleece.js'
 import {cutOutfit} from './stock/collection.js'
@@ -258,6 +259,7 @@ const makeSkin=(kind,belly=false)=>{
 function panel(head,cut='',profile=-1){
  const cols=cabinet?(head?26:18):56,rows=cabinet?(head?18:12):36
  const geo=new T.SphereGeometry(1,cols,rows)
+ if(cabinet)geo.userData.grids=[panelGrid(geo)]
  const pos=geo.attributes.position
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
@@ -341,11 +343,13 @@ function sewStudioCut(parent,id){
  const key=ganadiKey(id)
  const frames=[head,body,[1,1,1,0]]
  if(!cabinetCuts.has(id)){
-  const groups=frames.map(()=>({positions:[],normals:[],colors:[],indices:[],seams:[],napRest:[]}))
+  const groups=frames.map(()=>({positions:[],normals:[],colors:[],indices:[],seams:[],napRest:[],grids:[]}))
   function panel(name,geo,tint,paint,nap=false){
    const seam=({ear:1,tail:2,paw:3,foot:4})[name]||0
    const group=groups[seam?2:['body','stripe','outfit'].includes(name)?1:0]
    const offset=group.seams.length
+   const grid=!seam&&panelGrid(geo,offset)
+   if(grid)group.grids.push(grid)
    const {position,normal}=geo.attributes
    const color=new T.Color(tint)
    // Shared cuts carry embroidery and fabric in one mesh. Leave small
@@ -379,7 +383,7 @@ function sewStudioCut(parent,id){
   if(key)buildGanadi(parent,key,panel)
   else if(isOutfit(id))cutOutfit(outfitKey(id),true,panel)
   else cutPikachu(panel,true)
-  cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams,napRest},i)=>{
+  cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams,napRest,grids},i)=>{
    const [w,h,d,y]=frames[i],geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
    geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
@@ -388,6 +392,7 @@ function sewStudioCut(parent,id){
    geo.translate(0,-y,i===0?-headZ:0).scale(1/w,1/h,1/d)
    geo.setAttribute('napRest',new T.Float32BufferAttribute(napRest,4))
    geo.userData.seams=Uint8Array.from(seams)
+   geo.userData.grids=grids
    return geo
   }))
  }
@@ -692,14 +697,18 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
    `)
    shader.fragmentShader='varying float occlusion;varying vec3 thread;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
-    vec3 nap=fract(floor(thread*vec3(231.,171.,218.)+vec3(thread.y*17.,0.,thread.x*9.))*.1031);
-    nap+=dot(nap,nap.yzx+33.33);
-    float tuft=fract((nap.x+nap.y)*nap.z)-.5;
+    // Keep the broad soft highlight. Skip individual fibres once the
+    // footprint covers the whole tuft, including on a small phone.
     float visiblePile=1.-smoothstep(.012,.04,length(fwidth(thread)));
-    // A broader, soft glancing highlight follows the short pile.
+    float tuft=0.,sheen=0.;
+    if(visiblePile>0.){
+     vec3 nap=fract(floor(thread*vec3(231.,171.,218.)+vec3(thread.y*17.,0.,thread.x*9.))*.1031);
+     nap+=dot(nap,nap.yzx+33.33);
+     tuft=fract((nap.x+nap.y)*nap.z)-.5;
+     float brushed=sin(34.*thread.y+8.*sin(thread.x*15.+thread.z*31.)+tuft*6.);
+     sheen=brushed*visiblePile*grazing*.028;
+    }
     float pile=pow(clamp(grazing,0.,1.),2.3)*(.125+.08*tuft*visiblePile);
-    float brushed=sin(34.*thread.y+8.*sin(thread.x*15.+thread.z*31.)+tuft*6.);
-    float sheen=brushed*visiblePile*grazing*.028;
     vec3 bounce=vec3(1.,.94,.85)*(pile+sheen);
     outgoingLight=(outgoingLight*(.97+.135*tuft*visiblePile)+bounce)*max(.16,occlusion);
     #include <opaque_fragment>

@@ -84,12 +84,10 @@ export function shapeSurface(skin,surface){
  const {position,normal,color}=mesh.geometry.attributes
  if(skin.shaded&&color){
   color.array.set(original.attributes.color.array)
-  color.needsUpdate=true
  }
  skin.shaded=false
  if(skin.bent&&normal){
   normal.array.set(original.attributes.normal.array)
-  normal.needsUpdate=true
  }
  skin.bent=false
  if(!surface)return
@@ -147,6 +145,4 @@ export function shapeSurface(skin,surface){
    skin.bent=true
   }
  }
- if(skin.bent)normal.needsUpdate=true
- if(skin.shaded)color.needsUpdate=true
 }

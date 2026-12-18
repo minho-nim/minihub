@@ -3741,3 +3741,82 @@ test('방향 입력 전에는 40초를 보존하고 첫 이동부터 손을 떼�
  assert.equal(advanceAimClock(next,1,0,1),true)
  assert.equal(next.time,39)
 })
+
+import {frameBudget,queueRange,panelGrid,prepareDetail,setDetail,beginPatch,endPatch} from './render-budget.js'
+import {SphereGeometry} from 'three'
+test('움직이지 않는 인형도 이웃 귀 끝이나 받침이 바뀌면 접촉면을 다시 계산한다',()=>{
+ const a=clothSample('head',0),b=clothSample('earTip',.24),c=clothSample('foot',3)
+ const pile=[a,b,c]
+ clothStops(pile)
+ const first=a.rig.stops.slice()
+ assert.ok(first.length)
+ c.x+=.1;clothStops(pile)
+ assert.equal(a.rig.clothCache.dirty,false)
+ assert.deepEqual(a.rig.stops,first)
+ b.rig.parts[0].delta.x=.03;pose(b);clothStops(pile)
+ assert.ok(a.rig.clothCache.dirty)
+ assert.notDeepEqual(a.rig.stops,first)
+ clothStops([a,c])
+ assert.deepEqual(a.rig.stops,[])
+ const replacement=clothSample('tail',.24)
+ clothStops([a,replacement,c])
+ assert.deepEqual(a.rig.stops,first)
+})
+test('멀리 보이는 재단면을 줄여도 원본과 옆 인형은 유지하고 집게 근처에서 바로 복원한다',()=>{
+ const geo=new SphereGeometry(1,42,30)
+ geo.userData.grids=[panelGrid(geo)]
+ const original=geo.index.array.slice()
+ const make=()=>{
+  const mesh=new Mesh(new BufferGeometry().copy(geo))
+  const detail=prepareDetail(mesh.geometry,geo)
+  return {rig:{skins:[{mesh,detail}]}}
+ }
+ const a=make(),b=make(),skin=a.rig.skins[0]
+ setDetail(a,65,false)
+ const {start,count}=skin.mesh.geometry.drawRange
+ assert.equal(start,original.length)
+ assert.ok(count>0&&count<start)
+ for(const index of skin.mesh.geometry.index.array.subarray(start))assert.ok(index<geo.attributes.position.count)
+ assert.equal(b.rig.skins[0].mesh.geometry.drawRange.start,0)
+ setDetail(a,85,false)
+ assert.equal(skin.mesh.geometry.drawRange.start,start)
+ setDetail(a,65,true)
+ assert.deepEqual(skin.mesh.geometry.drawRange,{start:0,count:original.length})
+ assert.deepEqual(geo.index.array,original)
+ assert.deepEqual(skin.mesh.geometry.index.array.slice(0,original.length),original)
+ assert.equal(panelGrid(new SphereGeometry(1,8,6)),null)
+})
+test('화면 밖에서 기다리는 옷감은 누적한 변경 범위만 전송하고 같은 값은 재전송하지 않는다',()=>{
+ const attr=new Float32BufferAttribute(new Float32Array(27),3)
+ const skin={mesh:new Mesh(new BufferGeometry().setAttribute('position',attr))}
+ beginPatch(skin,false);endPatch(skin)
+ assert.equal(attr.version,0)
+ beginPatch(skin,false);attr.setY(3,.25);endPatch(skin)
+ assert.deepEqual(attr.updateRanges,[{start:10,count:1}])
+ beginPatch(skin,false);attr.setX(1,1);endPatch(skin)
+ assert.deepEqual(attr.updateRanges,[{start:3,count:8}])
+ queueRange(attr,18,24)
+ assert.deepEqual(attr.updateRanges,[{start:3,count:21}])
+ const version=attr.version
+ beginPatch(skin,false);attr.setX(1,0);attr.setX(1,1);endPatch(skin)
+ assert.equal(attr.version,version)
+ attr.clearUpdateRanges()
+ beginPatch(skin,false);attr.setY(3,0);endPatch(skin)
+ assert.deepEqual(attr.updateRanges,[{start:10,count:1}])
+})
+test('잠깐 느려진 화면은 해상도를 유지하고 지속적인 부하만 단계별로 조절한다',()=>{
+ for(const ring of [false,true]){
+  const budget=frameBudget()
+  let q=1
+  for(const dt of [.032,.032,.12,0,.1,.1,1,.1,.1])q=budget(q,dt,ring)
+  assert.equal(q,1)
+  q=budget(q,.1,ring)
+  assert.equal(q,ring?.64:.5)
+  for(let i=0;i<550;i++)q=budget(q,1/60,ring)
+  assert.equal(q,1)
+  for(let i=0;i<60;i++)q=budget(q,1/30,ring)
+  assert.equal(q,ring?.76:.64)
+  for(let i=0;i<30;i++)q=budget(q,1/60,ring)
+  assert.equal(q,ring?.76:.64)
+ }
+})

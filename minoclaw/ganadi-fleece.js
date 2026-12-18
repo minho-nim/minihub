@@ -33,12 +33,13 @@ function coat(material,pattern){
  material.onBeforeCompile=(shader,renderer)=>{
   prepare(shader,renderer)
   shader.uniforms.puppyPile={value:pileTexture()}
-  const vary='varying vec4 coatRest; varying vec3 coatAxis;\n'
+  const vary='varying vec4 coatRest; varying vec3 coatAxis; varying float coatScale;\n'
   shader.vertexShader=vary+(pattern?'attribute vec4 napRest;\n':'')+
    shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     coatRest=${pattern?'napRest':'vec4(position,.6)'};
     coatAxis=normal;
+    coatScale=projectionMatrix[1][1]*length(modelMatrix[0].xyz)/max(1.,-(viewMatrix*modelMatrix[3]).z);
    `)
   shader.fragmentShader=vary+'uniform sampler2D puppyPile;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
@@ -46,8 +47,14 @@ function coat(material,pattern){
    axis/=max(.0001,dot(axis,vec3(1.)));
    vec3 at=coatRest.xyz*${pattern?'1.54':'0.91'};
    // Use the undeformed cut, so the pile moves with the ears and paws.
-   float grain=dot(axis,vec3(texture2D(puppyPile,at.zy).r,
-    texture2D(puppyPile,at.xz).r,texture2D(puppyPile,at.xy).r))-.502;
+   // At a distance the fine mip is nearly uniform. Fade just the
+   // microscopic grain while retaining both broad layers of nap.
+   float detail=smoothstep(.055,.115,coatScale);
+   float grain=0.;
+   if(detail>0.){
+    grain=detail*(dot(axis,vec3(texture2D(puppyPile,at.zy).r,
+     texture2D(puppyPile,at.xz).r,texture2D(puppyPile,at.xy).r))-.502);
+   }
    float clumps=texture2D(puppyPile,vec2(at.x+.48*at.z,at.y-.46*at.z)*.32).r-.502;
    float pileMask=coatRest.a;
    ${pattern?'':'pileMask*=smoothstep(.22,.76,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)));'}
