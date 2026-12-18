@@ -22,7 +22,7 @@ const RULES: Rule[] = [
   { test: o => /\/api\/(mail|connections)/.test(o.path) && /로그인|비밀번호/.test(o.message), guide: () => ({ id: 'mail-login', immediate: true, title: '메일에 들어가지 못했어요', why: '메일 로그인 정보(앱 비밀번호)가 맞지 않거나 바뀌었어요.',
     steps: ['네이버·Gmail에서 앱 비밀번호를 새로 만들어요(로그인 비밀번호가 아니에요)', '설정 › 연결에서 그 메일을 다시 연결해요'], action: { label: '설정 › 연결 열기', settings: 'connect' } }) },
   { test: o => /네이버 API 키/.test(o.message), guide: () => ({ id: 'naver-key', immediate: true, title: '네이버 API 키를 확인해 주세요', why: '키가 맞지 않거나 그 기능(검색량·블로그 검색·이미지 검색) 사용 신청이 안 됐어요.',
-    steps: ['네이버 클라우드 › NAVER API HUB에서 쓰려는 기능을 신청해요', '설정 › 연결 › 네이버 API에 아이디와 비밀 열쇠를 다시 넣어요'], action: { label: '설정 › 연결 열기', settings: 'connect' } }) },
+    steps: ['네이버 클라우드 › NAVER API HUB에서 쓰려는 기능을 신청해요', '설정 › 연결 › 네이버 API에 Client ID와 Client Secret을 다시 넣어요'], action: { label: '설정 › 연결 열기', settings: 'connect' } }) },
   { test: o => /쿠팡|Access Key|Secret Key/.test(o.message) && /\/api\/coupang/.test(o.path), guide: () => ({ id: 'coupang-key', immediate: true, title: '쿠팡 파트너스 키를 확인해 주세요', why: '키가 맞지 않거나 아직 넣지 않았어요.',
     steps: ['쿠팡 파트너스 › 추가 기능 › 파트너스 API에서 키를 복사해요', '설정 › 연결 › 쿠팡 파트너스에 그대로 붙여 넣어요'], action: { label: '설정 › 연결 열기', settings: 'connect' } }) },
   { test: o => o.status === 0, guide: () => ({ id: 'offline', title: '인터넷이 끊긴 것 같아요', why: '두 번 연속 서버에 닿지 못했어요.',

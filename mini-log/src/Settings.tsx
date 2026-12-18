@@ -3,6 +3,7 @@ import { askConfirm } from './confirm';
 import { api } from '../../shared/client/api';
 import { announceConnections, useConnectionsChanged } from './connEvents';
 import { TrendKey } from './Trend';
+import { KeyGuide, KEY_GUIDES } from './KeyGuide';
 import { ExcludeEditor } from './CampaignTools';
 import { emptyExcludes, readExcludes, type Excludes } from './campaignRules';
 import { loadPrefs } from './campaignFinder';
@@ -103,8 +104,9 @@ export function CoupangKeyBox({ onChanged }: { onChanged: () => void }) {
       )}
       {open && (
         <form className="set-key-form" onSubmit={e => { e.preventDefault(); void save(); }}>
-          <label className="small">Access Key<input className="input" autoComplete="off" spellCheck={false} value={access} onChange={e => setAccess(e.target.value)} /></label>
-          <label className="small">Secret Key<input className="input" type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} /></label>
+          <KeyGuide guide={KEY_GUIDES.coupang} title="쿠팡 파트너스" />
+          <label className="small">Access Key<input className="input" name="coupang-access" autoComplete="off" spellCheck={false} value={access} onChange={e => setAccess(e.target.value)} /></label>
+          <label className="small">Secret Key<input className="input" name="coupang-secret" type="password" autoComplete="new-password" value={secret} onChange={e => setSecret(e.target.value)} /></label>
           <div className="ai-row"><button type="submit" className="btn small primary" disabled={busy || !access.trim() || !secret.trim()}>{busy ? '확인하는 중…' : '저장'}</button><button type="button" className="btn small ghost" onClick={() => setOpen(false)}>취소</button></div>
         </form>
       )}
@@ -145,10 +147,11 @@ export function SearchAdKeyBox({ onChanged }: { onChanged: () => void }) {
       )}
       {open && (
         <form className="set-key-form" onSubmit={e => { e.preventDefault(); void save(); }}>
-          <span className="muted small">searchad.naver.com › 도구 › API 사용 관리에서 받아요(광고를 하지 않아도 무료). 비밀키는 암호화해 이 계정에만 저장해요.</span>
-          <label className="small">고객 ID(CUSTOMER_ID)<input className="input" inputMode="numeric" autoComplete="off" spellCheck={false} value={customer} onChange={e => setCustomer(e.target.value)} /></label>
-          <label className="small">액세스라이선스<input className="input" autoComplete="off" spellCheck={false} value={access} onChange={e => setAccess(e.target.value)} /></label>
-          <label className="small">비밀키<input className="input" type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} /></label>
+          <KeyGuide guide={KEY_GUIDES.searchad} title="네이버 검색광고" />
+          <label className="small">고객 ID(CUSTOMER_ID)<input className="input" name="searchad-customer" inputMode="numeric" autoComplete="off" spellCheck={false} value={customer} onChange={e => setCustomer(e.target.value)} /></label>
+          <label className="small">액세스라이선스<input className="input" name="searchad-access" autoComplete="off" spellCheck={false} value={access} onChange={e => setAccess(e.target.value)} /></label>
+          <label className="small">비밀키<input className="input" name="searchad-secret" type="password" autoComplete="new-password" value={secret} onChange={e => setSecret(e.target.value)} /></label>
+          <span className="muted small">무료예요. 비밀키는 암호화해 이 계정에만 저장해요.</span>
           <div className="ai-row"><button type="submit" className="btn small primary" disabled={busy || !customer.trim() || !access.trim() || !secret.trim() || key?.can_save === false}>{busy ? '저장 중…' : '저장'}</button><button type="button" className="btn small ghost" onClick={() => setOpen(false)}>취소</button></div>
           {key?.can_save === false && <span className="muted small">아직 화면에서는 저장할 수 없어요(서버 암호화 키 없음).</span>}
         </form>
