@@ -2238,8 +2238,11 @@ if(setupRooms&&$('roomButton')){
  // fabric colours and the player's own lighting stay untouched.
  const light=new T.Vector3()
  function visitorLights(ctx,w,h){
+  const lens=ringMode?renderRing.camera:camera
   const point=(x,y,z)=>{
-   light.set(x,y,z).applyMatrix4(shell.matrixWorld).project(camera)
+   light.set(x,y,z)
+   if(!ringMode)light.applyMatrix4(shell.matrixWorld)
+   light.project(lens)
    return [(light.x+1)*w/2,(1-light.y)*h/2]
   }
   const edge=3.33,front=2.31
@@ -2250,16 +2253,30 @@ if(setupRooms&&$('roomButton')){
    const a=point(x,y,z),b=point(u,v,d)
    ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])
   }
-  if(camera.position.z>front*depthFactor){
+  if(ringMode){
+   // Front columns and marquee of the pink clip cabinet. The plushes
+   // between them keep their colours. Only the outgoing copy is tinted.
+   for(const side of [-1,1]){
+    strip(side*3.28,-2.46,4.094,side*3.28,4.41,4.094)
+    strip(side*2.98,-2.37,3.605,side*2.98,4.34,3.605)
+   }
+   strip(-3.43,4.414,4.15,3.43,4.414,4.15)
+   // Leave a break behind the protruding red button and its white base.
+   strip(-3.42,-2.65,4.14,-3.02,-2.65,4.14)
+   strip(-1.15,-2.65,4.14,3.42,-2.65,4.14)
+  }else if(camera.position.z>front*depthFactor){
    for(const x of [-edge,edge])strip(x,2.1,front,x,7.4,front)
    strip(-edge,7.43,2.4,edge,7.43,2.4)
   }
-  if(Math.abs(camera.position.x)>3.5*widthFactor){
+  if(!ringMode&&Math.abs(camera.position.x)>3.5*widthFactor){
    const side=Math.sign(camera.position.x)*3.45
    for(const z of [-2,2.29])strip(side,2.1,z,side,7.4,z)
   }
-  const unit=h*camera.projectionMatrix.elements[5]/(2*camera.position.distanceTo(machine.position))
-  for(const [width,color] of [[.33,'#ff4fa444'],[.17,'#ff62b9bb'],[.067,'#ffe1fb']]){
+  const depth=ringMode?lens.position.z-4.1:lens.position.distanceTo(machine.position)
+  const unit=h*lens.projectionMatrix.elements[5]/(2*depth)
+  const glow=ringMode?[[.41,'#16467188'],[.19,'#12bdf5'],[.07,'#cdffff']]:
+   [[.33,'#ff4fa444'],[.17,'#ff62b9bb'],[.067,'#ffe1fb']]
+  for(const [width,color] of glow){
    ctx.lineWidth=Math.max(1,unit*Number(width));ctx.strokeStyle=String(color);ctx.stroke()
   }
   ctx.restore()

@@ -80,6 +80,8 @@ body[data-trial] header #roomButton[data-live]{color:#ffbdcf}
  #resetTrial span{display:none}
  body[data-trial] header #book{padding-inline:2px}
  body[data-trial] header .logo small{display:none}
+ body[data-trial] header .logo{font-size:13px}
+ body[data-trial] header #roomButton{margin-left:4px}
 }
 body[data-trial][data-ring][data-twins] #view{width:100%;flex:1}
 .kickChoice{display:flex;align-items:center;margin-top:14px;min-height:44px;gap:8px;font-size:14px}

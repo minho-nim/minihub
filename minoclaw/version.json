@@ -1,13 +1,13 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.34",
+  "version": "0.29.35",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
       "title": "회원과 체험판 같이 보기",
-      "detail": "8자리 코드로 서로의 기계를 관전할 수 있어요. 회전 클립 뽑기로 바꿔도 옆 기계가 함께 바뀌어요.",
+      "detail": "8자리 코드로 서로의 기계를 관전할 수 있어요. 회전 클립 뽑기는 내 기계에 분홍색, 친구 기계에 하늘색 조명이 켜져요.",
       "trial": true,
       "trialOnly": false
     },

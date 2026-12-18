@@ -376,7 +376,7 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
   if(!ctx)return
   ctx.clearRect(0,0,w,h)
   ctx.drawImage(canvas,0,0,w,h)
-  if(machine!==names.length-1)lights(ctx,w,h)
+  lights(ctx,w,h)
   encoding=true
   preview.toBlob(image=>{
    encoding=false
