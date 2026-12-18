@@ -444,8 +444,8 @@ export function sewExtra(parent,id){
   }
   if(id===9){
    sweep(parent,fur,[[0,-.433,-.12,0],[0,-.517,-.418,.149],[0,-.61,-.683,.118],
-    [.047,-.537,-.86,.096],[.075,-.368,-.947,.069],[.086,-.26,-.957,0]])
-   sweep(parent,0xffe69a,[[0,-.598,-.276,0],[0,-.659,-.432,.062],[0,-.712,-.68,.056],[.05,-.605,-.892,.044],[.075,-.387,-.997,0]])
+    [.047,-.537,-.86,.096],[.075,-.368,-.947,.069],[.086,-.26,-.957,0]],1,2)
+   sweep(parent,0xffe69a,[[0,-.598,-.276,0],[0,-.659,-.432,.062],[0,-.712,-.68,.056],[.05,-.605,-.892,.044],[.075,-.387,-.997,0]],1,2)
   }
   // Follow the surface of the stuffed tail with one continuous embroidered curl.
   if(id===23||id===24||id===25){
@@ -460,7 +460,7 @@ export function sewExtra(parent,id){
       -.299+side*.162*Math.sqrt(1-r*r),
       i===0||i===23?0:.022]
     })
-    sweep(parent,large?0xd1af71:0xe6dacc,path,.65)
+    sweep(parent,large?0xd1af71:0xe6dacc,path,.65,2)
    }
   }
   for(const p of pieces){
@@ -468,7 +468,7 @@ export function sewExtra(parent,id){
    part.rotation.z=p.angle
    if(p.kind==='ear'||p.kind==='earTip'||p.shape.startsWith('earPatch')||
       (id===22&&p.color===0xff822b))part.userData.seam=1
-   else if(p.kind==='tail')part.userData.seam=2
+   else if(p.kind==='tail'||(id===9&&p.shape==='cat'&&p.z<-.9))part.userData.seam=2
    else if(p.kind==='arm'||p.shape==='cuff')part.userData.seam=3
    else if(p.kind==='foot')part.userData.seam=4
    if(p.shape==='claw')part.rotation.x=-.79
@@ -1185,7 +1185,7 @@ export function finish(parent,id){
 }
 
 // Shape a closed panel around a curved centreline with varying cross sections.
-export function sweep(parent,color,points,depth=1){
+export function sweep(parent,color,points,depth=1,seam=0){
  const rear=points.every(p=>Math.abs(p[0])<.1)||points.every(p=>p[2]<-.25)
  const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)),false,'catmullrom')
  const radii=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(p[3],0,0)),false,'catmullrom')
@@ -1206,5 +1206,6 @@ export function sweep(parent,color,points,depth=1){
  geo.computeVertexNormals()
  item.geometry=geo
  item.userData.temporary=true
+ item.userData.seam=seam
  item.userData.thread=points.every(p=>p[3]<.016)
 }

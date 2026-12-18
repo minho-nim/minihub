@@ -357,7 +357,7 @@ export function pattern(id){
   }
   const end=-.948
   if(!flame)pads.push(['tail',0,-.49,-.412,.14],['tail',0,-.443,-.667,.108],['tail',0,-.29,-.824,.09],['tail',0,-.214,-.966,.06])
-  else pads.push(['tail',0,-.517,-.418,.149],['tail',0,-.61,-.683,.118],['tail',.074,-.413,end,.092])
+  else pads.push(['tail',0,-.517,-.418,.149],['tail',0,-.61,-.683,.118],['tail',.047,-.537,-.86,.096],['tail',.074,-.413,end,.092])
   if(flame){
    piece(0xed3825,.086,-.187,end,.108,.226,.103,-.17,'cat','tail')
    for(const s of [-1,1]){

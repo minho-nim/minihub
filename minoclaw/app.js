@@ -1845,8 +1845,8 @@ function physics(dt){
    const span=a.size+b.size
    const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
    if(dx*dx+dy*dy+dz*dz>span*span&&a.bearing!==b&&b.bearing!==a){
-    // A trailing ear can reach past both body envelopes.
-    if(!pass&&(a.rig.longEars||b.rig.longEars))brushNeighbours(a,b,grips.has(a)||grips.has(b))
+    // A trailing ear or tail can reach past both body envelopes.
+    if(!pass&&(a.rig.extended||b.rig.extended))brushNeighbours(a,b,grips.has(a)||grips.has(b))
     continue
    }
    if(!pass)brushNeighbours(a,b,grips.has(a)||grips.has(b))

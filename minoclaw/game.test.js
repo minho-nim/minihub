@@ -4306,3 +4306,85 @@ test('선 귀, 늘어진 귀, 짧은 귀와 되접힌 귀는 누른 쪽만 휘�
   assert.ok(tip.world.distanceTo(pressed)<1e-6,id)
  }
 })
+
+test('꼬리 접점은 엉덩이부터 끊김 없이 이어지고 접점을 추가해도 질량이 유지된다',async()=>{
+ const {available}=await import('./lineup.js')
+ for(const id of available){
+  const {tails,parts,links,panels}=stockEars(id).rig
+  if(hasCut(id)){
+   const count=sewnCut(id).pads.filter(([kind])=>kind==='tail').length
+   assert.ok(Math.abs(tails.reduce((m,p)=>m+p.m,0)-count*.015)<1e-7,id)
+  }
+  if([3,4,5].includes(id))assert.equal(tails.length,1)
+  if(!tails.length)continue
+  const root=tails.find(p=>!p.previous)
+  assert.equal(root.parent,parts[1])
+  assert.equal(links.filter(l=>l.tip.kind==='tail').length,tails.length-1)
+  if(tails.length===1){
+   assert.ok(root.foldTravel<root.r*.5)
+   continue
+  }
+  const seen=new Set()
+  for(let p=root;p;p=tails.find(q=>q.previous===p)){
+   assert.ok(!seen.has(p)&&p.parent===parts[1]&&panels.includes(p),id)
+   if(p.previous)assert.ok(p.rest.distanceTo(p.previous.rest)<p.r+p.previous.r,id)
+   seen.add(p)
+  }
+  assert.equal(seen.size,tails.length)
+  if(id===14)assert.ok(Math.abs(root.rest.x)<.03)
+ }
+})
+
+test('꼬리가 이웃 머리에 눌리면 밑동을 유지하며 감싸고, 치우면 제자리로 돌아온다',()=>{
+ for(const id of [6,9,10,14,15,23,29,42,46,47]){
+  const t=stockEars(id),{tails,links}=t.rig
+  const root=tails.find(p=>!p.previous),tip=tails.find(p=>!tails.some(q=>q.previous===p))
+  for(let i=0;i<135;i++)stepEars(t)
+  const before=tip.delta.clone(),base=root.delta.clone()
+  const other=clothSample('head',0),head=other.rig.parts[0]
+  head.r=.65*t.size
+  other.rig.reach=head.r
+  const axis=tip.world.clone().sub(t.rig.parts[1].world).normalize().lerp(new Vector3(-.7,.2,-.5),.53).normalize()
+  const center=tip.world.clone().addScaledVector(axis,head.r+tip.r*t.size-Math.min(.155,tip.r*1.25))
+  other.x=center.x;other.y=t.y+center.y;other.z=center.z;pose(other)
+  const gap=()=>Math.min(...tails.map(p=>p.world.distanceTo(center)-head.r-p.r*t.size))
+  assert.ok(gap()<-.05,id)
+  // Hold the two bodies still. Lateral displacement alone cannot pass this check.
+  for(let i=0;i<100;i++){brushNeighbours(t,other,true);stepEars(t)}
+  assert.ok(gap()>-.024,id)
+  assert.ok(tip.delta.distanceTo(before)>.04&&root.delta.distanceTo(base)<.025,id)
+  for(const {root,tip,span} of links)if(tip.kind==='tail'){
+   const ratio=tip.world.distanceTo(root.world)/(t.size*span)
+   assert.ok(ratio>.85&&ratio<1.10,id)
+  }
+  const frame=capturePose(t),pressed=tip.world.clone()
+  stepEars(t)
+  assert.ok(pressed.distanceTo(tip.world)<.035,id)
+  for(let i=0;i<165;i++)stepEars(t)
+  assert.ok(tip.delta.distanceTo(before)<.002,id)
+  applyPose(frame)
+  assert.ok(tip.world.distanceTo(pressed)<1e-6,id)
+ }
+})
+
+test('맞닿은 꼬리의 봉제선은 두 접점 사이로 돌출돼도 상대 외피를 뚫지 않는다',()=>{
+ for(const kind of ['head','earTip','tail']){
+  const a=clothSample('tail',0),b=clothSample(kind,.34)
+  a.rig.parts[0].mobility=.65
+  for(const [t,x] of [[a,.198],[b,-.17]]){
+   t.y=4
+   const geo=new BufferGeometry()
+   geo.setAttribute('position',new Float32BufferAttribute([x,0,0,-x,0,0],3))
+   t.obj=new Mesh(geo)
+   pose(t)
+  }
+  const edge=t=>t.x+t.obj.geometry.attributes.position.getX(0)
+  assert.ok(edge(a)>edge(b))
+  clothStops([a,b]);deform(a);deform(b)
+  assert.ok(edge(a)<=edge(b))
+  assert.ok(a.obj.geometry.attributes.position.getX(1)<-.19)
+  b.x+=1;clothStops([a,b]);deform(a)
+  assert.ok(edge(a)>.197)
+  unbind(a);unbind(b)
+ }
+})

@@ -11,7 +11,7 @@ export function buildPlush(parent,id){
  const bunny=id%3===2,cat=id%3===1
  sew(parent,id)
  if(id>=6){dressPhoto(id-6,dot,(...args)=>sweep(parent,...args));finish(parent,id);return}
- dot(fur,0,-.55,-.387,.156)
+ dot(fur,0,-.55,-.387,.156).userData.seam=2
  for(const side of [-1,1]){
   const earMesh=cat?dot(ear,side*.416,.684,-.035,.196,.244,.153,'cat'):
     bunny?dot(ear,side*.25,.92,-.025,.145,.405,.159,'bunny'):
