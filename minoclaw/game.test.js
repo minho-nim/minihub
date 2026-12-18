@@ -3477,12 +3477,12 @@ test('성공·빈 클립·미끄러짐·빗나감 다시보기는 실제 시도�
   const t=clipTable([...Array(15).keys()])
   t.angle=-index*t.pitch+(error-lead)*omega
   t.empty.add((index+8)%16)
-  assert.deepEqual(clipReplay(t,0,true),[])
+  assert.deepEqual(clipReplay(t,0),[])
   fire(t)
-  const before=structuredClone(t),take=clipReplay(t,.6,true)
+  const before=structuredClone(t),take=clipReplay(t,.6)
   assert.deepEqual(t,before)
   assert.equal(take[0].zoom,.6)
-  assert.equal(take.at(-1).zoom,1)
+  assert.ok(take.every(frame=>frame.zoom===.6))
   assert.ok(take.length>75&&take.length<100)
   let result
   for(const frame of take){
@@ -3644,4 +3644,69 @@ test('같은 원단을 공유해도 흰 천과 자수의 색, 요철은 다른 �
  a.relief.fill(0)
  assert.deepEqual(sample(true),b)
  for(let i=4;i<b.rgba.length;i+=8)assert.equal(a.rgba[i],b.rgba[i])
+})
+
+import {roundHistory,lensStep,lensEase,gifFrame} from './round.js'
+
+test('두 기계는 같은 결과판을 쓰고 실패·빈 클립·동시 획득과 다음 기록을 따로 센다',()=>{
+ const history=roundHistory(attemptRuns(2))
+ assert.equal(history.begin(0),1)
+ assert.equal(history.begin(0),1)
+ assert.equal(history.finish().message,'1회차 · 인형을 잡지 못했어요')
+ assert.equal(history.begin(1),1)
+ assert.equal(history.finish('인형이 없어요',true).status,'empty')
+ for(const machine of [0,1]){
+  assert.equal(history.begin(machine),2)
+  history.prize({name:'인형',reward:15})
+  const result=history.finish()
+  assert.equal(result.message,'2회 만에 뽑았어요!\n인형  +15 P')
+  assert.equal(replayInfo(result.tries,result.won).caption,'2회 만에 뽑았어요!')
+  assert.equal(history.finish(),undefined)
+  history.prize({name:'중복',reward:15})
+  assert.deepEqual(history.stats(machine),{plays:2,wins:1})
+ }
+ assert.equal(history.begin(0),1)
+ history.prize({name:'첫째',reward:15})
+ history.prize({name:'둘째',reward:20})
+ assert.equal(history.finish().message,'1회 만에 뽑았어요!\n2개 동시 획득  +35 P')
+ assert.deepEqual(history.stats(0),{plays:3,wins:3})
+ assert.deepEqual(history.stats(1),{plays:2,wins:1})
+})
+
+test('정면 확대는 같은 시간에 같은 배율에 도착하고 움직임 줄이기를 따른다',()=>{
+ for(const hz of [30,60,90,120]){
+  let u=0
+  for(let i=1;i<=hz;i++){
+   const next=lensStep(u,true,1/hz)
+   assert.ok(lensEase(next)>=lensEase(u))
+   assert.ok(Math.abs(next-Math.min(1,i/(hz*.56)))<1e-10)
+   u=next
+  }
+  assert.equal(u,1)
+  for(let i=0;i<hz;i++)u=lensStep(u,false,1/hz)
+  assert.equal(u,0)
+ }
+ assert.equal(lensStep(.25,true,.01,true),1)
+ assert.equal(lensStep(.62,false,.01,true),0)
+})
+
+test('같은 GIF 저장 방식으로 짧은 판과 긴 판의 첫 장면·마지막 장면·재생 시간을 보존한다',()=>{
+ for(const count of [1,2,3,9,80,91,360,490,599,600]){
+  let index=0,total=0,n=0
+  while(true){
+   const {next,last,delay}=gifFrame(index,count)
+   n++
+   if(last){
+    assert.equal(index,count-1)
+    assert.equal(delay,600)
+    break
+   }
+   assert.ok(next>index&&next<count)
+   if(count<=360)assert.ok(delay<=60)
+   total+=delay
+   index=next
+  }
+  assert.equal(total,(count-1)*20)
+  assert.ok(n<=121)
+ }
 })

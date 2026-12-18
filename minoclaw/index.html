@@ -226,9 +226,9 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 @media(max-width:400px){header{gap:2px;padding:0 5px}#book,#studio{padding:0 5px}.logo svg{display:none}}
 #library section{padding:8px 0;border-top:1px solid #45494b}#library .tools button{flex:1;height:auto;min-height:44px;overflow-wrap:anywhere}#library img.sheet{width:100%;height:auto;margin-top:8px}#library button{white-space:normal}
 
-#side,#replay{position:absolute;top:3%;height:44px;padding:0 14px;background:#15212ded;color:white;font-size:13px;border:1px solid #668097;border-radius:10px}
-#side{left:4%}#replay{right:4%;color:#ffda79}
-#side[hidden],#replay[hidden]{display:none}
+#side{position:absolute;top:3%;height:44px;padding:0 14px;background:#15212ded;color:white;font-size:13px;border:1px solid #668097;border-radius:10px}
+#side{left:4%}
+#side[hidden]{display:none}
 #pileMap{position:relative;aspect-ratio:1.46;background:#172127;border:2px solid #72808b;border-radius:8px;overflow:hidden}
 #pileMap span{position:absolute;bottom:0;left:0;display:grid;place-items:center;width:22%;height:33%;font-size:12px;color:#bcc8cc;border:1px dashed #77898f}
 #pileMap button{position:absolute;margin:0;aspect-ratio:1;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#38424b;box-shadow:0 2px 7px #0008;min-height:0;height:auto}
@@ -310,9 +310,8 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 /* Blend the close camera into the cabinet surround. */
 #view{min-width:0;isolation:isolate}
 #scene.closeup{border-radius:20px;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent),linear-gradient(transparent,#000 5%,#000 94%,transparent);mask-composite:intersect}
-#view #focus,#view #side,#view #replay{top:3%;height:44px;padding:0 13px;background:#0e1e2ee8;border:1px solid #708498;border-radius:12px;box-shadow:0 2px 6px #00132740}
-#view #replay{right:auto;left:50%;translate:-50% 0}
-@media(max-width:380px){#view #replay{padding:0 6px;font-size:11px}#view #focus,#view #side{padding:0 8px}}
+#view #focus,#view #side{top:3%;height:44px;padding:0 13px;background:#0e1e2ee8;border:1px solid #708498;border-radius:12px;box-shadow:0 2px 6px #00132740}
+@media(max-width:380px){#view #focus,#view #side{padding:0 8px}}
 #releaseLink{display:flex;align-items:center;gap:9px;padding:0 16px;font-size:15px}
 #releaseLink span{margin-left:auto;font-size:24px}
 #releaseLink b,#release h2 b{color:#ffc969;font-weight:600}
@@ -326,9 +325,18 @@ dialog button,.tools button,#library button,.shop button,.results button,#dexLin
 #release summary{cursor:pointer;padding:13px 0;color:#fafaf7}
 #release p{margin-top:0}
 #backToHelp{margin-top:5px;font-size:15px}
-#gif{position:absolute;top:3%;left:4%;border-radius:12px;padding:0 13px;height:44px;background:#162b40ef;border:1px solid #8091a3;color:#ffda79;font-size:13px}
-#gif[hidden]{display:none}
-#side:not([hidden])+#gif{top:auto;bottom:4%}
+#replayActions{grid-column:1/-1;display:flex;gap:10px;margin:12px 0}
+#replayActions[hidden],#gif[hidden]{display:none}
+#replayActions button{flex:1;min-height:46px;padding:0 6px;border-radius:5px;border:1px solid #252c34;background:#303b45;color:#fff;font-size:14px;gap:7px;box-shadow:0 2px #141b22,inset 0 1px #ffffff2e;white-space:nowrap}
+#replayActions button:active{transform:translateY(2px);box-shadow:none}
+#replayActions svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+body[data-replaying] #replay svg{display:none}
+body[data-result] :is(.top,.controls,#ringPush){display:none}
+body[data-result] #coin{display:flex;grid-column:1/-1;justify-content:center;align-items:center}
+@media(max-width:760px) and (orientation:portrait){
+ #replayActions{margin:0 0 2px}
+ #replayActions button{font-size:13px;gap:5px;min-height:44px}
+}
 #gifPreview img{max-width:100%;max-height:45dvh;display:block;border-radius:12px;margin:14px auto}
 #gifActions{display:flex;gap:8px}
 #gifActions button,#gifActions a{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px;font-size:15px;padding:6px;margin:0;border-radius:9px}
@@ -348,28 +356,25 @@ main[inert] aside{opacity:.52}
  body[data-trial] header :is(#studio,#book,#resetTrial){font-size:12px;padding:0 5px;white-space:nowrap}
  body[data-trial] header :is(#sound,#help){min-width:30px;padding:0 4px}
  body[data-trial] #book svg{display:none}
- #gif{padding:0 8px;font-size:12px}
 }
 
-#ringDeck,body[data-ring] :is(#view>.hints,#view>button,.top,.controls,#coin),#studio[hidden]{display:none}
-body[data-ring]:not([data-ring-play]) #view :is(#gif,#replay):not([hidden]){display:block}
-body[data-ring] #view #replay{left:auto;right:4%;translate:none}
+#roundDeck,body[data-ring] :is(#view>.hints,#view>button,.top,.controls),body[data-ring-play] #coin,#studio[hidden]{display:none}
 body[data-ring] #scene.closeup{mask-image:none;border-radius:0}
 body[data-ring] #view{cursor:default;overflow:hidden;border-radius:12px}
-body[data-ring]:not([data-ring-play]) #coin{display:flex;grid-column:1/-1;justify-content:center;align-items:center;margin-top:10px}
+body[data-ring]:not([data-ring-play],[data-result]) #coin{display:flex;grid-column:1/-1;justify-content:center;align-items:center;margin-top:10px}
 body[data-ring]:not([data-ring-play]) :is(#ringSight,#ringPush){display:none}
-body[data-ring]:not([data-ring-play]) #ringDeck{gap:12px}
-body[data-ring]:not([data-ring-play]) #ringDeck dl{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px}
-body[data-ring]:not([data-ring-play]) #ringDeck dd{font-size:19px}
-body[data-ring]:not([data-ring-play]) #ringDeck dd+dt{margin-left:24px}
-body[data-ring-play] #view #focus:not([hidden]){display:flex;top:auto;bottom:3%}
+body:is([data-ring],[data-result]):not([data-ring-play]) #roundDeck{gap:9px}
+body:is([data-ring],[data-result]):not([data-ring-play]) #roundDeck dl{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px}
+body:is([data-ring],[data-result]):not([data-ring-play]) #roundDeck dd{font-size:19px}
+body:is([data-ring],[data-result]):not([data-ring-play]) #roundDeck dd+dt{margin-left:24px}
+body[data-ring-play] #view #focus:not([hidden]){display:flex}
 body[data-ring-play] #ringPush:focus-visible{outline-offset:10px}
-body[data-ring] #ringFeedback{overflow-wrap:anywhere}
-body[data-ring] #ringText{min-width:0;white-space:pre-line}
+ #roundFeedback{overflow-wrap:anywhere}
+ #roundText{min-width:0;white-space:pre-line}
 body[data-ring] #ringTarget{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(min-width:761px){body[data-ring] main{padding-block:80px 24px}body[data-ring] #view{width:min(62vw,81dvh)}}
 @media(max-height:550px) and (orientation:landscape){body[data-ring] main{padding-block:45px 8px}}
-body[data-ring] #ringDeck{grid-column:1/-1;display:grid;grid-template-columns:1fr 116px;gap:18px 12px;align-items:center}
+body:is([data-ring],[data-result]) #roundDeck{grid-column:1/-1;display:grid;grid-template-columns:1fr 116px;gap:18px 12px;align-items:center}
 #ringSight{display:none}
 body[data-ring] #ringSight:not([hidden]){display:block;position:absolute;top:10px;left:50%;translate:-50% 0;width:min(88%,440px);padding:10px 17px 14px;border-radius:15px;pointer-events:none;background:linear-gradient(#292739,#10111c);box-shadow:0 4px 0 #0e0b18,0 7px 15px #130a287d,inset 0 1px 0 #ffffff4a;border:1px solid #79718a}
 .ringTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;min-height:28px;font-size:16px;white-space:nowrap;margin-bottom:10px}
@@ -386,36 +391,46 @@ body[data-ring] #ringSight:not([hidden]){display:block;position:absolute;top:10p
 #ringSight[data-empty] #ringNeedle{filter:grayscale(1)}
 #ringSight[data-empty] #ringWindow{background:#ae854744;border-color:#ffc667;box-shadow:none}
 #ringSight[data-empty] #ringTarget{color:#ffce79}
-#ringFeedback{grid-column:1/-1;border:2px solid #464448;border-radius:5px;box-shadow:inset 0 2px 4px #000,0 1px white;background:#181a1b;color:#ffce79;display:flex;align-items:center;justify-content:center;gap:9px;text-align:center;font-size:16px;min-height:57px;padding:6px 8px;word-break:keep-all}
-#ringBadge:empty{display:none}
-#ringBadge{flex:none;padding:4px 8px;font-size:16px;color:#10121b;background:#ffcd66;border-radius:4px}
-#ringFeedback[data-outcome=win] #ringBadge{background:#69f7c8}
-#ringFeedback[data-outcome=miss] #ringBadge{background:#ff8596}
-#ringFeedback[data-outcome] #ringText{color:#fffbf3;font-size:14px}
+#roundFeedback{grid-column:1/-1;border:2px solid #464448;border-radius:5px;box-shadow:inset 0 2px 4px #000,0 1px white;background:#181a1b;color:#ffce79;display:flex;align-items:center;justify-content:center;gap:9px;text-align:center;font-size:16px;min-height:57px;padding:6px 8px;word-break:keep-all}
+#roundBadge:empty{display:none}
+#roundBadge{flex:none;padding:4px 8px;font-size:16px;color:#10121b;background:#ffcd66;border-radius:4px}
+#roundFeedback[data-outcome=win] #roundBadge{background:#69f7c8}
+#roundFeedback[data-outcome=miss] #roundBadge{background:#ff8596}
+#roundFeedback[data-outcome] #roundText{color:#fffbf3;font-size:14px}
 @media(max-width:520px),(max-height:580px){
  body[data-ring] #ringSight{padding:6px 13px 10px;top:3%;border-radius:11px}
  .ringTitle{min-height:22px;font-size:14px;margin-bottom:7px}
  .ringScale{height:20px}
- #ringBadge{font-size:14px;padding:4px 6px}
- #ringFeedback[data-outcome] #ringText{font-size:13px}
+ #roundBadge{font-size:14px;padding:4px 6px}
+ #roundFeedback[data-outcome] #roundText{font-size:13px}
 }
 @media(max-height:650px) and (orientation:portrait),(max-height:480px) and (orientation:landscape){
  body[data-ring] #ringSight{top:2%;padding-block:2px 7px}
  .ringTitle{font-size:12px;min-height:19px;margin-bottom:4px}
  .ringScale{height:15px}
 }
-#ringDeck dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:0 8px;color:#464441;font-size:15px}
-#ringDeck dd{margin:0;font:700 24px monospace;color:#201e21}
+#roundDeck dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:0 8px;color:#464441;font-size:15px}
+#roundDeck dd{margin:0;font:700 24px monospace;color:#201e21}
 #ringPush{width:94px;height:94px;justify-self:center;border-radius:50%;font-size:21px;font-weight:700;color:white;background:radial-gradient(ellipse at 41% 16%,#ff7f90,#e02051 62%,#b01c40);box-shadow:inset 0 3px #ffacb9,0 4px #9a152e,0 2px 0 9px #27262b,0 5px 0 10px #a09d98;text-shadow:0 1px #850c32;margin:8px 0 11px}
 #ringPush:disabled{transform:translateY(4px);box-shadow:inset 0 3px #941632,0 0 0 9px #27262b;filter:brightness(.88);cursor:default}
 .shop+.shop{margin-top:9px}.shop button.active :is(em,small){color:#49310b}
 #openRing{height:auto;min-height:65px;white-space:normal}
 #openRing small{line-height:1.5}#openRing em{color:#ffb9ca;white-space:nowrap}
 @media(max-width:760px) and (orientation:portrait){
- body[data-ring] #ringDeck{grid-template-columns:1fr 42%;gap:9px}
- #ringFeedback{min-height:46px;font-size:15px}
+ body:is([data-ring],[data-result]) #roundDeck{grid-template-columns:1fr 42%;gap:9px}
+ #roundFeedback{min-height:46px;font-size:15px}
  #ringPush{width:clamp(68px,10dvh,86px);height:auto;aspect-ratio:1;font-size:18px}
- #ringDeck dl{padding-inline:12px}
+ #roundDeck dl{padding-inline:12px}
+}
+body[data-result] #roundDeck{gap:8px}
+body[data-result] #roundFeedback{min-height:55px}
+body[data-result] #roundText{line-height:1.42}
+body[data-result] #roundDeck dl{font-size:13px}
+body[data-result] #roundDeck dd{font-size:16px}
+body[data-result] .panel:not(#tray){row-gap:10px}
+@media(max-width:360px){
+ #replayActions button{font-size:12px;padding-inline:3px}
+ body[data-result] #roundText{font-size:12px}
 }
 </style></head>
 <body>
@@ -429,15 +444,19 @@ body[data-ring] #ringSight:not([hidden]){display:block;position:absolute;top:10p
  <div class="ringTitle"><span id="ringTarget"></span><b id="ringCall"></b></div>
  <div class="ringScale"><i id="ringWindow"></i><i id="ringNeedle"></i></div>
 </div>
-<button id="side" hidden>측면 보기</button><button id="gif" hidden>GIF 저장</button><button id="replay" hidden>다시 보기 ×0.5</button><button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
+<button id="side" hidden>측면 보기</button><button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
 <aside><button id="machines"><span><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 16h16M12 2v5l-3 4 2 2m1-6 3 4-2 2M8 19h3"/></svg><span id="model"></span> ▾</span><b id="points"></b></button><div class="panel">
-<div id="ringDeck">
- <div id="ringFeedback" role="status" aria-atomic="true"><b id="ringBadge"></b><span id="ringText">코인을 넣으면 원판이 돌아가요</span></div>
- <dl><dt>시도</dt><dd id="ringPlays">0</dd><dt>획득</dt><dd id="ringWins">0</dd></dl>
+<div id="roundDeck">
+ <div id="roundFeedback" role="status" aria-atomic="true"><b id="roundBadge"></b><span id="roundText">코인을 넣으면 원판이 돌아가요</span></div>
+ <dl><dt>시도</dt><dd id="roundPlays">0</dd><dt>획득</dt><dd id="roundWins">0</dd></dl>
  <button id="ringPush" disabled aria-keyshortcuts="Space Enter">누르기</button>
 </div>
 <div class="top"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 4V2m0 8v4l3 2M18 7l2-2"/></svg>남은 시간</span><strong id="time">00:40</strong><button id="pause" aria-label="일시정지" style="display:none">Ⅱ</button></div>
 <div class="controls"><div id="stickZone" role="group" aria-label="360도 조이스틱"><div class="pad"><i></i></div></div><button id="drop"><svg><use href="#clawIcon"/></svg>뽑기</button></div>
+<div id="replayActions" hidden>
+ <button id="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6"/><path fill="currentColor" stroke="none" d="M10 7.5v9l7-4.5z"/></svg><span id="replayLabel">다시 보기 ×0.5</span></button>
+ <button id="gif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>GIF 저장</button>
+</div>
 <button id="coin"><i>1</i>코인 넣기</button></div>
 <button class="panel" id="tray"><div class="between"><span><svg viewBox="0 0 24 24"><path d="M3 10v11h18V10M2 6h20v5H2Zm10 0v15M12 6C2 7 5-4 12 6c7-10 10 1 0 0"/></svg>내 진열장</span><em id="count">0개</em></div><div id="slots"></div></button>
 </aside></main>

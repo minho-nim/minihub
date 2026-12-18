@@ -1,8 +1,9 @@
+import {lensEase} from './round.js'
 import {hangingFabric} from './ganadi-fleece.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {buildPlush} from './plush.js'
-import {clipCount as slots,clipPitch as pitch,touch,release,railHeight,chuteFloor,chuteHalf,axis,halfWidth,bevel,clipTop,pivotY,pivotZ,preload,noseRise,length,tipSection,probePose,hangerRadius,hangerY,clipAngle,prizePose} from './slot-drive.js'
+import {clipCount as slots,clipPitch as pitch,touch,unlock,railHeight,chuteFloor,chuteHalf,axis,halfWidth,bevel,clipTop,pivotY,pivotZ,preload,noseRise,length,tipSection,probePose,hangerRadius,hangerY,clipAngle,prizePose} from './slot-drive.js'
 
 // Combine fixed trim once. Leave the plate, plunger and hanging prizes independent.
 function batch(root,glass=false,paint=null){
@@ -63,7 +64,6 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
  const shell=group(scene),wheel=group(scene,0,railHeight,0)
  const pi=Math.PI
  const light=color=>new T.MeshBasicMaterial({color})
- const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const pink=light(0xff438b),ice=light(0xfff6ff),peach=light(0xffafcd)
  const gold=new T.MeshPhongMaterial({color:0xffb33c,specular:0xffe8a8,shininess:32,envMap:studio,reflectivity:.29,combine:T.MixOperation})
  const litGold=gold.clone()
@@ -270,8 +270,11 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   const pose=probePose(table)
   const {y,compression}=pose
   tip.position.y=y;rod.position.y=y+length-compression
-  if(!table.shot&&tip.userData.parked)return pose
-  tip.userData.parked=!table.shot
+  // Vertical travel changes the mount alone. Rebuild the silicone
+  // only when the strain or its sideways bend actually changes.
+  const last=tip.userData.pose
+  if(last&&last.compression===compression&&last.offsetX===pose.offsetX&&last.offsetZ===pose.offsetZ)return pose
+  tip.userData.pose=pose
   let row,section
   for(let i=0;i<positions.count;i++){
    if(row!==rest[i*3+1]){
@@ -344,22 +347,48 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
  const prizes=new Map(),cloth=new Map()
  const paint=new T.MeshPhongMaterial({vertexColors:true,specular:0x393147,shininess:32})
  for(const s of [-1,1])for(let j=0;j<4;j++)box(shell,indicator,s*(.43+j*.20),deck+.066,1.428,.128,.025,.04,0)
+ // All prizes share one set of strings and labels. Instance the
+ // rigid parts, leaving the individual cloth and lit hoops independent.
+ const trim=new T.Group(),tag=new T.Group()
+ for(const side of [-1,1]){
+  bar(trim,0x73553d,[side*.030,0,0],[side*.053,-.385,0],.014)
+ }
+ bar(trim,0x73553d,[-.03,0,0],[.03,0,0],.014)
+ box(tag,0x9f91d4,0,-.157,0,.243,.342,.015,0)
+ ball(tag,chrome,0,-.019,.011,.019,.019,.007)
+ box(tag,ice,0,-.135,.01,.172,.116,.003,0)
+ for(let j=0;j<11;j++)box(tag,steel,-.071+.014*j,-.134,.013,j%3?.005:.01,.085,.003,0)
+ box(tag,peach,0,-.246,.01,.158,.026,.005,0)
+ batch(tag,false,paint)
+ ball(trim,gold,0,-.465,0,.038)
+ const stem=cyl(trim,chrome,0,0,0,.02,1)
+ const tab=box(trim,0xf87998,0,0,0,.078,.102,.048)
+ const rack=group(scene),hardware=[],mounted=[]
+ const inverseRack=new T.Matrix4(),relative=new T.Matrix4()
+ let releasing=false
+ for(const root of [trim,tag])for(const part of root.children){
+  const copies=new T.InstancedMesh(part.geometry,part.material,slots)
+  copies.frustumCulled=false
+  rack.add(copies)
+  part.updateMatrix()
+  hardware.push({copies,part,label:root===tag})
+ }
+ const labelPose=new T.Matrix4(),local=new T.Matrix4(),world=new T.Matrix4()
+ function drawTrim(mount,id,top){
+  mount.updateMatrix()
+  relative.multiplyMatrices(inverseRack,mount.matrix)
+  labelPose.makeRotationZ(id%2?.57:-.54).setPosition(.028,-.403,.055)
+  stem.matrix.makeScale(1,top-.413,1).setPosition(0,-(top+.443)/2,0)
+  tab.matrix.makeTranslation(0,-top+.025,0)
+  for(const {copies,part,label} of hardware){
+   const transform=label?local.multiplyMatrices(labelPose,part.matrix):part.matrix
+   copies.setMatrixAt(copies.count++,world.multiplyMatrices(relative,transform))
+  }
+ }
  function hanger(id){
   if(prizes.has(id))return prizes.get(id)
-  const mount=group(scene),trim=group(mount)
-  // Two strands meet inside the pads and lead to a split ring on the toy.
+  const mount=group(scene)
   const hoop=mesh(mount,new T.TorusGeometry(.066,.015,6,16),gold,0,-.403,0)
-  for(const side of [-1,1]){
-   bar(trim,0x73553d,[side*.030,0,0],[side*.053,-.385,0],.014)
-  }
-  bar(trim,0x73553d,[-.03,0,0],[.03,0,0],.014)
-  const tag=group(trim,.028,-.403,.055)
-  tag.rotation.z=id%2?.57:-.54
-  box(tag,0x9f91d4,0,-.157,0,.243,.342,.015,0)
-  ball(tag,chrome,0,-.019,.011,.019,.019,.007)
-  box(tag,ice,0,-.135,.01,.172,.116,.003,0)
-  for(let j=0;j<11;j++)box(tag,steel,-.071+.014*j,-.134,.013,j%3?.005:.01,.085,.003,0)
-  box(tag,peach,0,-.246,.01,.158,.026,.005,0)
   const toy=group(mount)
   buildPlush(toy,stock[id].patternId)
   // Use the fabric textures, without the claw cabinet's floor, jaw and pile shader.
@@ -375,11 +404,7 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   toy.updateMatrixWorld(true)
   const ray=new T.Raycaster(new T.Vector3(0,0,0),new T.Vector3(0,-1,0))
   const top=ray.intersectObject(toy)[0]?.distance??.64
-  cyl(trim,chrome,0,-(top+.443)/2,0,.02,top-.413)
-  box(trim,0xf87998,0,-top+.025,0,.078,.102,.048)
-  batch(trim,false,paint)
-  ball(mount,gold,0,-.465,0,.038)
-  const prize={mount,hoop}
+  const prize={mount,hoop,top}
   prizes.set(id,prize)
   return prize
  }
@@ -402,27 +427,37 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   if(active>=0&&(moving!==active||lastAngle!==angle))setClip(active,angle)
   moving=active;lastAngle=angle
   for(const {mount} of prizes.values())mount.visible=false
+  // During ordinary rotation all hardware moves together. Refresh
+  // instance data only for changed stock and an independently falling toy.
+  rack.rotation.y=table.angle
+  const falling=!!shot?.clears&&shot.time>=unlock
+  const changed=falling||releasing||mounted.length!==table.ids.length||
+   table.ids.some((id,i)=>mounted[i]!==(table.empty.has(i)?null:id))
+  releasing=falling
+  if(changed){
+   inverseRack.makeRotationY(-table.angle)
+   for(const {copies} of hardware)copies.count=0
+  }
   table.ids.forEach((id,i)=>{
    const selected=shot?.index===i&&shot.time>=touch
+   if(changed)mounted[i]=table.empty.has(i)?null:id
    if(id==null||table.empty.has(i))return
-   const {mount,hoop}=hanger(id)
+   const {mount,hoop,top}=hanger(id)
    hoop.material=selected?litGold:gold
    const {x,y,z,angle,tilt}=prizePose(table,i)
    mount.visible=true;mount.position.set(x,y,z)
    mount.rotation.set(0,angle,tilt,'YXZ')
+   if(changed)drawTrim(mount,id,top)
   })
-  // Stay on the front centreline. The small optical zoom never pans
-  // across the wheel, so the selected handle stays under the plunger.
-  const t=shot?.time??0
-  const inside=reduced.matches?Number(zoom>0):T.MathUtils.smoothstep(zoom,0,1)
-  const press=reduced.matches?0:T.MathUtils.smoothstep(t,0,touch)*
-   (1-T.MathUtils.smoothstep(t,release+.12,release+.41))*inside
+  if(changed)for(const {copies} of hardware)copies.instanceMatrix.needsUpdate=true
+  // The wheel and plunger move under a fixed lens once the shot starts.
+  const inside=lensEase(zoom)
   const mix=(a,b)=>T.MathUtils.lerp(a,b,inside)
   camera.position.set(0,mix(2.65,4.55),mix(18,11.48))
   camera.lookAt(0,mix(.34,.15),mix(3.7,1.85))
   camera.aspect=aspect
   const slope=mix(Math.max(5.71,3.95/aspect)/13.6,Math.max(4.03,3.31/aspect)/10.3)
-  camera.fov=T.MathUtils.radToDeg(2*Math.atan(slope/(1+.11*press)))
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan(slope))
   camera.updateProjectionMatrix()
   renderer.render(scene,camera)
  }
