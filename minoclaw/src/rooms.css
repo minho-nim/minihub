@@ -1,0 +1,66 @@
+#roomDialog{text-align:left;padding:18px 21px 22px;word-break:keep-all;line-height:1.55}
+#roomDialog [hidden],#watchPanel[hidden],#roomNote:empty{display:none}
+.roomHeading,.roomTools{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.roomHeading h2{margin:0;font-size:21px}
+#roomDialog p{margin:10px 0 17px;color:#e9e8df;font-size:15px}
+#roomDialog .roomHint{font-size:13px;color:#b6bdc0}
+#roomDialog button,#roomInput{border-radius:8px;border:1px solid #52759c;min-height:46px;font:inherit;background:#15212d;color:white}
+#roomDialog button:disabled{opacity:.55;cursor:wait}
+#roomDialog #dismissRoom{min-width:44px;background:none;border:0}
+#roomDialog .roomPrimary{background:#ffca5a;color:#222629;border-color:#ffca5a}
+#newRoom,#stopRoom{width:100%}
+#joinRoom{border-top:1px solid #474c4e;padding-top:17px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+#joinRoom label{grid-column:1/-1;font-size:14px}
+#joinRoom button{padding-inline:14px;font-size:14px}
+#roomInput{min-width:0;width:100%;font:700 19px monospace;letter-spacing:.09em;text-align:center}
+#roomInput::placeholder{font:14px kr,sans-serif;letter-spacing:0;color:#b6bdc0}
+#roomCode{display:block;text-align:center;background:#181a1b;color:#ffca5a;font:700 32px monospace;letter-spacing:.13em;padding:14px 0;border-radius:8px;margin:0 0 14px;user-select:all}
+.roomTools button{flex:1}
+#roomDialog #roomNote{margin:16px 0 0;color:#ffda79}
+#roomButton{font-size:13px;gap:5px;color:#142033;background:transparent;min-height:44px;border-radius:8px;padding:0 4px;white-space:nowrap}
+#roomButton svg{width:20px}
+#roomButton[data-live]{color:#135676}
+#watchPanel{position:relative;overflow:hidden;touch-action:none}
+#watchBar{display:flex;align-items:center;background:#0e1e2eed}
+#watchBar button{flex:auto;height:44px;background:none;color:#fff;font-size:13px;gap:7px}
+#watchBar span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#watchBar span:before{content:'';width:7px;height:7px;border-radius:50%;background:#ff7f90;box-shadow:0 0 7px #ff7f90}
+#watchBar svg{width:17px}
+#watchBar #foldWatch{flex:0 0 44px;font:20px Arial}
+body[data-twins] #watchBar{position:absolute;top:3%;left:4%;z-index:1;padding-inline:6px;border:1px solid #708498;border-radius:12px}
+body[data-twins] #watchBar #foldWatch{display:none}
+body:not([data-twins]) #watchPanel{width:clamp(210px,20vw,312px);flex:none;z-index:2;background:#081523;border:1px solid #708498;border-radius:14px;box-shadow:0 5px 14px #0005}
+body:not([data-twins]) #watchFrame{position:static;translate:none;display:block;width:100%;height:min(47vh,31vw);object-fit:contain;pointer-events:none}
+body:not([data-twins]) #watchPhase{position:static;translate:none;display:block;background:#0e1e2e;padding:7px 0;clip-path:none;font-size:13px;white-space:normal;word-break:keep-all}
+body:not([data-twins]) #watchPanel[data-folded]{width:132px}
+body:not([data-twins]) #watchPanel[data-folded] :is(img,#watchPhase){display:none}
+body[data-twins] main{gap:clamp(0px,1vw,14px)}
+body[data-twins] :is(#watchPanel,#view){flex:1 1 0;width:100%;height:100%;min-width:0;min-height:0}
+#watchFrame{position:absolute;top:50%;left:50%;translate:-50% -50%;width:auto;max-width:none}
+#watchFrame.closeup{mask-image:linear-gradient(transparent,#000 4%,#000 96%,transparent)}
+#watchFrame:not([src]),#watchPanel[data-live] #watchPhase:empty{visibility:hidden}
+#watchPhase{position:absolute;top:50%;left:50%;translate:-50% -50%;font-size:14px;color:#ffda79;text-align:center;white-space:nowrap}
+body[data-twins] #watchPanel[data-live] #watchPhase{top:auto;translate:-50% 0}
+body[data-twins] #watchPanel[data-live] #watchPhase{bottom:3%;max-width:98%;font-size:12px;padding:5px 7px;background:#0e1e2eed;border-radius:8px;white-space:normal;word-break:keep-all;width:max-content}
+@media(max-width:1100px),(max-height:550px){
+ body:not([data-twins]) #watchPanel{position:absolute;top:22%;left:3%;width:clamp(126px,32vw,200px);cursor:move}
+ body:not([data-twins]) #watchFrame{height:min(var(--watch-height,18dvh),18dvh)}
+ body:not([data-twins]) #watchPhase{padding:4px 2px;font-size:11px}
+ #watchBar button{font-size:12px;padding-inline:4px}
+
+ body[data-twins] .hints{display:none}
+ body[data-twins] #view :is(#side,#focus){font-size:12px;min-width:0;padding-inline:7px}
+ body[data-twins] #replayActions{flex-direction:column;align-items:flex-end}
+ body[data-twins] #view #replayActions button{font-size:12px;padding-inline:8px}
+}
+@media(max-width:760px) and (orientation:portrait){
+ body[data-twins] main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto;gap:2px}
+ body[data-twins] aside{grid-column:1/-1;justify-self:center}
+ body[data-twins] #clawResult{font-size:12px;padding:5px 8px}
+}
+@media(max-width:360px){
+ #roomButton{font-size:12px;gap:3px;padding-inline:1px}
+ #joinRoom button{padding-inline:8px}
+}
+#roomDialog button{margin:0}
+#roomDialog #dismissRoom{width:44px;height:44px}

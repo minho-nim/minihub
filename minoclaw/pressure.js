@@ -63,7 +63,12 @@ export function stepPressure(rig,dt){
     .multiply(p.axes).applyQuaternion(orientation.copy(p.local).invert())
   }else offset.multiplyScalar(p.r)
   out[j]=p.rest.x-offset.x;out[j+1]=p.rest.y-offset.y;out[j+2]=p.rest.z-offset.z
-  out[j+3]=width
+  // A shallow touch only flattens the nap. As the filling compresses
+  // the footprint grows with the square root of indentation, then
+  // shrinks with the recovered depth. Keep the force model independent.
+  const jaw=marks[i].jaw
+  const spread=Math.sqrt(Math.min(1,depth/(width*(jaw?.15:.12))))
+  out[j+3]=width*(jaw?.55+.45*spread:.78+.22*spread)
   out[j+4]=n.x;out[j+5]=n.y;out[j+6]=n.z;out[j+7]=depth
  }
 }

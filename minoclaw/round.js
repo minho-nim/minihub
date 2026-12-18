@@ -65,12 +65,28 @@ export function roundLens(){
 
 // A single front view transition. A press locks the exact displayed zoom,
 // even if it comes before the coin-in transition ends.
-export function lensStep(value,target,dt,reduced=false){
+// The first coin gets a full glide. Keep the manual view switch quick.
+// Cap progress per displayed frame after a long tick or a tab resume.
+export function lensStep(value,target,dt,reduced=false,coin=false){
  if(reduced)return Number(target)
- const delta=Math.max(0,Math.min(dt,.06))/.56
+ const delta=Math.max(0,Math.min(dt,.06))/(coin?1:.56)
  return target?Math.min(1,value+delta):Math.max(0,value-delta)
 }
 export const lensEase=t=>t*t*(3-2*t)
+
+// Interpolate the apparent size logarithmically. A linear change of
+// view height concentrates most of the apparent zoom in the last frames.
+export const lensHeight=(wide,close,mix)=>mix<=0?wide:mix>=1?close:wide*(close/wide)**mix
+
+// Use the same scale for both cabinets, even when the other player is
+// on a different aspect ratio. The camera's own zoom stays independent.
+export function cabinetHeight(width,height,blend,yaw=0){
+ const aspect=width/height,mobile=width<760&&height>width
+ const view=Math.max(14.38,9.46/aspect)
+ const fit=Math.min(1,view*aspect/(8.65*Math.abs(Math.cos(yaw))+6.35*Math.abs(Math.sin(yaw))+.38))
+ const close=Math.max(mobile?5.4:5.86,(mobile?4.14:4.54)/aspect)
+ return lensHeight(view*1.105/fit,close,blend)
+}
 
 // Samples are 20 ms apart. Keep the final pose and bound the file size
 // for long claw hauls without changing the recorded duration.

@@ -11,6 +11,8 @@ const {outputFiles} = await build({
     export { onRequest as studio } from './functions/api/studio'
     export { onRequest as plush } from './functions/api/plush'
     export { onRequest as progress } from './functions/api/progress'
+    export { onRequest as rooms } from './functions/api/rooms'
+    export { sampleBudget } from './src/rooms'
     export { onRequest as gate } from './functions/_middleware'
     export { onRequestGet as me } from './functions/api/me'
     export { onRequest as logout } from './functions/api/logout'
@@ -21,7 +23,7 @@ const {outputFiles} = await build({
   `},
   platform:'node',format:'esm',bundle:true,write:false
 })
-const {readings,withSeoulSky,bindProgress,studio,plush,progress,gate,login,logout,me,record,loginIdHandler,sha256Hex,sessionFinish} =
+const {readings,withSeoulSky,bindProgress,sampleBudget,rooms,studio,plush,progress,gate,login,logout,me,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
@@ -79,7 +81,7 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
     for(const invalid of [path+'/extra',path+'.map',path.replace('012','x')])
       assert.equal((await request(invalid,()=>assert.fail(invalid))).status,302)
   }
-  for(const path of ['api/me','api/progress','api/studio','api/plush','api/activity']){
+  for(const path of ['api/me','api/progress','api/studio','api/plush','api/activity','api/rooms']){
     for(const method of ['GET','POST','PUT']){
       assert.equal((await request(path,()=>assert.fail(path),undefined,method)).status,401)
     }
@@ -303,4 +305,88 @@ test('체험판은 게임 실행 전부터 로고와 로그인·초기화를 표
 test('동시에 읽은 로그인과 기록의 계정이 다르면 저장 처리 전에 중단한다',()=>{
  const cloud={user:'D',revision:0,state:null}
  assert.throws(()=>bindProgress('C',cloud,()=>{}),/계정 변경/)
+})
+
+test('체험판에만 발로 차기 버튼 하나가 있고 다시보기 조작과 분리되어 있다',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8')
+ const page=trialDocument(html,'/trial-a.js','/trial-b.woff2')
+ assert.ok(!html.includes('id="kick"'))
+ assert.equal(page.match(/id="kick"/g)?.length,1)
+ assert.match(page,/<button type="button" id="kick">[^]*?발로 차기<\/span>\s*<\/button>/)
+ assert.ok(!page.match(/<div id="replayActions"[^]*?<\/div>/)[0].includes('id="kick"'))
+ assert.equal(page.match(/id="clawResult"/g)?.length,1)
+})
+
+test('관전 코드는 8자리이고 읽기만 허용하며 방을 닫거나 새로 만들면 만료된다',async t=>{
+ const sql=new DatabaseSync(':memory:')
+ t.after(()=>sql.close())
+ const DB={
+  prepare(query){
+   let args=[]
+   return {
+    bind(...values){args=values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v);return this},
+    async first(){return sql.prepare(query).get(...args)??null},
+    async run(){sql.prepare(query).run(...args)}
+   }
+  },
+  batch:statements=>Promise.all(statements.map(s=>s.run()))
+ }
+ function send(user,action,{id='',key='',code=''}={},seq=0,body,origin='https://example.test'){
+  const request=new Request('https://example.test/api/rooms',{method:'POST',body,headers:{
+   origin,'x-room-id':id,'x-room-key':key,'x-room-action':action,'x-room-code':code,
+   'x-room-seq':String(seq),'content-type':'application/octet-stream','content-length':String(body?.length||0)
+  }})
+  return rooms({request,env:{DB},data:{session:{user}}})
+ }
+ assert.equal((await send('','create')).status,401)
+ assert.equal((await send('C','create',{},0,undefined,'https://elsewhere.test')).status,403)
+ const host=await (await send('C','create')).json()
+ assert.match(host.code,/^[0-9]{8}$/)
+ const stored=sql.prepare('SELECT * FROM minoclaw_rooms').get()
+ assert.equal(stored.code_hash,await sha256Hex(host.code))
+ assert.equal(stored.host_hash,await sha256Hex(host.key))
+ assert.equal((await send('D','join',{code:'123'})).status,400)
+ assert.equal((await send('D','join',{code:host.code==='00000000'?'11111111':'00000000'})).status,404)
+ const guest=await (await send('D','join',{code:host.code})).json()
+ assert.equal(guest.id,host.id);assert.notEqual(guest.key,host.key)
+ assert.deepEqual(Object.keys(guest).sort(),['id','key'])
+ assert.equal((await send('C','watch',guest)).status,404)
+ assert.equal((await send('D','watch',guest)).status,204)
+ assert.deepEqual(await (await send('C','ping',host)).json(),{viewers:1})
+ const frame=new Uint8Array(1024).fill(56)
+ assert.equal((await send('D','publish',guest,1,frame)).status,404)
+ assert.equal((await send('D','publish',host,1,frame)).status,404)
+ assert.equal((await send('C','publish',guest,1,frame)).status,404)
+ assert.equal((await send('C','publish',host,1,new Uint8Array(150000))).status,400)
+ await send('D','end',guest)
+ assert.equal((await send('C','publish',host,2,frame)).status,200)
+ await send('C','publish',host,1,new Uint8Array(1024))
+ const response=await send('D','watch',guest)
+ assert.equal(response.headers.get('x-room-seq'),'2')
+ assert.deepEqual(new Uint8Array(await response.arrayBuffer()),frame)
+ assert.equal((await send('D','watch',guest,2)).status,204)
+ await send('D','leave',guest)
+ assert.equal((await send('D','watch',guest)).status,404)
+ const other=await (await send('D','join',{code:host.code})).json()
+ const fresh=await (await send('C','create')).json()
+ assert.equal((await send('D','watch',other)).status,404)
+ assert.equal((await send('C','ping',host)).status,404)
+ assert.equal((await send('D','join',{code:host.code})).status,404)
+ const next=await (await send('D','join',{code:fresh.code})).json()
+ await send('C','end',fresh)
+ assert.equal((await send('D','watch',next)).status,404)
+ const third=await (await send('C','create')).json()
+ sql.exec('UPDATE minoclaw_rooms SET expires=0')
+ assert.equal((await send('C','ping',third)).status,404)
+ assert.equal((await send('D','join',{code:third.code})).status,404)
+ for(let i=0;i<12;i++)await send('D','join',{code:third.code})
+ assert.equal((await send('D','join',{code:third.code})).status,429)
+})
+
+test('느려지면 관전 전송 크기와 빈도부터 낮추고 충분히 빠르면 원래대로 보낸다',()=>{
+ const fast=sampleBudget(16),medium=sampleBudget(40),slow=sampleBudget(100)
+ assert.ok(fast.pixels>medium.pixels&&medium.pixels>slow.pixels)
+ assert.ok(fast.interval<medium.interval&&medium.interval<slow.interval)
+ assert.equal(sampleBudget(2000).interval,1000)
+ assert.deepEqual(sampleBudget(16),fast)
 })

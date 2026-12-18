@@ -663,6 +663,34 @@ export function bendPad(h,arm,angle,head,stress){
  const normal=h.nx*(c*u-s*v)+h.ny*(co*y-si*w)+h.nz*(si*y+co*w)
  return -.014*stress*normal*(h.along??.5)
 }
+// Four pressure samples along each rubber sleeve, from heel to toe.
+// The cap of the collision capsule is a travel stop, not a rubber pad.
+// Only a loaded contact compresses the rubber. The foam can then rebound
+// independently of the contact force used for gripping.
+export function stepTread(profile,arm,hit,scale,dt){
+ const i=4*arm
+ const live=hit?.rubber&&!hit.upperOnly&&hit.traction!==false&&hit.depth>0&&hit.squeezeN>0&&hit.limitN>0
+ // armContact allocates 44% of the initial overlap to the cloth. Rubber
+ // takes the rest until the rigid core stops it at .031 cabinet units.
+ const force=live?Math.min(1,hit.squeezeN/hit.limitN,hit.depth*(.56/.44)/(.031*scale)):0
+ const centre=hit?.along??.5
+ const width=.36+.24*force
+ const press=1-Math.exp(-dt/.025),restore=1-Math.exp(-dt/.055)
+ for(let k=0;k<4;k++){
+  const d=(k/3-centre)/width
+  const target=force*Math.max(0,1-d*d)**2
+  const x=profile[i+k]
+  const next=x+(target-x)*(target>x?press:restore)
+  profile[i+k]=next<.0001?0:next
+ }
+ return force
+}
+
+export function treadAt(profile,arm,u){
+ const x=Math.min(3,Math.max(0,u*3)),k=Math.min(2,Math.floor(x)),i=arm*4+k
+ return profile[i]+(profile[i+1]-profile[i])*(x-k)
+}
+
 export function windCable(g,motor,load,dt,offsetInertia=0){
  const length=Math.max(.64,6.66-g.y)
  const inertia=motor.inertia+.31*load+offsetInertia

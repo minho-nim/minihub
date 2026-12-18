@@ -1811,6 +1811,9 @@ test('게임 영역에서만 기본 끌기와 더블탭을 막고 마우스와 �
  assert.equal(click('touch'),false)
  assert.ok(click('mouse'))
  assert.ok(click('',0))
+ toggle.id='kick'
+ for(let i=0;i<10;i++)assert.ok(click('touch'))
+ assert.equal(surface.dispatchEvent(new Event('dblclick',{cancelable:true})),false)
 })
 
 import {napDamping} from './dynamics.js'
@@ -4022,5 +4025,90 @@ test('천을 구간별로 검사해도 모서리에 걸친 눌림과 여러 접�
  for(let start=0;start<full.length;start+=3*19){
   const end=start+3*19
   assert.deepEqual(result.slice(start,end),surface(full.slice(start,end)))
+ }
+})
+
+import {nextKick} from './kick.js'
+test('발로 차기는 빠른 연타도 하나씩 세고 반동을 제한하며 쉬면 초기화한다',()=>{
+ let streak=nextKick(null,0)
+ assert.equal(streak.power,1)
+ for(let i=1;i<=50;i++){
+  const next=nextKick(streak,i*20)
+  assert.equal(next.count,i+1)
+  assert.ok(next.power>=streak.power&&next.power<=1.56)
+  streak=next
+ }
+ assert.deepEqual(nextKick(streak,1520),{count:1,time:1520,power:1})
+})
+
+import {lensHeight} from './round.js'
+test('첫 코인의 정면 확대는 주사율과 무관하게 1초간 이어지고 긴 프레임에도 건너뛰지 않는다',()=>{
+ for(const hz of [30,60,120]){
+  let u=0,height=10
+  for(let i=1;i<=hz;i++){
+   u=lensStep(u,true,1/hz,false,true)
+   const h=lensHeight(10,4,lensEase(u))
+   assert.ok(h<height&&h>=4)
+   if(i===hz/2)assert.ok(Math.abs(h-Math.sqrt(40))<1e-8)
+   height=h
+  }
+  assert.ok(Math.abs(height-4)<1e-8)
+ }
+ assert.equal(lensStep(0,true,1,false,true),.06)
+ assert.equal(lensStep(0,true,0,true,true),1)
+ assert.ok(lensStep(0,true,.04)>lensStep(0,true,.04,false,true))
+})
+
+import {stepTread,treadAt} from './dynamics.js'
+test('고무 압력은 닿은 집게 발과 위치에만 걸리고 놓은 뒤 독립적으로 복원된다',()=>{
+ const pads=new Float32Array(12)
+ const hit={rubber:true,depth:.05,squeezeN:2,limitN:2,along:1}
+ for(const patch of [{rubber:false},{upperOnly:true},{traction:false},{depth:0},{squeezeN:0}])
+  assert.equal(stepTread(pads,1,{...hit,...patch},1,.01),0)
+ assert.ok(pads.every(x=>x===0))
+ for(let i=0;i<10;i++)stepTread(pads,1,hit,1,.01)
+ const saved=pads.slice()
+ assert.ok(treadAt(pads,1,1)>.94)
+ assert.ok(treadAt(pads,1,.8)<treadAt(pads,1,1))
+ assert.equal(treadAt(pads,1,0),0)
+ assert.equal(treadAt(pads,0,1)+treadAt(pads,2,1),0)
+ stepTread(pads,1,null,1,.01)
+ assert.ok(pads[7]>0&&pads[7]<saved[7])
+ for(let i=0;i<60;i++)stepTread(pads,1,null,1,.01)
+ assert.ok(pads.every(x=>x===0))
+ assert.ok(saved[7]>.94)
+ assert.ok(stepTread(pads,2,{...hit,depth:.001},1,.01)<.05)
+})
+
+test('인형 표면은 스칠 때보다 누를 때 넓게 닿고 힘을 빼면 자국이 좁아진다',async()=>{
+ const {indent,stepPressure}=await import('./pressure.js')
+ for(const jaw of [false,true]){
+  const rig={density:1},p={kind:'head',rest:new Vector3(),k:1,r:.5}
+  const press=force=>{indent(rig,p,new Vector3(0,-1,0),force,.09,jaw);stepPressure(rig,.01)}
+  press(.08)
+  const first=rig.surface[3]
+  for(let i=0;i<20;i++)press(2)
+  const max=rig.surface[3]
+  assert.ok(max>first)
+  for(let i=0;i<30;i++)stepPressure(rig,.01)
+  assert.ok(rig.surface[3]<max)
+  for(let i=0;i<200;i++)stepPressure(rig,.01)
+  assert.equal(rig.surface,null)
+ }
+})
+
+test('연타 반동은 현재 위치에서 시작해 제한된 범위 안에서 감쇠한다',async()=>{
+ const {impulse}=await import('./kick.js')
+ let motion
+ for(let i=0;i<80;i++){
+  const dt=(i%10+1)*.016
+  const next=impulse(motion,dt,1.56)
+  if(motion)for(const axis of [0,2])assert.equal(next(0)[axis],motion(dt)[axis])
+  motion=next
+  for(let j=0;j<=56;j++){
+   const [x,,roll]=motion(j*.01)
+   assert.ok(Math.abs(x)<12&&Math.abs(roll)<3.6)
+   if(j===56)assert.ok(Math.abs(x)<.01&&Math.abs(roll)<.03)
+  }
  }
 })

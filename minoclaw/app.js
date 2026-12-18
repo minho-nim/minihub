@@ -1,5 +1,6 @@
+import {wireKick} from './kick.js'
 import {frameBudget,queueRange,setDetail,restingCloth} from './render-budget.js'
-import {advanceAimClock,roundHistory,roundLens,lensStep,lensEase,gifFrame} from './round.js'
+import {advanceAimClock,roundHistory,roundLens,lensStep,lensEase,cabinetHeight,gifFrame} from './round.js'
 import {clipTable,clipReplay,rotationClock,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
 import {ringCabinet} from './ring-cabinet.js'
 import {samePressure} from './pressure.js'
@@ -14,7 +15,7 @@ import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
 import {clothStops,brushNeighbours,coreDepth,separateCores,fabricContact,pullAlong,rigToy,pose,drape,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
 import {widthFactor,depthFactor,deckY as floor,frontRail,wallX,wallZ,hole,lipX,lipZ,lipY,frontY,railX,travel} from './cabinet.js'
-import {takeUpCable,clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,openingContacts,retainsPrize,letGo,brakeForDrop,swingStep,swingContact,braced,rakeTravel,hubStop,settleClose,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
+import {takeUpCable,clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,openingContacts,retainsPrize,letGo,brakeForDrop,swingStep,swingContact,braced,rakeTravel,hubStop,settleClose,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,stepTread,treadAt,returnJaw,guardCloth} from './dynamics.js'
 import {cabinetLimit,stockCount,oldStockCount,settleOnDeck,pileRest,delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,separateHeld,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
@@ -48,6 +49,7 @@ if(trial){
  }
 }
 const canvas=$('scene')
+let shareFrame
 arcade($('sky'))
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
 // Shade the closest opaque surfaces first. Occluded cloth and cabinet
@@ -406,9 +408,10 @@ function updateShadows(){
 const jawTips=angles.map(()=>new T.Vector4(0,-20,0,1))
 const jawSpans=angles.map(()=>new T.Vector3())
 const treadSpans=angles.map(()=>new T.Vector4())
+const treadLoads=angles.map(()=>new T.Vector4())
 const jawElbows=angles.map(()=>new T.Vector3()),jawRoots=angles.map(()=>new T.Vector3())
 const jawBases=angles.map(()=>new T.Vector3())
-const shadePhoto=shadePlush(heads,jawTips,jawSpans,treadSpans,jawElbows,jawRoots,jawBases)
+const shadePhoto=shadePlush(heads,jawTips,jawSpans,treadSpans,jawElbows,jawRoots,jawBases,treadLoads)
 const icons=types.map((_,id)=>id<scanStart?(stock[id].model?stock[id].src:portraits[stock[id].patternId]):designs[id-scanStart].src)
 const plushStyle=window.claw?icons[0]:null
 const state=trial?null:window.claw?.progress.initial??safeRead(localStorage[storageKey('minoArcade')]||'null')
@@ -749,7 +752,8 @@ function batchBalls(){
   jawRoots[i].set(rx-x,ry-y,rz-z).multiplyScalar(k)
   const [bx,by,bz]=fingerPoint(i,jaws[i],0,g.turn,headPoseNow)
   jawBases[i].set(bx-x,by-y,bz-z).multiplyScalar(k)
-  treadSpans[i].set((a-x)*k,(b-y)*k,(c-z)*k,padForce[i])
+  const load=treadLoads[i].fromArray(padForce,4*i)
+  treadSpans[i].set((a-x)*k,(b-y)*k,(c-z)*k,Math.max(load.x,load.y,load.z,load.w))
   jawTips[i].set(p.x+x*k,p.y+y*k,p.z+z*k,k)
   jawSpans[i].set(u-x,v-y,w-z).multiplyScalar(k)
  }
@@ -779,11 +783,11 @@ function batchBalls(){
  }
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
-let focus=0,inside=false,shotView
+let focus=0,inside=false,coinGlide=false,shotView
 const homeYaw=0,homePitch=.105
 let yaw=homeYaw,pitch=homePitch,zoom=1,dirty=true
 const budget=frameBudget()
-let quality=1,viewHeight=14.38
+let quality=1
 let lastWidth=0,lastHeight=0,fullDetail=true,encoding=false
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
@@ -798,7 +802,6 @@ function resize(){
  if(w===lastWidth&&h===lastHeight&&ratio===renderer.getPixelRatio())return
  lastWidth=w;lastHeight=h
  renderer.setDrawingBufferSize(w,h,ratio)
- viewHeight=Math.max(14.38,9.46*h/w)
  camera.aspect=w/h
  dirty=true
 }
@@ -818,11 +821,7 @@ function frame(cameraOnly=false){
  const depth=blend*g.z*.84
  const distance=30-17*blend
  const elevation=pitch+.094*blend
- const width=viewHeight*camera.aspect
- const fit=Math.min(1,width/(8.65*Math.abs(cos(yaw))+6.35*Math.abs(sin(yaw))+.38))
- const full=viewHeight*1.105/fit
- const close=Math.max(mobile?5.4:5.86,(mobile?4.14:4.54)/camera.aspect)
- const height=full+(close-full)*blend
+ const height=cabinetHeight(canvas.clientWidth,canvas.clientHeight,blend,yaw)
  camera.position.set(follow+distance*sin(yaw)*cos(elevation),y+distance*sin(elevation),depth+distance*cos(yaw)*cos(elevation))
  glare.material.opacity=(.13+.11*Math.abs(sin(yaw)))*(1-.52*blend)
  glare.position.x=.14*sin(yaw)
@@ -870,9 +869,11 @@ function frame(cameraOnly=false){
  }
  if(!cameraOnly)batchBalls()
  renderer.render(scene,camera);dirty=false
+ if(shareFrame&&!encoding)shareFrame(playing?'replay':resultCard?.status??g.phase,height,blend,selected)
 }
 const g={turn:0,twist:0,tipPitch:0,tipBank:0,leanX:0,leanZ:0,pitchRate:0,bankRate:0,blocked:0,pivot:null,attempt:0,phase:'idle',t:0,time:40,clockRunning:false,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
 let clack,ac,mute=false,motor,volume,notice,winch,wire
+const resetKick=trial?wireKick(canvas,reducedMotion,()=>playing||g.paused):null
 const coinHTML=$('coin').innerHTML
 function enableSound(){
  if(!window.AudioContext)return
@@ -961,10 +962,11 @@ function finishRound(reason='',empty=false){
 function recordFrame(){
  if(frames.length>=600)return
  const previous=frames.at(-1)?.poses
- frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,tipPitch:g.tipPitch,tipBank:g.tipBank,leanX:g.leanX,leanZ:g.leanZ,jaws:[...jaws],padForce:[...padForce],padBend:[...padBend],
+ frames.push({x:g.x,y:g.y,z:g.z,sx:g.sx,sz:g.sz,turn:g.turn,tipPitch:g.tipPitch,tipBank:g.tipBank,leanX:g.leanX,leanZ:g.leanZ,jaws:[...jaws],padForce:padForce.slice(),padBend:[...padBend],
   poses:toys.map((t,i)=>capturePose(t,false,previous?.[i]))})
 }
 function playback(active){
+ resetKick?.()
  playing=active
  fullDetail=!active
  encoding=!!capture&&active
@@ -1066,6 +1068,7 @@ function insert(){
  if(document.hidden||ringMode&&(ringArmed||carousel.shot))return
  clearReplay()
  fullDetail=false
+ coinGlide=!roundView.held
  inside=roundView.coin()
  if(!roundView.held){yaw=homeYaw;pitch=homePitch;zoom=1}
  $('focus').textContent=inside?'전체 보기':'내부 보기'
@@ -1104,6 +1107,7 @@ function drop(){
 $('focus').onclick=()=>{
  if(playing||(ringMode?!ringArmed||carousel.shot:g.phase!=='aim'))return
  roundView.release()
+ coinGlide=false
  inside=!inside;zoom=1;dirty=true
  $('focus').textContent=inside?'전체 보기':'내부 보기'
 }
@@ -1158,6 +1162,7 @@ function ringControls(){
 }
 function switchRing(active){
  if(!trial)return
+ resetKick?.()
  clearReplay()
  if(active){
   if(!carousel){
@@ -1347,7 +1352,7 @@ function gameHelp(){
  window.claw?.account($('content'))
 }
 function versionInfo(){
- const notes=release.changes.filter(note=>!trial||note.trial)
+ const notes=release.changes.filter(note=>trial?note.trial:!note.trialOnly)
  const {wins,attempts:plays}=release.simulation
  const average=(100*wins/plays).toFixed(2)
  const edition=trial?'체험판':window.claw?'온라인':'오프라인'
@@ -1397,8 +1402,9 @@ window.onblur=blur;document.onvisibilitychange=()=>{
 }
 const keyMap={ArrowUp:0,ArrowLeft:1,ArrowRight:2,ArrowDown:3,KeyW:0,KeyA:1,KeyD:2,KeyS:3}
 window.onkeydown=e=>{
+ if(e.target.closest?.('#roomDialog'))return
  if(g.paused||playing)return
- if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('#replayActions'))return
+ if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('#replayActions,#kick,#roomButton'))return
  if(ringMode){
   if(e.code==='Space'||e.code==='Enter'){
    if(e.target instanceof HTMLButtonElement&&e.target!==$('ringPush')&&e.target!==$('coin')&&e.target.matches(':focus-visible'))return
@@ -1464,7 +1470,8 @@ canvas.onpointerdown=e=>{
   return
  }
  if(!e.isPrimary)return
- const r=canvas.getBoundingClientRect()
+ // The cosmetic kick animates only the canvas. Aim from the fixed viewport.
+ const r=$('view').getBoundingClientRect()
  ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},camera)
  const target=[stick,push,slot].find(o=>ray.intersectObject(o,true).length)
  const mobile=e.pointerType==='touch'
@@ -1561,7 +1568,7 @@ function collect(toy){
 const origin=()=>headPose(g,scale())
 /** @returns {number} */
 const opening=()=>selected===0?openJaw:-.21
-let padForce=[0,0,0],padBend=[0,0,0]
+let padForce=new Float32Array(12),padBend=[0,0,0]
 let jaws=angles.map(opening),hits=[],liftSpeed=0,liftStart=0
 const grips=new Map()
 // Keep track of the upper layer during closure. A lower cushion may
@@ -2025,21 +2032,28 @@ function tick(dt){
  const head=origin(),ease=1-Math.exp(-dt/.04)
  for(let i=0;i<3;i++){
   const h=hits[i]
-  const loaded=h?.rubber&&(g.phase==='lower'||g.phase==='close'||grips.has(h.t))
-  const stress=loaded?Math.min(1,h.squeezeN/h.limitN):0
-  padForce[i]+=(stress-padForce[i])*ease
+  const live=h&&(g.phase==='lower'||g.phase==='close'||grips.has(h.t))
+  const stress=stepTread(padForce,i,live?h:null,scale(),dt)
   padBend[i]+=(bendPad(h,i,jaws[i],head,stress)-padBend[i])*ease
  }
  if(g.phase!=='idle'&&g.phase!=='aim'&&++sample%2===0)recordFrame()
 }
-function flexTread(pad,bend){
- if(Math.abs(bend-(pad.userData.bend||0))<.00005)return
+function flexTread(pad,arm,bend){
+ const prev=pad.userData.profile??=new Float32Array(4)
+ let moved=Math.abs(bend-(pad.userData.bend||0))>=.00005
+ const start=4*arm
+ for(let k=0;k<4;k++)if(Math.abs(prev[k]-padForce[start+k])>=.0005)moved=true
+ if(!moved)return
  pad.userData.bend=bend
+ for(let k=0;k<4;k++)prev[k]=padForce[start+k]
  const src=tread.attributes.position,dst=pad.geometry.attributes.position
- // A cantilever curve keeps both the sleeve and its ridges on the jaw.
+ // Keep the mounting collar fixed. The rubber widens beside the dent,
+ // including the ridges, and the steel inside retains its thickness.
  for(let i=0;i<src.count;i++){
-  const u=clamp((.106-src.getZ(i))/.232,0,1)
-  dst.setY(i,src.getY(i)+bend*u*u*(1.5-.5*u))
+  const z=src.getZ(i),u=clamp((.106-z)/.232,0,1)
+  const load=treadAt(padForce,arm,(.101-z)/.202)*clamp((.092-z)/.035,0,1)
+  dst.setX(i,src.getX(i)*(1+.09*load))
+  dst.setY(i,(src.getY(i)+bend*u*u*(1.5-.5*u))*(1-.26*load))
  }
  dst.needsUpdate=true
  pad.geometry.computeVertexNormals()
@@ -2051,8 +2065,7 @@ function draw(){
  suspend(scale())
  claw.scale.setScalar(scale());fingers.forEach((a,i)=>{
   a.rotation.x=jaws[i]
-  flexTread(pads[i],padBend[i])
-  pads[i].scale.set(1+.09*padForce[i],1-.32*padForce[i],1)
+  flexTread(pads[i],i,padBend[i])
  })
  push.position.y=g.phase==='lower'&&g.t<.26?.29:.4
  token.visible=g.phase==='idle'||(g.phase==='aim'&&g.t<.22)
@@ -2136,7 +2149,7 @@ function loop(now){
  const canZoom=!roundView.held&&(ringMode?ringArmed:g.phase==='aim')
  const movingLens=!g.paused&&canZoom&&focus!==Number(inside)
  if(movingLens){
-  focus=lensStep(focus,inside,dt,reducedMotion.matches)
+  focus=lensStep(focus,inside,dt,reducedMotion.matches,coinGlide)
  }
  if(ringMode){
   submitted=dirty||movingLens||!g.paused&&ringArmed
@@ -2191,6 +2204,39 @@ if(startOnRing){
  dirty=false
 }else draw()
 requestAnimationFrame(loop)
+if(window.claw?.rooms){
+ // Tint only the illuminated strips in the outgoing copy. The cabinet,
+ // fabric colours and the player's own lighting stay untouched.
+ const light=new T.Vector3()
+ function visitorLights(ctx,w,h){
+  const point=(x,y,z)=>{
+   light.set(x,y,z).applyMatrix4(shell.matrixWorld).project(camera)
+   return [(light.x+1)*w/2,(1-light.y)*h/2]
+  }
+  const edge=3.33,front=2.31
+  ctx.save()
+  ctx.globalCompositeOperation='source-atop'
+  ctx.beginPath()
+  function strip(x,y,z,u,v,d){
+   const a=point(x,y,z),b=point(u,v,d)
+   ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])
+  }
+  if(camera.position.z>front*depthFactor){
+   for(const x of [-edge,edge])strip(x,2.1,front,x,7.4,front)
+   strip(-edge,7.43,2.4,edge,7.43,2.4)
+  }
+  if(Math.abs(camera.position.x)>3.5*widthFactor){
+   const side=Math.sign(camera.position.x)*3.45
+   for(const z of [-2,2.29])strip(side,2.1,z,side,7.4,z)
+  }
+  const unit=h*camera.projectionMatrix.elements[5]/(2*camera.position.distanceTo(machine.position))
+  for(const [width,color] of [[.33,'#ff4fa444'],[.17,'#ff62b9bb'],[.067,'#ffe1fb']]){
+   ctx.lineWidth=Math.max(1,unit*Number(width));ctx.strokeStyle=String(color);ctx.stroke()
+  }
+  ctx.restore()
+ }
+ shareFrame=window.claw.rooms(canvas,()=>{dirty=true},cabinetHeight,visitorLights,machines.map(m=>m.name))
+}
 const loading=$(trial?'trialStatus':'gameStatus')
 if(loading){
  loading.remove()

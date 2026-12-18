@@ -533,18 +533,19 @@ export function sew(parent,id){
  }
  parent.add(face,torso)
 }
-export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoots,jawBases){
+export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoots,jawBases,treadLoads){
  // Use the same contact field for sewn prizes and photo meshes. These
  // uniforms come from the current pose, including recorded replay poses.
  function links(shader){
    shader.uniforms.jaws={value:jawShadows}
    shader.uniforms.jawSpan={value:jawSpan}
    shader.uniforms.treadSpan={value:treadSpan}
+   shader.uniforms.treadLoad={value:treadLoads}
    shader.uniforms.jawElbows={value:jawElbows}
    shader.uniforms.jawRoots={value:jawRoots}
    shader.uniforms.jawBases={value:jawBases}
    shader.vertexShader=`
-    uniform vec4 jaws[3],treadSpan[3];
+    uniform vec4 jaws[3],treadSpan[3],treadLoad[3];
     uniform vec3 jawSpan[3],jawElbows[3],jawRoots[3],jawBases[3];
     // Project only the last layer of fabric after the joint and contact
     // deformations. The real deck is open over the rectangular prize shaft.
@@ -587,6 +588,15 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
      float weight=1.-smoothstep(.0016,.0225,dot(tangent,tangent));
      return weight*smoothstep(-.18,-.09,gap)*clamp(width-gap,0.,.12);
     }
+    // The segment starts at the toe. Sample the same four pressures
+    // used to deform the rubber mesh in the opposite direction.
+    float padLoad(int i,float t){
+     vec4 v=treadLoad[i];
+     float u=(1.-t)*3.;
+     if(u<1.)return mix(v.x,v.y,u);
+     if(u<2.)return mix(v.y,v.z,u-1.);
+     return mix(v.z,v.w,u-2.);
+    }
     float jawDent(int i,vec3 p,vec3 n){
      float k=jaws[i].w;
      vec3 tip=(jaws[i].xyz-p)/k;
@@ -600,7 +610,10 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
      sink=max(sink,linkDent(root,shoulder,n,.046));
      sink=max(sink,linkDent(shoulder,elbow,n,.046));
      sink=max(sink,linkDent(elbow,heel,n,.046));
-     return k*max(sink,linkDent(heel,tip,n,.065-.004*treadSpan[i].w));
+     if(treadSpan[i].w<=.001)return k*max(sink,linkDent(heel,tip,n,.065));
+     vec3 pad=heel-tip;
+     float at=clamp(-dot(tip,pad)/max(.0001,dot(pad,pad)),0.,1.);
+     return k*max(sink,linkDent(heel,tip,n,.065-.016*padLoad(i,at)));
     }
    `+shader.vertexShader
  }
@@ -653,10 +666,10 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
       float t=clamp(-dot(toTip,pad)/max(.0001,dot(pad,pad)),0.,1.);
       vec3 contact=toTip-dent+t*pad;
       float radius=length(contact);
-      float load=treadSpan[i].w*(1.-smoothstep(.055,.16,radius/jaws[i].w));
+      float load=padLoad(i,t);
       // A retreating pad cannot pull the cloth out with it.
       vec3 toward=contact/max(.025*jaws[i].w,radius);
-      float gap=radius/jaws[i].w-(.062-.016*treadSpan[i].w);
+      float gap=radius/jaws[i].w-(.062-.016*load);
       float pressure=clamp(gap,-.035,0.)*load;
       dent+=toward*jaws[i].w*pressure*step(.0,dot(n,toward));
       occlusion*=1.-.22*load;

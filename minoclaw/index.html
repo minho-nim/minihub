@@ -436,6 +436,27 @@ body[data-result][data-ring] .panel:not(#tray){row-gap:10px}
  #replayActions button{font-size:12px;padding-inline:3px}
  body[data-result] #roundText{font-size:12px}
 }
+/* Keep the kick key off the glass and in reach of the right thumb. */
+body[data-trial] #view{overflow:clip}
+body[data-trial] #scene{transform-origin:50% 92%}
+.machineRow{display:flex;align-items:center;background:#e9e8df;border-radius:9px 9px 0 0;padding-inline-end:16px;min-height:46px}
+.machineRow #machines{flex:1;min-width:0;min-height:44px;padding:6px 12px 6px 16px;white-space:nowrap}
+#kickZone{position:relative;flex:none}
+body[data-replaying] #kickZone,main[inert] #kickZone{visibility:hidden}
+#kick{height:44px;padding:0;background:transparent;user-select:none;-webkit-touch-callout:none;white-space:nowrap;border-radius:24px}
+#kick span{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;height:29px;transform:translateY(-1px);border-radius:18px;font-size:14px;font-weight:800;color:white;text-shadow:0 1px 2px #982317;background:linear-gradient(#ee542f,#c62b16 70%);transition:transform 95ms ease-out;box-shadow:inset 0 1.5px #ffa092,inset 0 -1px #b82a19,0 2.5px #982317,0 1.5px 0 4px #242627,0 2.5px 0 5px #a4a6a2}
+#kick svg{width:24px;height:21px;stroke-width:1.8}
+#kick:active{transform:none;filter:none}
+#kick:active span{transform:translateY(1.5px);transition:none;box-shadow:inset 0 3px 4px #982317,0 -1px 0 4px #242627,0 0 0 5px #a4a6a2}
+#kick[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){#kick span{transition:none}}
+@media(max-width:360px){
+ .machineRow{padding-inline-end:12px}
+ .machineRow #machines{padding-inline:9px 8px;font-size:13px}
+ .machineRow #machines span{gap:4px}
+ #kick span{padding-inline:8px;font-size:13px;gap:4px}
+ #kick svg{width:20px}
+}
 </style></head>
 <body>
 <svg style="position:absolute;width:0;height:0"><defs><symbol id="clawIcon" viewBox="0 0 32 32"><path d="M16 2v6m-5 5L4 21l6 7m11-15 7 8-6 7M16 15v9l3 3"/><rect x="10" y="7" width="12" height="9" rx="4" fill="currentColor"/></symbol></defs></svg>
