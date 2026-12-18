@@ -353,7 +353,18 @@ body[data-trial] main[inert] aside{opacity:.52}
 
 #ringDeck,body[data-ring] :is(#view>.hints,#view>button,.top,.controls,#coin),#studio[hidden]{display:none}
 body[data-ring] #scene.closeup{mask-image:none;border-radius:0}
-body[data-ring] #view{cursor:default;overflow:hidden;border-radius:12px;box-shadow:0 9px 36px #0006;background:#100c1a}
+body[data-ring] #view{cursor:default;overflow:hidden;border-radius:12px}
+body[data-ring]:not([data-ring-play]) #coin{display:flex;grid-column:1/-1;justify-content:center;align-items:center;margin-top:10px}
+body[data-ring]:not([data-ring-play]) :is(#ringSight,#ringPush){display:none}
+body[data-ring]:not([data-ring-play]) #ringDeck{gap:12px}
+body[data-ring]:not([data-ring-play]) #ringDeck dl{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px}
+body[data-ring]:not([data-ring-play]) #ringDeck dd{font-size:19px}
+body[data-ring]:not([data-ring-play]) #ringDeck dd+dt{margin-left:24px}
+body[data-ring-play] #view #focus:not([hidden]){display:flex;top:auto;bottom:3%}
+body[data-ring-play] #ringPush:focus-visible{outline-offset:10px}
+body[data-ring] #ringFeedback{overflow-wrap:anywhere}
+body[data-ring] #ringText{min-width:0}
+body[data-ring] #ringTarget{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(min-width:761px){body[data-ring] main{padding-block:80px 24px}body[data-ring] #view{width:min(62vw,81dvh)}}
 @media(max-height:550px) and (orientation:landscape){body[data-ring] main{padding-block:45px 8px}}
 body[data-ring] #ringDeck{grid-column:1/-1;display:grid;grid-template-columns:1fr 116px;gap:18px 12px;align-items:center}
@@ -394,7 +405,7 @@ body[data-ring] #ringSight{display:block;position:absolute;top:10px;left:50%;tra
 #ringDeck dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:0 8px;color:#464441;font-size:15px}
 #ringDeck dd{margin:0;font:700 24px monospace;color:#201e21}
 #ringPush{width:94px;height:94px;justify-self:center;border-radius:50%;font-size:21px;font-weight:700;color:white;background:radial-gradient(ellipse at 41% 16%,#ff7f90,#e02051 62%,#b01c40);box-shadow:inset 0 3px #ffacb9,0 4px #9a152e,0 2px 0 9px #27262b,0 5px 0 10px #a09d98;text-shadow:0 1px #850c32;margin:8px 0 11px}
-#ringPush[aria-disabled=true]{transform:translateY(4px);box-shadow:inset 0 3px #941632,0 0 0 9px #27262b;filter:brightness(.88);cursor:default}
+#ringPush:disabled{transform:translateY(4px);box-shadow:inset 0 3px #941632,0 0 0 9px #27262b;filter:brightness(.88);cursor:default}
 .shop+.shop{margin-top:9px}.shop button.active :is(em,small){color:#49310b}
 #openRing{height:auto;min-height:65px;white-space:normal}
 #openRing small{line-height:1.5}#openRing em{color:#ffb9ca;white-space:nowrap}
@@ -419,9 +430,9 @@ body[data-ring] #ringSight{display:block;position:absolute;top:10px;left:50%;tra
 <button id="side" hidden>측면 보기</button><button id="gif" hidden>GIF 저장</button><button id="replay" hidden>다시 보기 ×0.5</button><button id="focus" hidden>전체 보기</button><div class="hints"><svg viewBox="0 0 24 24"><path d="M6 8C-3 11 1 18 12 18s15-7 6-10M8 14l4 4-4 4"/></svg>드래그로 회전<b></b><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg><span id="zoom">스크롤로 확대</span><button class="circle" id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></svg></button></div><div id="toast" hidden role="status"></div></section>
 <aside><button id="machines"><span><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 16h16M12 2v5l-3 4 2 2m1-6 3 4-2 2M8 19h3"/></svg><span id="model"></span> ▾</span><b id="points"></b></button><div class="panel">
 <div id="ringDeck">
- <div id="ringFeedback" role="status" aria-atomic="true"><b id="ringBadge"></b><span id="ringText">노란 선이 초록 칸에 오면 눌러요</span></div>
+ <div id="ringFeedback" role="status" aria-atomic="true"><b id="ringBadge"></b><span id="ringText">코인을 넣으면 원판이 돌아가요</span></div>
  <dl><dt>시도</dt><dd id="ringPlays">0</dd><dt>획득</dt><dd id="ringWins">0</dd></dl>
- <button id="ringPush" aria-keyshortcuts="Space Enter">누르기</button>
+ <button id="ringPush" disabled aria-keyshortcuts="Space Enter">누르기</button>
 </div>
 <div class="top"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5"/><path d="M10 2h4m-2 4V2m0 8v4l3 2M18 7l2-2"/></svg>남은 시간</span><strong id="time">00:40</strong><button id="pause" aria-label="일시정지" style="display:none">Ⅱ</button></div>
 <div class="controls"><div id="stickZone" role="group" aria-label="360도 조이스틱"><div class="pad"><i></i></div></div><button id="drop"><svg><use href="#clawIcon"/></svg>뽑기</button></div>

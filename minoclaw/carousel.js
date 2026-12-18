@@ -4,9 +4,9 @@ export const period=pitch/omega
 export const railHeight=1.02, chuteFloor=-2.35, chuteHalf=1.4
 export const gravity=17.5
 
-export function turntable(ids,capacity=slots){
+export function turntable(ids,capacity=slots,speed=omega){
  return {
-  angle:-pitch*.43, slots:capacity, pitch:2*Math.PI/capacity,
+  angle:-pitch*.43, speed, slots:capacity, pitch:2*Math.PI/capacity,
   ids:ids.slice(0,capacity), queue:ids.slice(capacity),
   empty:new Set(), shot:null
  }
@@ -15,10 +15,10 @@ export function turntable(ids,capacity=slots){
 // Use the same selected pin and signed offset for the sight and the shot.
 export function targetMark(table,lead){
  const {pitch,slots}=table
- const angle=table.angle+omega*lead
+ const angle=table.angle+table.speed*lead
  const n=Math.round(angle/pitch)
  const index=(slots-n%slots)%slots
- const error=(angle-n*pitch)/omega
+ const error=(angle-n*pitch)/table.speed
  return {index,error,empty:table.ids[index]==null||table.empty.has(index)}
 }
 // Only stretch the close-up, after the button is pressed. The wheel and
@@ -37,7 +37,7 @@ export function slowStep(table,dt,touch,release,closeup=.52,advance=rotate){
 
 // A release owns its slot through retraction and delivery. Return one event only.
 export function rotate(table,dt,turn=dt){
- table.angle=(table.angle+omega*turn)%(2*Math.PI)
+ table.angle=(table.angle+table.speed*turn)%(2*Math.PI)
  for(const i of table.empty){
   if(Math.cos(table.angle+i*table.pitch)<-.94){
    table.queue.push(table.ids[i])

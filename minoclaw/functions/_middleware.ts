@@ -15,7 +15,7 @@ export async function onRequest(ctx: Context) {
   const signin = read && ['/signin', '/signin/', '/signin.html'].includes(pathname);
   const api = pathname.startsWith('/api/');
   const trial = pathname === '/try' && read;
-  const trialAsset = read && /^\/trial-[a-f0-9]{20}\.(?:js|woff2)$/.test(pathname);
+  const trialAsset = read && /^\/trial-[a-f0-9]{20}\.(?:js|woff2|webp)$/.test(pathname);
   // 저장한 로그인 주소로 다시 들어와도 유효한 세션이면 게임으로 돌아간다.
   if (signin) {
     if (ctx.request.headers.get('cookie')) {
@@ -42,6 +42,7 @@ export async function onRequest(ctx: Context) {
   if (trialAsset && result.ok) {
     const type = result.headers.get('content-type')?.split(';')[0];
     const valid = pathname.endsWith('.js') ? type === 'application/javascript' || type === 'text/javascript'
+      : pathname.endsWith('.webp') ? type === 'image/webp'
       : type === 'font/woff2' || type === 'application/font-woff2';
     if (!valid) return new Response(null, { status: 404, headers: {'Cache-Control':'no-store'} });
   }

@@ -6,25 +6,47 @@ import { build } from 'esbuild'
 import sharp from 'sharp'
 import {pack} from './stock/pack.js'
 const stock=await pack('stock')
+const offline=process.argv.includes('--offline')
 import {styles} from './plush-styles.js'
 import {stockAdditions,trialIds,ganadiDesigns} from './lineup.js'
 const stockNames=[...styles.map(([name])=>name),...stockAdditions]
 const portraitIds=stockNames.map((_,i)=>i)
 import artwork from './stock/art.json' with {type:'json'}
+// Portraits load only on a win or when opening the collection.
+function asset(bytes,extension){
+  const digest=createHash('sha256').update(bytes).digest('hex').slice(0,20)
+  const url='/trial-'+digest+'.'+extension
+  writeFileSync('dist'+url,bytes)
+  return url
+}
 const stockPlugin=(items,trial)=>({name:'stock',setup(b){
+ // The skyline can decode in parallel with WebGL. Outfit sheets remain
+ // behind the normal session check and are requested only by the editor.
+ if(!offline){
+  b.onLoad({filter:/[/\\]rooftop\.webp$/},({path})=>({
+   contents:JSON.stringify(asset(readFileSync(path),'webp')),loader:'json'
+  }))
+  b.onLoad({filter:/assets[/\\]props(?:-extra)?\.(?:png|webp)$/},({path})=>({
+   contents:readFileSync(path),loader:'file'
+  }))
+ }
  if(trial)b.onLoad({filter:/cloth[/\\]20\.webp$/},()=>({contents:"export default ''"}))
  if(trial)b.onLoad({filter:/stock[/\\]pikachu\.js$/},()=>({contents:"export function cutPikachu(){}"}))
  if(trial)b.onLoad({filter:/stock[/\\]collection\.js$/},()=>({contents:"export function cutOutfit(){}"}))
  if(trial)b.onLoad({filter:/stock[/\\]postman\.js$/},()=>({contents:"export function postalOutfit(){}"}))
  if(trial)b.onLoad({filter:/props\.js$/},()=>({contents:"export function dress(){}"}))
  b.onLoad({filter:/portraits\.json$/},()=>({
-  contents:JSON.stringify(portraitIds.map(id=>trial&&!trialIds.includes(id)?null:
-   'data:image/webp;base64,'+readFileSync('stock/portraits/'+id+'.webp','base64'))),loader:'json'
+  contents:JSON.stringify(portraitIds.map(id=>{
+   if(trial&&!trialIds.includes(id))return null
+   if(!trial&&!offline)return '/portraits/'+id+'.webp'
+   const image=readFileSync('stock/portraits/'+id+'.webp')
+   return trial?asset(image,'webp'):'data:image/webp;base64,'+image.toString('base64')
+  })),loader:'json'
  }))
  b.onLoad({filter:/art\.json$/},()=>({
   contents:JSON.stringify(trial?{}:Object.fromEntries(Object.entries(artwork).map(([name,url])=>{
    const file=new URL(url).pathname.split('/').pop()
-   return [name,'data:image/png;base64,'+readFileSync('stock/art/'+file,'base64')]
+   return [name,offline?'data:image/png;base64,'+readFileSync('stock/art/'+file,'base64'):'/turns/'+file]
   }))),loader:'json'
  }))
  b.onLoad({filter:/stock[/\\]approved\.json$/},()=>({contents:JSON.stringify(items),loader:'json'}))
@@ -60,16 +82,10 @@ const standalone=script=>read('index.html')
  .replace('</head>','<!--'+read('gifenc-license.txt').replaceAll('--','—')+'--></head>')
  .replace('url(korean.woff2)','url(data:font/woff2;base64,'+readFileSync('dist/korean.woff2').toString('base64')+')')
  .replace('<script src="game.js"></script>',()=>'<script>'+script.replaceAll('</script','<\\/script')+'</script>')
-if (process.argv.includes("--offline")) {
+if (offline) {
 writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('three-license.txt')+read('font-license.txt')+read('pokeapi-license.txt')).replaceAll('--','—')+'-->')
 } else {
-  // Only the nine-prize build is public. A new file gets a new URL.
-  function asset(bytes,extension){
-    const digest=createHash('sha256').update(bytes).digest('hex').slice(0,20)
-    const url='/trial-'+digest+'.'+extension
-    writeFileSync('dist'+url,bytes)
-    return url
-  }
+  // Only the trial selection is public. A new file gets a new URL.
   const trialScript=(await build({...game([],true),write:false})).outputFiles[0].contents
   const script=asset(trialScript,'js')
   const font=asset(readFileSync('dist/korean.woff2'),'woff2')
@@ -81,6 +97,7 @@ writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('t
   await build({entryPoints:['src/signin.ts','src/boot.ts'],outdir:'dist',bundle:true,minify:true})
   for (const file of ['signin.html','signin.css']) copy('src/'+file,'dist/'+file)
   writeFileSync('dist/index.html',readFileSync('index.html','utf8')
+    .replace('</title>', '</title><link rel="preload" as="script" href="/game.js">')
     .replace('<body>', '<body hidden>').replace('src="game.js"', 'src="/boot.js"'))
   const preview=readFileSync('src/preview.html','utf8')
   rmSync('dist/samples',{recursive:true,force:true})

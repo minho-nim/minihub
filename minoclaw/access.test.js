@@ -63,7 +63,7 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   assert.match(trial.headers.get('content-security-policy'),/connect-src 'none'/)
   assert.equal(trial.headers.has('set-cookie'),false)
   assert.match(trial.headers.get('cache-control'),/no-store/)
-  for(const [ext,type] of [['js','application/javascript'],['woff2','font/woff2']]){
+  for(const [ext,type] of [['js','application/javascript'],['woff2','font/woff2'],['webp','image/webp']]){
     const path='trial-0123456789abcdefabcd.'+ext
     for(const method of ['GET','HEAD']){
       const file=await request(path,()=>new Response(null,{headers:{'Content-Type':type}}),undefined,method)
@@ -83,7 +83,7 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
       assert.equal((await request(path,()=>assert.fail(path),undefined,method)).status,401)
     }
   }
-  for(const path of ['','try/extra','boot.js','try.html']){
+  for(const path of ['','try/extra','boot.js','try.html','props-12345678.png','props-extra-12345678.webp']){
     assert.equal((await request(path,()=>assert.fail(path))).status,302)
   }
   assert.equal((await asset()).status,302)
@@ -291,6 +291,8 @@ test('체험판은 게임 실행 전부터 로고와 로그인·초기화를 표
  assert.match(page,/<header inert>.*Mino<span>Claw<\/span><small>체험<\/small>/s)
  assert.match(page,/id="studio"[^>]*>로그인<\/button><button id="resetTrial"/)
  assert.ok(page.includes('as="script" href="/trial-a.js"'))
+ assert.ok(page.indexOf("toggleAttribute('data-ring'")>page.indexOf('id="model"'))
+ assert.ok(page.indexOf("toggleAttribute('data-ring'")<page.indexOf('<script async'))
  assert.ok(page.includes('url(/trial-b.woff2)'))
  assert.ok(page.includes('<script async src="/trial-a.js"'))
  assert.ok(page.indexOf('id="trialForecast"')>page.indexOf('<script async'))

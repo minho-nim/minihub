@@ -134,6 +134,52 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
  box(shell,steel,0,4.55,3.64,7,.32,.19)
  box(shell,chrome,0,4.39,3.7,6.52,.097,.12)
  box(shell,peach,0,4.3,3.64,6.3,.036,.05)
+ // Outside trim, marquee, coin return and prize hatch. Keep the opening
+ // below the deck unobstructed all the way down to the catch bin.
+ const casing=0xe3dfe5
+ box(shell,casing,0,4.86,.29,7.19,.93,7.59,.12)
+ box(shell,steel,0,4.88,4.12,6.95,.76,.09,.04)
+ const marquee=texture(1024,128,c=>{
+  c.fillStyle='#15192a';c.fillRect(0,0,1024,128)
+  c.font='italic 900 94px Arial';c.textAlign='center';c.fillStyle='#fffbf6'
+  c.fillText('MINOCLAW',512,96)
+  for(const start of [34,878])for(let n=0;n<3;n++){
+   c.fillStyle=n===1?'#ffdcef':'#ff4f9f'
+   c.save();c.translate(start+n*41,64);c.rotate(.34);c.fillRect(-12,-40,24,80);c.restore()
+  }
+ })
+ mesh(shell,new T.PlaneGeometry(6.83,.69),new T.MeshBasicMaterial({map:marquee}),0,4.88,4.175)
+ box(shell,pink,0,4.414,4.095,7.07,.075,.1)
+ box(shell,ice,0,4.418,4.15,6.89,.02,.02,0)
+ box(shell,steel,0,-4.38,.29,6.97,.28,7.56,.07)
+ box(shell,casing,0,-3.45,3.98,7.12,2.14,.14,.05)
+ box(shell,night,0,-3.49,4.06,6.87,1.84,.06,.03)
+ box(shell,chrome,0,-2.54,4.08,7.01,.1,.08)
+ box(shell,pink,0,-2.65,4.115,6.87,.043,.04,0)
+ for(const side of [-1,1]){
+  box(shell,casing,side*3.44,.98,3.97,.24,6.99,.24)
+  box(shell,pink,side*3.28,.98,4.03,.07,6.91,.1)
+  box(shell,peach,side*3.274,.98,4.094,.022,6.85,.03,0)
+  box(shell,chrome,side*3.472,-3.49,4.08,.065,1.95,.085)
+  box(shell,steel,side*2.81,-4.59,3.58,.51,.21,.45)
+  for(const y of [-2.82,-4.12])ball(shell,chrome,side*3.24,y,4.106,.045,.045,.026)
+ }
+ box(shell,chrome,0,-3.59,4.127,3.28,1.19,.11)
+ box(shell,steel,0,-3.59,4.195,3.145,1.06,.058)
+ box(shell,night,0,-3.58,4.23,3.03,.94,.04)
+ box(shell,0x28273c,0,-3.82,4.26,2.93,.39,.045)
+ box(shell,ice,0,-3.62,4.286,2.88,.026,.016,0)
+ decal(shell,1.58,.72,0,-3.37,4.27,c=>{
+  c.font='italic 900 108px Arial';c.fillStyle='#fff3ff';c.textAlign='center';c.fillText('PRIZE',256,173)
+ })
+ for(let i=0;i<6;i++)box(shell,steel,-2.41,-3.35-i*.105,4.113,.79,.039,.024,0)
+ box(shell,chrome,2.45,-3.43,4.127,.73,1.07,.104)
+ box(shell,steel,2.45,-3.43,4.197,.6,.93,.05)
+ box(shell,night,2.45,-3.32,4.233,.114,.43,.039)
+ box(shell,pink,2.45,-3.763,4.228,.38,.063,.061)
+ box(shell,casing,-2.02,-2.55,4.28,1.61,.24,.71,.08)
+ cyl(shell,steel,-2.02,-2.39,4.39,.36,.11)
+ cyl(shell,0xe32c57,-2.02,-2.3,4.39,.301,.15)
  // Pink diffuser and flared central motor cover.
  const glow=texture(128,512,(c,w,h)=>{
   const g=c.createLinearGradient(0,0,0,h)
@@ -215,6 +261,7 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   envMap:studio,reflectivity:.1,combine:T.MixOperation})
  const silicone=0xaa705a,ivory=0xf6f2ea
  const seat=hangerY-railHeight
+ const width=halfWidth*2
  const platter=acrylic.clone()
  platter.opacity=.60
  cyl(wheel,platter,0,-.028,0,2.47,.155)
@@ -223,13 +270,13 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
  ring(wheel,pink,-.105,1.92,.018)
  for(let i=0;i<slots;i++){
   const station=group(wheel);station.rotation.y=i*pitch
-  box(station,resin,0,.096,2.116,.332,.09,1.21,.016)
-  box(station,ivory,0,.164,pivotZ,.26,.20,.245,.018)
-  box(station,silicone,0,seat-.034,2.616,.321,.068,.212,.014)
-  bar(station,steel,[-.197,pivotY,pivotZ],[.197,pivotY,pivotZ],.048)
+  box(station,resin,0,.096,2.116,width-.012,.09,1.21,.016)
+  box(station,ivory,0,.164,pivotZ,width-.084,.20,.245,.018)
+  box(station,silicone,0,seat-.034,2.616,width-.022,.068,.212,.014)
+  bar(station,steel,[-halfWidth-.025,pivotY,pivotZ],[halfWidth+.025,pivotY,pivotZ],.048)
   for(const side of [-1,1]){
-   const x=side*.173
-   ball(station,chrome,side*.197,pivotY,pivotZ,.019,.039,.039)
+   const x=side*(halfWidth+.001)
+   ball(station,chrome,side*(halfWidth+.025),pivotY,pivotZ,.019,.039,.039)
    const coil=mesh(station,new T.TorusGeometry(.074,.012,6,20),chrome,x,pivotY,pivotZ)
    coil.rotation.y=pi/2
    bar(station,steel,[x,pivotY,pivotZ-.075],[x,.124,pivotZ-.255],.011)
@@ -239,18 +286,20 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
  for(let i=0;i<slots;i++){
   const station=group(wheel);station.rotation.y=i*pitch
   const lever=group(station,0,pivotY,pivotZ)
-  box(lever,resin,0,clipTop-pivotY-.062,2.07-pivotZ,halfWidth*2,.124,1.31,bevel)
+  box(lever,resin,0,clipTop-pivotY-.062,2.07-pivotZ,width,.124,1.31,bevel)
+  // The inlay spans exactly the flat area that can support the foot.
+  box(lever,0x67d8ce,0,clipTop-pivotY,axis-pivotZ,2*(halfWidth-bevel),.002,.32,0)
   for(const side of [-1,1]){
-   box(lever,ivory,side*.132,.067,0,.063,.226,.17,.023)
-   box(lever,0x777984,side*.111,clipTop-pivotY-.003,.049,.022,.006,.392,.002)
-   box(lever,chrome,side*.111,clipTop-pivotY,.053,.011,.005,.343,.002)
-   bar(lever,steel,[side*.173,.008,.075],[side*.173,.119,.27],.011)
+   box(lever,ivory,side*(halfWidth-.04),.067,0,.063,.226,.17,.023)
+   box(lever,0x777984,side*(halfWidth-.061),clipTop-pivotY-.003,.049,.022,.006,.392,.002)
+   box(lever,chrome,side*(halfWidth-.061),clipTop-pivotY,.053,.011,.005,.343,.002)
+   bar(lever,steel,[side*(halfWidth+.001),.008,.075],[side*(halfWidth+.001),.119,.27],.011)
   }
-  box(lever,resin,0,.093,.428,.328,.099,.214,.02)
-  for(let j=-2;j<=2;j++)box(lever,ivory,.053*j,.11,.542,.023,.085,.014,.004)
+  box(lever,resin,0,.093,.428,width-.016,.099,.214,.02)
+  for(let j=-2;j<=2;j++)box(lever,ivory,.043*j,.11,.542,.023,.085,.014,.004)
   batch(lever)
   const rubber=group(lever,0,.05,.436)
-  box(rubber,silicone,0,-.048,0,.322,.096,.212,.012)
+  box(rubber,silicone,0,-.048,0,width-.022,.096,.212,.012)
   clips.push({lever,rubber})
  }
  const prizes=new Map(),cloth=new Map()
@@ -294,7 +343,7 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   prizes.set(id,prize)
   return prize
  }
- function draw(renderer,table,aspect){
+ function draw(renderer,table,aspect,zoom,playing){
   const shot=table.shot
   const decided=shot&&shot.time>=shot.decision
   const color=shot?.clears?0x44ffcb:shot?.seated?0xffba48:0xff4735
@@ -320,19 +369,25 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
    mount.visible=true;mount.position.set(x,y,z)
    mount.rotation.set(0,angle,tilt,'YXZ')
   })
-  // Follow the physical contact without moving the target sideways. Pull
-  // back before the prize reaches the lip so its entire descent is visible.
+  // Stay on the front centreline. The small optical zoom never pans
+  // across the wheel, so the selected handle stays under the plunger.
   const t=shot?.time??0
-  const focus=reduced.matches?0:T.MathUtils.smoothstep(t,0,touch)*
-   (1-T.MathUtils.smoothstep(t,release+.104,release+.4))
-  // Swing to the side only after the press, keeping the rear foot
-  // and both jaws visible together instead of stacking them in projection.
-  const yaw=.73*focus
-  camera.position.set(8.6*Math.sin(yaw),3.5+1.66*focus,2.12+8.6*Math.cos(yaw)+.78*(1-focus))
-  const short=T.MathUtils.smoothstep(aspect,.76,1.07)
-  camera.lookAt(0,-.09+(1.46+.18*short)*focus,.7+(pivotZ-.7)*focus)
+  const inside=reduced.matches?Number(zoom>0):T.MathUtils.smoothstep(zoom,0,1)
+  const press=reduced.matches?0:T.MathUtils.smoothstep(t,0,touch)*
+   (1-T.MathUtils.smoothstep(t,release+.12,release+.41))*inside
+  const mix=(a,b)=>T.MathUtils.lerp(a,b,inside)
+  camera.position.set(0,mix(2.65,4.55),mix(18,11.48))
+  camera.lookAt(0,mix(.34,.15),mix(3.7,1.85))
   camera.aspect=aspect
-  camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(4.08,3.62/aspect)/(10.3+17*focus)))
+  const slope=mix(Math.max(5.71,3.95/aspect)/13.6,Math.max(4.03,3.31/aspect)/10.3)
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan(slope/(1+.11*press)))
+  // Reserve room for the scale in full view while the wheel is armed.
+  const room=playing?(1-inside)*Math.min(.24,92/renderer.domElement.clientHeight):0
+  camera.clearViewOffset()
+  if(room>0){
+   camera.zoom=1-room
+   camera.setViewOffset(aspect*1000,1000,0,-500*room,aspect*1000,1000)
+  }else camera.zoom=1
   camera.updateProjectionMatrix()
   renderer.render(scene,camera)
  }
