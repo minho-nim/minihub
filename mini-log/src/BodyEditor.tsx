@@ -80,9 +80,12 @@ export function BodyEditor({ value, onChange, sources, draftId, canAi = false, o
         {on && issues.length > 0
           ? <>
               <span className="issue-count">본문에 살펴볼 곳 <b>{issues.length}</b>곳</span>
-              <button type="button" className="btn small ghost" onClick={() => go(-1)} aria-label="이전 문제">‹ 이전</button>
-              <span className="issue-pos" aria-label="지금 보는 문제">{cur ? `${at + 1} / ${issues.length}` : `– / ${issues.length}`}</span>
-              <button type="button" className="btn small" onClick={() => go(1)} aria-label="다음 문제">다음 ›</button>
+              {/* 사용성 훑기(2026-12-18): 아직 아무것도 안 골랐을 때 '– / 1'·'‹ 이전'이 어색해 '보기' 하나만 */}
+              {cur ? <>
+                <button type="button" className="btn small ghost" onClick={() => go(-1)} aria-label="이전 문제">‹ 이전</button>
+                <span className="issue-pos" aria-label="지금 보는 문제">{`${at + 1} / ${issues.length}`}</span>
+                <button type="button" className="btn small" onClick={() => go(1)} aria-label="다음 문제">다음 ›</button>
+              </> : <button type="button" className="btn small" onClick={() => go(1)} aria-label="다음 문제">보기 ›</button>}
             </>
           : <span className="muted small">{on ? (value.trim() ? '본문에 표시할 문제가 없어요' : '') : '밑줄 표시를 껐어요'}</span>}
         <button type="button" className="btn small ghost issue-toggle" aria-pressed={on} onClick={toggle}>{on ? '밑줄 끄기' : '밑줄 켜기'}</button>

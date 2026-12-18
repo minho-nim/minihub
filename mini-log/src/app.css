@@ -2417,3 +2417,13 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; } /* 위 막대·�
 .pv-fixable:hover .pv-fix, .pv-fix:focus-visible { opacity: 1; }
 .pv-edit { display: grid; gap: 6px; padding: 8px 0; }
 .pv-edit-row { display: flex; justify-content: flex-end; gap: 6px; }
+/* 점검 단계(A, 2026-12-18): 걸린 것 목록이 가운데, 본문은 접힘 */
+.check-center { margin-bottom: 4px; }
+.check-body { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--surface); }
+.check-body > summary { cursor: pointer; font-weight: 700; padding: 4px 0; min-height: 32px; display: flex; align-items: center; gap: 6px; }
+.check-body[open] > summary { margin-bottom: 8px; }
+/* 사용성 훑기(2026-12-18): 좁은 사진 칸에서 '사진 1' 이름표가 ‹ › 버튼과 겹치면 번호만 */
+.photo { container-type: inline-size; }
+@container (max-width: 150px) { .photo-n-t { display: none; } .photo-n { min-width: 22px; text-align: center; padding: 1px 6px; } }
+/* 휴대폰·좁은 화면에서는 옆 칸이 맨 아래로 내려가 단계 도움말이 쓸모없어서 감춘다(같은 말이 버튼·칸 안에 있음) */
+@media (max-width: 1199px) { .wiz-mode .side-tip { display: none; } }

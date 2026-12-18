@@ -93,7 +93,19 @@ test('⑤ PC 원고 한 단계씩(1B): 위 줄은 지금 단계·다음과 점�
   await expect(nav.locator('#ed-step-list')).toBeHidden();
   await expect(nav).toContainText('3 초안');
   await expect(page.getByRole('list', { name: '앞 단계 요약' })).toHaveCount(0); // 1B: 앞 단계 요약 줄 없음
-  await expect(page.getByRole('region', { name: '이 단계 도움말' })).toBeHidden();
+  // A(2026-12-18): 초안은 본문 + 옆 도움말만(점검 목록은 다음 단계), 점검은 걸린 것 목록이 가운데·본문은 접힘
+  await expect(page.getByRole('region', { name: '이 단계 도움말' })).toContainText('초안');
+  await expect(page.locator('#ed-check')).toHaveCount(0);
+  await expect(page.getByLabel('본문')).toBeVisible();
+  await nav.getByRole('button', { name: /단계 모두 보기/ }).click();
+  await nav.locator('#ed-step-list').getByRole('button').nth(3).click(); // 점검
+  await expect(nav).toContainText('4 점검');
+  const mainCheck = page.locator('.editor-main .check-center');
+  await expect(mainCheck).toBeVisible();
+  await expect(page.getByLabel('본문')).toBeHidden();
+  await page.locator('.check-body > summary').click();
+  await expect(page.getByLabel('본문')).toBeVisible();
+  await expect(page.getByRole('region', { name: '이 단계 도움말' })).toContainText('점검');
   await expect(page.getByRole('region', { name: '지금 할 일' })).toHaveCount(0); // ⑤ 한 단계씩에서는 '지금 할 일' 카드 없음
   await nav.getByRole('button', { name: /단계 모두 보기/ }).click();
   await nav.locator('#ed-step-list').getByRole('button', { name: /사진/ }).click();

@@ -1,6 +1,7 @@
 import type { ThumbText } from './thumbDraw';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { askConfirm } from './confirm';
+import { STEP_EVENT, reveal } from './reveal';
 import { Skeleton } from './Skeleton';
 import { AI_ERROR_LABEL, AI_TASK_LABEL } from '../../shared/client/aiLabels';
 import { shrinkPhoto } from './shrinkPhoto';
@@ -1354,7 +1355,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       if (next === 'published') setPhotos(current => current?.map(p => ({ ...p, expires_at: (saved.published_at ?? Date.now()) + 30 * 86400000 })) ?? null);
       else setPhotos(current => current?.map(p => ({ ...p, expires_at: null })) ?? null);
       setMessage({ kind: 'info', text: next === 'published' ? '게시 완료로 기록했어요. 사진은 30일 뒤에 지워져요.' : '게시 기록을 취소했어요. 사진 삭제 예정도 취소했어요.' });
-      if (next === 'published') showNext('게시 완료! 다음: 인스타·스레드에도 올리고, 7일 뒤 돌아보기를 적어요.', 'SNS 글 만들기', () => document.getElementById('ed-publish')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      if (next === 'published') showNext('게시 완료! 다음: 인스타·스레드에도 올리고, 7일 뒤 돌아보기를 적어요.', 'SNS 글 만들기', () => reveal(document.getElementById('ed-publish')));
     } catch (error) {
       setMessage({ kind: 'error', text: error instanceof Error ? error.message : '게시 상태를 바꾸지 못했어요.' });
     }
@@ -1421,6 +1422,46 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
   const [wstep, setWstep] = useState(() => (!draft.experience.trim() ? 0 : !draft.body.trim() ? 2 : draft.status === 'draft' ? 3 : 4));
   const [stepsOpen, setStepsOpen] = useState(false);
   const toggleFocus = () => setFocus(f => { try { localStorage.setItem('minilog.focus', f ? '0' : '1'); } catch { /* 기억 못 해도 됨 */ } return !f; });
+  const checkPanel = () => (
+      <div className={`side-check${checkInMain ? ' check-center' : ''}`}>
+      <div id="ed-check" className="jump-target" />
+      <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} aiPhotos={(photos ?? []).filter(p => p.ai).length} experience={fields.experience} onFill={fill} privacyPending={privacyPending} postType={fields.post_type}
+        sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} recentPublished={recentPublished} canAi={gemini}
+        myPosts={myPosts} onAppend={text => change({ body: fields.body.replace(/\s+$/, '') + text })} keyword={kwChoice?.main} />
+      {gemini && <PrePublish draftId={draft.id} title={fields.title} body={fields.body} sponsored={fields.post_type === 'sponsored'} disabled={aiBusy || editLocked} onBody={body => change({ body })} onError={text => setMessage({ kind: 'error', text })} />}
+      <AffiliateBox key={draft.id} body={fields.body} onBody={body => change({ body })} draftId={draft.id} canAi={gemini} travel={fields.post_type === 'travel'} />
+      </div>
+  );
+  // 2026-12-18 소유자 '초안 점검이 결국 한 페이지네' → A: 점검 단계는 걸린 것 목록을 가운데에, 본문은 접어 둔다
+  const checkInMain = wmode === 'step' && wstep === 3;
+  const draftFields = () => (
+        <>
+        <div className="field">
+          <label htmlFor="title">제목</label>
+          <input id="title" className="input title-input" value={fields.title} maxLength={200} onChange={e => change({ title: e.target.value })} />
+          {gemini && <TitleIdeas draftId={draft.id} body={fields.body} title={fields.title} disabled={aiBusy} onPick={title => change({ title })} onError={text => setMessage({ kind: 'error', text })} />}
+        </div>
+        <div className="field">
+          <label htmlFor="body">본문</label>
+          <BodyEditor value={fields.body} onChange={body => change({ body })} sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')}
+            draftId={draft.id} canAi={gemini} onError={text => setMessage({ kind: 'error', text })} />
+        </div>
+        <div className="field">
+          <label htmlFor="tags">해시태그</label>
+          <input
+            id="tags" className="input" value={tagText} placeholder="#맛집 #서울카페"
+            onChange={e => { setTagText(e.target.value); change({ hashtags: e.target.value.split(/[\s,]+/).map(t => t.replace(/^#+/, '')).filter(Boolean).slice(0, 30) }); }}
+          />
+          <TagSets tags={fields.hashtags} onApply={next => { setTagText(next.map(t => `#${t}`).join(' ')); change({ hashtags: next }); }} />
+        </div>
+        </>
+  );
+  // 점검의 '고치기'·'본문에서 보기'가 다른 단계 칸을 가리키면 그 단계로 넘긴다(reveal.ts)
+  useEffect(() => {
+    const on = (e: Event) => { const n = (e as CustomEvent<number>).detail; if (Number.isInteger(n) && n >= 0 && n <= 4) setWstep(n); };
+    window.addEventListener(STEP_EVENT, on);
+    return () => window.removeEventListener(STEP_EVENT, on);
+  }, []);
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
   const pending = useRef<Fields | null>(null);
@@ -1680,7 +1721,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         <div className="actions">
           {/* R4: 빈 원고에는 '원고 승인'을 숨기고 제목·본문이 생기면 보인다 */}
           {fields.status !== 'published' && (fields.title.trim() || fields.body.trim() || fields.status === 'approved') && (
-            <button className={`btn${stage === 'approve' ? ' primary' : fields.status === 'approved' ? ' ghost' : ''}`} onClick={() => { const to = fields.status === 'approved' ? 'draft' : 'approved'; change({ status: to }); if (to === 'approved') showNext('올릴 준비가 됐어요. 다음: 한 번에 복사해서 블로그에 올리고 게시 주소를 넣어요.', '올리기 칸으로', () => document.getElementById('ed-publish')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}>{fields.status === 'approved' ? '다시 고치기' : '올릴 준비 끝'}</button>
+            <button className={`btn${stage === 'approve' ? ' primary' : fields.status === 'approved' ? ' ghost' : ''}`} onClick={() => { const to = fields.status === 'approved' ? 'draft' : 'approved'; change({ status: to }); if (to === 'approved') showNext('올릴 준비가 됐어요. 다음: 한 번에 복사해서 블로그에 올리고 게시 주소를 넣어요.', '올리기 칸으로', () => reveal(document.getElementById('ed-publish'))); }}>{fields.status === 'approved' ? '다시 고치기' : '올릴 준비 끝'}</button>
           )}
           <MoreMenu label="원고 메뉴">
             <button type="button" className="btn ghost" onClick={() => { void copyAll(); }} disabled={!fields.title.trim() && !fields.body.trim()}>글자만 복사</button>
@@ -1737,7 +1778,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                 {photos.map((photo, index) => (
                   <li key={photo.id} className={`photo${dragPhoto === photo.id ? ' dragging' : ''}`}>
                     <a href={`/api/photos/${photo.id}`} target="_blank" rel="noopener"><img src={`/api/photos/${photo.id}${photoVer[photo.id] ? `?v=${photoVer[photo.id]}` : ''}`} alt={`사진 ${index + 1}: ${photo.name}`} loading="lazy" /></a>
-                    <span className="photo-n">사진 {index + 1}</span>
+                    <span className="photo-n"><span className="photo-n-t">사진 </span>{index + 1}</span>
                     {photo.capture ? <span className="photo-cap" title="화면 캡처·내려받은 그림은 자르기·글자 넣기로 손봐 주세요">캡처</span> : null}
                     <button type="button" className={`photo-ai${photo.ai ? ' on' : ''}`} aria-pressed={!!photo.ai} onClick={() => { void toggleAiPhoto(photo); }} aria-label={`사진 ${index + 1} AI로 만든 사진`} title={photo.ai ? 'AI로 만든 사진(누르면 해제)' : 'AI로 만든 사진이면 눌러 표시'}>{photo.ai ? 'AI 활용' : 'AI'}</button>
                     <button type="button" className="photo-grip" onPointerDown={e => photoDragStart(e, photo.id)} aria-label={`사진 ${index + 1} 끌어서 옮기기`} title="끌어서 옮기기">⠿</button>
@@ -1776,7 +1817,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               await saveOrder(photos, order.map(id => byId.get(id)!).filter(Boolean));
             }} />}
             {photos && <PhotoPicks draftId={draft.id} photos={photos} canAi={gemini} onError={text => setMessage({ kind: 'error', text })}
-              onThumb={id => { setThumbPhoto(id); setThumbOpen(true); setTimeout(() => document.getElementById('ed-thumb')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }} />}
+              onThumb={id => { setThumbPhoto(id); setThumbOpen(true); setTimeout(() => reveal(document.getElementById('ed-thumb')), 50); }} />}
             </CardTools>
             {(photos?.length ?? 0) > 0 && <button type="button" className="btn small" onClick={() => setPrivacyOpen(true)}>개인정보 확인{privacyPending ? ` (${privacyPending})` : ''}</button>}
             {privacyOpen && photos && <PrivacyCheck photos={photos} ver={photoVer} onClose={() => setPrivacyOpen(false)} onChecked={markPrivacy} onSaved={pid => setPhotoVer(v => ({ ...v, [pid]: Date.now() }))} />}
@@ -1878,27 +1919,16 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       </section>
 
       <section className="card step" aria-labelledby="s3" data-wstep="2 3">
-        <h2 id="s3" className="step-title">{wmode === 'step' && wstep === 3 ? <><span className="n">4</span>점검<span className="step-sub">오른쪽 점검을 보고 고쳐요</span></> : <><span className="n">3</span>초안</>}</h2>
+        <h2 id="s3" className="step-title">{wmode === 'step' && wstep === 3 ? <><span className="n">4</span>점검<span className="step-sub">걸린 것부터 고쳐요</span></> : <><span className="n">3</span>초안</>}</h2>
         {published.at && <FixNote draftId={draft.id} publishedAt={published.at} locked={editLocked} onUnlock={() => setUnlocked(true)} />}
+        {checkInMain && checkPanel()}
         <fieldset className="lock-set" disabled={editLocked}>
-        <div className="field">
-          <label htmlFor="title">제목</label>
-          <input id="title" className="input title-input" value={fields.title} maxLength={200} onChange={e => change({ title: e.target.value })} />
-          {gemini && <TitleIdeas draftId={draft.id} body={fields.body} title={fields.title} disabled={aiBusy} onPick={title => change({ title })} onError={text => setMessage({ kind: 'error', text })} />}
-        </div>
-        <div className="field">
-          <label htmlFor="body">본문</label>
-          <BodyEditor value={fields.body} onChange={body => change({ body })} sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')}
-            draftId={draft.id} canAi={gemini} onError={text => setMessage({ kind: 'error', text })} />
-        </div>
-        <div className="field">
-          <label htmlFor="tags">해시태그</label>
-          <input
-            id="tags" className="input" value={tagText} placeholder="#맛집 #서울카페"
-            onChange={e => { setTagText(e.target.value); change({ hashtags: e.target.value.split(/[\s,]+/).map(t => t.replace(/^#+/, '')).filter(Boolean).slice(0, 30) }); }}
-          />
-          <TagSets tags={fields.hashtags} onApply={next => { setTagText(next.map(t => `#${t}`).join(' ')); change({ hashtags: next }); }} />
-        </div>
+        {checkInMain ? (
+          <details className="check-body">
+            <summary className="small">본문 전체 보기·고치기 <span className="muted">· 공백 빼고 {fields.body.replace(/\s/g, '').length.toLocaleString('ko-KR')}자</span></summary>
+            {draftFields()}
+          </details>
+        ) : draftFields()}
         </fieldset>
         <Lessons draftId={draft.id} />
         <VersionHistory draftId={draft.id} onError={text => setMessage({ kind: 'error', text })} onRestore={v => {
@@ -1918,9 +1948,11 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       <RevisionChecklist draftId={draft.id} body={fields.body} />
       {/* L1A(2026-12-04 소유자): 오른쪽 바로가기 탭 4개 대신 지금 단계 안내 한 칸 */}
       {wmode === 'step' && (
-        <section className="card side-tip" aria-label="이 단계 도움말" data-wstep="0 1">
+        <section className="card side-tip" aria-label="이 단계 도움말" data-wstep="0 1 2 3">
           {wstep === 0 ? <><b>사진</b><p className="small muted">사진이 많을수록 AI가 글을 잘 써요(5장 이상 좋아요). 사진마다 한 줄 메모를 적으면 그 사진 근처에 써요.</p></>
-            : <><b>경험</b><p className="small muted">직접 겪은 것만 적어요. 언제·어디서·무엇을·어땠는지. 비운 칸은 AI가 지어내지 않고 [작성자 확인 필요]로 남겨요.</p></>}
+            : wstep === 1 ? <><b>경험</b><p className="small muted">직접 겪은 것만 적어요. 언제·어디서·무엇을·어땠는지. 비운 칸은 AI가 지어내지 않고 [작성자 확인 필요]로 남겨요.</p></>
+            : wstep === 2 ? <><b>초안</b><p className="small muted">처음부터 끝까지 한 번 읽고 내 말투로 고쳐요. [작성자 확인 필요]는 꼭 채워요. 빠진 것·겹치는 표현은 다음 '점검'에서 모아 보여 줘요.</p></>
+            : <><b>점검</b><p className="small muted">걸린 것부터 고쳐요. '본문에서 보기'를 누르면 본문이 열리고 그 문장을 골라 줘요. 본문 전체는 아래 '본문 전체 보기·고치기'에 있어요.</p></>}
         </section>
       )}
       {wmode === 'all' && <section className="card side-now" aria-label="지금 할 일">
@@ -1933,14 +1965,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
           <button type="button" className="btn small primary" onClick={() => jump(nextStep.target)}>{nextStep.label} 칸으로 →</button>
         </> : <span className="small">다 끝났어요. 7일 뒤 대시보드에서 돌아보기를 적어 주세요.</span>}
       </section>}
-      <div className="side-check" data-wstep="2 3">
-      <div id="ed-check" className="jump-target" />
-      <DraftCheck draftId={draft.id} title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos?.length ?? 0} captures={(photos ?? []).filter(p => p.capture).length} aiPhotos={(photos ?? []).filter(p => p.ai).length} experience={fields.experience} onFill={fill} privacyPending={privacyPending} postType={fields.post_type}
-        sources={[fields.experience, ...(photos ?? []).map(p => p.note ?? '')].join('\n')} otherTitles={otherTitles} recentPublished={recentPublished} canAi={gemini}
-        myPosts={myPosts} onAppend={text => change({ body: fields.body.replace(/\s+$/, '') + text })} keyword={kwChoice?.main} />
-      {gemini && <PrePublish draftId={draft.id} title={fields.title} body={fields.body} sponsored={fields.post_type === 'sponsored'} disabled={aiBusy || editLocked} onBody={body => change({ body })} onError={text => setMessage({ kind: 'error', text })} />}
-      <AffiliateBox key={draft.id} body={fields.body} onBody={body => change({ body })} draftId={draft.id} canAi={gemini} travel={fields.post_type === 'travel'} />
-      </div>
+      {wmode === 'all' && checkPanel()}
 
       <section className="card step" aria-labelledby="s4" id="ed-publish" data-wstep="4">
         <h2 id="s4" className="step-title"><span className="n">5</span>올리기</h2>
