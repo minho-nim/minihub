@@ -8,7 +8,7 @@ import {compress,relax} from './stuffing.js'
 import {startStick,direction,protectGameSurface,canStartStick} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
 import release from './version.json' with {type:'json'}
-import {prizeName,rotation,restoreIds,trialIds,pileOrder,expandStock} from './lineup.js'
+import {prizeName,rotation,available,retiredId,replaceRetired,restoreIds,trialIds,pileOrder,expandStock} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
@@ -27,7 +27,7 @@ import {studio as openStudio,loadDesigns,rebuild} from './workshop.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-const trial=document.body.hasAttribute('data-trial')
+const trial=typeof __MINO_TRIAL__==='boolean'?__MINO_TRIAL__:document.body.hasAttribute('data-trial')
 const startOnRing=trial&&document.body.hasAttribute('data-ring')
 const stock=trial?trialIds.map(i=>allStock[i]):allStock
 ;prepareStock(stock).then(start).catch(error=>{
@@ -447,6 +447,7 @@ if(!trial)for(const i of owned){
  }
  const size=machines[i].size
  if(!validLayout(rows,size,types.length,generation))continue
+ rows=replaceRetired(rows)
  if(generation<boardVersion){
   const previous=generation<5?Math.min(31,oldStockCount(size)):oldStockCount(size)
   const extra=Math.min(stockCount(size)-previous,cabinetLimit(size,boardVersion)-rows.length)
@@ -477,10 +478,10 @@ function loadBoard(){
  saveBoard()
  saved.delete(selected)
 }
-const lineup=trial?trialIds.map((_,i)=>i):[...rotation,...stock.slice(rotation.length).map((_,i)=>rotation.length+i)]
+const lineup=trial?trialIds.map((_,i)=>i):[...available,...stock.slice(rotation.length).map((_,i)=>rotation.length+i)]
 let cycle=0
 function addPlush(x,z,size,roll,yaw,index,row){
- const id=row?.id??lineup[(index+selected+cycle)%stock.length],item=stock[id]||row
+ const id=row.id,item=stock[id]||row
  const obj=row?.model?row.model:item.model?instance(item.model):new T.Group()
  if(obj.isMesh)shadePhoto(obj.material)
  else buildPlush(obj,item.patternId)
@@ -501,8 +502,8 @@ function fill(random=Math.random,rearrange=false){
   const key=storageKey('minoRotation-'+selected)
   try{
    const last=Number(localStorage.getItem(key))
-   cycle=Number.isSafeInteger(last)&&last>=0?last%stock.length:0
-   localStorage.setItem(key,String((cycle+13)%stock.length))
+   cycle=Number.isSafeInteger(last)&&last>=0?last%lineup.length:0
+   localStorage.setItem(key,String((cycle+13)%lineup.length))
   }catch{cycle=0}
  }
  let idx=0
@@ -1117,7 +1118,7 @@ $('studio').onclick=()=>{
   return
  }
  const restore=d=>{designs.push(d);register(d);icons.push(d.src)}
- openStudio({show,designs,plushStyle,modelStyles:new Map(stock.map((item,i)=>[item.name,icons[i]])),restore,insert:(index,model,d)=>{
+ openStudio({show,designs,plushStyle,modelStyles:new Map(lineup.map(i=>[stock[i].name,icons[i]])),restore,insert:(index,model,d)=>{
   clearReplay()
   if(d){window.claw?.record('scan');restore(d)}
   const id=scanStart+index
@@ -1340,7 +1341,7 @@ function versionInfo(){
  const edition=trial?'체험판':window.claw?'온라인':'오프라인'
  show(`<section id="release">
   <div class="releaseHead">
-   <div>미노클로 · ${edition}<h2 tabindex="-1">버전 정보 <b>v${release.version}</b></h2>기본 인형 ${stock.length}종</div>
+   <div>미노클로 · ${edition}<h2 tabindex="-1">버전 정보 <b>v${release.version}</b></h2>기본 인형 ${lineup.length}종</div>
    <img alt="" width="84" height="84">
   </div>
   <h3>이번에 달라진 점</h3>
@@ -1359,7 +1360,10 @@ $('help').onclick=gameHelp
 $('tray').onclick=()=>gallery(show,trial,collection,new Map(types.map(([name],i)=>[name,icons[i]])),shelves,saveGame)
 $('book').onclick=()=>{
  const entries=new Map()
- types.forEach(([name,_,rank],i)=>entries.set(name,{rank,src:icons[i]}))
+ types.forEach(([name,_,rank],i)=>{
+  // The guest roster uses local indices. Its slot 8 is a red hood.
+  if(trial||i!==retiredId)entries.set(name,{rank,src:icons[i]})
+ })
  for(const name of collection.keys())if(!entries.has(name))entries.set(name,{rank:'보관 인형',src:''})
  show('<h2>인형 도감 · '+collection.size+' / '+entries.size+'</h2><button id="displayLink">내 진열장　›</button>'+(trial?'':'<button id="dexLink">캐릭터 이름 찾기　›</button>')+'<div id="grid"></div><p>'+(window.claw?'인형 이름·수량과 포인트·기계는 계정에 저장돼요. 내 인형에서 선택한 인형만 계정에 올릴 수 있어요.':trial?'체험 기록은 새로고침하거나 체험을 끝내면 사라져요.':'이 브라우저에 저장돼요.')+'</p>','닫기')
  $('displayLink').onclick=()=>$('tray').click()

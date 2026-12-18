@@ -11,7 +11,7 @@ export function cutOutfit(key,compact,emit,bare=false){
  if(key==='night'||key==='checks')return kittyOutfit(key==='night',compact,emit,bare)
  const kit=sewing(compact,emit)
  const opts={key,compact,emit,bare,...kit}
- if(key==='veemon'||key==='veemonClassic')return veemon(opts)
+ if(key==='veemon')return veemon(opts)
  if(key==='mimikyu')return mimikyu(opts)
  const bunny=key==='bunny',cat=key==='sailor'
  const melody=key==='melody'
@@ -287,11 +287,9 @@ function bunnySuit({puff,seam,sections,badge,bare}){
  }
 }
 
-// The two prizes share the supplied turn sheet. Keep their dyes, inventory
-// IDs and physical rigs separate. Stitch the eyes directly to the crown.
-function veemon({key,sections,puff,seam,emit,compact}){
- const classic=key==='veemonClassic'
- const blue=classic?0x186699:0x245583,ivory=classic?0xffefd5:0xffedcf,ink=0x211d2b
+// Velvet prize. Stitch the eyes directly to the crown.
+function veemon({sections,puff,seam,emit,compact}){
+ const blue=0x245583,ivory=0xffedcf,ink=0x211d2b
  const face=roundedHead({compact,emit},blue,.49,.456,.432,.384,.856)
  // Use a curved appliqué, including for the triangular crest. All layers
  // follow the same height field, even at the outside of the two eyes.
@@ -348,7 +346,7 @@ function veemon({key,sections,puff,seam,emit,compact}){
    .map(([x,y])=>[s*(.252+(x-.252)*scale+offset),.405+(y-.405)*scale]),z)
   eye(ink,1,0,.009)
   eye(white,.901,0,.016)
-  eye(classic?0xb12e36:0x99343d,.843,-.005,.022)
+  eye(0x99343d,.843,-.005,.022)
   const oval=(color,x,y,w,h,z)=>patch(color,Array.from({length:12},(_,i)=>{
    const a=i*pi/6
    return [s*(x+w*Math.cos(a)),y+h*Math.sin(a)]

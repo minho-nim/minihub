@@ -26,13 +26,21 @@ export const isOutfit=id=>!!outfitKey(id)
 export const stockAdditions=[...additions,...newPrizes,...ganadiNames,...outfitNames]
 const renamed=new Map([['치이카와 · 꽃목걸이','치이카와'],['하치와레 · 파란 리본','하치와레'],['우사기 · 꽃목걸이','우사기']])
 export const prizeName=name=>renamed.get(name)??name
-export const renewed=[6,7,8,9]
+export const renewed=[6,7,9]
 export const firstLoad=[0,22,2,23,4,6,7,16,8,9,18,24,15,26,25,1,12,19,20,21,17,3,5,10,11,13,14]
 export const rotation=[...firstLoad]
 rotation.splice(4,0,28)
 rotation.splice(12,0,27)
 rotation.splice(19,0,29)
 rotation.push(...[...ganadiNames,...outfitNames].map((_,i)=>ganadiStart+i))
+// Slot 8 stays reserved so a saved scan or any later prize keeps its ID.
+// Only replace unclaimed stock, never a collection or shelf entry.
+export const retiredId=8
+export const available=rotation.filter(id=>id!==retiredId)
+const velvetId=kittyStart+outfits.findIndex(([key])=>key==='veemon')
+export function replaceRetired(rows){
+ return rows.map(row=>row.id===retiredId?{...row,id:velvetId}:row)
+}
 export function restoreIds(rows,previous,current){
  if(Array.isArray(rows))for(const row of rows){
   if(Number.isInteger(row?.id)&&row.id>=previous)row.id+=current-previous
@@ -58,10 +66,10 @@ export function pileOrder(ids,random=Math.random){
 // and the old saved array. Prefer unseen additions before older designs.
 export function expandStock(rows,size,extra,random=Math.random){
  const present=new Set(rows.map(t=>t.id))
- const missing=rotation.filter(id=>!present.has(id))
+ const missing=available.filter(id=>!present.has(id))
  const sample=ids=>pileOrder(ids,random).order
  const ids=[...sample(missing.filter(id=>id>=ganadiStart)),...sample(missing.filter(id=>id<ganadiStart))]
  const index=1+Math.max(...rows.map(t=>t.index))
- if(ids.length<extra)ids.push(...sample(rotation))
+ if(ids.length<extra)ids.push(...sample(available))
  return rows.concat(Array.from({length:extra},(_,k)=>({id:ids[k],index:index+k,size:size*(size===1.18?.91:.96)})))
 }

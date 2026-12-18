@@ -75,7 +75,7 @@ dialog nav[hidden]{display:none}
 <main>
 <header><b><img src="/icon.svg" width="42" height="42" alt="">MINOCLAW</b><a href="/">게임으로 ›</a></header>
 <h1>인형 시안 <span id="total"></span></h1>
-<p>인형을 눌러 확대하거나 원본 사진을 나란히 놓고 보세요. 정식판은 48종, 체험판은 고구마·튜브 가나디를 포함한 11종이에요.</p>
+<p>인형을 눌러 확대하거나 원본 사진을 나란히 놓고 보세요. 정식판은 47종, 체험판은 고구마·튜브 가나디를 포함한 11종이에요.</p>
 <div class="bar">
 <nav aria-label="인형 분류"><button data-set="wardrobe"></button><button data-set="latest"></button><button data-set="pikachu"></button><button data-set="ganadi"></button><button data-set="review"></button><button data-set="new"></button><button data-set="old"></button><button data-set="all"></button></nav>
 <div class="guides">
@@ -101,17 +101,17 @@ dialog nav[hidden]{display:none}
 <script>
 const stock=/*stockNames*/[]
 const revised=[0,1,2,12,14,27,28,29]
-const existing=stock.map((_,i)=>i).filter(i=>i<30&&!revised.includes(i))
+const ids=stock.flatMap((name,i)=>name?[i]:[])
+const existing=ids.filter(i=>i<30&&!revised.includes(i))
 const ganadiKeys=/*ganadiKeys*/[]
 const ganadi=ganadiKeys.map((_,i)=>30+i)
-const recent=stock.map((_,i)=>i).filter(i=>i>=39)
+const recent=ids.filter(i=>i>=39)
 const latest=[29,16,24,17,18,19,20,21,25]
 const priority=[29,28,15,22,23,27,16,24]
-const ids=stock.map((_,i)=>i)
 const sets={wardrobe:recent,latest,pikachu:[29],ganadi,review:[...priority,...ids.filter(i=>!priority.includes(i))],new:revised,old:existing,all:ids}
 const widths={0:[1,1,1],1:[2,-1,3],2:[0,3,0],12:[-1,0,0],14:[0,-1,-1],27:[1,1,1],28:[-1,-3,-8],29:[1.4,-1.5,1.2],
- 39:[2.1,1.2,2.1],40:[1.5,-2.3,-0.1],41:[-2,0,-1.8],42:[0.9,2.3,1.2],43:[1.6,2.8,1.6],44:[2.5,1.3,2.5],45:[2.4,-2.8,2.2],46:[-0.3,0.1,-0.4],47:[-1.3,-0.1,-2.5]}
-const drawings=['Chibimon','Terriermon','V-mon','4','7','mv-hellokitty']
+ 39:[2.1,1.2,2.1],40:[1.5,-2.3,-0.1],41:[-2,0,-1.8],42:[0.9,2.3,1.2],43:[1.6,2.8,1.6],44:[2.5,1.3,2.5],45:[2.4,-2.8,2.2],46:[-0.4,-0.7,-1.2],47:[-1.3,-0.1,-2.5]}
+const drawings=['Chibimon','Terriermon',null,'4','7','mv-hellokitty']
 const notes=[
  '정면에서 양팔이 짧고 턱에 가려 어깨 시작점이 높아 보여요. 팔 안쪽 곡선을 더 길게 이을 수 있어요.',
  '옆에서 팔 끝과 배의 경계가 희미해요. 뒤쪽 파란 꼬리의 밑동에 주름을 더할 수 있어요.',
@@ -148,7 +148,7 @@ const $=s=>document.querySelector(s)
 const dialog=$('dialog'), compare=$('#compare'),trace=$('#trace')
 const nameOf=id=>stock[id]
 let index=0, mode=Object.hasOwn(sets,location.hash.slice(1))?location.hash.slice(1):'wardrobe', front=false, localURL
-$('#total').textContent='게임 '+stock.length+'종 · 새 인형 '+(stock.length-30)+'종'
+$('#total').textContent='게임 '+ids.length+'종 · 새 인형 '+(ganadi.length+recent.length)+'종'
 const buttons=[...document.querySelectorAll('[data-set]')]
 for(const b of buttons){
  const key=b.dataset.set
@@ -282,15 +282,15 @@ function render(which){
   latest:'가나디 6종과 시나모롤 2종은 같은 모양으로 흰 털만 조정했어요. 피카츄는 턱과 팔다리를 다듬고 꼬리가 볼 옆으로 나오게 했어요.',
   pikachu:'정면에서 오른쪽 볼 옆으로 꼬리가 보여요. 같은 인형을 돌려서 뒷면에서는 참고 윤곽과 반대로 왼쪽에 보여요.',
   ganadi:'가나디 10종을 추가했어요. 체험판에서는 고구마와 튜브 가나디도 만날 수 있어요.',
-  review:'기본 인형 48종의 연결부를 확인해 보세요. 참고 그림 6종, 가나디 자수 원본 2종, 기존 8종과 신규 9종의 삼면도 윤곽을 구분했어요. 폭 차이는 높이를 맞춰 잰 근삿값이에요. 새 9종은 0.29.16, 피카츄는 0.29.15, 나머지는 0.28.3 기준이에요.',
+  review:'기본 인형 47종의 연결부를 확인해 보세요. 참고 그림 5종, 가나디 자수 원본 2종, 기존 8종과 신규 9종의 삼면도 윤곽을 구분했어요. 폭 차이는 높이를 맞춰 잰 근삿값이에요. 파란 벨벳 브이몬은 0.29.30, 나머지 새 8종은 0.29.16, 피카츄는 0.29.15, 나머지는 0.28.3 기준이에요.',
   new:'기존 삼면도 비교 8종이에요. 피카츄는 꼬리를 바꾼 최신 모델까지 네 단계를 보여줘요.',
-  old:'기존 의상과 모델 22종이에요.',all:'게임에 들어간 인형을 도감 순서로 보여줘요.'
+  old:'기존 의상과 모델 '+existing.length+'종이에요.',all:'게임에 들어간 인형을 도감 순서로 보여줘요.'
  })[mode]
  $('#grid').dataset.mode=mode
  $('#grid').replaceChildren(...sets[which].map((id,i)=>{
   const card=node('button','')
   const title=node('span',nameOf(id),'label')
-  const badge=id>=30?'0.29.16':id===29?'0.29.15':latest.includes(id)?'0.29.14':revised.includes(id)?'0.28.2':'기존'
+  const badge=id===46?'0.29.30':id>=30?'0.29.16':id===29?'0.29.15':latest.includes(id)?'0.29.14':revised.includes(id)?'0.28.2':'기존'
   title.append(node('small',badge+'  ↗'))
   card.append(title)
   addSheet(card,id)

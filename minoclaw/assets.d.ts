@@ -10,3 +10,4 @@ interface Window {
   }
 }
 declare module '*.webp' { const src: string; export default src }
+declare const __MINO_TRIAL__: boolean

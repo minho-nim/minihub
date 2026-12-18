@@ -381,7 +381,6 @@ function sewStudioCut(parent,id){
    geo.dispose()
   }
   if(key)buildGanadi(parent,key,panel)
-  else if(id===8)cutOutfit('veemonClassic',true,panel)
   else if(isOutfit(id))cutOutfit(outfitKey(id),true,panel)
   else cutPikachu(panel,true)
   cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams,napRest,grids},i)=>{
@@ -406,7 +405,7 @@ function sewStudioCut(parent,id){
 }
 
 export function sewExtra(parent,id){
- if(id===8||id===29||ganadiKey(id)||isOutfit(id))return sewStudioCut(parent,id)
+ if(id===29||ganadiKey(id)||isOutfit(id))return sewStudioCut(parent,id)
  const {head:h,headZ,body:b,fur,suit,pieces,torsoCut}=cut(id)
  const kind=faceIndex(id)
  const shared=[17,18,21].includes(id)?16:id===25?24:id
