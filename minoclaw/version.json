@@ -1,13 +1,13 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.37",
+  "version": "0.29.38",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "귀 모양에 따라 달라지는 접힘",
-      "detail": "길고 가는 귀는 더 깊게 휘고, 짧고 도톰한 귀는 살짝 눌려요. 양쪽 모양이 다르면 각자 원래 굽이를 따라 펴져요.",
+      "title": "꼬리 모양에 따라 달라지는 눌림",
+      "detail": "긴 꼬리는 옆 인형을 따라 휘고, 둥근 꼬리는 닿은 곳이 눌려요. 꼬리 끝 장식과 안감도 함께 움직이고, 힘이 풀리면 원래 모양으로 돌아와요.",
       "trial": true,
       "trialOnly": false
     }

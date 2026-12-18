@@ -56,7 +56,7 @@ function sewnPattern(k){
   add('foot',s*x,fy,z,r,.032,.78)
  }
  const tails=[
-  [[.407,-.515,-.287,.09],[.56,-.41,-.28,.103],[.716,-.305,-.27,.114]],
+  [[.407,-.515,-.287,.09],[.56,-.41,-.28,.103],[.716,-.305,-.27,.114],[.89,-.223,-.266,.068]],
   [],[[.387,-.268,-.298,.124],[.57,-.36,-.34,.1],[.733,-.35,-.35,.08]],
   [[.44,-.669,-.29,.139],[.63,-.64,-.3,.116],[.81,-.54,-.3,.092],[.9,-.36,-.27,.112],[.934,-.134,-.23,.157],[.97,.035,-.25,.096]],
   [[.378,-.644,-.266,.118],[.605,-.681,-.249,.143],[.835,-.485,-.229,.237]]
@@ -75,7 +75,7 @@ import {pattern,hasCut,balance} from './sewn-patterns.js'
 export function patternFor(id,stockCut=id<6){
  const parts=cutPads(id,stockCut)
  // Legacy photo silhouettes already provide their own contact samples.
- earSections(parts,stockCut||id>=15)
+ flexibleSections(parts,stockCut||id>=15)
  return parts
 }
 function cutPads(id,stockCut){
@@ -94,6 +94,7 @@ function cutPads(id,stockCut){
   parts.push(part('arm',side*.421,-.409,.249,.16,.025,.69),
    part('foot',side*.238,-.719,.203,.183,.032,.78))
  }
+ if(stockCut)parts.push(part('tail',0,-.55,-.387,.156,.015,.64))
  if(id%2){
   for(const s of [-1,1])parts.push(part('bow',s*.135,-.31,.445,.118,.012,.48))
  }else{
@@ -132,61 +133,85 @@ export function scanParts(solid,height,lift,n,volume,amount){
 }
 // Order each ear in its own rest space. Height reverses on a folded
 // hood, and the cut can list a middle pad before either end.
-function earSections(parts,subdivide=true){
- const head=parts[0]
+function flexibleSections(parts,subdivide=true){
+ const [head,body]=parts
  if(head?.kind!=='head')return
  for(const side of [-1,1]){
   const pads=parts.filter(p=>(p.kind==='ear'||p.kind==='earTip')&&p.rest.x*side>0)
-  if(pads.length<2)continue
-  let anchor=head.rest
+  if(pads.length>=2)seamSections(parts,pads,head,subdivide,false)
+ }
+ const tail=parts.filter(p=>p.kind==='tail')
+ if(tail.length>1&&body)seamSections(parts,tail,body,subdivide,true)
+}
+function seamSections(parts,pads,core,subdivide,tail){
+ // A tall, tilted panel may list its middle before either end.
+ // Grow a tail in both directions, then sew the nearer end to the rump.
+ if(!tail)pads.sort((a,b)=>a.rest.distanceToSquared(core.rest)-b.rest.distanceToSquared(core.rest))
+ const ordered=[pads.shift()]
+ while(pads.length){
+  let distance=Infinity,at=0,prepend=false
   for(let i=0;i<pads.length;i++){
-   let nearest=i
-   for(let j=i+1;j<pads.length;j++){
-    if(anchor.distanceToSquared(pads[j].rest)<anchor.distanceToSquared(pads[nearest].rest))nearest=j
+   const v=pads[i].rest
+   const last=ordered.at(-1).rest
+   const d=last.distanceToSquared(v)
+   if(d<distance){distance=d;at=i;prepend=false}
+   if(tail){
+    const back=ordered[0].rest.distanceToSquared(v)
+    if(back<distance){distance=back;at=i;prepend=true}
    }
-   const p=pads[nearest]
-   pads[nearest]=pads[i];pads[i]=p
-   anchor=p.rest
   }
-  // Arc length (not the straight root-to-tip distance) and the width
-  // along that arc govern how much leverage the free end has.
-  let length=0,area=0
-  for(let i=1;i<pads.length;i++){
-   const a=pads[i-1],b=pads[i],span=a.rest.distanceTo(b.rest)
-   length+=span;area+=span*(a.r+b.r)
+  const p=pads.splice(at,1)[0]
+  if(prepend)ordered.unshift(p)
+  else ordered.push(p)
+ }
+ if(tail&&ordered[0].rest.distanceToSquared(core.rest)>ordered.at(-1).rest.distanceToSquared(core.rest))ordered.reverse()
+ pads=ordered
+ // Arc length (not the straight root-to-tip distance) and the width
+ // along that arc govern how much leverage the free end has.
+ let length=0,area=0,zigzag=false
+ for(let i=1;i<pads.length;i++){
+  const a=pads[i-1],b=pads[i],span=a.rest.distanceTo(b.rest)
+  length+=span;area+=span*(a.r+b.r)
+  if(tail&&i>1&&b.rest.clone().sub(a.rest).dot(a.rest.clone().sub(pads[i-2].rest))<0)zigzag=true
+ }
+ if(length<.001)return
+ const width=area/length
+ // The seam length, thickness and taper set the leverage. A broad
+ // stuffed plume resists bending more than a narrow stem of equal length.
+ const bend=clamp(length/(1.35+2.9*width)*1.9,.08,1)
+ const mass=pads.reduce((sum,p)=>sum+p.m,0)
+ const chain=[pads[0]]
+ for(let i=1;i<pads.length;i++){
+  const a=pads[i-1],b=pads[i]
+  // Keep adjacent pads overlapping along a thin tail, including at bends.
+  const step=tail?Math.min(.165,.84*(a.r+b.r)):.205
+  const count=subdivide?Math.ceil(a.rest.distanceTo(b.rest)/step):1
+  for(let j=1;j<count;j++){
+   const u=j/count
+   const point=a.rest.clone().lerp(b.rest,u)
+   const k=part(tail?'tail':'ear',point.x,point.y,point.z,(1-u)*a.r+u*b.r,0,.48)
+   chain.push(k);parts.push(k)
   }
-  if(length<.001)continue
-  const width=area/length
-  const bend=clamp(length/(1.35+2.9*width)*1.9,.08,1)
-  const mass=pads.reduce((sum,p)=>sum+p.m,0)
-  const chain=[pads[0]]
-  for(let i=1;i<pads.length;i++){
-   const a=pads[i-1],b=pads[i]
-   const count=subdivide?Math.ceil(a.rest.distanceTo(b.rest)/.205):1
-   for(let j=1;j<count;j++){
-    const u=j/count
-    const point=a.rest.clone().lerp(b.rest,u)
-    const k=part('ear',point.x,point.y,point.z,(1-u)*a.r+u*b.r,0,.48)
-    chain.push(k);parts.push(k)
-   }
-   chain.push(b)
-  }
-  // Additional samples share the existing mass. The sewn edge stays
-  // close to the head and the lining follows the same links as the nap.
-  let along=0
-  for(let i=0;i<chain.length;i++){
-   const p=chain[i],prev=chain[i-1]
-   if(prev)along+=p.rest.distanceTo(prev.rest)
-   const u=along/length
-   p.m=mass/chain.length
-   p.previous=prev??null
-   p.bend=.12+.88*bend*u
-   p.hang=.46*length*bend*u*u
-   p.mobility=.012+bend*u*u
-   p.foldTravel=.017+Math.min(.78,length)*p.mobility
-   p.contactDepth=0
-   if(prev)p.axis=new Vector3().subVectors(p.rest,prev.rest).normalize()
-  }
+  chain.push(b)
+ }
+ // Additional samples share the existing mass. The sewn edge stays
+ // close to the head and the lining follows the same links as the nap.
+ let along=0
+ for(let i=0;i<chain.length;i++){
+  const p=chain[i],prev=chain[i-1]
+  if(prev)along+=p.rest.distanceTo(prev.rest)
+  const u=along/length
+  p.m=mass/chain.length
+  p.previous=prev??null
+  const give=tail?bend*clamp(width/(2*p.r),.58,1.1):bend
+  p.bend=.12+.88*give*u
+  // Acute turns in a zigzag share a single stuffed panel. Use the
+  // lever from the base so a corner cannot reverse sag at the end.
+  p.hang=(zigzag?.21*bend:(tail?.28:.46)*give)*length*u*u
+  p.mobility=.012+give*u*u
+  p.foldTravel=tail?.27*p.r+Math.min(.92,along)*(.36+.66*give):.017+Math.min(.78,length)*p.mobility
+  p.contactDepth=0
+  if(prev)p.axis=new Vector3().subVectors(p.rest,zigzag?chain[0].rest:prev.rest).normalize()
  }
 }
 export function rigToy(t){
@@ -199,7 +224,7 @@ export function rigToy(t){
  const cutId=t.obj.userData.patternId
  const distribution=hasCut(cutId)?balance(cutId):null
  const joined=referenceIds.includes(cutId)||!!ganadiKey(cutId)||isOutfit(cutId)
- if(t.obj.userData.pads)earSections(parts)
+ if(t.obj.userData.pads)flexibleSections(parts)
  const volume=distribution?distribution.volume/.17:profile?(profile[0]**2*profile[1]*.905+profile[3]**2*profile[4]*.98)/.302:1
  const density=clamp(t.mass/(t.size/.93)**2/Math.sqrt(volume),.68,1.35)
  // A round pad is suitable for pile support. A finger passing the thin
@@ -216,7 +241,7 @@ export function rigToy(t){
   const parent=parts.filter(q=>q!==p&&q.m>p.m&&['head','body','core'].includes(q.kind))
    .sort((a,b)=>a.rest.distanceToSquared(p.rest)-b.rest.distanceToSquared(p.rest))[0]
   p.parent=parent||null
-  if(joined&&['arm','foot','tail','skirt'].includes(p.kind))p.parent=parts[1]
+  if(p.kind==='tail'||joined&&['arm','foot','skirt'].includes(p.kind))p.parent=parts[1]
   // The seam starts on the head. Distal pads of the loose-panel cuts
   // keep their nearest core for the claw's under-hook direction.
   if((joined||p.previous===null)&&(p.kind==='ear'||p.kind==='earTip'))p.parent=parts[0]
@@ -247,7 +272,12 @@ export function rigToy(t){
   if(!root)continue
   for(const p of chain){
    const arm=p.rest.distanceTo(root.rest)
-   if(chain===tails)p.bend=clamp((arm-.23)*1.6,.18,1)
+   if(chain===tails&&!p.mobility){
+    // A pom-pom has no free joint. It can compress at its own seam.
+    p.bend=clamp((arm-root.r)*.9,.1,.26)
+    p.foldTravel=.38*p.r
+    p.contactDepth=0
+   }
    let neighbour=null,span=.5
    if(p.mobility){
     neighbour=p.previous
@@ -261,7 +291,7 @@ export function rigToy(t){
    if(neighbour){
     // Remember the second neighbour for a padded bend limit on tails
     // as well as ears. No per-frame search through the chain.
-    const prior=chain===tails?links.find(link=>link.tip===neighbour)?.root:neighbour.previous
+    const prior=neighbour.previous
     links.push({tip:p,root:neighbour,span,prior,chord:prior?p.rest.distanceTo(prior.rest):0})
    }
    p.drape=new Vector3()
@@ -296,9 +326,19 @@ export function rigToy(t){
  for(const p of parts)reach=Math.max(reach,p.rest.length()+(p.reach??p.r))
  const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
  t.fill=stuffing()
- const longEars=ears.some(p=>p.hang>.06||p.mobility&&p.rest.length()+p.r>1)
- const solidPanels=ears.some(p=>p.mobility)?panels.filter(p=>!p.mobility):panels
- t.rig={parts,panels,solidPanels,supports,ears,details,links,limbs,flexible:ears.concat(tails),longEars,reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ // Adjacent rings are sewn together. More distant rings can meet
+ // across a tight curl, but cannot fold back through the padded stem.
+ const tailStops=[]
+ for(const p of tails){
+  for(let q=p.previous?.previous?.previous;q;q=q.previous){
+   const min=Math.min(.86*p.rest.distanceTo(q.rest),1.15*(p.r+q.r))
+   tailStops.push({p,q,min})
+  }
+ }
+ const flexible=ears.concat(tails)
+ const extended=flexible.some(p=>p.hang>.06||p.mobility&&p.rest.length()+p.r>1)
+ const solidPanels=flexible.some(p=>p.mobility)?panels.filter(p=>!p.mobility):panels
+ t.rig={parts,panels,solidPanels,supports,ears,details,links,limbs,tails,tailStops,flexible,extended,reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
 export function pose(t){
@@ -492,15 +532,31 @@ function projectSection(p,q,min,max,ground){
  p.correction.add(axis)
  return Math.abs(length-goal)
 }
+// A pressed tail is a padded chain, not a set of independent springs.
+// Enforce the outside of the touching surface together with the seam
+// lengths. Near the rump the neighbour must take more of the load.
+function seatTail(p){
+ const depth=p.contactPlane-p.fold.dot(p.delta)
+ if(depth<=0)return 0
+ const push=Math.min(depth,p.r*.55)
+ const v=foldTarget.copy(p.delta).addScaledVector(p.fold,push)
+ v.sub(p.parent.delta).clampLength(0,p.foldTravel).add(p.parent.delta).sub(p.delta)
+ p.delta.add(v)
+ p.correction.add(v)
+ return v.length()
+}
 function protectSeams(rig,floorDistance){
  const {flexible,links,parts}=rig
  up.set(0,1,0).applyQuaternion(inv)
  // Keep neighbouring cross-sections apart even if a downward force is
  // exactly parallel to the ear. Their orientation may change freely.
- for(let pass=0;pass<(rig.longEars?16:7);pass++){
+ const passes=rig.extended?16:7
+ for(let pass=0;pass<passes;pass++){
   let error=0
+  if(pass<passes-2)for(const p of rig.tails)if(p.seated)error=Math.max(error,seatTail(p))
+  for(const {p,q,min} of rig.tailStops)error=Math.max(error,projectSection(p,q,min,Infinity,p.grounded))
   for(const {tip,root,span,prior,chord} of links){
-   if(prior)error=Math.max(error,projectSection(tip,prior,(tip.mobility?.79:.74)*chord,Infinity,tip.grounded))
+   if(prior)error=Math.max(error,projectSection(tip,prior,(tip.kind==='tail'?.88:tip.mobility?.79:.74)*chord,Infinity,tip.grounded))
    error=Math.max(error,projectSection(tip,root,(tip.mobility?.91:.87)*span,(tip.mobility?1.055:1.08)*span,tip.grounded))
   }
   for(const p of flexible){
@@ -633,6 +689,7 @@ export function drape(t,deck,dt){
    }
   }
   p.grounded=dy>0
+  if(p.kind==='tail')p.seated=!!p.contactDepth&&!t.chute
   const d=p.drape
   if(!dx&&!dy&&!dz&&!d.lengthSq()&&!p.contactDepth)continue
   foldTarget.set(dx/fill.x,dy/fill.y,dz/fill.z).multiplyScalar(1/size).applyQuaternion(inv)
@@ -646,7 +703,7 @@ export function drape(t,deck,dt){
   }
   // At the deck the root has to turn around the cheek as well. The
   // skin at the actual sewn edge is held by the head in bind().
-  const travel=p.mobility&&!p.grounded ? p.foldTravel : .13+.57*bend
+  const travel=p.foldTravel&&!p.grounded ? p.foldTravel : .13+.57*bend
   foldTarget.clampLength(0,travel)
   const folding=foldTarget.lengthSq()>d.lengthSq()
   d.lerp(foldTarget,1-Math.exp(-dt/(folding?.041:.115)))
@@ -683,7 +740,7 @@ export function flex(t,dt,lift){
   p.delta.sub(p.drape).sub(p.correction)
   // Keep the turn along the floor in the recovery target. Discarding
   // it on lift would snap the tip back before the stuffing expands.
-  if(p.grounded&&p.mobility)p.drape.add(p.correction)
+  if((p.grounded&&p.mobility)||p.seated)p.drape.add(p.correction)
   p.correction.set(0,0,0)
  }
  // Equal and opposite spring/damper impulses along each sewn link.
@@ -911,6 +968,14 @@ function bind(mesh,t){
      continue
     }
    }
+   if(kind===2&&t.rig.tails.length===1){
+    // Keep the hidden part stitched to the rump, including an embroidered curl.
+    const tail=t.rig.tails[0],body=t.rig.parts[1]
+    const u=clamp((point.distanceTo(body.rest)-tail.rest.distanceTo(body.rest))/tail.r+.75,0,1)
+    index[2*i]=1;index[2*i+1]=t.rig.parts.indexOf(tail)
+    blend[i]=u*u*(3-2*u)
+    continue
+   }
    if(kind===1||kind===2){
     let distance=Infinity
     for(const {root,tip} of t.rig.links){
@@ -1101,11 +1166,16 @@ export function clothStops(toys){
     const u=(d?x:dx||(!dy&&!dz?1:0))/span,v=(d?y:dy)/span,w=(d?z:dz)/span
     const ra=contactRadius(a,p,u,v,w),rb=contactRadius(b,q,u,v,w)
     const overlap=ra+rb-d
-    if(overlap<=0)continue
+    // Tail seams, flame tips and embroidery can extend between the
+    // contact rings. Clip the actual cloth against the shared tangent
+    // even within the narrow gap between padded collision samples.
+    const tail=(p.kind==='tail'&&p.mobility)||(q.kind==='tail'&&q.mobility)
+    if(overlap<=(tail?-Math.min(.068*Math.min(a.size,b.size),.55*Math.min(ra,rb)):0))continue
     // The smaller and more tightly filled side retains more thickness.
     const ca=ra/(p.k*ar.density),cb=rb/(q.k*br.density)
     const at=clamp(ra-overlap*ca/(ca+cb),0,d)
-    const width=Math.min(1.28*Math.min(ra,rb),Math.sqrt(2*overlap*ra*rb/(ra+rb))+.038*Math.min(a.size,b.size))
+    const width=tail?1.55*Math.min(ra,rb):
+     Math.min(1.28*Math.min(ra,rb),Math.sqrt(2*overlap*ra*rb/(ra+rb))+.038*Math.min(a.size,b.size))
     if(ac.dirty)addStop(a,p,u,v,w,at,width)
     if(bc.dirty)addStop(b,q,-u,-v,-w,d-at,width)
    }
@@ -1294,7 +1364,7 @@ function brushDetails(t,other,parts,space=null,side=1){
  if(!parts?.length)return
  const x=t.x-other.x,y=t.y-other.y,z=t.z-other.z
  const sum=t.size+other.size
- if(!t.rig.longEars&&!other.rig.longEars&&x*x+y*y+z*z>sum*sum)return
+ if(!t.rig.extended&&!other.rig.extended&&x*x+y*y+z*z>sum*sum)return
  const neighbours=other.rig.parts??other.rig.panels
  const bounds=other.rig
  const packed=bounds.contactBounds??panelBounds(neighbours,other.size)
@@ -1326,12 +1396,14 @@ function brushDetails(t,other,parts,space=null,side=1){
   // Leave room for the nap and the bending seam. Only residual
   // interpenetration can shift a free pair. Ignore nearly vertical
   // normals so a foot on a head cannot scatter the supporting toys.
-  if(space&&Math.abs(ny)<.78){
-   const yieldDepth=Math.min(r,pad.r*other.size)*(.29+.08*(p.bend||0))
+  const tail=p.kind==='tail'&&p.foldTravel>0
+  if(space&&(!space.stacked||tail)&&Math.abs(ny)<(tail?.97:.78)){
+   const yieldDepth=Math.min(r,pad.r*other.size)*(tail?.18:.29+.08*(p.bend||0))
    const trapped=p.correction?.lengthSq()>.0001
    // A free ear bends before it shoves a neighbour. A trapped fold
    // still transmits force once the available travel has run out.
-   const slack=p.mobility?Math.max(0,.32*p.mobility-p.delta.length())*t.size:0
+   const slack=tail?Math.max(0,p.foldTravel-p.delta.length())*t.size*(p.seated?.2:1):
+    p.mobility?Math.max(0,.32*p.mobility-p.delta.length())*t.size:0
    const residual=best-slack-yieldDepth*(trapped?.5:1)
    if(residual>space.depth){
     space.depth=residual
@@ -1349,20 +1421,25 @@ function brushDetails(t,other,parts,space=null,side=1){
   const strain=Math.min(.078,Math.max(0,best-.13*r)/(t.size+other.size))
   compress(t,nx,ny,nz,strain)
   compress(other,nx,ny,nz,strain)
-  if(!space&&Math.abs(ny)>.38){
+  if((!space||space.stacked)&&Math.abs(ny)>.38){
    const top=ny>0?t:other,base=ny>0?other:t
    if(top.bearing===base||top.second===base||top.third===base){
     // A trapped paw remains padded even if another shoulder also
     // carries the upper toy. Never count the same layer twice.
-    const thickness=Math.min(.16*top.size,(best-.2*r)*Math.abs(ny))
+    const thickness=tail?Math.min(1.4*r,.21*top.size,(top.loft||0)*.84+(best-.16*r)*Math.abs(ny)):
+     Math.min(.16*top.size,(best-.2*r)*Math.abs(ny))
     top.trapped=Math.max(top.trapped||0,thickness)
    }
   }
-  const fold=Math.min(p.drape?.22:.128,best/t.size-.085*p.r)
-  if(fold>(p.mobility?p.contactDepth:p.foldDepth||0)){
-   if(p.mobility){
+  const fold=tail?best/t.size:Math.min(p.drape?.22:.128,best/t.size-.085*p.r)
+  const joint=p.mobility||tail
+  if(fold>(joint?p.contactDepth:p.foldDepth||0)){
+   if(joint){
     p.contactDepth=fold
-    p.contactPlane=p.delta.dot(tmp)+fold
+    // Keep contact through the compression zone. Dropping it as soon
+    // as the nap yields causes alternating release and re-contact.
+    const lift=tail?Math.min(.15,.6*fold)-Math.min(.012,.09*p.r):fold
+    p.contactPlane=p.delta.dot(tmp)+lift
    }else p.foldDepth=fold
    p.fold??=new Vector3()
    p.fold.copy(tmp)
@@ -1374,7 +1451,7 @@ function brushDetails(t,other,parts,space=null,side=1){
   }
  }
 }
-const clearance={depth:0,x:0,y:0,z:0,strain:0}
+const clearance={depth:0,x:0,y:0,z:0,strain:0,stacked:false}
 export function brushNeighbours(a,b,held=false){
  if(a.chute||b.chute)return
  const ar=a.rig,br=b.rig
@@ -1382,21 +1459,24 @@ export function brushNeighbours(a,b,held=false){
     a.z+ar.front<b.z+br.back||b.z+br.front<a.z+ar.back||
     a.y+ar.ceiling<b.y+br.low||b.y+br.ceiling<a.y+ar.low)return
  const stacked=a.bearing===b||a.second===b||a.third===b||b.bearing===a||b.second===a||b.third===a
- const space=stacked||held?null:clearance
+ const space=held?null:clearance
+ clearance.stacked=stacked
  if(space)space.depth=0
  brushDetails(a,b,a.rig.details,space)
  brushDetails(b,a,b.rig.details,space,-1)
  if(!space||!space.depth)return
  // One small mass-weighted correction per pair, independent of the
  // number of samples along a tail. Do not inject velocity or move the deck.
- const share=b.mass/(a.mass+b.mass)
+ // Only the upper doll can slide around a pinned tail. Never drag
+ // the lower support sideways or add height without a real bearing.
+ const share=stacked?(a.bearing===b||a.second===b||a.third===b?1:0):b.mass/(a.mass+b.mass)
  const size=Math.min(a.size,b.size)
- const cap=.006+.011*space.strain
+ const cap=(stacked?.009:.006)+.011*space.strain
  const gap=Math.min(cap*size,space.depth*.32*Math.min(1,space.depth/(.042*size)))
  // A sleeve directly above a neighbour needs vertical room too. Keep
  // the lower support fixed when it has already settled on the deck.
  const top=space.y>0?a:b,base=space.y>0?b:a
- const lift=top.falling?Math.abs(space.y)*gap:0
+ const lift=!stacked&&top.falling?Math.abs(space.y)*gap:0
  const down=Math.min(Math.max(0,base.y-(base.rest??base.y)),lift*top.mass/(a.mass+b.mass))
  top.y+=lift-down;base.y-=down
  a.x+=space.x*gap*share;b.x-=space.x*gap*(1-share)
