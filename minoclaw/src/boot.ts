@@ -1,5 +1,4 @@
-import {progress} from './progress';
-import {segment} from './segment';
+import {progress,readProgress} from './progress';
 import { api, ApiError } from '../../shared/client/api';
 import { passkeyRegister, passkeySupported, deviceName } from './passkey';
 
@@ -46,8 +45,14 @@ function account(panel: HTMLElement, status:HTMLElement) {
   panel.append(status);
 }
 
+// Camera segmentation is needed only after the owner opens the scanner.
+async function segment(...args: Parameters<typeof import('./segment').segment>) {
+  const scanner = await import('./segment');
+  return scanner.segment(...args);
+}
 async function boot() {
-  const { user } = await api<{user: string}>('/api/me');
+  const [{ user }, cloud] = await Promise.all([api<{user: string}>('/api/me'), readProgress()]);
+  const sync=progress(user,cloud,leave);
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;
     try {
@@ -67,7 +72,8 @@ async function boot() {
     }
     console.warn('미니허브에 이번 기록을 보내지 못했어요.');
   }
-  const sync=await progress(user,leave);
+  const status = document.getElementById('gameStatus');
+  if (status) status.textContent = '인형을 준비하고 있어요…';
   Object.assign(window, { claw: { user, record, account:(panel:HTMLElement)=>account(panel,sync.status), segment, progress:sync } });
   const signOut = document.createElement('button');
   signOut.id = 'logout';

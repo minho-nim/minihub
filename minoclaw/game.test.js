@@ -3235,11 +3235,11 @@ function slotTrial(error,index=0){
  return table
 }
 
-test('흰 클립 윗판에 실리콘 팁이 온전히 닿는 범위가 초록 칸 양끝을 결정한다',()=>{
+test('얇은 클립과 팁의 실제 너비로 손잡이에 온전히 닿는 양쪽 경계를 정한다',()=>{
  const {slots,timingMark,tolerance,fire,axis,omega,foot,bevel,halfWidth}=slotDrive
- assert.ok(tolerance>.023&&tolerance<.024)
- assert.equal(halfWidth,.129)
- assert.equal(foot,.069)
+ assert.ok(tolerance>.020&&tolerance<.021)
+ assert.equal(halfWidth,.106)
+ assert.equal(foot,.056)
  for(let i=0;i<slots;i++)for(const side of [-1,1])for(const delta of [-.00001,.00001]){
   const error=side*(tolerance+delta)
   const t=slotTrial(error,i)
@@ -3370,7 +3370,7 @@ test('앞쪽 고무가 끈 두께만큼 벌어진 순간에만 끈이 빠지고 
 })
 
 test('회전 클립의 빈자리와 중복 입력은 지급되지 않고 확대 중 주사율이 판정을 바꾸지 않는다',()=>{
- for(const hz of [10,30,60,120])for(const error of [-.35,-.33,-.04,-.024,-.023,0,.023,.024,.035,.036,.21,.42]){
+ for(const hz of [10,30,60,120])for(const error of [-.35,-.33,-.274,-.273,-.04,-.024,-.023,-.021,-.020,0,.020,.021,.023,.024,.035,.036,.21,.273,.274,.42]){
   for(const empty of [true,false]){
    const t=slotTrial(error,4)
    if(empty)t.empty.add(4)
@@ -3381,7 +3381,7 @@ test('회전 클립의 빈자리와 중복 입력은 지급되지 않고 확대 
     const result=slotDrive.playStep(t,1/hz)
     if(result)events.push(result)
    }
-   const expected=Math.abs(error)<=.023?(empty?'empty':'win'):Math.abs(error)<.335?'graze':error<0?'early':'late'
+   const expected=Math.abs(error)<=.020?(empty?'empty':'win'):Math.abs(error)<.274?'graze':error<0?'early':'late'
    assert.deepEqual(events,[{outcome:expected,id:4}])
    assert.equal(t.empty.has(4),empty||expected==='win')
   }
@@ -3436,7 +3436,7 @@ test('16개 클립 중 빈 5곳은 눌러도 보상이 없고 뒤에서 인형�
 test('화면에 그린 조준 위치를 누른 순간 고정하고 팁이 들리기 전까지 유지한다',()=>{
  const {clipTable,timingMark,clipPitch,clipPeriod,advance,fire,playStep,tolerance}=slotDrive
  for(const hz of [10,30,60,120]){
-  for(const drift of [-.024,-.023,0,.023,.024]){
+  for(const drift of [-.024,-.023,-.021,-.020,0,.020,.021,.023,.024]){
    const t=clipTable([...Array(11).keys()])
    t.angle=0
    advance(t,clipPeriod+drift)
@@ -3563,4 +3563,40 @@ test('회전 클립의 성공과 빈자리 표시는 끈이 통과하는 순간�
   assert.ok(slotDrive.clipSpread(wheel,i)>=slotDrive.cordClearance-1e-9)
   slotDrive.advance(wheel,2)
  }
+})
+
+test('원판은 늦은 프레임을 나눠 따라가고 정지 명령 뒤에 밀리지 않는다',()=>{
+ for(const hz of [10,30,60,90,120]){
+  const dt=1/hz,clock=slotDrive.rotationClock()
+  for(let i=0;i<24;i++)assert.equal(clock.step(dt),dt)
+  assert.equal(clock.step(0),0)
+  const delayed=clock.step(dt*3)
+  assert.ok(delayed<dt*3)
+  let total=delayed
+  for(let i=0;i<20;i++)total+=clock.step(dt)
+  assert.ok(Math.abs(total-23*dt)<1e-10)
+  clock.step(dt*3)
+  clock.reset()
+  assert.equal(clock.step(dt),dt)
+ }
+})
+
+import {applyGrain} from './cloth-grain.js'
+test('같은 원단을 공유해도 흰 천과 자수의 색, 요철은 다른 인형에 섞이지 않는다',()=>{
+ const w=512,h=256
+ function sample(white){
+  const rgba=new Uint8ClampedArray(w*h*4).fill(255)
+  for(let i=0;i<rgba.length;i+=4){
+   const shade=i%8?24:208
+   rgba[i]=rgba[i+1]=rgba[i+2]=shade
+  }
+  return {rgba,relief:applyGrain(rgba,w,h,white)}
+ }
+ const a=sample(false),b=sample(true)
+ assert.notDeepEqual(a.rgba,b.rgba)
+ assert.deepEqual(a.relief,b.relief)
+ assert.notEqual(a.relief,b.relief)
+ a.relief.fill(0)
+ assert.deepEqual(sample(true),b)
+ for(let i=4;i<b.rgba.length;i+=8)assert.equal(a.rgba[i],b.rgba[i])
 })
