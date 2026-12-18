@@ -1,5 +1,5 @@
 import {ganadiKey,isOutfit} from './lineup.js'
-import {deckY,wallX,wallZ,frontRail,lipX,lipZ} from './cabinet.js'
+import {deckY,wallX,wallZ,frontRail,frontTop,lipTop,lipX,lipZ} from './cabinet.js'
 import {indent,stepPressure,samePressure,shapeSurface,dentProfile} from './pressure.js'
 import {stuffing,compress,cushionImpact,radiusAlong} from './stuffing.js'
 import {keepsakes} from './keepsakes.js'
@@ -144,12 +144,19 @@ function longEarSections(parts){
    }
    chain.push(b)
   }
+  let length=0
+  for(let i=1;i<chain.length;i++)length+=chain[i].rest.distanceTo(chain[i-1].rest)
+  let along=0
   for(let i=0;i<chain.length;i++){
-   const p=chain[i],u=i/(chain.length-1)
+   const p=chain[i]
+   if(i)along+=p.rest.distanceTo(chain[i-1].rest)
+   const u=along/length
    p.m=mass/chain.length
    p.previous=i?chain[i-1]:null
    p.bend=.12+.88*u
-   p.hang=.24*u*u
+   p.hang=.57*u*u
+   p.mobility=.012+u*u
+   p.contactDepth=0
   }
  }
 }
@@ -190,7 +197,7 @@ export function rigToy(t){
  if(distribution)center.fromArray(distribution.center)
  const inertia=distribution?.inertia??parts.reduce((s,p)=>s+p.m*(p.rest.distanceToSquared(center)+.4*p.r*p.r)/weight,0)
  // Keep the central pair and substantial outer panels. Loose trim can fold.
- const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105)||p.kind==='shell'||(p.kind==='tail'||p.kind==='earTip')&&p.r>=.14)
+ const panels=parts.filter((p,i)=>i<2||(p.kind==='edge'&&p.r>=.105)||p.kind==='shell'||(p.kind==='tail'||p.kind==='earTip')&&p.r>=.14||p.mobility)
  // Feet support a seated plush. Soft ears and bows bend under a stack.
  // Ear tips and the outer half of long ears flex about the roots.
  const ears=parts.filter(p=>p.kind==='ear'||p.kind==='earTip')
@@ -253,7 +260,7 @@ export function rigToy(t){
  for(const p of parts)reach=Math.max(reach,p.rest.length()+(p.reach??p.r))
  const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
  t.fill=stuffing()
- t.rig={parts,panels,supports,ears,details,links,limbs,flexible:ears.concat(tails),reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ t.rig={parts,panels,supports,ears,details,links,limbs,flexible:ears.concat(tails),longEars:ears.some(p=>p.mobility),reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
 export function pose(t){
@@ -284,13 +291,29 @@ export function pose(t){
  if(t.fill)com.multiply(t.fill)
 }
 const tmp=new Vector3(),tmpJoint=new Vector3(),inv=new Quaternion()
-function contactRadius(t,p,x,y,z){
+export function contactRadius(t,p,x,y,z){
  if(!p.axes)return p.r*t.size*radiusAlong(t,x,y,z)
  // Transform the world-space contact normal into the axes of the cut,
  // including the current compression and the seams' rest rotation.
  tmp.set(x*t.fill.x,y*t.fill.y,z*t.fill.z)
  tmp.applyQuaternion(inv.copy(t.rig.q).invert()).applyQuaternion(p.local)
  return t.size*tmp.multiply(p.axes).length()
+}
+// The envelope around a whole toy spans empty space beside the waist.
+// Only transmit an impulse through the part of that envelope which is
+// actually filled. Sleeves and long ears get their own flexible contacts.
+export function coreDepth(a,b,dx,dy,dz){
+ let depth=0
+ for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+  const p=a.rig.parts[i],q=b.rig.parts[j]
+  const x=dx+p.world.x-q.world.x,y=dy+p.world.y-q.world.y,z=dz+p.world.z-q.world.z
+  const d2=x*x+y*y+z*z
+  if(d2>=(1.11*((p.reach??p.r)*a.size+(q.reach??q.r)*b.size))**2)continue
+  if(d2<1e-10)return p.r*a.size+q.r*b.size
+  const d=Math.sqrt(d2),u=x/d,v=y/d,w=z/d
+  depth=Math.max(depth,contactRadius(a,p,u,v,w)+contactRadius(b,q,u,v,w)-d)
+ }
+ return depth
 }
 export function impact(t,speed){
  if(speed<2)return
@@ -401,26 +424,47 @@ function projectSection(p,q,min,max,ground){
  }else if(length>.00001)axis.multiplyScalar(goal/length-1)
  else axis.subVectors(p.rest,q.rest).setLength(goal)
  if(q.drape){
-  axis.multiplyScalar(.5)
-  q.delta.sub(axis)
-  q.correction.sub(axis)
+  // The attached section carries very little of the correction. A
+  // caught end can fold around a cheek without peeling off the temple.
+  const share=p.mobility?q.mobility/(q.mobility+p.mobility):.5
+  q.delta.addScaledVector(axis,-share)
+  q.correction.addScaledVector(axis,-share)
+  axis.multiplyScalar(1-share)
  }
  p.delta.add(axis)
  p.correction.add(axis)
  return Math.abs(length-goal)
 }
-function protectSeams(rig){
+function protectSeams(rig,floorDistance){
  const {flexible,links,parts}=rig
  up.set(0,1,0).applyQuaternion(inv)
  // Keep neighbouring cross-sections apart even if a downward force is
  // exactly parallel to the ear. Their orientation may change freely.
- for(let pass=0;pass<7;pass++){
+ for(let pass=0;pass<(rig.longEars?16:7);pass++){
   let error=0
   for(const {tip,root,span} of links){
-   error=Math.max(error,projectSection(tip,root,.86*span,1.09*span,tip.grounded))
+   if(tip.mobility){
+    // Keep the inside of a bend padded. Two spans may curve, but
+    // cannot reverse onto one another in a single joint.
+    if(root.previous){
+     const chord=tip.rest.distanceTo(root.previous.rest)
+     error=Math.max(error,projectSection(tip,root.previous,.79*chord,Infinity,tip.grounded))
+    }
+    error=Math.max(error,projectSection(tip,root,.91*span,1.055*span,tip.grounded))
+   }else error=Math.max(error,projectSection(tip,root,.86*span,1.09*span,tip.grounded))
   }
   for(const p of flexible){
    for(let j=0;j<2;j++)error=Math.max(error,projectSection(p,parts[j],p.clearance[j],Infinity,p.grounded))
+   // A pinned ear can slide along the deck but cannot prop up a whole
+   // toy. Project against the deck in the same iterations as the seams.
+   if(p.grounded&&p.mobility){
+    const lift=p.r-floorDistance-up.dot(p.rest)-up.dot(p.delta)
+    if(lift>0){
+     p.delta.addScaledVector(up,lift)
+     p.correction.addScaledVector(up,lift)
+     error=Math.max(error,lift)
+    }
+   }
   }
   if(error<.001)break
  }
@@ -497,10 +541,12 @@ export function drape(t,deck,dt){
    // redirects travel along its surface, starting at the first contact.
    const sink=reach-core
    if(p.hang&&!t.falling){
-    const supported=t.y<=t.rest+.02||height<core+.3*size
-    dy=Math.max(-p.hang*size,Math.min(0,supported?sink:reach-height))
+    // Resolve gravity across the seam. A vertical ear is already
+    // hanging, whereas a horizontal ear can drape over a shoulder.
+    const across=1-rig.down.y**2
+    dy=Math.max(-p.hang*size*(.12+.88*across),Math.min(0,reach-height))
    }
-   if(sink>0&&reach+(.055+(p.hang||0))*size>height){
+   if(sink>0&&reach+.055*size>height){
     dy=sink
     // Turn the distal section sideways around the sewn root, retaining
     // length instead of compressing the ear straight into the face.
@@ -509,11 +555,11 @@ export function drape(t,deck,dt){
     const slide=Math.min(.74*dy,Math.sqrt(Math.max(0,length*length+dy*(2*(root.y-w.y)-dy)))-length)
     if(length>.01&&slide>0){dx=u*slide/length;dz=v*slide/length}
    }
-   const front=y-r*fill.y<2.742?frontRail-.011:wallZ
+   const front=y-r*fill.y<frontTop?frontRail-.011:wallZ
    dx=clamp(dx,-wallX+r*fill.x-x,wallX-r*fill.x-x)
    dz=clamp(dz,-wallZ+r*fill.z-z,front-r*fill.z-z)
    // A caught tip can curl along either face of the prize chute.
-   if(y+dy<2.92+r&&!(t.x<=lipX&&t.z>=lipZ)){
+   if(y+dy<lipTop+r&&!(t.x<=lipX&&t.z>=lipZ)){
     const awayX=lipX+r+.018-x,awayZ=lipZ-r-.018-z
     if(dx<awayX&&dz>awayZ){
      if(awayX-dx<dz-awayZ)dx=awayX
@@ -523,10 +569,20 @@ export function drape(t,deck,dt){
   }
   p.grounded=dy>0
   const d=p.drape
-  if(!dx&&!dy&&!dz&&!d.lengthSq())continue
+  if(!dx&&!dy&&!dz&&!d.lengthSq()&&!p.contactDepth)continue
   foldTarget.set(dx/fill.x,dy/fill.y,dz/fill.z).multiplyScalar(1/size).applyQuaternion(inv)
   const bend=p.bend||0
-  foldTarget.clampLength(0,.13+.57*bend)
+  if(p.contactDepth){
+   // Project the gravity target onto the neighbour's surface, using
+   // last frame's contact in the fabric frame, never a repeated kick.
+   const travel=p.contactPlane-p.fold.dot(p.delta)-p.fold.dot(foldTarget)
+   if(travel>0&&!t.chute)foldTarget.addScaledVector(p.fold,travel)
+   p.contactDepth=0
+  }
+  // At the deck the root has to turn around the cheek as well. The
+  // skin at the actual sewn edge is held by the head in bind().
+  const travel=p.mobility&&!p.grounded ? .017+.78*p.mobility : .13+.57*bend
+  foldTarget.clampLength(0,travel)
   const folding=foldTarget.lengthSq()>d.lengthSq()
   d.lerp(foldTarget,1-Math.exp(-dt/(folding?.041:.115)))
   if(d.lengthSq()<1e-8)d.set(0,0,0)
@@ -534,7 +590,7 @@ export function drape(t,deck,dt){
   changed=true
  }
  if(changed||rig.awake){
-  protectSeams(rig)
+  protectSeams(rig,Math.max(core+.026*size,height-.055*size)/(size*fill.y))
   if(changed||rig.flexible.some(p=>p.correction.lengthSq()>0)){
    rig.awake=true
    pose(t)
@@ -689,9 +745,9 @@ export function armContact(t,points,scale,deepest=false,aiming=false,loaded=fals
     hit.traction=end<cloth
     if(loaded&&!hit.traction)continue
    }
-   // Loads along the proximal link deform the top, but only contact
-   // below the joint can close a cradle under the prize.
-   if(j<=2&&hit.ny<0){
+   // The back of a complete jaw can lift loose fabric as it rises,
+   // but it cannot grip. Short standalone probes have no hinge.
+   if(j<=2&&(hit.ny<0||points.length===6&&hit.ny>.12)){
     if(!upper||depth>upper.depth)upper=hit
     continue
    }
@@ -881,14 +937,81 @@ export function unbind(t){
  for(const {mesh,original} of t.rig?.skins||[]){
   mesh.geometry.dispose();mesh.geometry=original
  }
- if(t.rig){t.rig.skins=null;t.rig.lastSkin=null;t.rig.lastSurface=null;t.rig.deckPlane=null}
+ if(t.rig){t.rig.skins=null;t.rig.lastSkin=null;t.rig.lastSurface=null;t.rig.lastStops=null;t.rig.deckPlane=null}
+}
+// Two compressible pads share one separating surface. These finite patches
+// follow the actual deformed pose, so the same calculation also works when
+// playing a saved frame. An ear in front of the cheek must not cut a plane
+// through the entire head. Limit the contact to the area around both pads.
+const patchCentre=new Vector3(),patchNormal=new Vector3()
+function addStop(t,p,x,y,z,reach,radius){
+ const {rig,fill,size}=t
+ inv.copy(rig.q).invert()
+ const c=patchCentre.set(p.world.x-reach*x,p.world.y-reach*y,p.world.z-reach*z)
+ c.divide(fill).multiplyScalar(1/size).applyQuaternion(inv)
+ const n=patchNormal.set(x*fill.x,y*fill.y,z*fill.z).applyQuaternion(inv).normalize()
+ const stops=rig.stops
+ const width=radius/size
+ // Ignore duplicate samples on the same seam.
+ for(let i=0;i<stops.length;i+=7){
+  if(n.x*stops[i]+n.y*stops[i+1]+n.z*stops[i+2]<.98)continue
+  if((c.x-stops[i+3])**2+(c.y-stops[i+4])**2+(c.z-stops[i+5])**2<(.24*width)**2){
+   stops[i+6]=Math.max(stops[i+6],width)
+   return
+  }
+ }
+ stops.push(n.x,n.y,n.z,c.x,c.y,c.z,width)
+}
+export function clothStops(toys){
+ for(const t of toys)(t.rig.stops??=[]).length=0
+ for(let i=0;i<toys.length;i++)for(let j=0;j<i;j++){
+  const a=toys[i],b=toys[j],ar=a.rig,br=b.rig
+  const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
+  if(dx+ar.right<br.left||dx+ar.left>br.right||dy+ar.ceiling<br.low||
+    dy+ar.low>br.ceiling||dz+ar.front<br.back||dz+ar.back>br.front)continue
+  for(const p of ar.parts){
+   const px=dx+p.world.x,py=dy+p.world.y,pz=dz+p.world.z
+   const bound=1.11*(p.reach??p.r)*a.size
+   if(px+bound<br.left||px-bound>br.right||py+bound<br.low||py-bound>br.ceiling||
+     pz+bound<br.back||pz-bound>br.front)continue
+   for(const q of br.parts){
+    const x=px-q.world.x,y=py-q.world.y,z=pz-q.world.z
+    const d2=x*x+y*y+z*z
+    if(d2>=(bound+1.11*(q.reach??q.r)*b.size)**2)continue
+    const d=Math.sqrt(d2),span=d||Math.hypot(dx,dy,dz)||1
+    const u=(d?x:dx||(!dy&&!dz?1:0))/span,v=(d?y:dy)/span,w=(d?z:dz)/span
+    const ra=contactRadius(a,p,u,v,w),rb=contactRadius(b,q,u,v,w)
+    const overlap=ra+rb-d
+    if(overlap<=0)continue
+    // The smaller and more tightly filled side retains more thickness.
+    const ca=ra/(p.k*ar.density),cb=rb/(q.k*br.density)
+    const at=clamp(ra-overlap*ca/(ca+cb),0,d)
+    const width=Math.min(1.28*Math.min(ra,rb),Math.sqrt(2*overlap*ra*rb/(ra+rb))+.038*Math.min(a.size,b.size))
+    addStop(a,p,u,v,w,at,width)
+    addStop(b,q,-u,-v,-w,d-at,width)
+   }
+  }
+ }
+}
+// Reuse the floor projection for a local, two-sided fabric contact.
+// The inner disk keeps the two surfaces on opposite sides of the patch.
+// Fade smoothly into the free cloth around the edge.
+function sealSkin(t,skin,stops){
+ for(let i=0;i<stops.length;i+=7){
+  const n=patchNormal.fromArray(stops,i)
+  const c=patchCentre.fromArray(stops,i+3)
+  const h=-n.dot(c)
+  c.applyMatrix4(skin.inverse)
+  flattenPatch(t,skin,n,h,c,stops[i+6])
+ }
 }
 // A thin seam, ear lining or tuft can protrude past the sampled pads.
 // Flatten only cloth at the deck, in each mesh's own local coordinates.
 // The quadratic transition keeps both position and slope continuous.
-function flattenPatch(t,skin,n,h){
+function flattenPatch(t,skin,n,h,centre=null,radius=0){
  const attr=skin.mesh.geometry.attributes.position
  const m=skin.mesh===t.obj?null:skin.mesh.matrix.elements,e=skin.inverse.elements
+ const scale=skin.scale,span=radius*1.55
  const {x,y,z}=n
  const a=m?x*m[0]+y*m[1]+z*m[2]:x,b=m?x*m[4]+y*m[5]+z*m[6]:y
  const c=m?x*m[8]+y*m[9]+z*m[10]:z,k=m?h+x*m[12]+y*m[13]+z*m[14]:h
@@ -897,7 +1020,15 @@ function flattenPatch(t,skin,n,h){
   const px=attr.getX(i),py=attr.getY(i),pz=attr.getZ(i)
   const gap=a*px+b*py+c*pz+k
   if(gap>=.025)continue
-  const move=gap<-.025?-gap:(.025-gap)**2/.1
+  let move=gap<-.025?-gap:(.025-gap)**2/.1
+  if(centre){
+   const d2=((px-centre.x)*scale.x)**2+((py-centre.y)*scale.y)**2+((pz-centre.z)*scale.z)**2
+   if(d2>=span*span)continue
+   if(d2>radius*radius){
+    const f=(span*span-d2)/(span*span-radius*radius)
+    move*=f*f*(3-2*f)
+   }
+  }
   attr.setXYZ(i,px+u*move,py+v*move,pz+w*move)
  }
 }
@@ -926,19 +1057,23 @@ export function deform(t){
  const rig=t.rig
  const height=(t.y-deckY)/(t.size*t.fill.y)
  const deck=height>=0&&height<1.43&&!t.chute&&!(t.x<lipX&&t.z>lipZ)
- if(!rig.awake&&!rig.surface&&!deck){if(rig.skins)unbind(t);return}
+ const stops=rig.stops?.length?rig.stops:null
+ if(!rig.awake&&!rig.surface&&!deck&&!stops){if(rig.skins)unbind(t);return}
  // Resting stacks stay under pressure. Skip vertex uploads until the
  // accumulated seam displacement is visible, including during replay.
  const last=rig.lastSkin
  const normal=tmp.set(0,1,0).applyQuaternion(inv.copy(t.obj.quaternion).invert())
  const samePlane=deck?rig.deckPlane&&Math.abs(rig.deckHeight-height)<.00025&&rig.deckPlane.distanceToSquared(normal)<6.25e-8:!rig.deckPlane
- if(last&&samePlane&&samePressure(rig.lastSurface,rig.surface,.00045)&&rig.parts.every((p,i)=>p.delta.distanceToSquared(last[i])<.00000025))return
+ if(last&&samePlane&&samePressure(rig.lastStops,stops,.00045)&&samePressure(rig.lastSurface,rig.surface,.00045)&&rig.parts.every((p,i)=>p.delta.distanceToSquared(last[i])<.00000025))return
  if(deck){
   rig.deckPlane??=new Vector3()
   rig.deckPlane.copy(normal);rig.deckHeight=height
  }else rig.deckPlane=null
  if(last)rig.parts.forEach((p,i)=>last[i].copy(p.delta))
  else rig.lastSkin=rig.parts.map(p=>p.delta.clone())
+ if(!stops)rig.lastStops=null
+ else if(rig.lastStops?.length===stops.length)rig.lastStops.set(stops)
+ else rig.lastStops=Float32Array.from(stops)
  if(!rig.surface)rig.lastSurface=null
  else if(rig.lastSurface?.length===rig.surface.length)rig.lastSurface.set(rig.surface)
  else rig.lastSurface=rig.surface.slice()
@@ -982,6 +1117,7 @@ export function deform(t){
   }
   if(sewn&&normal)normal.needsUpdate=true
   if(rig.surface||skin.bent||skin.shaded)shapeSurface(skin,rig.surface)
+  if(stops)sealSkin(t,skin,stops)
   if(deck)flattenPatch(t,skin,rig.deckPlane,height)
   attr.needsUpdate=true
  }
@@ -999,7 +1135,7 @@ function brushDetails(t,other,parts,space=null,side=1){
  if(!parts?.length)return
  const x=t.x-other.x,y=t.y-other.y,z=t.z-other.z
  const sum=t.size+other.size
- if(x*x+y*y+z*z>sum*sum)return
+ if(!t.rig.longEars&&!other.rig.longEars&&x*x+y*y+z*z>sum*sum)return
  const neighbours=other.rig.parts??other.rig.panels
  const bounds=other.rig
  const broad=((bounds.reach??1)*1.11+.18)*other.size
@@ -1031,10 +1167,14 @@ function brushDetails(t,other,parts,space=null,side=1){
   if(space&&Math.abs(ny)<.78){
    const yieldDepth=Math.min(r,pad.r*other.size)*(.29+.08*(p.bend||0))
    const trapped=p.correction?.lengthSq()>.0001
-   const residual=best-yieldDepth*(trapped?.5:1)
+   // A free ear bends before it shoves a neighbour. A trapped fold
+   // still transmits force once the available travel has run out.
+   const slack=p.mobility?Math.max(0,.32*p.mobility-p.delta.length())*t.size:0
+   const residual=best-slack-yieldDepth*(trapped?.5:1)
    if(residual>space.depth){
     space.depth=residual
-    space.x=side*nx;space.z=side*nz
+    space.strain=Math.min(1,p.delta.length()/p.r)
+    space.x=side*nx;space.y=side*ny;space.z=side*nz
    }
   }
   const speed=Math.max(0,(other.vx-t.vx)*nx+(other.vy-t.vy)*ny+(other.vz-t.vz)*nz)||0
@@ -1042,6 +1182,11 @@ function brushDetails(t,other,parts,space=null,side=1){
   // Fold at the seam without swelling the back of the toy. A foot on
   // someone's face should dent that spot, not push the whole stack away.
   loadPatch(t,p,nx,ny,nz,force)
+  // Once the seam folds back, the filling behind it takes the load.
+  // Do not count multiple samples on a long ear as multiple weights.
+  const strain=Math.min(.078,Math.max(0,best-.13*r)/(t.size+other.size))
+  compress(t,nx,ny,nz,strain)
+  compress(other,nx,ny,nz,strain)
   if(!space&&Math.abs(ny)>.38){
    const top=ny>0?t:other,base=ny>0?other:t
    if(top.bearing===base||top.second===base||top.third===base){
@@ -1052,8 +1197,11 @@ function brushDetails(t,other,parts,space=null,side=1){
    }
   }
   const fold=Math.min(p.drape?.22:.128,best/t.size-.085*p.r)
-  if(fold>(p.foldDepth||0)){
-   p.foldDepth=fold
+  if(fold>(p.mobility?p.contactDepth:p.foldDepth||0)){
+   if(p.mobility){
+    p.contactDepth=fold
+    p.contactPlane=p.delta.dot(tmp)+fold
+   }else p.foldDepth=fold
    p.fold??=new Vector3()
    p.fold.copy(tmp)
   }
@@ -1064,7 +1212,7 @@ function brushDetails(t,other,parts,space=null,side=1){
   }
  }
 }
-const clearance={depth:0,x:0,z:0}
+const clearance={depth:0,x:0,y:0,z:0,strain:0}
 export function brushNeighbours(a,b,held=false){
  if(a.chute||b.chute)return
  const ar=a.rig,br=b.rig
@@ -1081,7 +1229,14 @@ export function brushNeighbours(a,b,held=false){
  // number of samples along a tail. Do not inject velocity or move the deck.
  const share=b.mass/(a.mass+b.mass)
  const size=Math.min(a.size,b.size)
- const gap=Math.min(.006*size,space.depth*.17*Math.min(1,space.depth/(.045*size)))
+ const cap=.006+.011*space.strain
+ const gap=Math.min(cap*size,space.depth*.32*Math.min(1,space.depth/(.042*size)))
+ // A sleeve directly above a neighbour needs vertical room too. Keep
+ // the lower support fixed when it has already settled on the deck.
+ const top=space.y>0?a:b,base=space.y>0?b:a
+ const lift=top.falling?Math.abs(space.y)*gap:0
+ const down=Math.min(Math.max(0,base.y-(base.rest??base.y)),lift*top.mass/(a.mass+b.mass))
+ top.y+=lift-down;base.y-=down
  a.x+=space.x*gap*share;b.x-=space.x*gap*(1-share)
  a.z+=space.z*gap*share;b.z-=space.z*gap*(1-share)
 }
@@ -1089,9 +1244,9 @@ export function brushNeighbours(a,b,held=false){
 function clothPatch(a,b,x,y,z,span){
  let best=.018*span,padA,padB,nx,ny,nz
  for(const p of a.rig.parts){
-  if(p.r<.13)continue
+  if(p.r<.13||p.mobility)continue
   for(const q of b.rig.parts){
-   if(q.r<.13)continue
+   if(q.r<.13||q.mobility)continue
    const r=p.r*a.size+q.r*b.size
    const dx=x+p.world.x-q.world.x,dy=y+p.world.y-q.world.y,dz=z+p.world.z-q.world.z
    const d2=dx*dx+dy*dy+dz*dz
@@ -1169,6 +1324,9 @@ export function separateCores(a,b){
  let deepest=0,outer
  for(let i=0;i<a.rig.panels.length;i++)for(let j=0;j<b.rig.panels.length;j++){
   const p=a.rig.panels[i],q=b.rig.panels[j]
+  // The hub still contacts every long-ear section. Between toys these
+  // contacts have already been solved as folds by brushNeighbours().
+  if(p.mobility||q.mobility)continue
   // Neighbouring scan samples overlap. Resolve only the deepest outer
   // contact once per pair so a dense silhouette cannot fling the toy.
   if(i>=2||j>=2){
@@ -1190,14 +1348,22 @@ export function separateCores(a,b){
   // panel take more of the overlap without adding a velocity impulse.
   const ca=p.k*a.rig.density,cb=q.k*b.rig.density
   const sink=surface-d
+  // Compression is shared by the whole cushion even at low pressure.
+  // At the travel limit the inner filling resists further approach.
   if(d>0){
+   const pressure=Math.min(.12,.67*sink/surface)
+   compress(a,x/l,y/l,z/l,pressure*cb/(ca+cb))
+   compress(b,x/l,y/l,z/l,pressure*ca/(ca+cb))
    const force=Math.min(1.6,12*sink/r)
    tmp.set(x/l,y/l,z/l).applyQuaternion(inv.copy(a.rig.q).invert())
    indent(a.rig,p,tmp,force,sink*cb/((ca+cb)*a.size))
    tmp.set(-x/l,-y/l,-z/l).applyQuaternion(inv.copy(b.rig.q).invert())
    indent(b.rig,q,tmp,force,sink*ca/((ca+cb)*b.size))
   }
-  const limit=surface*(1-Math.min(.108,.148/(ca+cb)))
+  // The belly yields more than the tightly sewn face. A deep contact
+  // progressively engages the denser core beneath both surface patches.
+  const faces=p.kind==='head'&&q.kind==='head'
+  const limit=surface*(1-(faces?Math.min(.087,.132/(ca+cb)):Math.min(.117,.178/(ca+cb))))
   if(d>=limit)continue
   const strain=(limit-d)/r
   compress(a,x/l,y/l,z/l,strain)
@@ -1205,7 +1371,7 @@ export function separateCores(a,b){
   // Light pressure goes into the two local dents. Only compressed
   // stuffing near its travel limit begins to move the entire toy.
   const share=b.mass/(a.mass+b.mass)
-  const gap=(limit-d)*(.16+.49*Math.min(1,strain/.072))
+  const gap=(limit-d)*(faces?.16+.49*Math.min(1,strain/.072):.09+.56*Math.min(1,strain/.095))
   // Do not force either body below the deck.
   const grounded=a.y<=a.rest+.01&&b.y<=b.rest+.01
   const length=grounded?Math.hypot(x,z):d

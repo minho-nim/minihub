@@ -53,3 +53,15 @@ export function pileOrder(ids,random=Math.random){
  }
  return {order,phase:random()*30}
 }
+
+// Stock only the added places. Preserve gaps left by wins, scanned prizes,
+// and the old saved array. Prefer unseen additions before older designs.
+export function expandStock(rows,size,extra,random=Math.random){
+ const present=new Set(rows.map(t=>t.id))
+ const missing=rotation.filter(id=>!present.has(id))
+ const sample=ids=>pileOrder(ids,random).order
+ const ids=[...sample(missing.filter(id=>id>=ganadiStart)),...sample(missing.filter(id=>id<ganadiStart))]
+ const index=1+Math.max(...rows.map(t=>t.index))
+ if(ids.length<extra)ids.push(...sample(rotation))
+ return rows.concat(Array.from({length:extra},(_,k)=>({id:ids[k],index:index+k,size:size*(size===1.18?.91:.96)})))
+}

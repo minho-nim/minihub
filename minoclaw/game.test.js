@@ -2920,3 +2920,616 @@ test('의상을 가려도 주요 봉제면과 꼬리 자수가 몸통까지 연�
  }
  material.dispose()
 })
+
+test('여섯 번째 배치에서는 새로 생긴 자리만 채우고 옛 인형과 스캔·획득 공백은 보존한다',async()=>{
+ const {validLayout,stockCount,oldStockCount,cabinetLimit}=await import('./pile.js')
+ const {expandStock}=await import('./lineup.js')
+ for(const [size,previous,total] of [[.93,25,30],[.69,40,48],[1.18,16,18],[.55,50,60]]){
+  assert.equal(oldStockCount(size),previous)
+  assert.equal(stockCount(size),total)
+  const old=Array.from({length:previous-3},(_,index)=>({id:index?index%29:48,index:index+4,size,x:0,y:3,z:0,roll:0,yaw:0,pitch:0}))
+  const snapshot=structuredClone(old)
+  const filled=expandStock(old,size,total-previous,()=>.51)
+  assert.deepEqual(old,snapshot)
+  assert.deepEqual(filled.slice(0,old.length),snapshot)
+  assert.equal(filled.length,total-3)
+  assert.equal(new Set(filled.map(t=>t.index)).size,filled.length)
+  const added=filled.slice(old.length)
+  assert.equal(new Set(added.map(t=>t.id)).size,added.length)
+  assert.ok(added.every(t=>t.id>=30&&t.id<48))
+  const rows=filled.map(t=>({x:0,y:3,z:0,roll:0,pitch:0,yaw:0,...t}))
+  assert.ok(validLayout(rows,size,49,6))
+  assert.ok(!validLayout(rows,size,48,6))
+  assert.ok(!validLayout(Array(cabinetLimit(size,6)+1).fill(rows[0]),size,49,6))
+ }
+})
+
+test('높아진 배출구 옆에서 밀어도 통과하지 않고 위에서 안으로 넘어갈 때만 낙하한다',async()=>{
+ const {lipY,lipTop,frontTop}=await import('./cabinet.js')
+ assert.ok(lipTop>3&&frontTop>2.8&&frontTop<lipY)
+ const t={...cushion(3.52,lipX-.05),z:lipZ+.5}
+ rim(t,0,lipY)
+ assert.ok(t.x>lipX&&!t.chute)
+ t.y=lipY+.64;t.x=lipX-.05
+ rim(t,0,lipY)
+ assert.equal(t.y,lipY+.66)
+ pressRim(t,{ny:-1,x:lipX-.32,depth:.085},.01,lipY)
+ assert.ok(t.vx<0&&!t.chute)
+ t.x-=.25;t.y-=.01
+ rim(t,0,lipY)
+ assert.equal(t.chute,true)
+})
+
+test('지속 하중은 짧은 압박보다 몸통을 더 낮추고 양옆이 막히면 그쪽으로 덜 부푼다',()=>{
+ const free=plush(0,0),blocked=plush(0,0)
+ for(const t of [free,blocked])Object.assign(t,{rest:t.y,burden:t.mass})
+ let short=1
+ for(let i=0;i<140;i++){
+  compress(blocked,1,0,0,.04)
+  for(const t of [free,blocked])relax(t,.01,false)
+  if(i===24)short=free.fill.y
+ }
+ assert.ok(free.fill.y<short-.009&&free.fill.y>.81)
+ assert.ok(free.fill.x>1&&blocked.fill.x<free.fill.x)
+ const packed=free.fill.y
+ free.burden=0
+ relax(free,.01,true)
+ assert.ok(free.fill.y>packed&&free.fill.y<packed+.01)
+ for(let i=0;i<300;i++)relax(free,.01,true)
+ assert.ok(Math.abs(free.fill.y-1)<.0001)
+})
+
+test('겉면 사이가 비어 있으면 몸통을 감싼 큰 구가 겹쳐도 서로 밀지 않는다',()=>{
+ const a=plush(7,0),b=plush(26,0)
+ for(const t of [a,b]){
+  t.obj.userData.patternId=t.id
+  rigToy(t)
+  Object.assign(t,{rest:0,vx:0,vy:0,vz:0,spin:0})
+ }
+ b.x=1.01
+ for(let j=0;j<3;j++){separate(a,b);separateCores(a,b)}
+ assert.deepEqual([a.x,b.x,a.fill.px,b.fill.px],[0,1.01,0,0])
+ b.x=.54
+ separate(a,b);separateCores(a,b)
+ assert.ok(a.x<0&&b.x>.54)
+})
+
+test('납작해진 받침은 가장자리 하중을 받지만 접촉이 끊기면 붙잡지 않는다',()=>{
+ const a=plush(0,0),b=plush(0,Math.PI)
+ Object.assign(a,{y:3,rest:3,vy:0})
+ Object.assign(b,{x:.475*a.size,vy:0})
+ const touch=()=>{b.y=a.y+stackHeight(b,a)-.015;pileLoads([a,b],null)}
+ touch()
+ assert.ok(!b.bearing)
+ a.fill.y=.86;pose(a);touch()
+ assert.equal(b.bearing,a)
+ assert.equal(a.burden,b.mass)
+ b.y+=.12
+ pileLoads([a,b],null)
+ assert.ok(!b.bearing)
+ assert.equal(a.burden,0)
+})
+
+import {housingContact} from './dynamics.js'
+test('집게가 기울어도 금속 본체가 인형을 관통하지 않고 배출된 인형은 건드리지 않는다',()=>{
+ for(const bank of [0,.28,-.28]){
+  const g={phase:'raise',x:0,y:5,z:0,sx:0,sz:0,wx:0,wz:0,turn:0,tipBank:bank}
+  const c=Math.cos(bank),s=Math.sin(bank)
+  const sample=()=>Object.assign(clothSample('head',.362*c+.044*s),{y:g.y+.362*s-.044*c,rest:2.55})
+  const t=sample(),out=Object.assign(sample(),{chute:true}),start=out.x
+  const contact=()=>housingContact(t,headPose(g,1),1)
+  assert.ok(contact().excess>.05)
+  guardCloth(g,1,[],[t,out],new Map(),openJaw,deckY,.01)
+  assert.ok(t.x>start+.05)
+  assert.ok((contact()?.excess??0)<.001)
+  assert.deepEqual([t.vx,t.vy,t.vz,out.x],[0,0,0,start])
+ }
+})
+
+test('집게 발 윗면은 인형을 잡지 못하고 상승할 때 얹힌 인형만 경사를 따라 미끄러진다',()=>{
+ const path=Array.from({length:6},(_,i)=>{
+  const [x,y,z]=fingerPoint(0,0,i)
+  return [x,y+5,z]
+ })
+ const mid=i=>(path[0][i]+path[1][i])*.5
+ for(const [phase,held] of [['lower',false],['raise',false],['carry',false],['release',false],['raise',true]]){
+  const g={phase,x:0,y:5,z:0,sx:0,sz:0,wx:0,wz:0,turn:0}
+  const t=Object.assign(clothSample('head',mid(0)),{y:mid(1)+.1,z:mid(2),rest:2.55,spin:0})
+  const hit=armContact(t,path,1)
+  assert.ok(hit.upperOnly&&hit.ny>0)
+  assert.equal(gripFor(t,[hit,hit],0,0),0)
+  const hold={x:t.x,y:t.y-g.y,z:t.z,bases:[],start:t.y}
+  guardCloth(g,1,[0],[t],held?new Map([[t,hold]]):new Map(),openJaw,deckY,.01)
+  assert.equal(t.vy,0)
+  const loose=!held&&phase!=='lower'
+  assert.equal(t.vx*mid(0)+t.vz*mid(2)>0,loose)
+  assert.equal(Math.abs(t.spin)>0,loose)
+  if(held)assert.ok(Math.abs(hold.y+g.y-t.y)<1e-8)
+ }
+})
+
+test('같은 무게의 인형을 오래 얹어도 몸통은 높이의 88% 이상을 유지하고 부드럽게 복원된다',()=>{
+ const t=Object.assign(plush(0,0),{y:3,rest:3,burden:1,friction:1})
+ t.rig.density=1
+ for(let i=0;i<160;i++)relax(t,.01,false)
+ const pressed=t.fill.y
+ assert.ok(pressed>.88&&pressed<.91&&t.fill.x>1&&t.fill.x<1.03)
+ t.burden=0
+ relax(t,.01,false)
+ assert.ok(t.fill.y>pressed&&t.fill.y<pressed+.01)
+ for(let i=0;i<80;i++)relax(t,.01,false)
+ assert.ok(t.fill.y>.95&&t.fill.y<1)
+})
+
+test('테리어몬과 로프몬을 옆으로 들면 위쪽 귀 끝이 처지고 봉제선과 집게 접점은 남는다',()=>{
+ for(const id of [7,26])for(const sign of [-1,1]){
+  const t=plush(id,sign*Math.PI/2)
+  t.obj.userData.patternId=id;t.y=4;t.rest=2.7
+  rigToy(t)
+  const upper=t.rig.ears.filter(p=>p.rest.x*sign>0).sort((a,b)=>b.rest.y-a.rest.y)
+  const initial=upper.at(-1).world.y
+  for(let j=0;j<100;j++){flex(t,.01,false);pose(t);drape(t,deckY,.01)}
+  assert.ok(upper.every(p=>t.rig.panels.includes(p)))
+  assert.ok(upper[0].delta.length()<.04)
+  assert.ok(initial-upper.at(-1).world.y>.29)
+  for(const {root,tip,span} of t.rig.links){
+   const ratio=root.world.distanceTo(tip.world)/(t.size*span)
+   assert.ok(ratio>.8&&ratio<1.23)
+  }
+  const frame=capturePose(t),tip=upper.at(-1),before=tip.world.clone()
+  t.obj.rotation.z=0
+  for(let i=0;i<160;i++){flex(t,.01,false);pose(t);drape(t,deckY,.01)}
+  assert.ok(tip.delta.length()<.11)
+  applyPose(frame)
+  assert.ok(before.distanceTo(tip.world)<1e-6)
+ }
+})
+
+import * as ring from './ring-drive.js'
+
+function ringTrial(lead,slot=0){
+ const table=ring.turntable(Array.from({length:11},(_,i)=>i))
+ table.angle=(ring.slots-slot)*ring.pitch-lead*ring.omega
+ return table
+}
+
+test('고리 기계는 고정 밀대와 만날 때부터 봉 끝까지 걸린 고리만 놓는다',()=>{
+ for(const lead of [-.24,.01,.16,.34]){
+  const table=ringTrial(lead)
+  assert.ok(ring.fire(table))
+  assert.equal(ring.fire(table),false)
+  const angle=table.angle
+  let max=0,result
+  for(let i=1;i<=1100;i++){
+   const event=ring.advance(table,.001)
+   if(event){
+    assert.ok(!result)
+    result=event
+   }
+   if(result)continue
+   const p=ring.ringPose(table,0),radius=Math.hypot(p.x,p.z)
+   max=Math.max(max,radius)
+   if(p.y===ring.railHeight&&radius>ring.seat+.00001&&table.shot.time<.18&&table.shot.clears){
+    assert.ok(Math.abs(p.x)<=ring.padHalf)
+    assert.ok(Math.abs(radius-ring.wire-ring.start-ring.pushDistance(table.shot.time))<1e-7)
+   }
+   if(lead!==.16)assert.equal(p.y,ring.railHeight)
+   if(p.y<ring.chuteFloor){
+    assert.ok(Math.abs(p.x)<ring.chuteHalf-.74)
+    assert.ok(p.z>2&&p.z<3.12)
+   }
+  }
+  assert.equal(result.outcome,lead===.16?'win':lead===.34?'early':lead===.01?'graze':'late')
+  assert.equal(table.empty.size,lead===.16?1:0)
+  if(lead===.01)assert.ok(max>ring.seat&&max<ring.pinEnd+ring.wire)
+  assert.ok(Math.abs(table.angle-(angle+1.1*ring.omega)%(2*Math.PI))<1e-10)
+ }
+})
+
+test('고리 기계는 9개 자리 모두 배출구를 통과한 뒤 한 번만 지급하고 뒤에서 보충한다',()=>{
+ for(let i=0;i<ring.slots;i++){
+  const t=ringTrial(.16,i)
+  ring.fire(t)
+  assert.equal(ring.advance(t,.16),undefined)
+  assert.equal(ring.ringPose(t,i).y,ring.railHeight)
+  assert.equal(ring.advance(t,.60),undefined)
+  assert.ok(ring.ringPose(t,i).y>ring.chuteFloor)
+  assert.equal(ring.advance(t,.10),undefined)
+  assert.ok(ring.ringPose(t,i).y<ring.chuteFloor)
+  assert.deepEqual(ring.advance(t,.1),{outcome:'win',id:i})
+  assert.equal(ring.advance(t,.5),undefined)
+  assert.ok(t.empty.has(i))
+  for(let j=0;j<50;j++)ring.advance(t,.1)
+  assert.ok(!t.empty.size)
+  assert.equal(t.ids[i],9)
+  assert.equal(new Set([...t.ids,...t.queue]).size,11)
+ }
+})
+
+test('고리 기계에서는 빈 봉과 연속 실패에 보상이 없고 화면 주사율이 판정을 바꾸지 않는다',()=>{
+ const t=ringTrial(.16)
+ t.empty.add(0);ring.fire(t)
+ assert.equal(ring.advance(t,1).outcome,'empty')
+ const counts={}
+ for(let j=-670;j<670;j+=2){
+  const results=[10,30,60,120].map(hz=>{
+   const t=ringTrial(j/1000)
+   ring.fire(t)
+   for(let f=0;f<=hz;f++){
+    const event=ring.advance(t,1/hz)
+    if(event)return event.outcome
+   }
+  })
+  assert.equal(new Set(results).size,1)
+  counts[results[0]]=(counts[results[0]]||0)+1
+ }
+ assert.ok(counts.early&&counts.late&&counts.graze&&counts.win)
+})
+
+test('회전 고리의 초록 칸은 밀대를 벗어나지 않는 고리 윗부분의 범위와 일치한다',()=>{
+ for(let slot=0;slot<ring.slots;slot++){
+  for(const side of [-1,1])for(const delta of [-.00001,.00001]){
+   const error=side*(ring.tolerance+delta)
+   const t=ringTrial(ring.lead-error,slot)
+   const mark=ring.timingMark(t)
+   assert.equal(mark.index,slot)
+   assert.ok(Math.abs(mark.error-error)<1e-12)
+   ring.fire(t)
+   assert.equal(t.shot.error,mark.error)
+   const crown=(time,r)=>Math.abs(r*Math.sin((time-ring.lead+error)*ring.omega))+ring.wire
+   const fits=Math.max(crown(ring.touch,ring.seat),crown(ring.release,ring.pinEnd+ring.wire))<=ring.padHalf
+   assert.equal(fits,delta<0)
+   assert.equal(t.shot.clears,fits)
+   assert.equal(t.shot.outcome,fits?'win':'graze')
+  }
+ }
+})
+
+test('확대 중에는 밀대와 회전판이 함께 느려지고 고리가 내려오기 전에 점수를 주지 않는다',()=>{
+ for(const hz of [10,30,60,120]){
+  for(const error of [-.28,-.09,0,.09,.3]){
+   const t=ringTrial(ring.lead-error,5),angle=t.angle
+   ring.fire(t)
+   const {decision,outcome}=t.shot
+   let count=0,seen=0
+   for(let frame=1;frame<=2*hz;frame++){
+    const event=ring.playStep(t,1/hz)
+    if(event){
+     assert.equal(event.outcome,outcome)
+     if(event.outcome==='win')assert.ok(frame/hz>1.4)
+     count++
+    }
+    if(!t.shot)continue
+    assert.ok(Math.abs(t.angle-angle-ring.omega*t.shot.time)<1e-10)
+    if(t.shot.time>=ring.touch&&t.shot.time<ring.release)seen++
+    if(t.shot.time<decision)assert.equal(ring.ringPose(t,5).y,ring.railHeight)
+    assert.equal(ring.fire(t),false)
+   }
+   assert.ok(seen>=hz*.48)
+   assert.equal(count,1)
+   assert.equal(t.empty.has(5),error===0)
+   assert.equal(outcome,error===0?'win':Math.abs(error)<.1?'graze':error<0?'early':'late')
+  }
+ }
+})
+
+test('선택된 빈 봉은 다음 경품과 바뀌지 않고 성공 구간 중앙에 눌러도 실패한다',()=>{
+ const t=ringTrial(ring.lead,2)
+ t.empty.add(2)
+ const view=ring.timingMark(t)
+ assert.ok(view.empty&&Math.abs(view.error)<1e-10)
+ const before=t.ids.slice()
+ ring.fire(t)
+ assert.equal(t.shot.outcome,'empty')
+ const result=ring.playStep(t,1.5)
+ assert.deepEqual(result,{id:2,outcome:'empty'})
+ assert.deepEqual(t.ids,before)
+})
+
+import * as slotDrive from './slot-drive.js'
+
+function slotTrial(error,index=0){
+ const {turntable,slots,pitch,omega,lead}=slotDrive
+ const table=turntable([...Array(11).keys()])
+ table.angle=(slots-index)*pitch+(error-lead)*omega
+ return table
+}
+
+test('흰 클립 윗판에 실리콘 팁이 온전히 닿는 범위가 초록 칸 양끝을 결정한다',()=>{
+ const {slots,timingMark,tolerance,fire,axis,omega,foot,bevel,halfWidth}=slotDrive
+ assert.ok(tolerance>.035&&tolerance<.036)
+ for(let i=0;i<slots;i++)for(const side of [-1,1])for(const delta of [-.00001,.00001]){
+  const error=side*(tolerance+delta)
+  const t=slotTrial(error,i)
+  const mark=timingMark(t)
+  assert.equal(mark.index,i)
+  assert.ok(Math.abs(mark.error-error)<1e-12)
+  assert.ok(fire(t))
+  const fits=Math.abs(axis*Math.sin(error*omega))+foot<=halfWidth-bevel
+  assert.equal(fits,delta<0)
+  assert.equal(t.shot.clears,fits)
+  assert.equal(t.shot.outcome,fits?'win':'graze')
+ }
+})
+
+test('뒤 손잡이가 내려갈 때만 앞이 벌어지며 금속 축 위치는 고정된다',()=>{
+ const {fire,advance,probePose,axis,halfWidth,foot,bevel,pitch,touch,omega,clipTop,railHeight,fullAngle,clipAngle,clipSpread,pivotZ,pivotY,cordClearance}=slotDrive
+ for(let ms=-670;ms<670;ms+=3){
+  const t=slotTrial(ms/1000,6)
+  fire(t)
+  advance(t,touch)
+  const stopped=t.angle
+  const x=Math.abs(axis*Math.sin(stopped+6*pitch))
+  assert.ok(Math.abs(x-Math.abs(axis*Math.sin(omega*ms/1000)))<1e-10)
+  const contact=x<halfWidth+foot
+  assert.equal(t.shot.seated,x+foot<=halfWidth-bevel)
+  let previous=0
+  for(let step=0;step<80;step++){
+   advance(t,.002)
+   assert.equal(t.angle,stopped)
+   const p=probePose(t),a=clipAngle(t,6)
+   if(step<46)assert.ok(a>=previous)
+   previous=a
+   assert.ok(a<=fullAngle)
+   assert.equal(clipAngle(t,5),0)
+   assert.equal(clipAngle(t,7),0)
+   if(contact){
+    assert.ok(p.depth>0&&a>0)
+    if(t.shot.seated){
+     const bearing=axis*Math.cos(omega*ms/1000)+foot
+     const surface=railHeight+pivotY+(clipTop-pivotY)/Math.cos(a)+(bearing-pivotZ)*Math.tan(a)
+     assert.ok(Math.abs(p.y-surface)<1e-10)
+    }else assert.equal(clipSpread(t,6),0)
+   }else{
+    assert.equal(a,0)
+    assert.equal(p.compression,0)
+   }
+   if(step===46)assert.equal(clipSpread(t,6)>=cordClearance,t.shot.seated)
+  }
+  advance(t,.16)
+  assert.ok(t.angle!==stopped)
+  assert.deepEqual(probePose(t),probePose(slotTrial(0)))
+ }
+})
+
+test('팁은 곧게 눌리고 클립 사이에선 하중을 받지 않으며 가장자리에서는 손잡이만 조금 내려간다',()=>{
+ const {fire,advance,probePose,tipSection,radiusAt,length,prizePose,clipAngle,fullAngle,touch,hangerY}=slotDrive
+ for(const [error,outcome] of [[-.31,'early'],[.098,'graze'],[.307,'late'],[0,'win']]){
+  const t=slotTrial(error)
+  fire(t)
+  assert.equal(t.shot.outcome,outcome)
+  advance(t,touch+.095)
+  const peak=probePose(t)
+  assert.ok(peak.compression<=length*.07)
+  assert.equal(tipSection(peak,0).radius,radiusAt(0))
+  assert.equal(tipSection(peak,length).height,length-peak.compression)
+  if(outcome==='graze'||outcome==='win'){
+   assert.ok(peak.compression>0)
+   assert.ok(tipSection(peak,.18).radius>radiusAt(.18))
+   assert.equal(clipAngle(t,0)===fullAngle,outcome==='win')
+  }else assert.equal(clipAngle(t,0),0)
+  if(outcome!=='win')assert.equal(prizePose(t,0).y,hangerY)
+  advance(t,.25)
+  assert.deepEqual(probePose(t),probePose(slotTrial(0)))
+  assert.deepEqual(advance(t,.5),{outcome,id:0})
+  assert.equal(t.empty.size,outcome==='win'?1:0)
+ }
+})
+
+test('눌린 실리콘의 단면 순서와 부피가 유지되고 금속 축은 수직으로만 움직인다',()=>{
+ const {fire,advance,probePose,tipSection,length,radiusAt}=slotDrive
+ for(const error of [-.4,-.038,0,.038,.1,.18]){
+  const t=slotTrial(error)
+  fire(t)
+  advance(t,t.shot.decision+.046)
+  const p=probePose(t)
+  let prev=tipSection(p,0),volume=0,rest=0
+  for(let i=1;i<=500;i++){
+   const h=i*length/500,section=tipSection(p,h)
+   assert.ok(section.height>prev.height)
+   volume+=(section.radius**2+prev.radius**2)*(section.height-prev.height)
+   rest+=(radiusAt(h)**2+radiusAt(h-length/500)**2)*length/500
+   prev=section
+  }
+  assert.ok(Math.abs(volume/rest-1)<.001)
+  assert.equal(prev.radius,radiusAt(length))
+ }
+})
+
+test('앞쪽 고무가 끈 두께만큼 벌어진 순간에만 끈이 빠지고 배출구를 지난 경품 하나만 지급한다',()=>{
+ const {fire,advance,unlock,prizePose,clipSpread,cordClearance,hangerY,chuteFloor,slots}=slotDrive
+ for(let i=0;i<slots;i++){
+  const t=slotTrial(0,i)
+  fire(t)
+  advance(t,unlock-.001)
+  assert.ok(clipSpread(t,i)<cordClearance)
+  assert.equal(prizePose(t,i).y,hangerY)
+  advance(t,.002)
+  assert.ok(clipSpread(t,i)>cordClearance)
+  assert.ok(prizePose(t,i).y<hangerY)
+  const {x,z}=prizePose(t,i)
+  assert.equal(advance(t,.65),undefined)
+  assert.ok(prizePose(t,i).y<chuteFloor)
+  assert.deepEqual([prizePose(t,i).x,prizePose(t,i).z],[x,z])
+  assert.equal(clipSpread(t,(i+1)%slots),0)
+  assert.equal(prizePose(t,(i+1)%slots).y,hangerY)
+  assert.deepEqual(advance(t,.06),{outcome:'win',id:i})
+  assert.ok(t.empty.has(i))
+  for(let k=0;k<50;k++)assert.equal(advance(t,.1),undefined)
+  assert.equal(t.ids[i],9)
+  assert.equal(new Set([...t.ids,...t.queue]).size,11)
+ }
+})
+
+test('회전 클립의 빈자리와 중복 입력은 지급되지 않고 확대 중 주사율이 판정을 바꾸지 않는다',()=>{
+ for(const hz of [10,30,60,120])for(const error of [-.33,-.04,0,.035,.036,.21,.42]){
+  for(const empty of [true,false]){
+   const t=slotTrial(error,4)
+   if(empty)t.empty.add(4)
+   slotDrive.fire(t)
+   const events=[]
+   for(let f=0;f<hz*2;f++){
+    if(t.shot)assert.equal(slotDrive.fire(t),false)
+    const result=slotDrive.playStep(t,1/hz)
+    if(result)events.push(result)
+   }
+   const expected=Math.abs(error)<=.035?(empty?'empty':'win'):Math.abs(error)<.29?'graze':error<0?'early':'late'
+   assert.deepEqual(events,[{outcome:expected,id:4}])
+   assert.equal(t.empty.has(4),empty||expected==='win')
+  }
+ }
+})
+
+test('눌림을 풀면 집게가 원래 각도로 돌아오고 옆 클립은 닫힌 채로 남는다',()=>{
+ const {fire,advance,touch,clipSpread,prizePose,hangerY}=slotDrive
+ for(const offset of [0,-.3,.098]){
+  const t=slotTrial(offset,3)
+  fire(t)
+  advance(t,touch+.004)
+  assert.equal(clipSpread(t,3),0)
+  assert.equal(prizePose(t,3).y,hangerY)
+  advance(t,.095)
+  assert.equal(clipSpread(t,3)>.12,offset===0)
+  assert.equal(clipSpread(t,4),0)
+  assert.equal(prizePose(t,3).y<hangerY,offset===0)
+  advance(t,.15)
+  assert.equal(clipSpread(t,3),0)
+ }
+})
+
+test('16개 클립 중 빈 5곳은 눌러도 보상이 없고 뒤에서 인형을 보충하지 않는다',()=>{
+ const {clipTable,lead,omega,timingMark,fire,advance,clipSpread,prizePose,hangerY}=slotDrive
+ for(const n of [11,48])for(let i=0;i<16;i++){
+  const ids=Array.from({length:n},(_,j)=>j)
+  const t=clipTable(ids)
+  assert.equal(t.slots,16)
+  const vacant=t.ids.map(id=>id===null)
+  assert.equal(vacant.filter(Boolean).length,5)
+  assert.deepEqual([...t.ids.filter(id=>id!=null),...t.queue],ids)
+  const id=t.ids[i]
+  t.angle=(16-i)*t.pitch-omega*lead
+  assert.equal(timingMark(t).index,i)
+  assert.equal(timingMark(t).empty,vacant[i])
+  fire(t)
+  advance(t,.368)
+  assert.ok(clipSpread(t,i)>0)
+  assert.equal(clipSpread(t,(i+1)%16),0)
+  assert.equal(prizePose(t,i).y<hangerY,!vacant[i])
+  assert.deepEqual(advance(t,.62),{outcome:vacant[i]?'empty':'win',id})
+  assert.equal(t.empty.has(i),!vacant[i])
+  for(let k=0;k<120;k++)assert.equal(advance(t,.1),undefined)
+  assert.deepEqual(t.ids.map(id=>id===null),vacant)
+  assert.equal(t.ids[i],vacant[i]||n===11?id:11)
+  assert.equal(clipSpread(t,i),0)
+  assert.deepEqual([...t.ids.filter(id=>id!=null),...t.queue].sort((a,b)=>a-b),ids)
+ }
+})
+
+test('16개 클립의 윗판 모서리와 팁 반지름으로 양쪽 경계를 판정한다',()=>{
+ const {clipTable,clipPeriod,omega,lead,tolerance,fire}=slotDrive
+ assert.ok(Math.abs(clipPeriod-.75375)<1e-10)
+ for(let i=0;i<16;i++)for(const side of [-1,1])for(const delta of [-.00001,.00001]){
+  const t=clipTable(Array.from({length:11},(_,j)=>j))
+  t.angle=(16-i)*t.pitch+omega*(side*(tolerance+delta)-lead)
+  fire(t)
+  assert.equal(t.shot.index,i)
+  assert.equal(t.shot.seated,delta<0)
+  assert.equal(t.shot.clears,delta<0&&t.ids[i]!=null)
+ }
+})
+
+import {clothStops} from './soft-body.js'
+test('맞닿은 두 인형의 천은 한 경계에서 만나고 반대쪽과 이웃 천은 그대로 남는다',()=>{
+ for(const kind of ['head','body','arm','foot','tail','earTip']){
+  const make=(x,sign)=>{
+   const t=clothSample(kind,x)
+   t.y=4
+   t.fill.x=.9
+   t.rig.density=sign===1?.78:1.18
+   const geo=new BufferGeometry()
+   geo.setAttribute('position',new Float32BufferAttribute([.16*sign,0,0,-.16*sign,0,0,0,.16,0],3))
+   t.obj=new Mesh(geo)
+   pose(t)
+   return t
+  }
+  const a=make(0,1),b=make(.24,-1)
+  const surface=t=>t.x+t.fill.x*t.obj.geometry.attributes.position.getX(0)
+  assert.ok(surface(a)>surface(b))
+  clothStops([a,b])
+  for(const t of [a,b]){
+   deform(t)
+   const attr=t.obj.geometry.attributes.position
+   assert.ok(Math.abs(attr.getX(1))>.159)
+   assert.equal(attr.getX(2),0)
+   assert.ok(attr.getY(2)>.159)
+  }
+  assert.ok(surface(a)<=surface(b)+1e-6)
+  assert.ok(surface(b)-surface(a)<.006)
+  assert.ok(surface(a)<.12)
+  const packed=[a,b].map(t=>capturePose(t))
+  const before=surface(a)
+  b.x=1
+  clothStops([a,b]);deform(a);deform(b)
+  assert.ok(surface(a)>.143)
+  packed.forEach(applyPose)
+  clothStops([a,b]);deform(a);deform(b)
+  assert.equal(surface(a),before)
+  assert.ok(surface(a)<=surface(b)+1e-6)
+  unbind(a);unbind(b)
+ }
+})
+
+test('팔이 눌릴 때 양쪽 몸의 솜에도 힘이 전달되며 기존 저장 범위를 지킨다',()=>{
+ const a=clothSample('arm',0),b=clothSample('body',.18)
+ brushNeighbours(a,b)
+ assert.ok(a.fill.px>0&&b.fill.px>0)
+ for(const t of [a,b]){
+  t.friction=1
+  for(let i=0;i<100;i++){
+   compress(t,1,0,0,1)
+   relax(t,.01,true)
+  }
+  assert.ok(t.fill.x>=.81&&t.fill.x<.83)
+  assert.ok(t.fill.y>1&&t.fill.y<=1.11)
+ }
+})
+
+import {openingContacts,retainsPrize} from './dynamics.js'
+test('배출 때 집게를 벌리면 지지력에 따라 놓고 이미 떨어진 접점을 되살리지 않는다',()=>{
+ const t={x:0,z:0,y:0,roll:0,size:.93,mass:1}
+ const head={x:0,y:1.12,z:0},held=new Set([t])
+ const hits=[0,1,2].map(i=>({...contact(i,.13,head,1,[t]),squeezeN:1.6,limitN:2}))
+ const partly=openingContacts(held,hits,[0,0,0],head,1)
+ assert.ok(retainsPrize(t,partly,head,1))
+ t.burden=1
+ assert.ok(!retainsPrize(t,partly,head,1))
+ t.burden=0
+ const open=openingContacts(held,partly,[-.2,-.2,-.2],head,1)
+ assert.ok(!retainsPrize(t,open,head,1))
+ assert.deepEqual(openingContacts(held,open,[.13,.13,.13],head,1),[null,null,null])
+ assert.deepEqual(openingContacts(new Set(),hits,[.13,.13,.13],head,1),[null,null,null])
+})
+
+test('바닥에 닿은 인형은 착지 충격을 흡수하고 공중의 두 인형은 운동량을 보존한다',()=>{
+ for(const rest of [3,2]){
+  const base={mass:1,size:1,x:0,z:0,y:3,rest,vx:0,vy:0,vz:0,spin:0}
+  const top={...base,x:.09,y:4.22,previousY:4.32,vy:-10,vx:1.9,falling:true}
+  assert.ok(cushionLanding(top,base))
+  assert.equal(top.vx,base.vx)
+  assert.equal(base.vx,rest===3?0:.95)
+  assert.equal(top.vy,0)
+ }
+})
+
+test('회전 클립의 성공과 빈자리 표시는 끈이 통과하는 순간부터 켜진다',()=>{
+ const wheel=slotDrive.clipTable(Array.from({length:11},(_,i)=>i))
+ for(const i of [0,2]){
+  wheel.angle=-i*wheel.pitch-slotDrive.lead*slotDrive.omega
+  assert.ok(slotDrive.fire(wheel))
+  assert.equal(wheel.shot.decision,slotDrive.unlock)
+  assert.equal(wheel.shot.clears,i===0)
+  slotDrive.advance(wheel,wheel.shot.decision)
+  assert.ok(slotDrive.clipSpread(wheel,i)>=slotDrive.cordClearance-1e-9)
+  slotDrive.advance(wheel,2)
+ }
+})

@@ -1,29 +1,30 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.17",
+  "version": "0.29.22",
   "edition": "Plush",
   "series": 16,
   "characters": 117,
   "changes": [
     {
-      "title": "고구마와 튜브 가나디",
-      "detail": "체험판에서 가나디 5종을 포함해 총 11종을 뽑을 수 있어요.",
+      "title": "체험 전용 회전 클립 뽑기",
+      "detail": "기계 이름을 눌러 바꿔 보세요. 인형이 달린 클립의 뒤쪽을 정확히 누르면 앞쪽이 열려요.",
       "trial": true
     },
     {
-      "title": "정식판 인형 48종",
-      "detail": "가나디 10종과 교복, 잠옷, 토끼옷 등 새 인형 18종을 추가했어요. 미니 키링은 40개, 초소형 인형은 50개까지 채워요.",
-      "trial": false
+      "title": "가나디의 짧은 털결",
+      "detail": "가나디의 얼굴과 몸에 빛을 받는 방향에 따라 결이 드러나요.",
+      "trial": true
     },
     {
-      "title": "얼굴·지문 로그인",
-      "detail": "'패스키'를 '얼굴·지문'으로 바꿔 불러요. 아이폰은 Face ID, PC는 지문·잠금 해제로 들어와요.",
-      "trial": false
+      "title": "집게와 인형 더미",
+      "detail": "집게가 벌어지며 힘이 풀리면 인형이 떨어져요. 인형은 덜 납작해지고 집게 위에 걸쳐도 미끄러져 내려와요.",
+      "trial": true
     }
   ],
   "simulation": {
     "attempts": 2000,
     "wins": 301,
-    "machines": 4
+    "machines": 4,
+    "version": "0.29.16"
   }
 }

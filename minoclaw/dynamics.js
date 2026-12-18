@@ -1,9 +1,9 @@
 import {compress,radiusAlong} from './stuffing.js'
 import {stackHeight,supported,containPads,clearChuteWall,pickupFloor} from './pile.js'
-import {armContact,latches,padding,rubberSeat} from './soft-body.js'
+import {armContact,contactRadius,latches,padding,rubberSeat,coreDepth} from './soft-body.js'
 // 6.7 cabinet units ≈ 98 cm. Mass units ≈ 150 g. Fixed step 10 ms.
 // See docs/grip-calibration.md for measured proxies and model assumptions.
-import {metre,gravity,wallX,wallZ,lipX,lipZ,frontRail,travel} from "./cabinet.js"
+import {metre,gravity,wallX,wallZ,lipX,lipZ,frontRail,frontTop,lipTop,travel} from "./cabinet.js"
 export {metre,gravity}
 export const referenceKg=.15
 // Cromptons X-Factor, manual p. 11. These are controller units, not newtons.
@@ -54,10 +54,15 @@ export function separate(a,b){
  // both layers of stuffing before moving the centres laterally. A fast
  // landing still needs vertical support even on the first contact.
  const soft=a.fill&&b.fill
+ if(soft&&a.rig.supports?.length&&b.rig.supports?.length&&Math.abs(ny)<.48){
+  const patches=coreDepth(a,b,x,y,z)
+  if(!patches)return
+  limit=Math.min(limit,d+patches)
+ }
  const depth=limit-d
- const give=soft?limit*(1-ny*ny)*Math.min(.097,.15/(a.rig.density+b.rig.density)):0
+ const give=soft?limit*(1-ny*ny)*Math.min(.145,.232/(a.rig.density+b.rig.density)):0
  const excess=Math.max(0,depth-give)
- const push=excess*(.22+.26*Math.min(1,excess/(limit*.075))),ratio=b.mass/(a.mass+b.mass)
+ const push=excess*(.12+.36*Math.min(1,excess/(limit*.095))),ratio=b.mass/(a.mass+b.mass)
  const vx=a.vx-b.vx,vy=(a.vy??0)-(b.vy??0),vz=a.vz-b.vz
  const speed=vx*nx+vy*ny+vz*nz
  // The impact direction supplies the rolling moment. Near the centre
@@ -502,6 +507,25 @@ export function headPose(g,scale){
   pitch:(g.tipPitch||0)+(g.leanX||0)-Math.atan2(g.sz,length)*.63,bank:(g.tipBank||0)+(g.leanZ||0)+Math.atan2(g.sx,length)*.63}
 }
 
+// Re-sample the unloaded rubber at the new jaw angles. Opening the
+// actuator can only remove squeeze, never create a new carrying contact.
+export function openingContacts(held,previous,angles,origin,scale){
+ return angles.map((angle,i)=>{
+  const old=previous[i]
+  if(!old||!held.has(old.t))return null
+  const h=contact(i,angle,origin,scale,[old.t],false,true)
+  if(!h||h.upperOnly||h.traction===false)return null
+  h.limitN=old.limitN
+  h.squeezeN=Math.min(old.squeezeN??0,pressure(h,scale))
+  return h
+ })
+}
+
+export function retainsPrize(t,contacts,origin,scale){
+ const capacity=gripFor(t,contacts,origin.x,origin.z,false,scale)
+ return capacity>=referenceKg*9.81*(t.mass+(t.burden||0))
+}
+
 // Use the actual last motion of the fabric. Only the part of downward
 // slip redirected along an off-centre contact can become lateral speed.
 export function letGo(t,hold){
@@ -695,18 +719,77 @@ function unloadJaw(i,h,origin,s,jaws,arms,toys,minimum,deck){
  jaws[i]=target;arms[i]=points
  return true
 }
+// The rotating cylinder, the wide hinge flange and the cable above it.
+// Keep the spaces beside the narrower sections clear.
+// Dimensions match the steel and chrome parts drawn in app.js.
+const housing=[
+ [-.309,.33,.226],[-.0965,.0085,.301],[.303,.343,.265],[.33,Infinity,.121]
+]
+export function housingContact(t,origin,s){
+ if(t.chute||!t.rig?.panels||t.y+t.rig.ceiling<origin.y-.45*s)return null
+ const ax=-Math.sin(origin.bank||0),c=Math.cos(origin.bank||0)
+ const ay=c*Math.cos(origin.pitch||0),az=c*Math.sin(origin.pitch||0)
+ let best=null
+ for(const p of t.rig.parts){
+  const x=t.x+p.world.x-origin.x,y=t.y+p.world.y-origin.y,z=t.z+p.world.z-origin.z
+  const h=ax*x+ay*y+az*z,bound=(p.reach??p.r)*t.size*1.11
+  if(h+bound<-.309*s)continue
+  const dx=x-h*ax,dy=y-h*ay,dz=z-h*az
+  const d2=dx*dx+dy*dy+dz*dz
+  if(d2>(bound+.301*s)**2)continue
+  const d=Math.sqrt(d2)
+  for(const [low,high,radius] of housing){
+   const radial=d-radius*s,base=low*s-h,top=h-high*s
+   if(Math.max(radial,base,top)>=bound)continue
+   // Signed distance to the closest face, or to a rounded contact
+   // around the rim. A pad in the metal separates through the near side.
+   let u=0,v=0,gap
+   if(radial>0&&(base>0||top>0)){
+    const vertical=top>0?top:-base
+    gap=Math.hypot(radial,vertical);u=radial/gap;v=vertical/gap
+   }else if(base>=radial&&base>=top){gap=base;v=-1}
+   else if(top>radial){gap=top;v=1}
+   else {gap=radial;u=1}
+   const nx=ax*v+(d?dx/d:1)*u,ny=ay*v+(d?dy/d:0)*u,nz=az*v+(d?dz/d:0)*u
+   const depth=contactRadius(t,p,nx,ny,nz)-gap
+   const excess=depth-Math.min(.046,p.r*.23)*t.size
+   if(excess>(best?.excess??0))best={t,p,nx,ny,nz,depth,excess}
+  }
+ }
+ return best
+}
+
+// A loose prize on the back of a rising link slides down its slope.
+// Gravity along the link must overcome metal friction. Apply once per
+// tick, even when several pads, iterations or neighbouring arms touch.
+function slideOffLink(hit,arm,dt){
+ const {t,segment:index}=hit
+ const a=arm[index-1],b=arm[index]
+ const dx=b[0]-a[0],dz=b[2]-a[2],drop=a[1]-b[1]
+ const run=Math.hypot(dx,dz)
+ if(run<.001||drop<=jaw.static*run)return
+ const slope=(drop-jaw.kinetic*run)/(run*run+drop*drop)
+ const speed=Math.max(0,(t.vx*dx+t.vz*dz)/run)
+ const dv=Math.min(Math.max(0,1.65-speed),gravity*dt*slope*run)
+ t.vx+=dv*dx/run;t.vz+=dv*dz/run
+ // Weight acting off-centre rolls the plush around the supporting link.
+ // The cloth can also be supported by the pile during take-up.
+ if(!t.bearing&&t.y>t.rest+.02)tipTorque(hit,gravity*dt*hit.ny,0,1,0)
+}
+
 // A motor limit alone cannot stop a rotating head from swinging into
 // a stationary finger. Solve against the final cable pose, including the
 // held prizes, after the wall, stack and soft seam constraints have moved.
 // Preserve the correction relative to the claw so it is not undone on the
 // next tick. A positional correction never becomes a launch velocity.
-export function guardCloth(g,scale,jaws,toys,grips,minimum=openJaw,deck=-Infinity){
+export function guardCloth(g,scale,jaws,toys,grips,minimum=openJaw,deck=-Infinity,dt=0){
  const aiming=g.phase==='aim'||g.phase==='idle'
  const budget=.05*scale
+ const sliding=g.phase==='raise'||g.phase==='carry'||g.phase==='release'
  let remaining=budget
  for(let step=0;step<4;step++){
   const origin=headPose(g,scale)
-  const blocked=projectCloth(origin,scale,jaws,toys,grips,minimum,deck,step>0,aiming)
+  const blocked=projectCloth(origin,scale,jaws,toys,grips,minimum,deck,step>0,aiming,step===0&&sliding?dt:0)
   if(!blocked||step===3||remaining<.0001)return
   // At a wall the prize may have no room to move. Deflect the hanging
   // head against the contact normal, without raising it over the lip.
@@ -727,7 +810,7 @@ export function guardCloth(g,scale,jaws,toys,grips,minimum=openJaw,deck=-Infinit
   for(const hold of grips.values()){hold.x-=dx;hold.z-=dz}
  }
 }
-function projectCloth(origin,scale,jaws,toys,grips,minimum,deck,repeat,aiming){
+function projectCloth(origin,scale,jaws,toys,grips,minimum,deck,repeat,aiming,dt){
  let blocked=null
  const arms=jaws.map((a,i)=>armPoints(i,a,origin,scale))
  let yielded=repeat?7:0
@@ -739,10 +822,12 @@ function projectCloth(origin,scale,jaws,toys,grips,minimum,deck,repeat,aiming){
   if(Math.abs(t.x-origin.x)>reach||Math.abs(t.z-origin.z)>reach)continue
   const hold=grips.get(t)
   const x=t.x,y=t.y,z=t.z
+  let slide=null
   for(let pass=0;pass<10;pass++){
    let changed=false
    for(let i=0;i<arms.length;i++){
     const h=armContact(t,arms[i],scale,true,aiming)
+    if(dt&&!hold&&h&&h.segment<=2&&h.ny>.15&&h.depth>(slide?.hit.depth??0))slide={hit:h,arm:arms[i]}
     if(!h||h.excess<.0005*t.size)continue
     changed=true
     if(pass>=2&&h.excess>.003*t.size&&!(yielded&(1<<i))&&unloadJaw(i,h,origin,scale,jaws,arms,toys,minimum,deck)){
@@ -751,15 +836,25 @@ function projectCloth(origin,scale,jaws,toys,grips,minimum,deck,repeat,aiming){
     }
     separateJaw(h,aiming)
    }
+   const hub=housingContact(t,origin,scale)
+   if(hub&&hub.excess>.0005*t.size){
+    separateJaw(hub,aiming)
+    changed=true
+   }
    if(!changed)break
    t.y=Math.max(hold?pickupFloor(t,hold):t.rest,t.y)
    clearChuteWall(t)
    containPads(t)
-   if(pass===9)for(const arm of arms){
-    const h=armContact(t,arm,scale,true,aiming)
-    if(h&&h.excess>Math.max(.001*t.size,blocked?.excess??0))blocked=h
+   if(pass===9){
+    for(const arm of arms){
+     const h=armContact(t,arm,scale,true,aiming)
+     if(h&&h.excess>Math.max(.001*t.size,blocked?.excess??0))blocked=h
+    }
+    const stuck=housingContact(t,origin,scale)
+    if(stuck&&stuck.excess>Math.max(.001*t.size,blocked?.excess??0))blocked=stuck
    }
   }
+  if(slide)slideOffLink(slide.hit,slide.arm,dt)
   if(hold){
    hold.x+=t.x-x;hold.y+=t.y-y;hold.z+=t.z-z
   }
@@ -819,7 +914,7 @@ export function landingRoll(t,normalX,normalZ,speed,base=null){
 
 // The curved fingers are .14 wide. Expand the acrylic by half that
 // width plus the small bow between control points of the metal strip.
-function railClearance(a,b,minX,maxX,minZ,maxZ,top,support,segment){
+function railClearance(a,b,minX,maxX,minZ,maxZ,top,support,segment,lip=false){
  let lo=0,hi=1
  for(const axis of [0,2]){
   const min=axis===0?minX:minZ,max=axis===0?maxX:maxZ
@@ -835,7 +930,7 @@ function railClearance(a,b,minX,maxX,minZ,maxZ,top,support,segment){
  const dy=b[1]-a[1]
  const along=dy<0?hi:lo,height=top-a[1]-dy*along
  if(support&&height>support.depth)
-  Object.assign(support,{depth:height,segment,along,hard:true,lip:top>2.9,normal:1})
+  Object.assign(support,{depth:height,segment,along,hard:true,lip,normal:1})
  return height
 }
 // Project the rounded pad and the metal strip on the vertical axis.
@@ -878,15 +973,15 @@ export function rimAngle(i,previous,wanted,origin,s){
  return lo
 }
 function rimLift(a,b,arm,i,origin,scale,pad,support=null){
- if(Math.min(a[1],b[1])>2.94+pad)return 0
+ if(Math.min(a[1],b[1])>lipTop+pad)return 0
  const front=Math.max(a[2],b[2])>=frontRail-pad
  const lip=Math.min(a[0],b[0])<=lipX+pad&&Math.max(a[2],b[2])>=lipZ-pad
  if(!front&&!lip)return 0
  const h=i===1?pad:jawHeight(a,b,arm,origin,i===5)*scale
- const rail=front?railClearance(a,b,-wallX,wallX,frontRail-pad,frontRail+pad,2.742+h,support,i):0
+ const rail=front?railClearance(a,b,-wallX,wallX,frontRail-pad,frontRail+pad,frontTop+h,support,i):0
  return !lip?rail:Math.max(rail,
-  railClearance(a,b,lipX-pad,lipX+pad,lipZ-pad,wallZ,2.934+h,support,i),
-  railClearance(a,b,-wallX,lipX+pad,lipZ-pad,lipZ+pad,2.934+h,support,i))
+  railClearance(a,b,lipX-pad,lipX+pad,lipZ-pad,wallZ,lipTop+h,support,i,true),
+  railClearance(a,b,-wallX,lipX+pad,lipZ-pad,lipZ+pad,lipTop+h,support,i,true))
 }
 export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity,depths=null,supports=null){
  const pad=.113*scale+.02,outerX=wallX-pad,outerZ=wallZ-pad
@@ -903,7 +998,7 @@ export function guardJaws(g,scale,jaws,seats=null,deck=-Infinity,depths=null,sup
     const a=points[i-1],b=points[i]
     if(Math.abs(b[0]+dx)>outerX)dx=Math.sign(b[0])*outerX-b[0]
     if(Math.abs(b[2]+dz)>outerZ)dz=Math.sign(b[2])*outerZ-b[2]
-    if(Math.min(a[1],b[1])>Math.max(2.94,deck)+pad)continue
+    if(Math.min(a[1],b[1])>Math.max(lipTop,deck)+pad)continue
     height=Math.max(height,rimLift(a,b,arm,i,origin,scale,pad,support))
     if(b[1]<deck+pad){
      const h=i===1?pad:jawHeight(a,b,arm,origin,i===5)*scale

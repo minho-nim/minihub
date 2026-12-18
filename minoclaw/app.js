@@ -1,17 +1,19 @@
+import {clipTable,fire,advance,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
+import {ringCabinet} from './ring-cabinet.js'
 import {samePressure} from './pressure.js'
 import {attemptRuns,winCaption,gripPower} from './attempts.js'
 import {compress,relax} from './stuffing.js'
 import {startStick,direction,protectGameSurface,canStartStick} from './joystick.js'
 import {gifCapture,previewGif} from './replay-gif.js'
 import release from './version.json' with {type:'json'}
-import {prizeName,rotation,restoreIds,trialIds,pileOrder} from './lineup.js'
+import {prizeName,rotation,restoreIds,trialIds,pileOrder,expandStock} from './lineup.js'
 import portraits from './stock/portraits.json' with {type:'json'}
 import {gallery,restoreShelves,shelfOrder,putPrize} from './gallery.js'
 import {arcade} from './arcade.js'
-import {brushNeighbours,separateCores,fabricContact,pullAlong,rigToy,pose,drape,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
-import {widthFactor,depthFactor,deckY as floor,frontRail,wallX,wallZ,hole,lipX,lipZ,railX,travel} from './cabinet.js'
-import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,letGo,brakeForDrop,swingStep,swingContact,braced,rakeTravel,hubStop,settleClose,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
-import {cabinetLimit,settleOnDeck,pileRest,delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
+import {clothStops,brushNeighbours,separateCores,fabricContact,pullAlong,rigToy,pose,drape,placePlush,capturePose,applyPose,flex,pressJaw,unbind,deform,impact} from './soft-body.js'
+import {widthFactor,depthFactor,deckY as floor,frontRail,wallX,wallZ,hole,lipX,lipZ,lipY,frontY,railX,travel} from './cabinet.js'
+import {clawStep,guardStep,rimAngle,carryPreload,jawDrive,motors,windCable,distanceAssist,jawPush,turnHeld,hangingJoint,headPose,steerCable,openingContacts,retainsPrize,letGo,brakeForDrop,swingStep,swingContact,braced,rakeTravel,hubStop,settleClose,finishStroke,separate,slipRate,napDamping,angles,armPath,fingerPoint,contact,gripFor,pickupForce,topGrip,gravity,metre,drive,haulSupport,checkPivot,seatClaw,landingRoll,cableRebound,pressure,referenceKg,compressionLimit,openJaw,limitJaw,resolveJaws,tipTorque,trackSupport,feelJaw,fingerFriction,catchSeam,bendPad,returnJaw,guardCloth} from './dynamics.js'
+import {cabinetLimit,stockCount,oldStockCount,settleOnDeck,pileRest,delivered,settleStack,scatter,deckHeight,stackHeight,pickupBases,pickupFloor,guideChute,containPads,pressRim,clearChuteWall,pileLoads,ride,lossLabel,layout,validLayout,tug,rollPrize,rim} from './pile.js'
 import {storageKey} from './storage.js'
 import {$} from './dom.js'
 import {shadePlush} from './tailoring.js'
@@ -327,12 +329,14 @@ function register(d){
 }
 designs.forEach(register)
 function safeRead(s){try{return JSON.parse(s)}catch{return null}}
+let ringMode=false,carousel,renderRing,ringPlays=0,ringWins=0
 let owned=[0],selected=0,points=0
 const profile=()=>machines[selected]
 const scale=()=>profile().size/.93
 const bounds=machines.map(m=>travel(m.size/.93))
 const toys=[],racks=new Map()
-const heads=Array.from({length:Math.max(...machines.map(m=>cabinetLimit(m.size)))},()=>new T.Vector4(0,-20,0,0))
+const boardVersion=6
+const heads=Array.from({length:Math.max(...machines.map(m=>cabinetLimit(m.size,boardVersion)))},()=>new T.Vector4(0,-20,0,0))
 const jawTips=angles.map(()=>new T.Vector4(0,-20,0,1))
 const jawSpans=angles.map(()=>new T.Vector3())
 const treadSpans=angles.map(()=>new T.Vector4())
@@ -363,26 +367,24 @@ const shelves=restoreShelves(collection,state?.shelves,Array.isArray(oldShelf)?o
 const snapshot=()=>({shelves:shelfOrder(collection,shelves),points,owned,selected,lighting,skins,collection:[...collection]})
 if(window.claw&&(!window.claw.progress.initial&&(state||won.length)||!state?.shelves&&oldShelf&&collection.size))window.claw.progress.save(snapshot())
 
-const boardKey=i=>storageKey('minoPile5-'+i)
+const boardKey=i=>storageKey('minoPile'+boardVersion+'-'+i)
 const saved=new Map()
 if(!trial)for(const i of owned){
  const current=localStorage.getItem(boardKey(i))
- let rows=safeRead(current)
- if(current===null)for(const [version,count] of [[4,30],[3,27],[2,15],[1,6]]){
+ let rows=safeRead(current),generation=boardVersion
+ if(current===null)for(const [version,count] of [[5,48],[4,30],[3,27],[2,15],[1,6]]){
   const savedBoard=localStorage.getItem(storageKey('minoPile'+version+'-'+i))
   if(savedBoard===null)continue
+  generation=version
   rows=restoreIds(safeRead(savedBoard),count,scanStart)
   break
  }
- if(!validLayout(rows,machines[i].size,types.length))continue
- // Version 4 and earlier never had more than 31 slots. Add only
- // the capacity increase once, keeping earned gaps and scanned items.
- if(current===null){
-  if(rows.length>31)continue
-  const extra=cabinetLimit(machines[i].size)-31
-  const order=pileOrder(rotation.filter(id=>!rows.some(row=>row.id===id))).order
-  const index=1+Math.max(...rows.map(row=>row.index))
-  for(let k=0;k<extra;k++)rows.push({id:order[k%order.length],index:index+k,size:machines[i].size*.96})
+ const size=machines[i].size
+ if(!validLayout(rows,size,types.length,generation))continue
+ if(generation<boardVersion){
+  const previous=generation<5?Math.min(31,oldStockCount(size)):oldStockCount(size)
+  const extra=Math.min(stockCount(size)-previous,cabinetLimit(size,boardVersion)-rows.length)
+  rows=expandStock(rows,size,extra)
  }
  try{
   for(const row of rows)if(row.id>=scanStart)row.model=await rebuild(designs[row.id-scanStart])
@@ -487,7 +489,9 @@ function fill(random=Math.random,rearrange=false){
 
  if(z>lipZ&&x<lipX)continue
  if(selected===0&&front&&k===1)continue
- slots.push({x,z,k:size*(.99+.055*sin(slots.length)),front})
+ // Large plushes need room to relax without pushing the whole pile.
+ const variation=sin(slots.length)
+ slots.push({x,z,k:size*(selected===2?.93+.02*variation:.99+.055*variation),front})
  }
  })
  if(selected===0){
@@ -499,18 +503,21 @@ function fill(random=Math.random,rearrange=false){
  // Back and side banks, then offset neighbours across the front.
  const upperSpots=[
   [[-2.62,-1.46],[-1.18,-1.25],[.42,-1.72],[1.9,-1.14],[3,-1.59],
-   [-1.25,.1],[.5,-.04],[2.38,.29],[-.6,1.43],[1.56,1.49]],
+   [-1.25,.1],[.5,-.04],[2.38,.29],[-.6,1.43],[1.56,1.49],
+   [-2.74,-.31],[-.15,-.78],[1.48,.32],[-1.35,1.57],[2.88,1.41]],
   [[-2.7,-1.68],[-1.21,-.91],[.16,-1.67],[1.42,.19],[2.96,-.98],[.22,1.26],
-   [-2.18,-.18],[-.52,-.38],[.75,-.68],[2.09,-1.4],[2.87,.54],[-1.24,1.21],[1.45,1.4],[2.72,1.59]],
-  [[-1.6,-1.48],[.06,-1.49],[1.88,-1.24],[2.76,.26],[.47,1.29]],
-  [[-3.06,-1.82],[-2.22,-1.79],[2.93,-1.63],[2.12,-1.8],[-1.23,-.52],[.28,-1.38],[1.39,.15],[-.27,1.03],[2.86,.93],[1.9,1.62]]
+   [-2.18,-.18],[-.52,-.38],[.75,-.68],[2.09,-1.4],[2.87,.54],[-1.24,1.21],[1.45,1.4],[2.72,1.59],
+   [-3.04,-.26],[-2.32,-1.33],[-.53,-1.65],[1.11,-1.64],[2.29,-.55],[.39,.29],[-.58,1.55],[2.47,.55]],
+  [[-1.6,-1.48],[.06,-1.49],[1.88,-1.24],[2.76,.26],[.47,1.29],[-.94,.64],[2.41,1.26]],
+  [[-3.06,-1.82],[-2.22,-1.79],[2.93,-1.63],[2.12,-1.8],[-1.23,-.52],[.28,-1.38],[1.39,.15],[-.27,1.03],[2.86,.93],[1.9,1.62],
+   [-3.14,-.46],[-1.31,-1.7],[1.26,-1.51],[2.72,-.58],[-.68,.22],[1.83,.4],[-1.52,1.49],[.68,1.65],[3.13,1.68],[-2.15,.13]]
  ]
  const spots=upperSpots[selected]
  // Older saved boards can have more slots than today's stock pattern.
- const count=rearrange?order.length-idx:Math.min(cabinetLimit(size)-idx,spots.length)
+ const count=rearrange?order.length-idx:stockCount(size)-idx
  for(let i=0;i<count;i++){
   const [x,z]=spots[i%spots.length]
-  stockToy(x,z,size*.96,true,z>1)
+  stockToy(x,z,size*(selected===2?.91:.96),true,z>1)
  }
  settle()
 }
@@ -542,14 +549,15 @@ function suspend(size){
  spring.quaternion.setFromUnitVectors(up,span.normalize())
 }
 const acrylic=new T.MeshPhongMaterial({color:0x9edaff,transparent:true,opacity:.17,side:T.DoubleSide,depthWrite:false})
+const lipBase=floor+.055,frontBase=floor+.08
 for(const x of [hole.x-.82,lipX]){
- box(machine,acrylic,x,2.51,hole.z,.035,.81,1.58,.012)
- box(machine,chrome,x,2.92,hole.z,.025,.026,1.58)
+ box(machine,acrylic,x,(lipBase+lipY)/2,hole.z,.035,lipY-lipBase,1.58,.012)
+ box(machine,chrome,x,lipY,hole.z,.025,.026,1.58)
 }
-box(machine,acrylic,hole.x,2.51,lipZ,1.64,.81,.028)
-box(machine,chrome,hole.x,2.92,lipZ,1.64,.026,.03)
-box(machine,acrylic,0,2.43,frontRail,6.33*widthFactor,.6,.02)
-box(machine,chrome,0,2.73,frontRail,6.33*widthFactor,.021,.022)
+box(machine,acrylic,hole.x,(lipBase+lipY)/2,lipZ,1.64,lipY-lipBase,.028)
+box(machine,chrome,hole.x,lipY,lipZ,1.64,.026,.03)
+box(machine,acrylic,0,(frontBase+frontY)/2,frontRail,6.33*widthFactor,frontY-frontBase,.02)
+box(machine,chrome,0,frontY,frontRail,6.33*widthFactor,.021,.022)
 const claw=group(machine)
 // Wound actuator, stamped flanges and fasteners. Hinge axes stay on the contact model.
 const steel=new T.MeshPhongMaterial({color:0x7c7473,envMap:studio,reflectivity:.58,combine:T.MixOperation,specular:0xf6ede5,shininess:72})
@@ -598,7 +606,7 @@ function saveGame(){
  catch{toast('저장 공간을 확인해 주세요');return false}
 }
 function refresh(){
- $('model').textContent=profile().name+' 기계'
+ $('model').textContent=ringMode?'회전 클립 뽑기':profile().name+' 기계'
  $('points').textContent=points+' P'
  blue.color.setHex(colors[lighting]||profile().accent)
  cabinetLamp.color.copy(blue.color).lerp(new T.Color(0xffffff),.68)
@@ -706,7 +714,7 @@ let yaw=homeYaw,pitch=homePitch,zoom=1,dirty=true
 let quality=1,slow=0,fast=0,viewHeight=14.38
 function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.4,960/Math.max(w,h))*quality)
+ renderer.setPixelRatio(Math.min(devicePixelRatio,ringMode?1.9:1.4,960/Math.max(w,h))*(ringMode?Math.max(.82,quality):quality))
  renderer.setSize(w,h,false)
  viewHeight=Math.max(14.38,9.46*h/w)
  camera.aspect=w/h
@@ -934,6 +942,7 @@ function arrange(){
  }
 }
 function insert(){
+ if(ringMode)return
  if(g.phase!=='idle'||g.paused||playing)return
  clearReplay()
  window.claw?.record('play')
@@ -971,7 +980,7 @@ function show(html,btn='계속하기'){
  stop();g.paused=true;viewTouches.clear()
  $('content').innerHTML=html;$('close').textContent=btn;if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0
 }
-$('modal').onclose=()=>{g.paused=false;dirty=true}
+$('modal').onclose=()=>{g.paused=false;dirty=true;last=performance.now()}
 $('close').onclick=()=>$('modal').close()
 $('studio').onclick=()=>{
  if(g.phase!=='idle')return
@@ -998,10 +1007,117 @@ $('studio').onclick=()=>{
   settle();saveBoard();toast(types[id][0]+' 배치 완료')
  }})
 }
+const ringOption='<div class="shop"><button id="openRing"><span>회전 클립 뽑기<small>흰 클립 뒤쪽 손잡이의 가운데를 눌러요</small></span><em>무료</em></button></div>'
+function switchRing(active){
+ if(!trial)return
+ if(active){
+  if(!carousel){
+   const ids=stock.flatMap((item,i)=>item.model?[]:[i])
+   for(let i=ids.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    ;[ids[i],ids[j]]=[ids[j],ids[i]]
+   }
+   carousel=clipTable(ids)
+   renderRing=ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrome,studio,lights})
+  }
+  stop();viewTouches.clear();$('toast').hidden=true
+ }
+ ringMode=active
+ document.body.toggleAttribute('data-ring',active)
+ canvas.ariaLabel=active?'회전 클립 뽑기 기계':'미노클로 인형뽑기 기계'
+ quality=1;slow=fast=0
+ resize();last=performance.now();refresh()
+}
+const sight=$('ringSight'),needle=$('ringNeedle'),feedback=$('ringFeedback')
+$('ringWindow').style.width=(200*tolerance/period)+'%'
+function timingLabel(error){
+ const ms=Math.round(Math.abs(error)*1000)
+ if(!ms)return '정중앙'
+ return (ms/1000).toFixed(3)+'초 '+(error<0?'빠름':'늦음')
+}
+function ringMessage(status,heading,message){
+ if(status)feedback.dataset.outcome=status
+ else delete feedback.dataset.outcome
+ $('ringBadge').textContent=heading
+ $('ringText').textContent=message
+}
+function aimRing(){
+ const shot=carousel.shot
+ const {index,error,empty}=shot||timingMark(carousel)
+ // Latch the actual press until the close-up ends. Don't let a later hook
+ // replace the target, even when the press was very early or very late.
+ needle.style.left=(50+100*error/period)+'%'
+ const decided=shot&&shot.time>=shot.decision
+ const state=decided?(shot.clears?'win':shot.seated?'empty':'miss'):shot?'pushing':'aim'
+ if(sight.dataset.outcome===state&&sight.dataset.pin===String(index))return
+ sight.dataset.pin=String(index)
+ sight.dataset.outcome=state
+ sight.toggleAttribute('data-empty',empty)
+ $('ringTarget').textContent=decided?(shot.clears?'✓ 명중':shot.seated?'✓ 빈 클립':shot.angle>0?'✕ 가장자리':'✕ 클립 사이'):
+  empty?'빈 클립':types[carousel.ids[index]][0]
+ $('ringCall').textContent=decided?timingLabel(error):shot?'하강 중':empty?'다음 인형을 노려요':'조준 중  →'
+}
+function pressRing(timestamp){
+ if(!ringMode||g.paused||document.hidden||carousel.shot)return
+ // Sample input between animation frames, before starting slow motion.
+ const now=performance.now()
+ const pressed=timestamp>0&&timestamp<=now?Math.max(timestamp,last):now
+ advance(carousel,Math.min(.12,Math.max(0,(pressed-last)/1000)))
+ last=pressed
+ fire(carousel)
+ aimRing()
+ $('machines').disabled=true
+ $('ringPush').setAttribute('aria-disabled','true')
+ ringMessage('','','실리콘 팁이 내려가는 중')
+ $('ringPlays').textContent=String(++ringPlays)
+ window.claw?.record('play')
+ enableSound();tone(186,.09);tone(108,.1,.08)
+}
+$('ringPush').onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return
+ e.preventDefault();pressRing(e.timeStamp)
+}
+$('ringPush').onclick=e=>{if(!e.detail)pressRing(e.timeStamp)}
+function stepRing(dt){
+ const shot=carousel.shot
+ const previous=shot?.time
+ const result=playStep(carousel,dt)
+ aimRing()
+ if(shot&&previous<shot.decision&&shot.time>=shot.decision){
+  if(shot.clears){
+   ringMessage('win','명중','클립이 열렸어요')
+   tone(740,.08)
+  }else if(shot.seated){
+   ringMessage('empty','빈 클립','정확히 맞혔지만 인형이 없어요')
+   tone(320,.09)
+  }else{
+   const reason=(shot.angle>0?'가장자리 · ':'')+timingLabel(shot.error)
+   ringMessage('miss','실패',reason)
+   tone(290,.12);tone(155,.19,.10)
+  }
+ }
+ if(shot?.clears&&previous<unlock&&shot.time>=unlock){
+  ringMessage('win','명중','인형이 떨어지고 있어요')
+  tone(132,.055);tone(71,.09,.036)
+ }
+ if(!result)return
+ $('machines').disabled=false
+ $('ringPush').setAttribute('aria-disabled','false')
+ if(result.outcome==='win'){
+  const {name,reward}=award(result.id)
+  $('ringWins').textContent=String(++ringWins)
+  ringMessage('win','성공',name+'  +'+reward+' P')
+  refresh();saveGame();winSound()
+ }
+}
 $('machines').onclick=()=>{
- if(g.phase!=='idle')return
+ if(g.phase!=='idle'||carousel?.shot)return
+ if(ringMode){
+  show('<h2>기계 선택</h2><div class="shop"><button class="active" disabled>회전 클립 뽑기<em>사용 중</em></button><button id="leaveRing">'+profile().name+' 기계<em>돌아가기</em></button></div><p>집게 기계에 남겨 둔 인형은 그대로예요.</p>','닫기')
+  return
+ }
  if(trial){
-  show('<h2>봉제인형 기계</h2><p>체험에서는 이 기계로 가나디 5종을 포함한 인형 11종을 모을 수 있어요.</p><div class="shop"><button id="randomize">랜덤 재배치</button><button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
+  show('<h2>기계 선택</h2><p>집게와 회전 클립 뽑기로 가나디 5종을 포함한 인형 11종을 모을 수 있어요.</p>'+ringOption+'<div class="shop"><button id="randomize">랜덤 재배치</button><button id="restock" '+(points<10?'disabled':'')+'>인형 다시 채우기 · 10 P</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
   return
  }
  show('<h2>기계 선택</h2><div class="shop"><button id="randomize">랜덤 재배치</button></div><p>보유 포인트 <b class="wallet">'+points+' P</b></p><div class="shop">'+machines.map((m,i)=>{
@@ -1011,6 +1127,12 @@ $('machines').onclick=()=>{
 }
 $('content').onclick=e=>{
  if(!(e.target instanceof Element))return
+ const ring=e.target.closest('#openRing,#leaveRing')
+ if(trial&&ring&&g.phase==='idle'&&!playing&&!carousel?.shot){
+  switchRing(ring.id==='openRing');$('modal').close()
+  if(ringMode)$('ringPush').focus({preventScroll:true})
+  return
+ }
  if(e.target.id==='randomize'&&g.phase==='idle'&&!playing){
   clearReplay();fill(Math.random,true);saveBoard();dirty=true
   $('modal').close();toast('남은 인형을 랜덤으로 재배치했어요.');return
@@ -1047,7 +1169,12 @@ $('content').onclick=e=>{
 }
 $('pause').onclick=()=>show('<h2>잠시 멈춤</h2><p>남은 시간 '+Math.ceil(g.time)+'초</p>')
 function gameHelp(){
- show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 게임을 다시 켜면 남은 인형의 위치와 자세가 바뀌어요. 기계 이름을 누르면 남은 인형을 무료로 랜덤 재배치하거나 10 P로 다시 채울 수 있어요.'+(trial?'':' 기계와 조명도 구매할 수 있어요.')+'</p>','확인')
+ if(ringMode){
+  show('<h2>회전 클립 뽑기</h2><p>인형이 달린 흰 클립 뒤쪽 손잡이의 가운데를 노리세요. 노란 선이 초록 칸에 올 때 누르기 버튼이나 스페이스 키를 누르면 위에서 실리콘 팁이 내려와요.</p><p>회전판이 잠시 멈추고 팁이 뒤쪽을 누르면 앞쪽이 벌어지면서 인형 끈이 빠져요. 가장자리에 걸치면 살짝 눌렸다 돌아오고 클립 사이에선 헛눌러요.</p><p>눈금은 팁이 내려가는 시간을 반영해요. 누른 순간의 위치와 중앙에서 얼마나 빨랐거나 늦었는지 확인할 수 있어요.</p><p>클립 16개 중 5개는 처음부터 비어 있어요. 빈 클립은 맞혀도 인형이 나오지 않아요. 뽑은 인형의 자리는 뒤편에서 다시 채워져요. 기계 이름을 누르면 집게 기계로 돌아갈 수 있어요.</p>','확인')
+  window.claw?.account($('content'))
+  return
+ }
+ show('<h2>미노클로 게임 방법</h2><button id="releaseLink">버전 정보 <b>v'+release.version+'</b><span aria-hidden="true">›</span></button><p>코인을 넣으면 40초 동안 조준할 수 있어요. 코인은 계속 쓸 수 있어요.</p><p>조이스틱을 밀거나<br>방향키 · WASD로 집게를 움직여요.<br>기계를 돌려 깊이도 확인해 보세요.</p><p>뽑기 버튼이나 스페이스로 내려요.<br>시간이 끝나면 자동으로 내려가요.</p><p>인형 가장자리 바깥으로 집게 한 발을 내려 안쪽으로 끌어 보세요. 다른 인형 위로 떨어지면 쌓이고, 배출구 턱에 걸치면 다음 판에 밀어 넣을 수 있어요.</p><p>작은 인형 두 개가 붙어 있으면 사이를 노려 보세요. 쌓인 인형 아래를 밀면 위쪽이 기울어요.</p><p>집게가 멈추고 흔들림이 잦아들 때 인형 중심을 노려 보세요. 첫 수집은 10 P를 더 받아요. 게임을 다시 켜면 남은 인형의 위치와 자세가 바뀌어요. 기계 이름을 누르면 남은 인형을 무료로 랜덤 재배치하거나 10 P로 다시 채울 수 있어요.'+(trial?' 대기 중 기계 이름을 눌러 회전 클립 뽑기로 바꿀 수도 있어요.':' 기계와 조명도 구매할 수 있어요.')+'</p>','확인')
  $('releaseLink').onclick=versionInfo
  window.claw?.account($('content'))
 }
@@ -1065,7 +1192,7 @@ function versionInfo(){
   <dl>${notes.map(({title,detail})=>`<dt>${title}</dt><dd>${detail}</dd>`).join('')}</dl>
   <h3>뽑힐 확률</h3>
   <p>같은 기계에서 4번 연속 놓치면 5번째부터 성공할 때까지 인형을 양쪽에서 감싸거나 팔다리 밑에 단단히 걸었을 때만 힘을 더해요. 스치거나 놓치면 보정이 꺼지고, 성공은 보장되지 않아요.</p>
-  <p>정식판 기계 4종의 고정 조준 평균은 ${average}%예요.</p>
+  <p>이전 버전(${release.simulation.version}) 정식판 기계 4종의 고정 조준 평균은 ${average}%예요.</p>
   <p>서울 날씨 제공 · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo</a></p>
   <button id="backToHelp">게임 방법으로 돌아가기</button>
  </section>`,'닫기')
@@ -1093,10 +1220,20 @@ $('book').onclick=()=>{
  }
 }
 function blur(){stop();viewTouches.clear();if(g.phase==='aim'&&!g.paused)$('pause').click()}
-window.onblur=blur;document.onvisibilitychange=()=>{if(document.hidden)blur()}
+window.onblur=blur;document.onvisibilitychange=()=>{
+ if(document.hidden)blur()
+ else if(ringMode)last=performance.now()
+}
 const keyMap={ArrowUp:0,ArrowLeft:1,ArrowRight:2,ArrowDown:3,KeyW:0,KeyA:1,KeyD:2,KeyS:3}
 window.onkeydown=e=>{
  if(g.paused||playing)return
+ if(ringMode){
+  if(e.code==='Space'||e.code==='Enter'){
+   if(e.target instanceof HTMLButtonElement&&e.target!==$('ringPush')&&e.target.matches(':focus-visible'))return
+   e.preventDefault();if(!e.repeat)pressRing(e.timeStamp)
+  }
+  return
+ }
  if(e.code in keyMap){e.preventDefault();if(!e.repeat&&g.phase==='aim')keys.add(keyMap[e.code]);if(!e.repeat&&g.phase==='idle')toast('코인을 넣고 시작하세요')}
  if(e.code==='Space'||e.code==='Enter'){
  if(e.target.matches('button:focus-visible')&&e.code==='Enter')return
@@ -1141,6 +1278,7 @@ stickZone.addEventListener('lostpointercapture',releaseStick)
 const viewTouches=new Map(),ray=new T.Raycaster()
 function pinch(){const [a,b]=[...viewTouches.values()];return Math.hypot(a.x-b.x,a.y-b.y)}
 canvas.onpointerdown=e=>{
+ if(ringMode)return
  if(e.button!==0||pointer!==null||viewTouches.size>=2)return
  if(e.pointerType==='touch')e.preventDefault()
  const [first]=viewTouches.values()
@@ -1191,7 +1329,7 @@ for(const event of /** @type {const} */ (['pointerup','pointercancel','lostpoint
   if(event==='pointerup'&&a?.action&&!a.pinched&&!a.dragging&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<9)a.action()
  })
 }
-canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.75,2.35);dirty=true}
+canvas.onwheel=e=>{e.preventDefault();if(ringMode)return;zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.75,2.35);dirty=true}
 $('reset').onclick=()=>{yaw=homeYaw;pitch=homePitch;zoom=1;dirty=true}
 if(navigator.maxTouchPoints)$('zoom').textContent='두 손가락으로 확대'
 // Fixed steps keep grip timing and impacts independent of rendering speed.
@@ -1239,17 +1377,23 @@ function disposePrizeModel(toy){
   toy.obj.material.forEach(m=>m.dispose())
  }
 }
-function collect(toy){
- toys.splice(toys.indexOf(toy),1);machine.remove(toy.obj,toy.shadow);retired.push(toy);saveBoard()
- const name=types[toy.id][0],prior=collection.get(name)||0,reward=rewards[toy.id]+(prior?0:10)
+function award(id){
+ const name=types[id][0],prior=collection.get(name)||0,reward=rewards[id]+(prior?0:10)
  collection.set(name,prior+1)
  if(!prior)putPrize(shelves,name)
  window.claw?.record('win')
+ points+=reward
+ return {name,reward,prior}
+}
+function winSound(){[523,659,784,1046].forEach((f,i)=>tone(f,.4,i*.11))}
+function collect(toy){
+ toys.splice(toys.indexOf(toy),1);machine.remove(toy.obj,toy.shadow);retired.push(toy);saveBoard()
+ const {name,reward,prior}=award(toy.id)
  if(!g.scored&&g.attempt)replayTries=attempts.win(selected)
- points+=reward;g.scored=true;g.wins=(g.wins||0)+1;refresh()
+ g.scored=true;g.wins=(g.wins||0)+1;refresh()
  toast((g.wins>1?g.wins+'개 동시 획득 · ':replayTries?winCaption(replayTries)+' ':'')+name+(prior?' 획득':' 첫 수집')+'  +'+reward+' P')
  saveGame()
- ;[523,659,784,1046].forEach((f,i)=>tone(f,.4,i*.11))
+ winSound()
 }
 const origin=()=>headPose(g,scale())
 /** @returns {number} */
@@ -1292,11 +1436,11 @@ function engage(dt){
  hits=raw.map((nearest,i)=>{
   const hit=upper?.[i]??nearest
   if(!hit)return null
-  pressRim(hit.t,hit,dt)
+  pressRim(hit.t,hit,dt,lipY)
   if(hit.upperOnly){
    const force=pressure(hit,s)*.4
    pressJaw(hit,force)
-   if(!closing){
+   if(!closing&&hit.ny<0){
     const t=hit.t,dv=force*dt/(metre*referenceKg*t.mass)
     tipTorque(hit,dv*.42,0,-1,0)
     t.vy-=dv*.45
@@ -1472,7 +1616,11 @@ function physics(dt){
    // nested panel contacts. Recheck each pass as the pile can move.
    const span=a.size+b.size
    const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
-   if(dx*dx+dy*dy+dz*dz>span*span&&a.bearing!==b&&b.bearing!==a)continue
+   if(dx*dx+dy*dy+dz*dz>span*span&&a.bearing!==b&&b.bearing!==a){
+    // A trailing ear can reach past both body envelopes.
+    if(!pass&&(a.rig.longEars||b.rig.longEars))brushNeighbours(a,b,grips.has(a)||grips.has(b))
+    continue
+   }
    if(!pass)brushNeighbours(a,b,grips.has(a)||grips.has(b))
    if(!grips.has(a)&&!grips.has(b)){
     // Vertical load and tangential slip are already resolved by the
@@ -1524,10 +1672,10 @@ function physics(dt){
    if(t.bearing)t.falling=false
    clearChuteWall(t)
    containPads(t)
-   if(organizing&&t.x<lipX&&t.z>lipZ&&t.y<2.92+.66*t.size&&!t.chute){
+   if(organizing&&t.x<lipX&&t.z>lipZ&&t.y<lipY+.66*t.size&&!t.chute){
     if(lipX-t.x<t.z-lipZ)t.x=lipX+.002
     else t.z=lipZ-.002
-   }else rim(t,pass===0?dt:0)
+   }else rim(t,pass===0?dt:0,lipY)
    if(t.chute){guideChute(t);continue}
    if(t.y<t.rest){
     if(t.falling&&t.vy< -2)landingRoll(t,0,0,-t.vy)
@@ -1605,7 +1753,7 @@ function tick(dt){
    // When the prize starts slipping, the unloaded finger closes faster
    // than one blocked by cloth. Collision limits still take precedence.
    const takeup=hits[i]?1.12:1.54
-   return rimAngle(i,angle,limitJaw(i,Math.min(.185,angle+dt*(speed+(takeup-speed)*pickup)),p,s,carried,angle),p,s)
+   return rimAngle(i,angle,limitJaw(i,Math.min(.185,angle+dt*(speed+(takeup-speed)*pickup)),p,s,toys,angle),p,s)
   })
   hits=jaws.map((angle,i)=>{
    const h=contact(i,angle,p,s,carried,false,true)
@@ -1675,7 +1823,12 @@ function tick(dt){
  break
  case 'release':
  g.close=Math.max(0,1-g.t*3);jaws=jaws.map(a=>Math.max(opening(),a-dt*1.18))
- if(g.t>.1)for(const t of grips.keys())releaseToy(t)
+ if(grips.size){
+  const head=origin(),s=scale()
+  hits=openingContacts(grips,hits,jaws,head,s)
+  const open=jaws.every(a=>a<=opening()+1e-6)
+  for(const t of grips.keys())if(open||!retainsPrize(t,hits,head,s))releaseToy(t)
+ }
  if(g.t>1.1){
   if(toys.some(t=>t.chute))break
   if(!g.scored){replayTries=g.attempt;tone(330);tone(247,.21,.15);toast(loss||'인형을 잡지 못했어요')}
@@ -1688,7 +1841,7 @@ function tick(dt){
  if(!resting(toys,dt,g.phase==='aim'&&!grips.size))physics(dt)
  guardStep(g,scale(),jaws,motorStart,floor)
  // Tall piles can reach the open rubber tips even at travel height.
- guardCloth(g,scale(),jaws,toys,grips,opening(),floor)
+ guardCloth(g,scale(),jaws,toys,grips,opening(),floor,dt)
  if(g.phase==='idle')saveBoard()
  const head=origin(),ease=1-Math.exp(-dt/.04)
  for(let i=0;i<3;i++){
@@ -1726,6 +1879,7 @@ function draw(){
  token.visible=g.phase==='idle'||(g.phase==='aim'&&g.t<.22)
  token.position.y=g.phase==='idle'?.33:.33-g.t*1.47
  guide.visible=mark.visible=g.phase==='aim';guide.position.set(g.x+g.sx,1.61*(1-scale()),g.z+g.sz);mark.position.set(g.x,2.088,g.z)
+ clothStops(toys)
  for(let toy of toys){
  if(g.phase==='aim'){
   toy.drawnQ??=new T.Quaternion()
@@ -1776,13 +1930,19 @@ function loop(now){
   last=now;submitted=false;requestAnimationFrame(loop);return
  }
  let dt=Math.max(0,(now-last)/1000);last=Math.max(now,last)
- if(submitted&&!g.paused&&(g.phase!=='idle'||playing)&&!document.hidden){
+ if(submitted&&!g.paused&&(ringMode||g.phase!=='idle'||playing)&&!document.hidden){
   slow=dt>.033?slow+(dt>.08?2:1):Math.max(0,slow-1)
   fast=dt<.021?fast+1:0
   const floorQuality=dt>.08?.5:.64
   // Avoid repeated canvas reallocations on very slow frames.
   if(slow>=6&&quality>floorQuality){quality=dt>.08?floorQuality:Math.max(floorQuality,quality-.18);slow=fast=0;resize()}
   else if(fast>=150&&quality<1){quality=Math.min(1,quality+.18);fast=slow=0;resize()}
+ }
+ if(ringMode){
+  submitted=!g.paused||dirty
+  if(!g.paused)stepRing(Math.min(dt,.12))
+  if(submitted)renderRing(renderer,carousel,camera.aspect)
+  dirty=false;requestAnimationFrame(loop);return
  }
  if(!g.paused&&g.phase!=='idle'){
  if(dt>1&&g.phase==='aim')g.time=Math.max(.01,g.time-(dt-1))
@@ -1830,7 +1990,9 @@ function loop(now){
  requestAnimationFrame(loop)
 }
 document.fonts.ready.then(()=>dirty=true)
-draw();requestAnimationFrame(loop)
+if(trial&&new URLSearchParams(location.search).get('machine')==='ring')switchRing(true)
+else draw()
+requestAnimationFrame(loop)
 if(trial){
  $('trialStatus').remove()
  document.querySelector('main').inert=false

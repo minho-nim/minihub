@@ -1,12 +1,12 @@
 // Bulk strain in cabinet axes, independent of which way the toy is lying.
 // Peak pressure, not the sum of solver passes, drives each axis.
 export function stuffing(){
- return {x:1,y:1,z:1,px:0,py:0,pz:0}
+ return {x:1,y:1,z:1,px:0,py:0,pz:0,settled:0}
 }
 export function compress(t,x,y,z,amount){
  const f=t.fill
  if(!f||amount<=0)return
- const load=Math.min(.185,amount/t.rig.density)
+ const load=Math.min(.188,amount/t.rig.density)
  f.px=Math.max(f.px,x*x*load)
  f.py=Math.max(f.py,y*y*load)
  f.pz=Math.max(f.pz,z*z*load)
@@ -25,18 +25,21 @@ export function relax(t,dt,held){
   f.impact*=Math.exp(-dt/(.084*t.friction))
   if(f.impact<.0005)f.impact=0
  }
- if(!held&&!t.chute&&(t.bearing||t.y<=t.rest+.02)){
-  // The bottom layer carries the full column. Air leaves faster than
-  // it returns. Dense filling changes shape less under the same load.
-  const load=(t.burden||0)/t.mass
-  compress(t,0,1,0,.037+.112*load/(.72+load))
- }
- const down=1-Math.exp(-dt/.042),up=1-Math.exp(-dt/(.235*t.friction))
+ // The loose fill settles slowly under sustained weight. A brief
+ // landing can bottom out the fast spring without packing the fibres.
+ const seated=!held&&!t.chute&&(t.bearing||t.y<=t.rest+.02)
+ const load=seated?(t.burden||0)/t.mass:0
+ const weight=load/(.66+load)
+ f.settled+=(weight-f.settled)*(1-Math.exp(-dt/(weight>f.settled?.29:.39)))
+ if(seated)compress(t,0,1,0,.036+.087*weight+.032*f.settled)
+ const down=1-Math.exp(-dt/.042),up=1-Math.exp(-dt/((.205+.102*f.settled)*t.friction))
  const ease=(current,goal)=>current+(goal-current)*(goal<current?down:up)
  const {px,py,pz}=f
- f.x=ease(f.x,1-px+.28*(py+pz))
- f.y=ease(f.y,1-py+.28*(pz+px))
- f.z=ease(f.z,1-pz+.28*(px+py))
+ // A constrained flank cannot bulge as far as a free one.
+ const target=(a,b,c)=>1-a+.22*(b+c)/(1+8*a)
+ f.x=ease(f.x,target(px,py,pz))
+ f.y=ease(f.y,target(py,pz,px))
+ f.z=ease(f.z,target(pz,px,py))
  f.px=f.py=f.pz=0
 }
 // Distance to the compressed surface along a contact normal.
