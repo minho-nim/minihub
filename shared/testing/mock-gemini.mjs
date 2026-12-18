@@ -174,6 +174,13 @@ createServer((req, res) => {
     // 구글이 2.5 모델을 새 키에 열어 주지 않는 경우(404): 대체 모델(3.x)로는 답한다
     if (prompt.includes('OLD-MODEL-GONE') && /gemini-2\.5|gemini-3\.5-flash-lite/.test(req.url ?? '')) return send(404, { error: { code: 404, message: 'models/gemini-2.5-flash-lite is no longer available to new users.', status: 'NOT_FOUND' } });
     if (prompt.includes('BAD-REQUEST')) return send(400, { error: { code: 400, message: 'Request contains an invalid argument.', status: 'INVALID_ARGUMENT' } });
+    // 실제 구글 429 모양(QuotaFailure·RetryInfo): 하루 한도·분 한도, 기본 모델(3.5-flash-lite)만 막힌 경우
+    const realLimit = (perDay, sec) => send(429, { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: `You exceeded your current quota, please check your plan and billing details.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20\nPlease retry in ${sec}.4s.`, details: [
+      { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests', quotaId: perDay ? 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' : 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] },
+      { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: `${sec}s` }] } });
+    if (prompt.includes('REAL-DAILY')) return realLimit(true, 41);
+    if (prompt.includes('REAL-MINUTE')) return realLimit(false, 41);
+    if (prompt.includes('LITE-BUSY') && /gemini-3\.5-flash-lite/.test(req.url ?? '')) return realLimit(true, 30);
     if (prompt.includes('RATE-LIMIT')) return send(429, { error: { message: 'Resource has been exhausted (e.g. check quota). per minute' } });
     if (prompt.includes('QUOTA-OVER')) return send(429, { error: { message: 'You exceeded your current quota. limit: 0 per day' } });
     const ok = text => send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(text) }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 45, totalTokenCount: 165 } });
