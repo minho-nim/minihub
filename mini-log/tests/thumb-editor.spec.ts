@@ -52,7 +52,7 @@ test('썸네일 편집기: 자동 오려내기·색 눌러 지우기·붓·되�
   await photoPanel.getByRole('button', { name: '자동 오려내기' }).click();
   await expect(preview).toHaveAttribute('data-cut', 'on', { timeout: 90000 });
   // 사진 꽉 바탕 → 단색(흰) 바탕, 아래 띠 흰 글씨는 진한 글씨로
-  await expect(page.getByRole('group', { name: '바탕' }).getByRole('button', { name: '단색' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('바탕', { exact: true })).toHaveValue('poster'); // 사진을 누르면 사진 칸이 열린다
   await page.getByRole('button', { name: '바탕색 #1C1C22' }).click();
   // 원(제품)은 그대로, 사진의 흰 배경은 지워져 어두운 바탕이 보인다
   const [sx, sy, sw, sh] = (await preview.getAttribute('data-sel'))!.split(',').map(Number);
@@ -94,9 +94,11 @@ test('썸네일 편집기: 자동 오려내기·색 눌러 지우기·붓·되�
   expect(after[2]).toBeGreaterThan(before[2] * 1.1);
   expect(after[0]).toBeCloseTo(before[0], -1); // 왼쪽 위 모서리는 그대로
 
-  // 글자: 더하기 → 왼쪽 맞춤·복제·앞으로·키보드로 지우기
+  // 글자: 더하기 → 왼쪽 맞춤·복제·앞으로·키보드로 지우기(맞춤·복제는 '더 꾸미기' 안)
+  await page.getByRole('tab', { name: '글자' }).click();
   await page.getByRole('button', { name: '+ 글자' }).click();
   await page.getByLabel('글자 내용').fill('12월 신메뉴');
+  await page.getByRole('button', { name: /^더 꾸미기/ }).click();
   await page.getByRole('group', { name: '줄 맞춤' }).getByRole('button', { name: '왼쪽' }).click();
   await expect(page.getByRole('group', { name: '줄 맞춤' }).getByRole('button', { name: '왼쪽' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '복제' }).click();
@@ -122,7 +124,7 @@ test('썸네일 편집기: 자동 오려내기·색 눌러 지우기·붓·되�
     return [r.top < innerHeight && r.bottom > 0, !!document.elementFromPoint(x, y)?.closest('.thumb-maker.full')];
   });
   expect(covered).toEqual([true, true]);
-  await expect(dialog.getByRole('group', { name: '시작 틀' })).toBeVisible();
+  await expect(dialog.getByRole('tablist', { name: '편집 칸' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: '썸네일 받기(JPG)' })).toBeVisible();
   await page.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2);
   await page.mouse.wheel(0, -400);
@@ -169,7 +171,8 @@ test('AI 시안 8장(사진·태그·큰 제목 포함): 글자만 AI, 오려낸
   await page.screenshot({ path: 'test-results/thumb-drafts-390.png', fullPage: false });
   await page.getByRole('button', { name: '시안 1: 포스터 명조' }).click();
   await expect(preview).toHaveAttribute('aria-label', '썸네일 미리보기: 솔직 후기 / 성수 소금빵\n오픈런 후기 / 겉바속촉 버터 향 3,500원 / 구름베이커리 성수');
-  // 고른 시안도 바로 고친다: 제목을 누르면 글자 칸
+  // 고른 시안도 바로 고친다: 글자 칸에 고른 제목
+  await page.getByRole('tab', { name: '글자' }).click();
   await expect(page.getByLabel('글자 내용')).toHaveValue('성수 소금빵\n오픈런 후기');
   // 휴대폰: 크게 편집(전체 화면) → 아래 도구 줄의 지우개로 제품 가운데를 지우고 '다 했어요'
   const small = (await preview.boundingBox())!;
@@ -195,8 +198,10 @@ test('AI 시안 8장(사진·태그·큰 제목 포함): 글자만 AI, 오려낸
   await dialog.getByRole('button', { name: '다 했어요' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(preview).toHaveAttribute('data-tool', 'move');
+  await page.getByRole('tab', { name: '시작' }).click();
   await page.getByRole('button', { name: '시안 4: 사진 꽉 채우기' }).click();
-  await expect(page.getByRole('group', { name: '바탕' }).getByRole('button', { name: '사진 꽉' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('tab', { name: '사진' }).click();
+  await expect(page.getByLabel('바탕', { exact: true })).toHaveValue('photo');
   await expect(preview).toHaveAttribute('data-cut', 'off');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/thumb-editor-390.png', fullPage: false });
@@ -214,7 +219,7 @@ test('사진 없는 원고에서 썸네일 열기 → 휴대폰 사진 바로 �
   await expect(page.getByText('저장됨')).toBeVisible();
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
   await expect(page.getByText("아직 사진이 없어요. '휴대폰 사진 고르기'로 앨범이나 카메라에서 바로 골라요.")).toBeVisible();
-  await page.locator('.thumb-history input[type=file]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: product() });
+  await page.locator('.thumb-tools input[type=file]').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: product() });
   await expect(page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ })).toHaveCount(8);
   await expect(page.getByRole('img', { name: /^썸네일 미리보기/ })).toHaveAttribute('data-selected', 'photo');
   // 원고 사진에도 들어갔다
@@ -242,6 +247,7 @@ test('복사한 사진 붙여넣기(Ctrl+V): 원고 사진으로 바로, 썸네�
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
   await expect(page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ })).toHaveCount(8);
   await paste();
+  await page.getByRole('tab', { name: '사진' }).click();
   await expect(page.getByRole('group', { name: '사진 고르기' }).getByRole('button', { name: '사진 2' })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(async id => (await (await fetch(`/api/drafts/${id}/photos`)).json()).photos.length, id)).toBe(2);
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);

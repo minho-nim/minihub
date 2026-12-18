@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { api } from '../../shared/client/api';
 import { listFonts, type MyFont } from './myFonts';
-import { loadFontKey } from './fontKit';
+import { KIT, loadFontKey } from './fontKit';
 import { DecoPicker } from './DecoPicker';
 import { decoPatch } from './textDeco';
 import {
@@ -106,6 +106,11 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   /** 크게 편집(전체 화면): 휴대폰에서 캔버스를 꽉 채우고 도구는 엄지 닿는 아래에 */
   const [full, setFull] = useState(false);
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
+  // 도구 칸(2026-12-18 소유자 '버튼이 많아요' → 2차 시안 확인): 시작·글자·사진 세 칸, 자주 안 쓰는 것은 접어 둔다(기능은 그대로)
+  const [tab, setTab] = useState<'start' | 'text' | 'photo'>(preset ? 'text' : 'start');
+  const [tplOpen, setTplOpen] = useState(false);
+  const [moreText, setMoreText] = useState(false);
+  const [morePhoto, setMorePhoto] = useState(false);
   const viewRef = useRef(view); viewRef.current = view;
   const screen = useRef(new Map<number, Pt>());
   const frame = useRef(0);
@@ -248,6 +253,8 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
   const redo = () => setHist(h => (h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h));
   const set = (patch: Partial<ThumbState>, key?: string) => edit(n => ({ ...n, s: { ...n.s, ...patch } }), key);
   const layer = state.layers.find(l => l.id === selected) ?? null;
+  // 꾸미기(자막 레시피)가 들어간 글자를 고르면 '더 꾸미기'를 펼쳐 보여 준다
+  useEffect(() => { if (layer?.deco) setMoreText(true); }, [layer?.id, layer?.deco]);
   const setLayer = (patch: Partial<Layer>, key?: string) => edit(n => ({ ...n, s: { ...n.s, layers: n.s.layers.map(l => (l.id === selected ? { ...l, ...patch } : l)) } }), key);
   /* ---------- 글자 자리 찾기(시안 A·C) ---------- */
   // 사진 꽉 바탕일 때 사진을 칸으로 읽어 둔다(확대·옮김·어둡게가 바뀌면 다시). 오려낸 제품이 있으면 그 테두리는 피한다
@@ -367,6 +374,8 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     const hit = [...hits.current].reverse().find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
     setSelected(hit?.id ?? null);
     if (!hit) return;
+    // 캔버스에서 누른 것에 맞는 칸으로(글자 → 글자 칸, 사진 → 사진 칸의 배경 지우기)
+    if (hit.id === PHOTO) { setTab('photo'); setMorePhoto(true); } else setTab('text');
     gestureStart.current = n;
     gesture.current = hit.id === PHOTO && !framed(n.s)
       ? { kind: 'pan', p0: p, ox: n.s.ox, oy: n.s.oy } // 사진 꽉 바탕: 끌면 사진이 보이는 곳을 옮긴다
@@ -482,6 +491,7 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
     const l: Layer = { id: uid(), text: '글자', x: 0.5, y: 0.2, size: 60, color: framed(state) && state.bgColor !== '#1C1C22' ? '#1C1C22' : '#FFFFFF', bg: framed(state) ? 'none' : 'box', font: 'sans', bold: true };
     edit(n => ({ ...n, s: { ...n.s, layers: [...n.s.layers, l], photoAt: n.s.photoAt } }));
     setSelected(l.id);
+    setTab('text');
   }
   function removeLayer() {
     edit(n => {
@@ -661,15 +671,14 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
             }}
             onDoubleClick={() => { if (selRef.current && selRef.current !== PHOTO) (document.getElementById(fullRef.current ? 'thumb-quick-text' : 'thumb-text') as HTMLTextAreaElement | null)?.focus(); }}
             style={{ aspectRatio: `${W} / ${H}`, touchAction: 'none', transform: view.k > 1 ? `translate(${view.x}px, ${view.y}px) scale(${view.k})` : undefined }} />
+          {/* 되돌리기·다시·크게 편집은 썸네일 위 작은 아이콘으로(2차 시안) */}
+          <div className="thumb-icons" role="group" aria-label="되돌리기">
+            <button type="button" aria-label="↶ 되돌리기" title="되돌리기" onClick={undo} disabled={!hist.past.length}>↶</button>
+            <button type="button" aria-label="다시 ↷" title="다시" onClick={redo} disabled={!hist.future.length}>↷</button>
+            {!full && <button type="button" aria-label="크게 편집" title="크게 편집" onClick={() => setFull(true)}>⤢</button>}
+          </div>
         </div>
-        <div className="thumb-history" role="group" aria-label="되돌리기">
-          <button type="button" className="btn ghost small" onClick={undo} disabled={!hist.past.length}>↶ 되돌리기</button>
-          <button type="button" className="btn ghost small" onClick={redo} disabled={!hist.future.length}>다시 ↷</button>
-          {!full && <button type="button" className="btn small" onClick={() => setFull(true)}>크게 편집</button>}
-          {!full && addPhotoButton}
-          {toPhotos && <button type="button" className="btn small primary" onClick={() => { void shareJpg(); }}>사진 앱에 저장</button>}
-          {busy && <span className="small muted" role="status">{busy}</span>}
-        </div>
+        {busy && <p className="small muted thumb-busy" role="status">{busy}</p>}
         {tool === 'move' && spots.length > 0 && (
           <div className="thumb-spots" role="group" aria-label="추천 자리">
             <span className="small muted">{layer ? '고른 글자' : '글자'} 추천 자리{spotView?.avoid ? ' · 오려낸 제품은 피해요' : ''}</span>
@@ -708,142 +717,185 @@ export function ThumbnailMaker({ photos, title, onMessage, initialPhotoId = null
         </p>
       </div>
       <div className="thumb-tools">
-        <div className="thumb-ai" role="group" aria-label="AI 시안">
-          <div className="style-tabs" role="group" aria-label="시안 종류">
-            <button type="button" aria-pressed={draftKind === 'blog'} onClick={() => { setDraftKind('blog'); setDrafts(null); }}>블로그 썸네일</button>
-            <button type="button" aria-pressed={draftKind === 'reels'} onClick={() => { setDraftKind('reels'); setDrafts(null); }}>릴스 커버·글씨 여러 개</button>
-          </div>
-          {draftKind === 'reels' && <p className="muted small" style={{ margin: 0 }}>9:16 릴스 커버예요. 위·아래는 메뉴·설명에 가려질 수 있어 비워 두고, 중요한 글씨는 프로필 격자(가운데 3:4) 안에 둬요. '제품만 오려서 넣기'를 켜면 글자가 제품 뒤로 들어간 시안도 나와요.</p>}
-          <div className="ai-row">
-            <button type="button" className="btn small primary" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{draftKind === 'reels' ? (canAi && draftId ? 'AI 릴스 시안 8장' : '릴스 시안 8장') : (canAi && draftId ? 'AI 시안 8장' : '시안 8장')}</button>
-            {drafts && <span className="small muted">마음에 드는 시안을 누르면 바로 들어가요.</span>}
-            <label className="small check"><input type="checkbox" checked={withCut} onChange={e => setWithCut(e.target.checked)} /> 제품만 오려서 넣기</label>
-            {canAi && draftId && <button type="button" className="btn small" onClick={() => { void aiCompose(); }} disabled={!!busy}>AI로 글자 짜기</button>}
-          </div>
-          {drafts && (
-            <div className="thumb-drafts" role="group" aria-label="시안 고르기">
-              {drafts.list.map((d, i) => <DraftCard key={d.name} draft={d} index={i} base={state} src={drafts.src} onPick={() => pickDraft(d)} />)}
-              <button type="button" className="btn ghost small" onClick={() => setDrafts(null)}>시안 닫기</button>
-            </div>
-          )}
+        <div className="style-tabs thumb-tabs" role="tablist" aria-label="편집 칸">
+          {([['start', '시작'], ['text', '글자'], ['photo', '사진']] as const).map(([k, v]) => <button key={k} type="button" role="tab" id={`thumb-tab-${k}`} aria-selected={tab === k} aria-controls="thumb-panel" onClick={() => setTab(k)}>{v}</button>)}
         </div>
-        {selected === PHOTO ? (
-          <div className="thumb-layer" role="group" aria-label="고른 사진">
-            <strong className="small">사진 · 배경 지우기</strong>
-            <p className="muted small" style={{ margin: 0 }}>사진은 그대로 두고 배경만 투명하게 해요. 사진은 이 기기 밖으로 나가지 않아요.{!framed(state) && ' 지우면 단색 바탕으로 바뀌어요.'}</p>
-            <div className="ai-row">
-              <button type="button" className="btn small primary" onClick={() => { void runAuto(); }} disabled={!!busy || !img}>자동 오려내기</button>
-              <div className="style-tabs" role="group" aria-label="지우기 도구">
-                {([['wand', '색 눌러 지우기'], ['erase', '지우개'], ['restore', '되살리기']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={tool === k} disabled={!img} onClick={() => pickTool(tool === k ? 'move' : k)}>{v}</button>)}
-              </div>
-              {tool !== 'move' && <button type="button" className="btn small" onClick={() => setTool('move')}>완료</button>}
-            </div>
-            {tool === 'wand' && <label className="small thumb-range">비슷한 색 범위<input type="range" min={8} max={100} value={tol} onChange={e => setTol(Number(e.target.value))} /></label>}
-            {(tool === 'erase' || tool === 'restore') && <label className="small thumb-range">붓 크기<input type="range" min={8} max={120} value={brush} onChange={e => setBrush(Number(e.target.value))} /></label>}
-            {mask && framed(state) && (
+        <div className="thumb-panel" id="thumb-panel" role="tabpanel" aria-labelledby={`thumb-tab-${tab}`}>
+          {tab === 'start' && (<>
+            {restored && <p className="muted small" style={{ margin: 0 }}>지난번에 만들던 썸네일을 이어서 보여 줘요.</p>}
+            {!photos.length && (<>
+              <p className="muted small" style={{ margin: 0 }}>아직 사진이 없어요. '휴대폰 사진 고르기'로 앨범이나 카메라에서 바로 골라요.</p>
+              {addPhotoButton && <div className="ai-row">{addPhotoButton}</div>}
+            </>)}
+            <div className="thumb-ai" role="group" aria-label="AI 시안">
+              <button type="button" className="btn primary thumb-wide" onClick={() => { void makeAll(); }} disabled={!!busy || !img}>{draftKind === 'reels' ? (canAi && draftId ? 'AI 릴스 시안 8장' : '릴스 시안 8장') : (canAi && draftId ? 'AI 시안 8장' : '시안 8장')}</button>
               <div className="ai-row">
-                <label className="small check"><input type="checkbox" checked={!!state.cut} onChange={e => edit(n => (e.target.checked && mask ? withMask(n, mask) : { ...n, s: { ...n.s, cut: false } }))} /> 오려낸 모양 쓰기</label>
-                {hasCut && <label className="small check"><input type="checkbox" checked={!!state.shadow} onChange={e => set({ shadow: e.target.checked })} /> 그림자</label>}
-                {hasCut && img && <button type="button" className="btn ghost small" onClick={() => pid && edit(n => ({ ...n, masks: { ...n.masks, [pid]: blankMask(img.w, img.h) } }))}>지운 것 모두 되살리기</button>}
+                <label className="small thumb-range">시안 종류
+                  <select className="input" aria-label="시안 종류" value={draftKind} onChange={e => { setDraftKind(e.target.value as 'blog' | 'reels'); setDrafts(null); }}>
+                    <option value="blog">블로그 썸네일</option>
+                    <option value="reels">릴스 커버·글씨 여러 개</option>
+                  </select>
+                </label>
+                <label className="small check"><input type="checkbox" checked={withCut} onChange={e => setWithCut(e.target.checked)} /> 제품만 오려서 넣기</label>
               </div>
-            )}
-            {framed(state) && <Order onMove={dir => edit(n => ({ ...n, s: reorder(n.s, PHOTO, dir) }))} />}
-          </div>
-        ) : layer ? (
-          <div className="thumb-layer" role="group" aria-label="고른 글자">
-            <textarea id="thumb-text" className="textarea" aria-label="글자 내용" rows={2} value={layer.text} maxLength={60} onChange={e => setLayer({ text: e.target.value }, 'text')} />
-            <div className="ai-row">
-              <label className="small thumb-range">크기<input type="range" min={16} max={260} value={layer.size} onChange={e => setLayer({ size: Number(e.target.value) }, 'size')} /></label>
-              <TiltRange value={layer.rot ?? 0} onChange={v => setLayer({ rot: v || undefined }, 'rot')} />
-            </div>
-            <div className="thumb-colors" role="group" aria-label="글자 색">
-              {COLORS.map(c => <button key={c} type="button" aria-label={`색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c, auto: undefined })} />)}
-            </div>
-            {paper === 'knock' && (
-              <label className="small check"><input type="checkbox" checked={!!layer.knock} onChange={e => setLayer({ knock: e.target.checked || undefined })} /> 글자 속에 사진 <span className="muted">(굵은 한두 단어가 잘 보여요)</span></label>
-            )}
-            {paper === 'photo' && layer.bg === 'none' && !layer.deco && (
-              <label className="small check"><input type="checkbox" checked={!!layer.auto} onChange={e => edit(n => ({ ...n, s: { ...n.s, layers: autoColors(n.s.layers.map(l => (l.id === layer.id ? { ...l, auto: e.target.checked || undefined } : l)), gridRef.current, height(n.s.ratio)) } }))} /> 글자색 자동 <span className="muted">(밑 사진이 밝으면 진하게, 어두우면 희게)</span></label>
-            )}
-            <div className="thumb-accent" role="group" aria-label="강조 단어">
-              <label className="small" htmlFor="thumb-accent">강조 단어 <span className="muted">(색·글씨체를 이 부분만 바꿔요)</span></label>
-              <input id="thumb-accent" className="input" maxLength={20} value={layer.accent ?? ''} placeholder="예) 소금빵" onChange={e => setLayer({ accent: e.target.value || undefined }, 'accent')} />
-              {layer.accent && !layer.text.includes(layer.accent) && <span className="error small" role="status">글자 안에 이 단어가 없어요.</span>}
-              {layer.accent && <>
-                <div className="thumb-colors" role="group" aria-label="강조 색">
-                  {COLORS.map(c => <button key={c} type="button" aria-label={`강조 색 ${c}`} aria-pressed={(layer.accentColor ?? layer.color) === c} style={{ background: c }} onClick={() => setLayer({ accentColor: c })} />)}
+              {draftKind === 'reels' && <p className="muted small" style={{ margin: 0 }}>9:16 릴스 커버예요. 위·아래는 메뉴·설명에 가려질 수 있어 비워 두고, 중요한 글씨는 프로필 격자(가운데 3:4) 안에 둬요. '제품만 오려서 넣기'를 켜면 글자가 제품 뒤로 들어간 시안도 나와요.</p>}
+              {drafts && <span className="small muted">마음에 드는 시안을 누르면 바로 들어가요.</span>}
+              {drafts && (
+                <div className="thumb-drafts" role="group" aria-label="시안 고르기">
+                  {drafts.list.map((d, i) => <DraftCard key={d.name} draft={d} index={i} base={state} src={drafts.src} onPick={() => pickDraft(d)} />)}
+                  <button type="button" className="btn ghost small" onClick={() => setDrafts(null)}>시안 닫기</button>
                 </div>
-                <div className="style-tabs thumb-fonts" role="group" aria-label="강조 글꼴">
-                  {fontChoices.map(([k, v]) => <button key={k} type="button" aria-pressed={(layer.accentFont ?? layer.font) === k} onClick={() => setLayer({ accentFont: k })}>{v}</button>)}
-                </div>
-              </>}
+              )}
             </div>
-            <DecoPicker value={layer.deco} onPick={id => setLayer(decoPatch(id))} font={layer.font} onFont={k => setLayer({ font: k })} myFonts={fonts} />
-            {fonts.length === 0 && <p className="muted small" style={{ margin: 0 }}>내 글씨체는 분석 &gt; 블로그 &gt; 세팅 점검에서 올리면 여기서 골라 쓸 수 있어요.</p>}
-            <div className="ai-row">
-              {/* '말풍선' 바탕은 화면에서 뺌(소유자 결정 2026-11-29). 이미 들어간 글자는 그대로 그린다 */}
-              <div className="style-tabs" role="group" aria-label="글자 바탕">
-                {([['none', layer.bg === 'none' && paper !== 'photo' ? '없음' : '그림자'], ['box', '상자'], ['band', '띠'], ['pill', '테두리']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={layer.bg === k} onClick={() => setLayer({ bg: k })}>{v}</button>)}
+            <button type="button" className="thumb-fold" aria-expanded={tplOpen} onClick={() => setTplOpen(o => !o)}>
+              틀에서 직접 시작 <span className="muted">{TEMPLATES.filter(t => !t.hidden).length}가지</span>
+            </button>
+            {tplOpen && (
+              <div className="thumb-tpls" role="group" aria-label="시작 틀">
+                {TEMPLATES.map((t, i) => !t.hidden && <button key={t.name} type="button" className="btn small" aria-label={`틀: ${t.name}`} aria-pressed={tpl === i} onClick={() => applyTemplate(i)}>{t.name}</button>)}
+                <button type="button" className="btn small" onClick={addText}>+ 글자</button>
+                {canAi && draftId && <button type="button" className="btn small" onClick={() => { void aiCompose(); }} disabled={!!busy}>AI로 글자 짜기</button>}
               </div>
-              <div className="style-tabs thumb-fonts" role="group" aria-label="글꼴">
-                {fontChoices.map(([k, v]) => <button key={k} type="button" aria-pressed={layer.font === k} onClick={() => setLayer({ font: k })}>{v}</button>)}
-                <button type="button" aria-pressed={layer.bold} onClick={() => setLayer({ bold: !layer.bold })}>굵게</button>
-              </div>
-            </div>
-            <div className="ai-row">
-              <div className="style-tabs" role="group" aria-label="줄 맞춤">
-                {([['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽']] as [Align, string][]).map(([k, v]) => <button key={k} type="button" aria-pressed={(layer.align ?? 'center') === k} onClick={() => setLayer({ align: k === 'center' ? undefined : k })}>{v}</button>)}
-              </div>
-              <Order onMove={dir => edit(n => ({ ...n, s: reorder(n.s, layer.id, dir) }))} />
-              <button type="button" className="btn ghost small" onClick={duplicate}>복제</button>
-              <button type="button" className="btn ghost small" onClick={removeLayer}>글자 지우기</button>
-            </div>
-          </div>
-        ) : <p className="muted small" style={{ margin: 0 }}>글자나 사진을 누르면 여기서 고쳐요. 사진을 누르면 배경 지우기가 나와요.</p>}
-        {restored && <p className="muted small" style={{ margin: 0 }}>지난번에 만들던 썸네일을 이어서 보여 줘요.</p>}
-        <div className="ai-row" role="group" aria-label="시작 틀">
-          {TEMPLATES.map((t, i) => !t.hidden && <button key={t.name} type="button" className="btn small" aria-pressed={tpl === i} onClick={() => applyTemplate(i)}>틀: {t.name}</button>)}
-          <button type="button" className="btn small" onClick={addText}>+ 글자</button>
-        </div>
-        {!photos.length && <p className="muted small" style={{ margin: 0 }}>아직 사진이 없어요. '휴대폰 사진 고르기'로 앨범이나 카메라에서 바로 골라요.</p>}
-        {photos.length > 1 && (
-          <div className="thumb-photos" role="group" aria-label="사진 고르기">
-            {photos.slice(0, 20).map((p, i) => (
-              <button key={p.id} type="button" aria-pressed={pid === p.id} aria-label={`사진 ${i + 1}`} onClick={() => { setTool('move'); set({ photoId: p.id }); }}>
-                <img src={`/api/photos/${p.id}`} alt="" loading="lazy" />
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="ai-row">
-          <div className="style-tabs" role="group" aria-label="바탕">
-            {([['photo', '사진 꽉'], ['poster', '단색'], ['grid', '모눈']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={paper === k} onClick={() => setPaper(k)}>{v}</button>)}
-          </div>
-          {paper === 'knock' && (<>
-            <div className="style-tabs" role="group" aria-label="글자 속 사진 바깥">
-              {KNOCK_BGS.map(([k, v]) => <button key={k} type="button" aria-pressed={(state.knockBg ?? 'black') === k} onClick={() => setKnockBg(k)}>{v}</button>)}
-            </div>
-            {knockMain && <div className="style-tabs" role="group" aria-label="글자 위치">
-              {([['center', '가운데'], ['bottom', '아래']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={k === 'center' ? Math.abs(knockMain.y - 0.52) < 0.01 : Math.abs(knockMain.y - knockLow) < 0.01} onClick={() => setKnockPos(k)}>{v}</button>)}
-            </div>}
+            )}
           </>)}
-          {paper === 'poster' && (
-            <div className="thumb-colors" role="group" aria-label="바탕색">
-              {PAPER_COLORS.map(c => <button key={c} type="button" aria-label={`바탕색 ${c}`} aria-pressed={(state.bgColor ?? '#FFFFFF') === c} style={{ background: c }} onClick={() => set({ bgColor: c })} />)}
+          {tab === 'text' && (layer ? (
+            <div className="thumb-layer" role="group" aria-label="고른 글자">
+              <textarea id="thumb-text" className="textarea" aria-label="글자 내용" rows={2} value={layer.text} maxLength={60} onChange={e => setLayer({ text: e.target.value }, 'text')} />
+              <label className="small thumb-range">크기<input type="range" min={16} max={260} value={layer.size} onChange={e => setLayer({ size: Number(e.target.value) }, 'size')} /></label>
+              <div className="thumb-colors" role="group" aria-label="글자 색">
+                {COLORS.map(c => <button key={c} type="button" aria-label={`색 ${c}`} aria-pressed={layer.color === c} style={{ background: c }} onClick={() => setLayer({ color: c, auto: undefined })} />)}
+              </div>
+              <div className="ai-row">
+                <FontSelect value={layer.font} choices={fontChoices} onChange={f => setLayer({ font: f })} />
+                {/* '말풍선' 바탕은 화면에서 뺌(소유자 결정 2026-11-29). 이미 들어간 글자는 그대로 그린다 */}
+                <label className="small thumb-range">글자 바탕
+                  <select className="input" aria-label="글자 바탕" value={layer.bg} onChange={e => setLayer({ bg: e.target.value as Layer['bg'] })}>
+                    {([['none', layer.bg === 'none' && paper !== 'photo' ? '없음' : '그림자'], ['box', '상자'], ['band', '띠'], ['pill', '테두리']] as const).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    {!['none', 'box', 'band', 'pill'].includes(layer.bg) && <option value={layer.bg}>지금 모양</option>}
+                  </select>
+                </label>
+              </div>
+              {paper === 'knock' && (
+                <label className="small check"><input type="checkbox" checked={!!layer.knock} onChange={e => setLayer({ knock: e.target.checked || undefined })} /> 글자 속에 사진 <span className="muted">(굵은 한두 단어가 잘 보여요)</span></label>
+              )}
+              <button type="button" className="thumb-fold" aria-expanded={moreText} onClick={() => setMoreText(o => !o)}>더 꾸미기 <span className="muted">기울기·맞춤·강조·자막 레시피</span></button>
+              {moreText && (
+                <div className="thumb-more">
+                  <div className="ai-row">
+                    <TiltRange value={layer.rot ?? 0} onChange={v => setLayer({ rot: v || undefined }, 'rot')} />
+                    <label className="small check"><input type="checkbox" checked={layer.bold} onChange={e => setLayer({ bold: e.target.checked })} /> 굵게</label>
+                  </div>
+                  <div className="ai-row">
+                    <div className="style-tabs" role="group" aria-label="줄 맞춤">
+                      {([['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽']] as [Align, string][]).map(([k, v]) => <button key={k} type="button" aria-pressed={(layer.align ?? 'center') === k} onClick={() => setLayer({ align: k === 'center' ? undefined : k })}>{v}</button>)}
+                    </div>
+                    <Order onMove={dir => edit(n => ({ ...n, s: reorder(n.s, layer.id, dir) }))} />
+                    <button type="button" className="btn ghost small" onClick={duplicate}>복제</button>
+                  </div>
+                  {paper === 'photo' && layer.bg === 'none' && !layer.deco && (
+                    <label className="small check"><input type="checkbox" checked={!!layer.auto} onChange={e => edit(n => ({ ...n, s: { ...n.s, layers: autoColors(n.s.layers.map(l => (l.id === layer.id ? { ...l, auto: e.target.checked || undefined } : l)), gridRef.current, height(n.s.ratio)) } }))} /> 글자색 자동 <span className="muted">(밑 사진이 밝으면 진하게, 어두우면 희게)</span></label>
+                  )}
+                  <div className="thumb-accent" role="group" aria-label="강조 단어">
+                    <label className="small" htmlFor="thumb-accent">강조 단어 <span className="muted">(색·글씨체를 이 부분만 바꿔요)</span></label>
+                    <input id="thumb-accent" className="input" maxLength={20} value={layer.accent ?? ''} placeholder="예) 소금빵" onChange={e => setLayer({ accent: e.target.value || undefined }, 'accent')} />
+                    {layer.accent && !layer.text.includes(layer.accent) && <span className="error small" role="status">글자 안에 이 단어가 없어요.</span>}
+                    {layer.accent && <>
+                      <div className="thumb-colors" role="group" aria-label="강조 색">
+                        {COLORS.map(c => <button key={c} type="button" aria-label={`강조 색 ${c}`} aria-pressed={(layer.accentColor ?? layer.color) === c} style={{ background: c }} onClick={() => setLayer({ accentColor: c })} />)}
+                      </div>
+                      <div className="style-tabs thumb-fonts" role="group" aria-label="강조 글꼴">
+                        {fontChoices.map(([k, v]) => <button key={k} type="button" aria-pressed={(layer.accentFont ?? layer.font) === k} onClick={() => setLayer({ accentFont: k })}>{v}</button>)}
+                      </div>
+                    </>}
+                  </div>
+                  <DecoPicker value={layer.deco} onPick={id => setLayer(decoPatch(id))} font={layer.font} onFont={k => setLayer({ font: k })} myFonts={fonts} />
+                  {fonts.length === 0 && <p className="muted small" style={{ margin: 0 }}>내 글씨체는 분석 &gt; 블로그 &gt; 세팅 점검에서 올리면 여기서 골라 쓸 수 있어요.</p>}
+                </div>
+              )}
+              <div className="ai-row thumb-foot">
+                <button type="button" className="btn small" onClick={addText}>+ 글자 더하기</button>
+                <button type="button" className="btn ghost small thumb-danger" onClick={removeLayer}>이 글자 지우기</button>
+              </div>
             </div>
-          )}
-        </div>
-        <div className="ai-row">
-          <div className="style-tabs" role="group" aria-label="비율">
-            {RATIOS.map(([r, label]) => <button key={r} type="button" aria-pressed={state.ratio === r} title={label} onClick={() => set({ ratio: r })}>{r}</button>)}
-          </div>
-          <label className="small thumb-range">확대<input type="range" min={1} max={3} step={0.05} value={state.zoom} disabled={hasCut} onChange={e => set({ zoom: Number(e.target.value) }, 'zoom')} /></label>
-          {state.ratio !== '1:1' && <label className="small check"><input type="checkbox" checked={state.guide} onChange={e => set({ guide: e.target.checked })} /> 목록 영역 보기</label>}
-          <button type="button" className="btn ghost small" onClick={() => set({ zoom: 1, ox: 0, oy: 0, box: undefined })}>사진 가운데로</button>
-          <label className="small thumb-range">사진 어둡게<input type="range" min={0} max={0.7} step={0.05} value={state.dim} onChange={e => set({ dim: Number(e.target.value) }, 'dim')} /></label>
+          ) : (<>
+            <p className="muted small" style={{ margin: 0 }}>썸네일 위의 글자를 누르면 여기서 고쳐요.</p>
+            <div className="ai-row"><button type="button" className="btn small" onClick={addText}>+ 글자 더하기</button></div>
+          </>))}
+          {tab === 'photo' && (<>
+            {photos.length > 1 && (
+              <div className="thumb-photos" role="group" aria-label="사진 고르기">
+                {photos.slice(0, 20).map((p, i) => (
+                  <button key={p.id} type="button" aria-pressed={pid === p.id} aria-label={`사진 ${i + 1}`} onClick={() => { setTool('move'); set({ photoId: p.id }); }}>
+                    <img src={`/api/photos/${p.id}`} alt="" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            )}
+            {addPhotoButton && <div className="ai-row">{addPhotoButton}</div>}
+            <div className="ai-row">
+              <label className="small thumb-range">바탕
+                <select className="input" aria-label="바탕" value={paper} onChange={e => { if (e.target.value !== 'knock') setPaper(e.target.value as 'photo' | 'poster' | 'grid'); }}>
+                  {([['photo', '사진 꽉'], ['poster', '단색'], ['grid', '모눈']] as const).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  {paper === 'knock' && <option value="knock">글자 속 사진</option>}
+                </select>
+              </label>
+              <label className="small thumb-range">비율
+                <select className="input" aria-label="비율" value={state.ratio} onChange={e => set({ ratio: e.target.value as ThumbState['ratio'] })}>
+                  {RATIOS.map(([r, label]) => <option key={r} value={r}>{label}</option>)}
+                </select>
+              </label>
+            </div>
+            {paper === 'knock' && (<div className="ai-row">
+              <div className="style-tabs" role="group" aria-label="글자 속 사진 바깥">
+                {KNOCK_BGS.map(([k, v]) => <button key={k} type="button" aria-pressed={(state.knockBg ?? 'black') === k} onClick={() => setKnockBg(k)}>{v}</button>)}
+              </div>
+              {knockMain && <div className="style-tabs" role="group" aria-label="글자 위치">
+                {([['center', '가운데'], ['bottom', '아래']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={k === 'center' ? Math.abs(knockMain.y - 0.52) < 0.01 : Math.abs(knockMain.y - knockLow) < 0.01} onClick={() => setKnockPos(k)}>{v}</button>)}
+              </div>}
+            </div>)}
+            {paper === 'poster' && (
+              <div className="thumb-colors" role="group" aria-label="바탕색">
+                {PAPER_COLORS.map(c => <button key={c} type="button" aria-label={`바탕색 ${c}`} aria-pressed={(state.bgColor ?? '#FFFFFF') === c} style={{ background: c }} onClick={() => set({ bgColor: c })} />)}
+              </div>
+            )}
+            <div className="ai-row">
+              <label className="small thumb-range">사진 어둡게<input type="range" min={0} max={0.7} step={0.05} value={state.dim} onChange={e => set({ dim: Number(e.target.value) }, 'dim')} /></label>
+              {state.ratio !== '1:1' && <label className="small check"><input type="checkbox" checked={state.guide} onChange={e => set({ guide: e.target.checked })} /> 목록 영역 보기</label>}
+            </div>
+            <button type="button" className="thumb-fold" aria-expanded={morePhoto} onClick={() => setMorePhoto(o => !o)}>더 보기 <span className="muted">확대·배경 지우기</span></button>
+            {morePhoto && (
+              <div className="thumb-more">
+                <div className="ai-row">
+                  <label className="small thumb-range">확대<input type="range" min={1} max={3} step={0.05} value={state.zoom} disabled={hasCut} onChange={e => set({ zoom: Number(e.target.value) }, 'zoom')} /></label>
+                  <button type="button" className="btn ghost small" onClick={() => set({ zoom: 1, ox: 0, oy: 0, box: undefined })}>사진 가운데로</button>
+                </div>
+                <div className="thumb-layer" role="group" aria-label="고른 사진">
+                  <strong className="small">배경 지우기</strong>
+                  <p className="muted small" style={{ margin: 0 }}>사진은 그대로 두고 배경만 투명하게 해요. 사진은 이 기기 밖으로 나가지 않아요.{!framed(state) && ' 지우면 단색 바탕으로 바뀌어요.'}</p>
+                  <div className="ai-row">
+                    <button type="button" className="btn small primary" onClick={() => { void runAuto(); }} disabled={!!busy || !img}>자동 오려내기</button>
+                    <div className="style-tabs" role="group" aria-label="지우기 도구">
+                      {([['wand', '색 눌러 지우기'], ['erase', '지우개'], ['restore', '되살리기']] as const).map(([k, v]) => <button key={k} type="button" aria-pressed={tool === k} disabled={!img} onClick={() => pickTool(tool === k ? 'move' : k)}>{v}</button>)}
+                    </div>
+                    {tool !== 'move' && <button type="button" className="btn small" onClick={() => setTool('move')}>완료</button>}
+                  </div>
+                  {tool === 'wand' && <label className="small thumb-range">비슷한 색 범위<input type="range" min={8} max={100} value={tol} onChange={e => setTol(Number(e.target.value))} /></label>}
+                  {(tool === 'erase' || tool === 'restore') && <label className="small thumb-range">붓 크기<input type="range" min={8} max={120} value={brush} onChange={e => setBrush(Number(e.target.value))} /></label>}
+                  {mask && framed(state) && (
+                    <div className="ai-row">
+                      <label className="small check"><input type="checkbox" checked={!!state.cut} onChange={e => edit(n => (e.target.checked && mask ? withMask(n, mask) : { ...n, s: { ...n.s, cut: false } }))} /> 오려낸 모양 쓰기</label>
+                      {hasCut && <label className="small check"><input type="checkbox" checked={!!state.shadow} onChange={e => set({ shadow: e.target.checked })} /> 그림자</label>}
+                      {hasCut && img && <button type="button" className="btn ghost small" onClick={() => pid && edit(n => ({ ...n, masks: { ...n.masks, [pid]: blankMask(img.w, img.h) } }))}>지운 것 모두 되살리기</button>}
+                    </div>
+                  )}
+                  {framed(state) && <Order onMove={dir => edit(n => ({ ...n, s: reorder(n.s, PHOTO, dir) }))} />}
+                </div>
+              </div>
+            )}
+          </>)}
         </div>
         {/* 휴대폰: 바로 사진 앱으로(공유 창의 '이미지 저장'), PC: JPG 내려받기 */}
-        <button type="button" className="btn primary" onClick={() => { void (toPhotos ? shareJpg() : exportJpg()); }}>{toPhotos ? '사진 앱에 저장' : '썸네일 받기(JPG)'}</button>
+        <button type="button" className="btn primary thumb-wide" onClick={() => { void (toPhotos ? shareJpg() : exportJpg()); }}>{toPhotos ? '사진 앱에 저장' : '썸네일 받기(JPG)'}</button>
       </div>
     </div>
   );
@@ -860,12 +912,13 @@ function TiltRange({ value, onChange }: { value: number; onChange: (v: number) =
 }
 /** 크게 편집에서 쓰는 글씨체 고르기(꾸미기 글씨체는 '무료 글씨체'로 보임) */
 function FontSelect({ value, choices, onChange }: { value: FontKey; choices: [FontKey, string][]; onChange: (f: FontKey) => void }) {
-  const known = choices.some(([k]) => k === value);
+  const known = choices.some(([k]) => k === value) || KIT.some(f => `kit:${f.id}` === value);
   return (
     <label className="small thumb-range">글씨체
-      <select className="input" value={value} onChange={e => onChange(e.target.value as FontKey)}>
+      <select className="input" aria-label="글씨체" value={value} onChange={e => onChange(e.target.value as FontKey)}>
         {!known && <option value={value}>무료 글씨체(꾸미기)</option>}
         {choices.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        <optgroup label="무료 글씨체 모음">{KIT.map(f => <option key={f.id} value={`kit:${f.id}`}>{f.name}</option>)}</optgroup>
       </select>
     </label>
   );

@@ -64,6 +64,7 @@ test('썸네일: AI 시안의 자막 레시피를 고르고, 글자 꾸미기에
   // 올린 글씨체가 있으면 자막 레시피 모양 그대로 '내 글씨체' 시안이 9번째로 더해진다
   await expect(page.getByRole('button', { name: '시안 9: 내 글씨체 · 내 꾸미기 글씨' })).toBeVisible();
   await pick.click();
+  await page.getByRole('tab', { name: '글자' }).click();
   await expect(page.getByLabel('글자 내용')).toHaveValue('성수 소금빵\n오픈런 후기');
   await expect.poll(() => fonts).toContain('200 /fonts/chosun-gulim.woff2');
   const box = page.locator('details.deco-pick');
@@ -102,7 +103,7 @@ test('썸네일: AI 시안의 자막 레시피를 고르고, 글자 꾸미기에
     await page.screenshot({ path: `test-results/my-font-ready-${w}.png` });
   }
   await ready.locator('.thumb-draft').nth(1).click();
-  await expect(page.getByRole('group', { name: '글꼴', exact: true }).getByRole('button', { name: '내 꾸미기 글씨' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('글씨체', { exact: true })).toHaveValue(`my:${fid}`);
   expect(errors).toEqual([]);
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
   await page.evaluate(async fid => { await fetch(`/api/fonts/${fid}`, { method: 'DELETE' }); }, fid);

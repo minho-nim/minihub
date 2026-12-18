@@ -24,6 +24,8 @@ test('썸네일: 새로 열면 제목이 가장 빈 곳(위)에 진한 글자로
   // 제목은 위쪽 밝은 곳에, 밝은 바탕이라 진한 글자(글자색 자동)
   const selY = async () => { const [, y, , h] = (await preview.getAttribute('data-sel'))!.split(',').map(Number); return (y + h / 2) / 1080; };
   expect(await selY()).toBeLessThan(0.35);
+  await page.getByRole('tab', { name: '글자' }).click();
+  await page.getByRole('button', { name: /^더 꾸미기/ }).click();
   const panel = page.getByRole('group', { name: '고른 글자' });
   await expect(panel.getByLabel(/글자색 자동/)).toBeChecked();
   await expect(panel.getByRole('button', { name: '색 #2B2233' })).toHaveAttribute('aria-pressed', 'true');
@@ -45,7 +47,7 @@ test('썸네일: 새로 열면 제목이 가장 빈 곳(위)에 진한 글자로
   await expect.poll(async () => Number((await preview.getAttribute('data-sel'))!.split(',')[3])).toBeGreaterThan(h0 * 1.3);
   // 꾸미기 글씨체(무료 모음)를 고른다 → 다시 열어도 기울기·글씨체가 남는다(전에는 무료 글씨체가 빠졌음)
   await panel.locator('details.deco-pick').evaluate((d: HTMLDetailsElement) => { d.open = true; });
-  await panel.getByLabel('무료 글씨체 모음').selectOption('hankyoreh');
+  await panel.locator('details.deco-pick').getByLabel('무료 글씨체 모음').selectOption('hankyoreh');
   for (const w of [1400, 390]) {
     await page.setViewportSize({ width: w, height: 900 });
     await preview.scrollIntoViewIfNeeded();
@@ -57,9 +59,11 @@ test('썸네일: 새로 열면 제목이 가장 빈 곳(위)에 진한 글자로
   await page.reload();
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
   await expect(page.getByText('지난번에 만들던 썸네일을 이어서 보여 줘요.')).toBeVisible();
+  await page.getByRole('tab', { name: '글자' }).click();
+  await page.getByRole('button', { name: /^더 꾸미기/ }).click();
   await expect(page.getByRole('group', { name: '고른 글자' }).getByText('12°')).toBeVisible();
   await page.getByRole('group', { name: '고른 글자' }).locator('details.deco-pick').evaluate((d: HTMLDetailsElement) => { d.open = true; });
-  await expect(page.getByRole('group', { name: '고른 글자' }).getByLabel('무료 글씨체 모음')).toHaveValue('hankyoreh');
+  await expect(page.getByRole('group', { name: '고른 글자' }).locator('details.deco-pick').getByLabel('무료 글씨체 모음')).toHaveValue('hankyoreh');
   expect(errors).toEqual([]);
   await page.evaluate(async id => { await fetch(`/api/drafts/${id}`, { method: 'DELETE' }); }, id);
 });

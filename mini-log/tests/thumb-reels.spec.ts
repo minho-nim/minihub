@@ -51,7 +51,7 @@ test('썸네일: 릴스 커버·글씨 여러 개 → AI가 짠 머리말·정�
   await page.getByLabel('제목').fill('성수 소금빵 맛집');
   await expect(page.getByText('저장됨')).toBeVisible();
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
-  await page.getByRole('group', { name: '시안 종류' }).getByRole('button', { name: '릴스 커버·글씨 여러 개' }).click();
+  await page.getByLabel('시안 종류', { exact: true }).selectOption('reels');
   await page.getByRole('button', { name: 'AI 릴스 시안 8장' }).click();
   const cards = page.getByRole('group', { name: '시안 고르기' }).getByRole('button', { name: /^시안 \d/ });
   await expect(cards).toHaveCount(8, { timeout: 60000 });
@@ -59,7 +59,9 @@ test('썸네일: 릴스 커버·글씨 여러 개 → AI가 짠 머리말·정�
   await page.getByRole('button', { name: '시안 5: 릴스 스티커 태그' }).click();
   const preview = page.getByRole('img', { name: /^썸네일 미리보기/ });
   await expect(preview).toHaveAttribute('aria-label', /#겉바속촉 \/ #웨이팅 \/ #버터향 \/ #주차/);
-  await expect(page.getByRole('button', { name: '9:16' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('tab', { name: '사진' }).click();
+  await expect(page.getByLabel('비율', { exact: true })).toHaveValue('9:16');
+  await page.getByRole('tab', { name: '시작' }).click();
   await page.getByRole('button', { name: '시안 2: 릴스 숫자 강조' }).click();
   await expect(preview).toHaveAttribute('aria-label', /^썸네일 미리보기: 성수 빵집 \/ 소금빵 \//); // 원고에 없는 숫자(99,999원)는 버리고 강조 단어로
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

@@ -84,9 +84,13 @@ test('썸네일 T1·T2 틀(T3는 숨김)과 AI로 글자 짜기: 강조 단어·
   await expect(page.getByText('저장됨')).toBeVisible();
   await page.getByRole('button', { name: '썸네일 만들기' }).click();
   const preview = page.getByRole('img', { name: /^썸네일 미리보기/ });
+  await page.getByRole('button', { name: /^틀에서 직접 시작/ }).click();
   await page.getByRole('button', { name: '틀: T1 강조 3단' }).click();
   await expect(preview).toHaveAttribute('aria-label', '썸네일 미리보기: 성수 소금빵 맛집 / 솔직 후기');
+  await page.getByRole('tab', { name: '글자' }).click();
+  await page.getByRole('button', { name: /^더 꾸미기/ }).click();
   await expect(page.locator('#thumb-accent')).toHaveValue('소금빵'); // 제목에서 가장 긴 낱말
+  await page.getByRole('tab', { name: '시작' }).click();
   await page.getByRole('button', { name: '틀: T2 모눈 노트' }).click();
   await expect(preview).toHaveAttribute('aria-label', /^썸네일 미리보기: 01 \/ 성수 소금빵 맛집/);
   // T4 포스터: 위 작은 라벨(테두리) → 큰 명조 제목 → 작은 설명(가게 이름은 AI·직접 넣을 때만)
@@ -100,13 +104,14 @@ test('썸네일 T1·T2 틀(T3는 숨김)과 AI로 글자 짜기: 강조 단어·
   await expect(preview).toHaveAttribute('aria-label', '썸네일 미리보기: 01 / 성수 소금빵 오픈런 후기 / 아침 8시 반이 덜 붐벼요 / 구름베이커리 성수');
   await page.getByRole('button', { name: '틀: T1 강조 3단' }).click();
   await expect(preview).toHaveAttribute('aria-label', /^썸네일 미리보기: 구름베이커리 성수 \/ 성수 소금빵\n오픈런 후기 \/ 겉바속촉 버터 향 3,500원$/);
+  await page.getByRole('tab', { name: '글자' }).click();
   await page.locator('#thumb-accent').fill('없는말');
   await expect(page.getByRole('group', { name: '강조 단어' })).toContainText('글자 안에 이 단어가 없어요');
   await page.locator('#thumb-accent').fill('오픈런');
   await page.getByRole('group', { name: '강조 글꼴' }).getByRole('button', { name: '기본' }).click();
-  await page.getByRole('group', { name: '글자 바탕' }).getByRole('button', { name: '테두리' }).click();
-  // 소유자 결정(2026-11-29): 글자 바탕 '말풍선' 버튼은 화면에서 뺌
-  await expect(page.getByRole('group', { name: '글자 바탕' }).getByRole('button', { name: '말풍선' })).toHaveCount(0);
+  await page.getByLabel('글자 바탕', { exact: true }).selectOption('pill');
+  // 소유자 결정(2026-11-29): 글자 바탕 '말풍선'은 화면에서 뺌
+  await expect(page.getByLabel('글자 바탕', { exact: true }).locator('option', { hasText: '말풍선' })).toHaveCount(0);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '썸네일 받기(JPG)' }).click()]);
   expect(download.suggestedFilename()).toMatch(/^minilog_thumbnail_\d{8}\.jpg$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
