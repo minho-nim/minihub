@@ -6,6 +6,7 @@ import { build } from 'esbuild'
 // 실제 서버 함수를 같은 메모리 DB에서 실행한다.
 const {outputFiles} = await build({
   stdin:{resolveDir:process.cwd(),contents:`
+    export { progress as bindProgress } from './src/progress'
     export { readings, withSeoulSky } from './src/sky'
     export { onRequest as studio } from './functions/api/studio'
     export { onRequest as plush } from './functions/api/plush'
@@ -20,7 +21,7 @@ const {outputFiles} = await build({
   `},
   platform:'node',format:'esm',bundle:true,write:false
 })
-const {readings,withSeoulSky,studio,plush,progress,gate,login,logout,me,record,loginIdHandler,sha256Hex,sessionFinish} =
+const {readings,withSeoulSky,bindProgress,studio,plush,progress,gate,login,logout,me,record,loginIdHandler,sha256Hex,sessionFinish} =
   await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 막는다',async t=>{
@@ -83,7 +84,7 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
       assert.equal((await request(path,()=>assert.fail(path),undefined,method)).status,401)
     }
   }
-  for(const path of ['','try/extra','boot.js','try.html','props-12345678.png','props-extra-12345678.webp']){
+  for(const path of ['','try/extra','boot.js','segment-test.js','try.html','props-12345678.png','props-extra-12345678.webp']){
     assert.equal((await request(path,()=>assert.fail(path))).status,302)
   }
   assert.equal((await asset()).status,302)
@@ -297,4 +298,9 @@ test('체험판은 게임 실행 전부터 로고와 로그인·초기화를 표
  assert.ok(page.includes('<script async src="/trial-a.js"'))
  assert.ok(page.indexOf('id="trialForecast"')>page.indexOf('<script async'))
  assert.ok(!page.includes('src="game.js"'))
+})
+
+test('동시에 읽은 로그인과 기록의 계정이 다르면 저장 처리 전에 중단한다',()=>{
+ const cloud={user:'D',revision:0,state:null}
+ assert.throws(()=>bindProgress('C',cloud,()=>{}),/계정 변경/)
 })

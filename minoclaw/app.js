@@ -1,4 +1,4 @@
-import {clipTable,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
+import {clipTable,rotationClock,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
 import {ringCabinet} from './ring-cabinet.js'
 import {samePressure} from './pressure.js'
 import {attemptRuns,winCaption,gripPower} from './attempts.js'
@@ -31,7 +31,8 @@ const startOnRing=trial&&document.body.hasAttribute('data-ring')
 const stock=trial?trialIds.map(i=>allStock[i]):allStock
 ;prepareStock(stock).then(start).catch(error=>{
  console.error(error)
- if(trial)$('trialStatus').textContent='인형을 불러오지 못했어요. 새로고침해 주세요.'
+ const status=$(trial?'trialStatus':'gameStatus')
+ if(status)status.textContent='인형을 불러오지 못했어요. 새로고침해 주세요.'
  $('coin').disabled=true
  $('coin').textContent='인형 로딩 실패'
  $('toast').hidden=false
@@ -332,6 +333,7 @@ designs.forEach(register)
 function safeRead(s){try{return JSON.parse(s)}catch{return null}}
 let ringMode=false,carousel,renderRing,ringPlays=0,ringWins=0
 let ringArmed=false,ringInside=false,ringZoom=0
+const wheelClock=rotationClock()
 let owned=[0],selected=0,points=0
 const profile=()=>machines[selected]
 const scale=()=>profile().size/.93
@@ -714,15 +716,22 @@ let focus=0,inside=false,viewChosen=false
 const homeYaw=.258,homePitch=.105
 let yaw=homeYaw,pitch=homePitch,zoom=1,dirty=true
 let quality=1,slow=0,fast=0,viewHeight=14.38
+let lastWidth=0,lastHeight=0
 function resize(){
- let w=canvas.clientWidth,h=canvas.clientHeight
- renderer.setPixelRatio(Math.min(devicePixelRatio,ringMode?1.9:1.4,960/Math.max(w,h))*(ringMode?Math.max(.82,quality):quality))
- renderer.setSize(w,h,false)
+ const w=canvas.clientWidth,h=canvas.clientHeight
+ if(!w||!h)return
+ const base=Math.min(devicePixelRatio,ringMode?1.55:1.4,(ringMode?860:960)/Math.max(w,h))
+ // Preserve the edge of the narrow clip on low-DPI screens. Restore
+ // clarity at rest without resetting the measured playing quality.
+ const ratio=ringMode?(!ringArmed&&ringZoom===0?base:Math.max(Math.min(.8,base),base*quality)):base*quality
+ if(w===lastWidth&&h===lastHeight&&ratio===renderer.getPixelRatio())return
+ lastWidth=w;lastHeight=h
+ renderer.setDrawingBufferSize(w,h,ratio)
  viewHeight=Math.max(14.38,9.46*h/w)
  camera.aspect=w/h
  dirty=true
 }
-new ResizeObserver(resize).observe(canvas);resize()
+new ResizeObserver(resize).observe(canvas);if(!startOnRing)resize()
 function frame(){
  marquee.material.opacity=1-T.MathUtils.smoothstep(focus,.36,.77)
  marquee.visible=marquee.material.opacity>0
@@ -948,8 +957,10 @@ function insert(){
  if(ringMode){
   if(ringArmed||carousel.shot||document.hidden)return
   enableSound();tone(910);tone(1450,.28,.1)
+  wheelClock.reset()
   ringArmed=ringInside=true
   ringControls()
+  resize()
   ringMessage('','','흰 클립 뒤쪽이 팁 아래에 오면 눌러요')
   aimRing()
   last=performance.now()
@@ -1064,7 +1075,7 @@ function switchRing(active){
   $('focus').textContent=inside?'전체 보기':'내부 보기'
  }
  canvas.ariaLabel=active?'회전 클립 뽑기 기계':'미노클로 인형뽑기 기계'
- quality=1;slow=fast=0
+ quality=1;slow=fast=0;dirty=true
  resize();last=performance.now();refresh()
 }
 const sight=$('ringSight'),needle=$('ringNeedle'),feedback=$('ringFeedback')
@@ -1261,7 +1272,7 @@ $('book').onclick=()=>{
 function blur(){stop();viewTouches.clear();if(g.phase==='aim'&&!g.paused)$('pause').click()}
 window.onblur=blur;document.onvisibilitychange=()=>{
  if(document.hidden)blur()
- else if(ringMode)last=performance.now()
+ else if(ringMode){wheelClock.reset();last=performance.now()}
 }
 const keyMap={ArrowUp:0,ArrowLeft:1,ArrowRight:2,ArrowDown:3,KeyW:0,KeyA:1,KeyD:2,KeyS:3}
 window.onkeydown=e=>{
@@ -1973,9 +1984,9 @@ function loop(now){
  }
  let dt=Math.max(0,(now-last)/1000);last=Math.max(now,last)
  if(submitted&&!g.paused&&(ringMode||g.phase!=='idle'||playing)&&!document.hidden){
-  slow=dt>.033?slow+(dt>.08?2:1):Math.max(0,slow-1)
+  slow=dt>(ringMode?.026:.033)?slow+(dt>.08?2:1):Math.max(0,slow-1)
   fast=dt<.021?fast+1:0
-  const floorQuality=dt>.08?.5:.64
+  const floorQuality=ringMode?(dt>.08?.64:.76):dt>.08?.5:.64
   // Avoid repeated canvas reallocations on very slow frames.
   if(slow>=6&&quality>floorQuality){quality=dt>.08?floorQuality:Math.max(floorQuality,quality-.18);slow=fast=0;resize()}
   else if(fast>=150&&quality<1){quality=Math.min(1,quality+.18);fast=slow=0;resize()}
@@ -1983,10 +1994,14 @@ function loop(now){
  if(ringMode){
   submitted=dirty||!g.paused&&(ringArmed||ringZoom!==Number(ringInside))
   if(!g.paused){
-   if(ringArmed)stepRing(Math.min(dt,.12))
-   ringZoom+=clamp(Number(ringInside)-ringZoom,-dt*2,dt*2)
+   const elapsed=Math.min(dt,.12)
+   const motion=ringArmed&&!carousel.shot?wheelClock.step(elapsed):elapsed
+   if(ringArmed)stepRing(motion)
+   const returning=!ringArmed&&ringZoom>0
+   ringZoom+=clamp(Number(ringInside)-ringZoom,-motion*2,motion*2)
+   if(returning&&!ringZoom)resize()
   }
-  if(submitted)renderRing(renderer,carousel,camera.aspect,ringZoom,ringArmed)
+  if(submitted)renderRing(renderer,carousel,camera.aspect,ringZoom)
   dirty=false;requestAnimationFrame(loop);return
  }
  if(!g.paused&&g.phase!=='idle'){
@@ -2034,15 +2049,16 @@ function loop(now){
  if(dirty&&!playing)draw()
  requestAnimationFrame(loop)
 }
-document.fonts.ready.then(()=>dirty=true)
+document.fonts.ready.then(()=>{if(!ringMode)dirty=true})
 if(startOnRing){
  switchRing(true)
- if(renderRing)renderRing(renderer,carousel,camera.aspect,ringZoom,ringArmed)
+ if(renderRing)renderRing(renderer,carousel,camera.aspect,ringZoom)
  dirty=false
 }else draw()
 requestAnimationFrame(loop)
-if(trial){
- $('trialStatus').remove()
+const loading=$(trial?'trialStatus':'gameStatus')
+if(loading){
+ loading.remove()
  document.querySelector('main').inert=false
  document.querySelector('header').inert=false
 }

@@ -14,10 +14,10 @@ export function clipTable(ids){
 }
 // The round rubber foot must land completely on the flat part of the lid.
 // These same dimensions are used by the render geometry.
-export const axis=1.69, halfWidth=.129, bevel=.046, clipTop=.46
+export const axis=1.69, halfWidth=.106, bevel=.038, clipTop=.46
 export const pivotZ=2.18,pivotY=.249,fullAngle=.269
-export const length=.378, foot=.069
-export const radiusAt=h=>foot-.01*Math.min(1,h/.045)+.008*Math.min(1,h/length)
+export const length=.378, foot=.056
+export const radiusAt=h=>foot-.008*Math.min(1,h/.045)+.006*Math.min(1,h/length)
 export const tolerance=Math.asin((halfWidth-bevel-foot)/axis)/omega
 export const hangerRadius=2.733, hangerY=railHeight+.203
 const brake=.06,clearance=.365
@@ -25,6 +25,23 @@ export const touch=.215,lead=0,release=touch+.036,unlock=touch+.046
 const lift=unlock+.092,raised=lift+.055
 const bottom=unlock+Math.sqrt(2*(hangerY-chuteFloor+.6)/gravity)
 export const timingMark=table=>targetMark(table,lead)
+
+// Spread one late draw over the next few frames. No extrapolation: the
+// original time budget is conserved, and a press always uses the last pose.
+export function rotationClock(){
+ let interval=0,remaining=0
+ function reset(){interval=remaining=0}
+ function step(dt){
+  if(dt<=0)return 0
+  if(!interval)interval=dt
+  const elapsed=dt+remaining
+  const motion=Math.min(elapsed,Math.max(1/60,interval*1.5),dt+interval*.25)
+  interval+=(dt-interval)*.2
+  remaining=elapsed-motion
+  return motion
+ }
+ return {step,reset}
+}
 const clamp=u=>Math.max(0,Math.min(1,u))
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 // The visible station is locked at button-down, including the descent.

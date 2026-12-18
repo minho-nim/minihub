@@ -35,10 +35,10 @@ async function forecast(){
     return []
   }
 }
-export async function withSeoulSky(response:Response,trial=false){
+export async function withSeoulSky(response:Response,stream=false){
   if(typeof HTMLRewriter==='undefined'||!response.ok||!response.headers.get('content-type')?.includes('text/html'))return response
   const pending=forecast()
-  if(trial){
+  if(stream){
     // The header and async game script can stream before the forecast.
     // Await only at the last element, after all interactive markup.
     return new HTMLRewriter().on('#trialForecast',{async element(el){

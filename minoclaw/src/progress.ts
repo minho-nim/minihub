@@ -2,16 +2,19 @@ import {api,ApiError} from '../../shared/client/api';
 type Save = {shelves?:number[];points:number;owned:number[];selected:number;collection:[string,number][];skins:number[];lighting:number};
 type Snapshot = {user:string;revision:number;state:Save|null};
 
-export async function progress(user:string, leave:()=>void) {
-  const key='minoPending:'+user;
-  let cloud:Snapshot;
-  try { cloud=await api<Snapshot>('/api/progress'); }
+export async function readProgress() {
+  try { return await api<Snapshot>('/api/progress'); }
   catch(e){
     if(e instanceof ApiError&&[401,403].includes(e.status))throw e;
     alert('클라우드 기록을 불러오지 못했어요. 기존 기록을 보호하려면 다시 연결해 주세요.');
     throw e;
   }
+}
+
+// Validate both responses before reading pending edits or installing save handlers.
+export function progress(user:string, cloud:Snapshot, leave:()=>void) {
   if(cloud.user!==user)throw new Error('계정 변경');
+  const key='minoPending:'+user;
   let revision=cloud.revision, writing=false, conflict=false;
   let queued:Save|null=null;
   const status=document.createElement('small');

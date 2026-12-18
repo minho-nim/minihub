@@ -1,3 +1,4 @@
+import {applyGrain} from './cloth-grain.js'
 import {brushedGanadi} from './ganadi-fleece.js'
 import {cutOutfit} from './stock/collection.js'
 import {ganadiKey,outfitKey,isOutfit} from './lineup.js'
@@ -46,7 +47,7 @@ export async function loadStitches(id,src){
  await photo.decode()
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=512
- const c=canvas.getContext('2d')
+ const c=canvas.getContext('2d',{willReadFrequently:true})
  c.drawImage(photo,0,0,512,512)
  swatches.set(id,c.getImageData(0,0,512,512).data)
 }
@@ -56,7 +57,7 @@ const makeSkin=(kind,belly=false)=>{
  const canvas=document.createElement('canvas')
  const factor=cabinet?(belly?.5:1):1.5
  canvas.width=1024*factor;canvas.height=512*factor
- const c=canvas.getContext('2d')
+ const c=canvas.getContext('2d',{willReadFrequently:true})
  c.scale(factor,factor)
  c.fillStyle=fabrics[kind]
  c.fillRect(0,0,1024,512)
@@ -227,12 +228,12 @@ const makeSkin=(kind,belly=false)=>{
     if(sample[from+3]<245||data[to+1]<100)continue
     // Continue the same nap past the mask with an unmarked cheek swatch.
     const clean=((123+Math.round(Math.abs((sy%116)-58)))*512+218+Math.abs((sx%144)-72))*4
+    const fiber=T.MathUtils.smoothstep(sample[from+1],97,185)
     for(let k=0;k<3;k++){
      const fur=sample[clean+k]
      const shade=fur+(sample[from+k]-fur)*mask
      // The reference includes the illumination of the original muzzle.
      // Retain the dark embroidery, remove the second shadow on light pile.
-     const fiber=T.MathUtils.smoothstep(sample[from+1],97,185)
      const thread=shade*(k===0?1.047:k===1?1.094:1.109)
      const neutral=249+(shade-217)*.36
      data[to+k]+=(T.MathUtils.lerp(thread,neutral,fiber)-data[to+k])*weight
@@ -240,26 +241,7 @@ const makeSkin=(kind,belly=false)=>{
    }
   }
  }
- const relief=new Uint8Array(w*h)
- let seed=178
- const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)-.5
- const nap=new Float32Array(w)
- for(let y=0;y<h;y++){
-  const tilt=.24*Math.sin(y*.031)
-  for(let x=0;x<w;x++){
-   const n=y*w+x,i=n*4
-   const cloth=data[i+1]>100||data[i+2]>93||data[i]>142
-   const wind=tilt+.23*Math.sin(x*.038+y*.019)
-   const neighbour=nap[(x+(wind>0?1:w-1))%w]
-   const tuft=nap[x]=.84*(nap[x]+(neighbour-nap[x])*Math.abs(wind))+random()
-   const stitch=Math.sin((y+.36*x+Math.sin(x*.04)*2)*1.73)
-   const clump=Math.sin(.042*x+.069*y+Math.sin(.031*x)*4)*Math.sin(.091*x-.026*y)
-   const clean=whiteFleece(kind+3)&&Math.min(data[i],data[i+1],data[i+2])>186
-   const grain=cloth?(tuft*16+random()*13+clump*4)*(clean?.59:1):stitch*24+random()*6
-   relief[n]=cloth?Math.max(0,Math.min(175,80+tuft*38)):207+stitch*42
-   for(let j=0;j<3;j++)data[i+j]+=grain
-  }
- }
+ const relief=applyGrain(data,w,h,whiteFleece(kind+3))
  c.putImageData(pix,0,0)
  const texture=new T.CanvasTexture(canvas)
  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4

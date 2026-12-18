@@ -5,25 +5,56 @@ import {buildPlush} from './plush.js'
 import {clipCount as slots,clipPitch as pitch,touch,release,railHeight,chuteFloor,chuteHalf,axis,halfWidth,bevel,clipTop,pivotY,pivotZ,preload,noseRise,length,tipSection,probePose,hangerRadius,hangerY,clipAngle,prizePose} from './slot-drive.js'
 
 // Combine fixed trim once. Leave the plate, plunger and hanging prizes independent.
-function batch(root,glass=false){
+function batch(root,glass=false,paint=null){
  const groups=new Map()
  root.updateMatrixWorld()
  const inverse=root.matrixWorld.clone().invert()
  root.traverse(o=>{
   if(!o.isMesh||o.material.transparent&&!glass)return
-  if(!groups.has(o.material))groups.set(o.material,[])
-  groups.get(o.material).push(o)
+  const m=o.material
+  const key=paint&&m.isMeshPhongMaterial&&!m.envMap&&!m.map?paint:m
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(o)
  })
  for(const [material,parts] of groups){
   if(parts.length<2)continue
   const pieces=parts.map(part=>{
    const geo=part.geometry.index?part.geometry.toNonIndexed():part.geometry.clone()
+   if(material===paint){
+    const colors=new Float32Array(geo.attributes.position.count*3)
+    for(let i=0;i<colors.length;i+=3)part.material.color.toArray(colors,i)
+    geo.setAttribute('color',new T.BufferAttribute(colors,3))
+   }
    geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,part.matrixWorld))
    part.removeFromParent()
    return geo
   })
   root.add(new T.Mesh(mergeGeometries(pieces),material))
   pieces.forEach(g=>g.dispose())
+ }
+}
+
+// Each of the 16 stations has identical hardware. Keep a single copy of
+// each part on the GPU. The three sets move about different pivots.
+function aroundWheel(wheel,template){
+ batch(template)
+ const pieces=[]
+ template.updateMatrixWorld()
+ template.traverse(part=>{
+  if(!part.isMesh)return
+  const copies=new T.InstancedMesh(part.geometry,part.material,slots)
+  copies.frustumCulled=false
+  wheel.add(copies)
+  pieces.push({copies,local:part.matrixWorld})
+ })
+ const transform=new T.Matrix4(),m=new T.Matrix4()
+ const placement=Array.from({length:slots},(_,i)=>new T.Matrix4().makeRotationY(i*pitch))
+ return (i,pose)=>{
+  transform.multiplyMatrices(placement[i],pose)
+  for(const {copies,local} of pieces){
+   copies.setMatrixAt(i,m.multiplyMatrices(transform,local))
+   copies.instanceMatrix.needsUpdate=true
+  }
  }
 }
 
@@ -229,7 +260,7 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
  const rubber=new T.MeshPhongMaterial({color:0xff5488,emissive:0x9e123b,
   shininess:18,specular:0xffd4cb,
   envMap:studio,reflectivity:.105,combine:T.MixOperation})
- const tip=mesh(scene,new T.CylinderGeometry(1,1,length,36,36),rubber,0,0,axis)
+ const tip=mesh(scene,new T.CylinderGeometry(1,1,length,20,24),rubber,0,0,axis)
  const positions=tip.geometry.attributes.position
  const rest=positions.array.slice()
  cyl(rod,chrome,0,.008,0,.136,.034)
@@ -256,7 +287,7 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
  }
  // Like a clothespin, one long top arm pivots over the fixed lower arm.
  // The spring, shaft and the lower pad stay in the wheel's rest frame.
- const clips=[]
+ const station=new T.Group(),lever=new T.Group(),pad=new T.Group()
  const resin=new T.MeshPhongMaterial({color:0xecebec,specular:0xfff7ee,shininess:39,
   envMap:studio,reflectivity:.1,combine:T.MixOperation})
  const silicone=0xaa705a,ivory=0xf6f2ea
@@ -268,8 +299,7 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
  ring(wheel,ice,.046,2.455,.013)
  ring(wheel,platter,-.079,2.456,.035)
  ring(wheel,pink,-.105,1.92,.018)
- for(let i=0;i<slots;i++){
-  const station=group(wheel);station.rotation.y=i*pitch
+ {
   box(station,resin,0,.096,2.116,width-.012,.09,1.21,.016)
   box(station,ivory,0,.164,pivotZ,width-.084,.20,.245,.018)
   box(station,silicone,0,seat-.034,2.616,width-.022,.068,.212,.014)
@@ -277,50 +307,59 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   for(const side of [-1,1]){
    const x=side*(halfWidth+.001)
    ball(station,chrome,side*(halfWidth+.025),pivotY,pivotZ,.019,.039,.039)
-   const coil=mesh(station,new T.TorusGeometry(.074,.012,6,20),chrome,x,pivotY,pivotZ)
+   const coil=mesh(station,new T.TorusGeometry(.074,.012,5,14),chrome,x,pivotY,pivotZ)
    coil.rotation.y=pi/2
    bar(station,steel,[x,pivotY,pivotZ-.075],[x,.124,pivotZ-.255],.011)
   }
  }
  batch(shell);batch(wheel,true)
- for(let i=0;i<slots;i++){
-  const station=group(wheel);station.rotation.y=i*pitch
-  const lever=group(station,0,pivotY,pivotZ)
+ {
   box(lever,resin,0,clipTop-pivotY-.062,2.07-pivotZ,width,.124,1.31,bevel)
   // The inlay spans exactly the flat area that can support the foot.
   box(lever,0x67d8ce,0,clipTop-pivotY,axis-pivotZ,2*(halfWidth-bevel),.002,.32,0)
   for(const side of [-1,1]){
-   box(lever,ivory,side*(halfWidth-.04),.067,0,.063,.226,.17,.023)
-   box(lever,0x777984,side*(halfWidth-.061),clipTop-pivotY-.003,.049,.022,.006,.392,.002)
-   box(lever,chrome,side*(halfWidth-.061),clipTop-pivotY,.053,.011,.005,.343,.002)
+   box(lever,ivory,side*(halfWidth-.034),.067,0,.055,.226,.17,.023)
+   box(lever,0x777984,side*(halfWidth-.047),clipTop-pivotY-.003,.049,.022,.006,.392,0)
+   box(lever,chrome,side*(halfWidth-.047),clipTop-pivotY,.053,.011,.005,.343,0)
    bar(lever,steel,[side*(halfWidth+.001),.008,.075],[side*(halfWidth+.001),.119,.27],.011)
   }
   box(lever,resin,0,.093,.428,width-.016,.099,.214,.02)
-  for(let j=-2;j<=2;j++)box(lever,ivory,.043*j,.11,.542,.023,.085,.014,.004)
-  batch(lever)
-  const rubber=group(lever,0,.05,.436)
-  box(rubber,silicone,0,-.048,0,width-.022,.096,.212,.012)
-  clips.push({lever,rubber})
+  for(let j=-2;j<=2;j++)box(lever,ivory,.035*j,.11,.542,.019,.085,.014,0)
+  box(pad,silicone,0,-.048,0,width-.022,.096,.212,.012)
  }
+ const fixed=aroundWheel(wheel,station),arm=aroundWheel(wheel,lever),jaw=aroundWheel(wheel,pad)
+ const hinge=new T.Matrix4(),nose=new T.Matrix4(),rubberBase=new T.Matrix4()
+ function setClip(i,a){
+  hinge.makeRotationX(-a).setPosition(0,pivotY,pivotZ)
+  arm(i,hinge)
+  rubberBase.makeScale(1,1+Math.min(preload,noseRise(a))/.096,1).setPosition(0,.05,.436)
+  jaw(i,nose.multiplyMatrices(hinge,rubberBase))
+ }
+ const origin=new T.Matrix4()
+ for(let i=0;i<slots;i++){
+  fixed(i,origin)
+  setClip(i,0)
+ }
+ let moving=-1,lastAngle=0
  const prizes=new Map(),cloth=new Map()
+ const paint=new T.MeshPhongMaterial({vertexColors:true,specular:0x393147,shininess:32})
  for(const s of [-1,1])for(let j=0;j<4;j++)box(shell,indicator,s*(.43+j*.20),deck+.066,1.428,.128,.025,.04,0)
  function hanger(id){
   if(prizes.has(id))return prizes.get(id)
-  const mount=group(scene)
+  const mount=group(scene),trim=group(mount)
   // Two strands meet inside the pads and lead to a split ring on the toy.
-  const hoop=mesh(mount,new T.TorusGeometry(.066,.015,8,24),gold,0,-.403,0)
+  const hoop=mesh(mount,new T.TorusGeometry(.066,.015,6,16),gold,0,-.403,0)
   for(const side of [-1,1]){
-   bar(mount,0x73553d,[side*.030,0,0],[side*.053,-.385,0],.014)
+   bar(trim,0x73553d,[side*.030,0,0],[side*.053,-.385,0],.014)
   }
-  bar(mount,0x73553d,[-.03,0,0],[.03,0,0],.014)
-  const tag=group(mount,.028,-.403,.055)
+  bar(trim,0x73553d,[-.03,0,0],[.03,0,0],.014)
+  const tag=group(trim,.028,-.403,.055)
   tag.rotation.z=id%2?.57:-.54
-  box(tag,0x9f91d4,0,-.157,0,.243,.342,.015,.007)
+  box(tag,0x9f91d4,0,-.157,0,.243,.342,.015,0)
   ball(tag,chrome,0,-.019,.011,.019,.019,.007)
-  box(tag,ice,0,-.135,.01,.172,.116,.003,.001)
+  box(tag,ice,0,-.135,.01,.172,.116,.003,0)
   for(let j=0;j<11;j++)box(tag,steel,-.071+.014*j,-.134,.013,j%3?.005:.01,.085,.003,0)
-  box(tag,peach,0,-.246,.01,.158,.026,.005,.002)
-  batch(tag)
+  box(tag,peach,0,-.246,.01,.158,.026,.005,0)
   const toy=group(mount)
   buildPlush(toy,stock[id].patternId)
   // Use the fabric textures, without the claw cabinet's floor, jaw and pile shader.
@@ -336,14 +375,15 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   toy.updateMatrixWorld(true)
   const ray=new T.Raycaster(new T.Vector3(0,0,0),new T.Vector3(0,-1,0))
   const top=ray.intersectObject(toy)[0]?.distance??.64
-  cyl(mount,chrome,0,-(top+.443)/2,0,.02,top-.413)
-  box(mount,0xf87998,0,-top+.025,0,.078,.102,.048)
+  cyl(trim,chrome,0,-(top+.443)/2,0,.02,top-.413)
+  box(trim,0xf87998,0,-top+.025,0,.078,.102,.048)
+  batch(trim,false,paint)
   ball(mount,gold,0,-.465,0,.038)
   const prize={mount,hoop}
   prizes.set(id,prize)
   return prize
  }
- function draw(renderer,table,aspect,zoom,playing){
+ function draw(renderer,table,aspect,zoom){
   const shot=table.shot
   const decided=shot&&shot.time>=shot.decision
   const color=shot?.clears?0x44ffcb:shot?.seated?0xffba48:0xff4735
@@ -356,12 +396,14 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   litGold.emissiveIntensity=decided?.58:.24
   wheel.rotation.y=table.angle
   drive(table)
+  const active=shot?.index??-1
+  const angle=active<0?0:clipAngle(table,active)
+  if(moving!==active&&moving>=0&&lastAngle)setClip(moving,0)
+  if(active>=0&&(moving!==active||lastAngle!==angle))setClip(active,angle)
+  moving=active;lastAngle=angle
   for(const {mount} of prizes.values())mount.visible=false
   table.ids.forEach((id,i)=>{
    const selected=shot?.index===i
-   const a=clipAngle(table,i)
-   clips[i].lever.rotation.x=-a
-   clips[i].rubber.scale.y=1+Math.min(preload,noseRise(a))/.096
    if(id==null||table.empty.has(i))return
    const {mount,hoop}=hanger(id)
    hoop.material=selected?litGold:gold
@@ -381,13 +423,6 @@ export function ringCabinet(stock,{put,group,mesh,box,cyl,ball,bar,texture,chrom
   camera.aspect=aspect
   const slope=mix(Math.max(5.71,3.95/aspect)/13.6,Math.max(4.03,3.31/aspect)/10.3)
   camera.fov=T.MathUtils.radToDeg(2*Math.atan(slope/(1+.11*press)))
-  // Reserve room for the scale in full view while the wheel is armed.
-  const room=playing?(1-inside)*Math.min(.24,92/renderer.domElement.clientHeight):0
-  camera.clearViewOffset()
-  if(room>0){
-   camera.zoom=1-room
-   camera.setViewOffset(aspect*1000,1000,0,-500*room,aspect*1000,1000)
-  }else camera.zoom=1
   camera.updateProjectionMatrix()
   renderer.render(scene,camera)
  }
