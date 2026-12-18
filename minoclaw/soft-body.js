@@ -1,7 +1,7 @@
 import {prepareDetail,beginPatch,endPatch} from './render-budget.js'
 import {ganadiKey,isOutfit} from './lineup.js'
 import {deckY,wallX,wallZ,frontRail,frontTop,lipTop,lipX,lipZ} from './cabinet.js'
-import {indent,stepPressure,samePressure,shapeSurface,dentProfile} from './pressure.js'
+import {indent,stepPressure,samePressure,shapeSurface,dentProfile,surfaceBounds,blockSize} from './pressure.js'
 import {stuffing,compress,cushionImpact,radiusAlong} from './stuffing.js'
 import {keepsakes} from './keepsakes.js'
 // Positions and radii use the same local coordinates as the sewn panels.
@@ -229,7 +229,12 @@ export function rigToy(t){
     neighbour=p.previous
     if(neighbour)span=p.rest.distanceTo(neighbour.rest)
    }
-   if(neighbour)links.push({tip:p,root:neighbour,span})
+   if(neighbour){
+    // Remember the second neighbour for a padded bend limit on tails
+    // as well as ears. No per-frame search through the chain.
+    const prior=chain===tails?links.find(link=>link.tip===neighbour)?.root:neighbour.previous
+    links.push({tip:p,root:neighbour,span,prior,chord:prior?p.rest.distanceTo(prior.rest):0})
+   }
    p.drape=new Vector3()
    p.correction=new Vector3()
    // Only the overlap already sewn into the root is intentional.
@@ -252,6 +257,7 @@ export function rigToy(t){
    p.bound=new Vector3()
    p.span=p.rest.distanceTo(body.rest)
   }
+  for(let i=1;i<pads.length;i++)pads[i].seam=pads[i].rest.distanceTo(pads[i-1].rest)
   limbs.push(pads)
  }
  // Parts that can project outside the core, even when too soft or
@@ -261,7 +267,9 @@ export function rigToy(t){
  for(const p of parts)reach=Math.max(reach,p.rest.length()+(p.reach??p.r))
  const supports=parts.filter(p=>p.kind==='body'||p.kind==='head'||p.kind==='foot')
  t.fill=stuffing()
- t.rig={parts,panels,supports,ears,details,links,limbs,flexible:ears.concat(tails),longEars:ears.some(p=>p.mobility),reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ const longEars=ears.some(p=>p.mobility)
+ const solidPanels=longEars?panels.filter(p=>!p.mobility):panels
+ t.rig={parts,panels,solidPanels,supports,ears,details,links,limbs,flexible:ears.concat(tails),longEars,reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
  pose(t)
 }
 export function pose(t){
@@ -269,6 +277,11 @@ export function pose(t){
  q.copy(t.obj.quaternion)
  down.set(0,-1,0).applyQuaternion(q)
  com.copy(center).applyQuaternion(q).multiplyScalar(t.size)
+ // Pack the broad-phase data while the pose is hot. Full precision is
+ // needed here: two almost equal contacts can load different seams.
+ if(!t.rig.contactBounds||t.rig.contactBounds.length!==4*parts.length)t.rig.contactBounds=new Float64Array(4*parts.length)
+ const bounds=t.rig.contactBounds
+ let index=0
  let weight=0,ceiling=-Infinity,left=Infinity,right=-Infinity,low=Infinity,back=Infinity,front=-Infinity
  for(const p of parts){
   p.world.copy(p.rest).add(p.delta).applyQuaternion(q).multiplyScalar(t.size)
@@ -276,6 +289,8 @@ export function pose(t){
   // Reuse the pose pass to bound all cloth, including a dangling ear.
   // Most small parts can skip the entire neighbouring pad list.
   const r=(p.reach??p.r)*t.size*1.11
+  bounds[index++]=p.world.x;bounds[index++]=p.world.y
+  bounds[index++]=p.world.z;bounds[index++]=r
   ceiling=Math.max(ceiling,p.world.y+r);low=Math.min(low,p.world.y-r)
   left=Math.min(left,p.world.x-r);right=Math.max(right,p.world.x+r)
   back=Math.min(back,p.world.z-r);front=Math.max(front,p.world.z+r)
@@ -372,7 +387,7 @@ export function nest(top,base,weight){
  if(!base?.rig?.supports?.length||!top.rig?.supports?.length||weight<=0)return
  const dx=top.x-base.x,dy=top.y-base.y,dz=top.z-base.z
  const patches=[]
- let total=0
+ let total=0,relief=0
  for(const p of top.rig.supports)for(const q of base.rig.supports){
   const x=dx+p.world.x-q.world.x,y=dy+p.world.y-q.world.y,z=dz+p.world.z-q.world.z
   if(y<=0)continue
@@ -382,6 +397,13 @@ export function nest(top,base,weight){
   if(ny<.25)continue
   const r=contactRadius(top,p,nx,ny,nz)+contactRadius(base,q,nx,ny,nz)
   if(d>=r)continue
+  // The soft support plane can sit below a rotated head or belly.
+  // Once both layers of filling bottom out, use the actual patch normal
+  // to restore height without kicking the lower toys sideways.
+  if(ny>.45&&p.kind!=='foot'&&q.kind!=='foot'){
+   const allowance=p.kind==='head'&&q.kind==='head'?.14:.18
+   relief=Math.max(relief,(r*(1-allowance)-d)/ny)
+  }
   const area=(r-d)*ny*ny*Math.min(p.r*top.size,q.r*base.size)
   patches.push({p,q,nx,ny,nz,area,overlap:r-d})
   total+=area
@@ -389,6 +411,11 @@ export function nest(top,base,weight){
  if(!total)return
  // Fade in at first touch. A light brush must not take the whole load.
  const size=Math.min(top.size,base.size)
+ if(relief>0){
+  const required=dy+Math.min(.055*size,relief*.68)
+  if(top.second)top.bridgeY=Math.max(top.bridgeY,base.y+required)
+  else if(top.bearing===base)top.supportY=Math.max(top.supportY??0,required+.024*size)
+ }
  const force=Math.min(1.75,weight*2/(top.mass+base.mass),total/(.014*size*size))
  for(const {p,q,nx,ny,nz,area,overlap} of patches){
   const load=force*area/total
@@ -443,16 +470,9 @@ function protectSeams(rig,floorDistance){
  // exactly parallel to the ear. Their orientation may change freely.
  for(let pass=0;pass<(rig.longEars?16:7);pass++){
   let error=0
-  for(const {tip,root,span} of links){
-   if(tip.mobility){
-    // Keep the inside of a bend padded. Two spans may curve, but
-    // cannot reverse onto one another in a single joint.
-    if(root.previous){
-     const chord=tip.rest.distanceTo(root.previous.rest)
-     error=Math.max(error,projectSection(tip,root.previous,.79*chord,Infinity,tip.grounded))
-    }
-    error=Math.max(error,projectSection(tip,root,.91*span,1.055*span,tip.grounded))
-   }else error=Math.max(error,projectSection(tip,root,.86*span,1.09*span,tip.grounded))
+  for(const {tip,root,span,prior,chord} of links){
+   if(prior)error=Math.max(error,projectSection(tip,prior,(tip.mobility?.79:.74)*chord,Infinity,tip.grounded))
+   error=Math.max(error,projectSection(tip,root,(tip.mobility?.91:.87)*span,(tip.mobility?1.055:1.08)*span,tip.grounded))
   }
   for(const p of flexible){
    for(let j=0;j<2;j++)error=Math.max(error,projectSection(p,parts[j],p.clearance[j],Infinity,p.grounded))
@@ -519,6 +539,18 @@ function seatLimbs(t,deck,dt){
     p.delta.add(axis);p.bound.copy(axis)
     moved=true
    }
+  }
+  // Keep the padded wrist/ankle joined even if its two ends have
+  // different floor or grip loads. Preserve motion around the joint.
+  for(let i=1;i<pads.length;i++){
+   const p=pads[i],root=pads[i-1]
+   if(!(p.seam>.015))continue
+   const axis=seamDirection.subVectors(p.rest,root.rest).add(p.delta).sub(root.delta)
+   const length=axis.length(),goal=clamp(length,p.seam*.76,p.seam*1.16)
+   if(length===goal)continue
+   if(length>1e-6)axis.multiplyScalar(goal/length-1)
+   else axis.subVectors(p.rest,root.rest).setLength(goal)
+   p.delta.add(axis);p.bound.add(axis);moved=true
   }
  }
  if(moved){t.rig.awake=true;pose(t)}
@@ -1048,19 +1080,24 @@ export function clothStops(toys){
 // Reuse the floor projection for a local, two-sided fabric contact.
 // The inner disk keeps the two surfaces on opposite sides of the patch.
 // Fade smoothly into the free cloth around the edge.
+// Multiple pressure planes touch the same deformed cloth. Bound runs
+// of vertices once, then expand affected bounds after each projection.
+let patchBoxes
 function sealSkin(t,skin,stops){
+ const attr=skin.mesh.geometry.attributes.position
+ const boxes=stops.length>=28&&attr.count>=128?(patchBoxes=surfaceBounds(attr.array,patchBoxes)):null
  for(let i=0;i<stops.length;i+=7){
   const n=patchNormal.fromArray(stops,i)
   const c=patchCentre.fromArray(stops,i+3)
   const h=-n.dot(c)
   c.applyMatrix4(skin.inverse)
-  flattenPatch(t,skin,n,h,c,stops[i+6])
+  flattenPatch(t,skin,n,h,c,stops[i+6],boxes)
  }
 }
 // A thin seam, ear lining or tuft can protrude past the sampled pads.
 // Flatten only cloth at the deck, in each mesh's own local coordinates.
 // The quadratic transition keeps both position and slope continuous.
-function flattenPatch(t,skin,n,h,centre=null,radius=0){
+function flattenPatch(t,skin,n,h,centre=null,radius=0,boxes=null){
  const attr=skin.mesh.geometry.attributes.position
  const m=skin.mesh===t.obj?null:skin.mesh.matrix.elements,e=skin.inverse.elements
  const scale=skin.scale,span=radius*1.55,vertices=attr.array
@@ -1068,25 +1105,41 @@ function flattenPatch(t,skin,n,h,centre=null,radius=0){
  const a=m?x*m[0]+y*m[1]+z*m[2]:x,b=m?x*m[4]+y*m[5]+z*m[6]:y
  const c=m?x*m[8]+y*m[9]+z*m[10]:z,k=m?h+x*m[12]+y*m[13]+z*m[14]:h
  const u=e[0]*x+e[4]*y+e[8]*z,v=e[1]*x+e[5]*y+e[9]*z,w=e[2]*x+e[6]*y+e[10]*z
- for(let i=0;i<vertices.length;i+=3){
-  const px=vertices[i],py=vertices[i+1],pz=vertices[i+2]
-  const gap=a*px+b*py+c*pz+k
-  if(gap>=.025)continue
-  let move=gap<-.025?-gap:(.025-gap)**2/.1
-  if(centre){
-   // The contact disk is tangent to the seam. Euclidean falloff alone
-   // misses a deeply embedded tip directly under its centre. Extend
-   // inward along the normal, keeping the far side of the toy intact.
-   if(gap< -2.1*radius)continue
-   const d2=((px-centre.x)*scale.x)**2+((py-centre.y)*scale.y)**2+((pz-centre.z)*scale.z)**2
-    -Math.min(1.96*radius*radius,gap*gap)
-   if(d2>=span*span)continue
-   if(d2>radius*radius){
-    const f=(span*span-d2)/(span*span-radius*radius)
-    move*=f*f*(3-2*f)
+ // The disk extends at most 1.55 radii tangent to the plane and
+ // 1.4 along its normal. A 2.09-radius box contains their full sweep.
+ const extent=2.09*radius,ex=extent/scale.x,ey=extent/scale.y,ez=extent/scale.z
+ const step=boxes?3*blockSize:vertices.length
+ for(let first=0,j=0;first<vertices.length;first+=step,j+=6){
+  if(boxes&&(centre.x+ex<boxes[j]||centre.y+ey<boxes[j+1]||centre.z+ez<boxes[j+2]||
+    centre.x-ex>boxes[j+3]||centre.y-ey>boxes[j+4]||centre.z-ez>boxes[j+5]))continue
+  const end=Math.min(first+step,vertices.length)
+  let shift=0
+  for(let i=first;i<end;i+=3){
+   const px=vertices[i],py=vertices[i+1],pz=vertices[i+2]
+   const gap=a*px+b*py+c*pz+k
+   if(gap>=.025)continue
+   let move=gap<-.025?-gap:(.025-gap)**2/.1
+   if(centre){
+    // The contact disk is tangent to the seam. Euclidean falloff alone
+    // misses a deeply embedded tip directly under its centre. Extend
+    // inward along the normal, keeping the far side of the toy intact.
+    if(gap< -2.1*radius)continue
+    const d2=((px-centre.x)*scale.x)**2+((py-centre.y)*scale.y)**2+((pz-centre.z)*scale.z)**2
+     -Math.min(1.96*radius*radius,gap*gap)
+    if(d2>=span*span)continue
+    if(d2>radius*radius){
+     const f=(span*span-d2)/(span*span-radius*radius)
+     move*=f*f*(3-2*f)
+    }
    }
+   vertices[i]=px+u*move;vertices[i+1]=py+v*move;vertices[i+2]=pz+w*move
+   shift=Math.max(shift,move)
   }
-  vertices[i]=px+u*move;vertices[i+1]=py+v*move;vertices[i+2]=pz+w*move
+  if(boxes&&shift){
+   boxes[j]+=Math.min(0,u*shift);boxes[j+3]+=Math.max(0,u*shift)
+   boxes[j+1]+=Math.min(0,v*shift);boxes[j+4]+=Math.max(0,v*shift)
+   boxes[j+2]+=Math.min(0,w*shift);boxes[j+5]+=Math.max(0,w*shift)
+  }
  }
 }
 // Rotate the padded cross-section as the stitched centreline bends.
@@ -1184,6 +1237,16 @@ export function deform(t,packed=false,tolerance=0){
  }
 }
 
+// Standalone obstacles have panels but no articulated pose.
+function panelBounds(panels,size){
+ const data=new Float64Array(panels.length*4)
+ let index=0
+ for(const p of panels){
+  data[index++]=p.world.x;data[index++]=p.world.y;data[index++]=p.world.z
+  data[index++]=(p.reach??p.r)*size*1.11
+ }
+ return data
+}
 // Retain the ear-only entry point for a simple panel obstacle.
 export function brushEars(t,other){
  brushDetails(t,other,t.rig.ears)
@@ -1199,6 +1262,7 @@ function brushDetails(t,other,parts,space=null,side=1){
  if(!t.rig.longEars&&!other.rig.longEars&&x*x+y*y+z*z>sum*sum)return
  const neighbours=other.rig.parts??other.rig.panels
  const bounds=other.rig
+ const packed=bounds.contactBounds??panelBounds(neighbours,other.size)
  const broad=((bounds.reach??1)*1.11+.18)*other.size
  for(const p of parts){
   const ax=x+p.world.x,ay=y+p.world.y,az=z+p.world.z,r=p.r*t.size
@@ -1208,11 +1272,13 @@ function brushDetails(t,other,parts,space=null,side=1){
      ay+margin<bounds.low||ay-margin>bounds.ceiling||
      az+margin<bounds.back||az-margin>bounds.front)continue
   let best=.008*t.size,nx=0,ny=0,nz=0,pad
-  for(const q of neighbours){
-   const dx=ax-q.world.x,dy=ay-q.world.y,dz=az-q.world.z
+  for(let i=0;i<neighbours.length;i++){
+   const j=i*4
+   const dx=ax-packed[j],dy=ay-packed[j+1],dz=az-packed[j+2]
    const d2=dx*dx+dy*dy+dz*dz
-   const limit=r*1.11+(q.reach??q.r)*other.size*1.11
+   const limit=margin+packed[j+3]
    if(limit<=best||d2>=(limit-best)**2)continue
+   const q=neighbours[i]
    const d=Math.sqrt(d2)
    // At coincident centres use the line between toys, never a random kick.
    const mag=d?0:Math.sqrt(x*x+y*y+z*z)
@@ -1383,10 +1449,11 @@ export function separateCores(a,b){
  const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
  if(dx*dx+dy*dy+dz*dz>range*range)return
  let deepest=0,outer
- for(let i=0;i<a.rig.panels.length;i++)for(let j=0;j<b.rig.panels.length;j++){
-  const p=a.rig.panels[i],q=b.rig.panels[j]
-  // The hub still contacts every long-ear section. Between toys these
-  // contacts have already been solved as folds by brushNeighbours().
+ // Mobile panels have already folded in brushNeighbours. The claw
+ // still sees all panels, including every segment of a long ear.
+ const A=a.rig.solidPanels??a.rig.panels,B=b.rig.solidPanels??b.rig.panels
+ for(let i=0;i<A.length;i++)for(let j=0;j<B.length;j++){
+  const p=A[i],q=B[j]
   if(p.mobility||q.mobility)continue
   // Neighbouring scan samples overlap. Resolve only the deepest outer
   // contact once per pair so a dense silhouette cannot fling the toy.

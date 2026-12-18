@@ -173,22 +173,26 @@ export function rakeTravel(hit,prior,arm,before,after,origin,s){
 // past one finger while the opposite patch is stationary. Compression and
 // the normal direction set the static limit. Use a lower threshold to stick
 // again, and discard the history when the finger leaves this panel.
-export function fingerFriction(t,hits,hold,load){
+export function fingerFriction(t,hits,hold,load,sideX=0,sideZ=0){
  const massX=t.x+t.balanceX,massZ=t.z+t.balanceZ
  const pads=hold.pads??=[null,null,null]
  let total=0
- for(const h of hits)if(h?.t===t&&!h.upperOnly){
+ for(const h of hits)if(h?.t===t&&!h.upperOnly&&h.traction!==false){
   const dx=(h.x-massX)/t.size,dz=(h.z-massZ)/t.size
   total+=1/(.24+dx*dx+dz*dz)
  }
  for(let i=0;i<hits.length;i++){
   const h=hits[i],last=pads[i]
-  if(h?.t!==t||h.upperOnly){pads[i]=null;continue}
+  if(h?.t!==t||h.upperOnly||h.traction===false){pads[i]=null;continue}
   const x=h.x-massX,z=h.z-massZ
   const share=1/((.24+(x*x+z*z)/(t.size*t.size))*total)
   const normal=h.squeezeN||0,mu=h.rubber?rubberPad:jaw
   const radial=Math.sqrt(Math.max(0,1-h.ny*h.ny))
-  const needed=Math.max(0,load*share-normal*h.ny)
+  // Sideways acceleration consumes part of the friction cone. Only
+  // the component tangent to this pad competes with vertical support.
+  const across=radial>1e-6?(sideX*h.nz-sideZ*h.nx)/radial:0
+  const vertical=Math.max(0,load*share-normal*h.ny)
+  const needed=across?Math.hypot(vertical,across*share*radial):vertical
   const friction=normal*radial*surfaceGrip(t,h)
   const speed=hold.speed-t.rig.omega*x+t.rig.tilt*z
   const sliding=last?.p===h.p&&last.rubber===h.rubber&&last.sliding
@@ -425,6 +429,12 @@ export function brakeForDrop(g){
  g.wz+=g.vz*.73
  g.vx=g.vz=0
 }
+// The winch reels in paid-out line before the carriage can lift a load.
+export function takeUpCable(g,distance){
+ const loose=Math.min(g.slack||0,distance)
+ g.slack=(g.slack||0)-loose
+ return distance-loose
+}
 export function swingStep(g,dt,scale,bounds,grips=null){
  // The suspended mass lengthens the pendulum. An off-axis load pulls
  // the combined centre of mass back underneath the carriage.
@@ -621,10 +631,10 @@ export function turnHeld(t,lever,count,pair,hinge,g,scale,dt,contacts=null){
 // Relative drive estimates for the four gear sets. The linkage resists
 // closing most at the tip, where the moment arm is longest.
 export const motors=[
- {retention:1.34,loss:.47,response:.045,torque:1,winch:1,inertia:1},
- {retention:1.10,carryRatio:.775,response:.032,torque:1.07,winch:1.05,inertia:.84},
+ {retention:1.44,loss:.44,response:.045,torque:1,winch:1,inertia:1},
+ {retention:1.10,carryRatio:.90,response:.032,torque:1.07,winch:1.05,inertia:.84},
  {retention:1.35,loss:.46,response:.071,torque:1.12,winch:.92,inertia:1.38},
- {retention:1.12,carryRatio:.815,response:.019,torque:1.12,winch:.91,inertia:.73}
+ {retention:1.27,carryRatio:.905,response:.019,torque:1.12,winch:.91,inertia:.73}
 ]
 export function jawDrive(motor,prior,hit,dt,scale){
  if(!hit||hit.upperOnly)return
@@ -1187,7 +1197,7 @@ export function seatClaw(g,s,jaws,toys,deck,hubLimit,dt){
 
  g.seated=(seats[0]?1:0)|(seats[1]?2:0)|(seats[2]?4:0)
  if(count===3||g.y<=hubLimit+1e-5||g.t>=2.7)return true
- if(!count){g.blocked=0;return false}
+ if(!count){g.blocked=0;g.slack=Math.max(0,(g.slack||0)-2.65*dt);return false}
  // Roll the unloaded side down without driving the perched tip through a
  // prize or the rim. Cable slack is finite if no further travel is possible.
  const baseY=g.y,sx=g.sx,sz=g.sz,wx=g.wx,wz=g.wz
@@ -1201,7 +1211,10 @@ export function seatClaw(g,s,jaws,toys,deck,hubLimit,dt){
    x=sign*dz/length;z=-sign*dx/length
   }
  }
- const step=dt*1.42
+ // Continued payout after one side stalls reduces cable tension. An
+ // initially taut line resists tipping, then the free side settles.
+ const slack=Math.min(.11*s,(g.slack||0)+Math.max(0,2.65*dt-(start-g.y)))
+ const step=dt*(1.12+.43*slack/(.11*s))
  const rx=g.leanX||0,rz=g.leanZ||0
  const ax=rx-z*step,az=rz+x*step
  const limit=Math.max(1,Math.hypot(ax,az)/.34)
@@ -1231,6 +1244,7 @@ export function seatClaw(g,s,jaws,toys,deck,hubLimit,dt){
   g.leanX=rx;g.leanZ=rz;g.y=baseY
   g.sx=sx;g.sz=sz;g.wx=wx;g.wz=wz
  }
+ g.slack=Math.min(.11*s,Math.max(0,(g.slack||0)+2.65*dt-(start-g.y)))
  g.blocked=g.y<start-.001?0:(g.blocked||0)+dt
  return g.blocked>=.22||g.y<=hubLimit+1e-5
 }

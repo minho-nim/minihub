@@ -3871,3 +3871,156 @@ test('잠깐 느려진 화면은 해상도를 유지하고 지속적인 부하�
   assert.equal(q,ring?.76:.64)
  }
 })
+
+import {separateHeld} from './pile.js'
+import {takeUpCable} from './dynamics.js'
+
+test('같이 걸린 두 인형은 서로 밀착해도 집게 위로 밀려 올라가지 않고 걸린 위치도 따라간다',()=>{
+ const a=Object.assign(plush(0,0),cushion(4.3,-.22))
+ const b=Object.assign(plush(0,0),cushion(4.15,.22))
+ const ha={x:a.x,z:0,slip:0},hb={x:b.x,z:0,slip:0}
+ for(let i=0;i<3;i++)separateHeld(a,b,ha,hb)
+ assert.ok(b.x-a.x>.65)
+ for(const [t,h,y] of [[a,ha,4.3],[b,hb,4.15]]){
+  assert.ok(t.y<=y&&t.y>=t.rest&&Math.abs(y-t.y-h.slip)<1e-9)
+  assert.ok(Math.hypot(t.x-h.x,t.z-h.z)<1e-9)
+ }
+})
+test('받침의 얼굴에 깊게 파묻힌 머리는 밑 인형을 밀어내지 않고 조금씩 올라온다',()=>{
+ const base=plush(0,0),top=plush(0,0)
+ for(const t of [top,base])t.rig.supports=[t.rig.parts[0]]
+ top.bearing=base
+ top.y=top.supportY=base.rig.parts[0].r*base.size*1.35
+ nest(top,base,1)
+ assert.ok(top.supportY>top.y&&top.supportY-top.y<.08*base.size)
+ assert.deepEqual([base.x,base.y,base.z],[0,0,0])
+})
+test('오래 누른 방향으로만 솜의 복원이 늦어지고 놓아두면 원래 두께로 돌아온다',()=>{
+ const a=plush(0,0),b=plush(0,0)
+ for(let i=0;i<85;i++){
+  compress(a,1,0,0,.18);relax(a,.01,true)
+ }
+ assert.ok(a.fill.packX>0&&a.fill.packY===0&&a.fill.packZ===0)
+ b.fill.x=a.fill.x
+ for(let i=0;i<15;i++)for(const t of [a,b])relax(t,.01,true)
+ assert.ok(a.fill.x<b.fill.x&&a.fill.x>.82)
+ for(let i=0;i<180;i++)relax(a,.01,true)
+ assert.ok(Math.abs(1-a.fill.x)<.001)
+})
+test('높이가 다른 받침의 하중 비율이 안착 높이에 반영되고 위에 짐이 있으면 덜 밀린다',()=>{
+ function height(offset){
+  const a=cushion(3,-.65),b=cushion(3.06,.65),top=cushion(4.12)
+  top.rig={com:{x:offset,z:0}}
+  pileLoads([top,a,b],null)
+  assert.ok(top.second)
+  return top.bridgeY
+ }
+ assert.ok(height(.13)>height(-.13))
+ function speed(burden){
+  const base={...cushion(3),rest:2,burden}
+  const top={...base,x:.09,y:4.22,previousY:4.32,vy:-10,vx:1.9,falling:true}
+  assert.ok(cushionLanding(top,base))
+  return base.vx
+ }
+ assert.ok(speed(2)>0&&speed(2)<speed(0))
+})
+test('같은 고무라도 옆으로 당기는 힘이 한계를 넘으면 미끄러지며 금속 윗부분은 지지하지 않는다',()=>{
+ const t=plush(0,0),hold={speed:0}
+ t.balanceX=t.balanceZ=t.rig.omega=t.rig.tilt=0
+ const h={t,p:t.rig.parts[0],x:.3,z:0,nx:-1,ny:0,nz:0,rubber:true,squeezeN:1}
+ fingerFriction(t,[h],hold,.4,2,0)
+ assert.equal(h.sliding,false)
+ fingerFriction(t,[h],hold,.4,0,2)
+ assert.equal(h.sliding,true)
+ fingerFriction(t,[{...h,traction:false}],hold,.4)
+ assert.equal(hold.pads[0],null)
+})
+test('와이어의 느슨한 부분을 먼저 감고 남은 거리만큼 집게가 오른다',()=>{
+ const g={slack:.08}
+ assert.equal(takeUpCable(g,.05),0)
+ assert.ok(Math.abs(takeUpCable(g,.04)-.01)<1e-9)
+ assert.equal(g.slack,0)
+ assert.equal(takeUpCable(g,.02),.02)
+})
+test('꼬리가 반대로 꺾여도 두 마디의 두께와 팔목 이음매를 유지한다',()=>{
+ const t=plush(6,0)
+ t.obj.userData.patternId=6
+ rigToy(t)
+ const {prior,tip,chord}=t.rig.links.find(l=>l.prior&&l.tip.kind==='tail')
+ tip.delta.subVectors(prior.rest,tip.rest)
+ const [root,paw]=t.rig.limbs.find(row=>row.length>1)
+ paw.delta.x+=.25
+ t.y=5
+ pose(t);drape(t,deckY,.01)
+ const dist=(a,b)=>a.rest.clone().add(a.delta).distanceTo(b.rest.clone().add(b.delta))
+ assert.ok(dist(prior,tip)>.69*chord)
+ assert.ok(dist(root,paw)<=1.161*paw.seam)
+})
+test('아크릴 꼭짓점 양쪽에서 회전 방향이 이어지고 추가 위치 보정으로 감속이 중복되지 않는다',()=>{
+ function tilt(offset){
+  const t={...cushion(3.57,lipX-.12+offset),z:lipZ+.12,previousY:3.6,vy:-.2,friction:1,
+   rig:{com:{x:0,y:0,z:0},inertia:.3}}
+  rim(t,.01)
+  assert.ok(!t.chute&&t.spin>0&&t.pitchSpeed>0)
+  const before=[t.spin,t.pitchSpeed,t.vx,t.vz]
+  t.y-=.001;rim(t,0)
+  assert.deepEqual([t.spin,t.pitchSpeed,t.vx,t.vz],before)
+  return t.spin/t.pitchSpeed
+ }
+ assert.ok(Math.abs(tilt(-.001)-tilt(.001))<.06)
+})
+import {restingCloth} from './render-budget.js'
+
+test('작게 보이는 인형도 낙하나 압력 변화, 이음매 이동 시 표시를 미루지 않는다',()=>{
+ const t=Object.assign(plush(0,0),cushion(3))
+ const r=t.rig
+ assert.equal(restingCloth(t,52),false)
+ r.lastSkin=r.parts.map(p=>p.delta.clone())
+ assert.ok(restingCloth(t,52))
+ t.falling=true
+ assert.equal(restingCloth(t,52),false)
+ t.falling=false
+ t.vx=.7
+ assert.equal(restingCloth(t,52),false)
+ t.vx=0
+ r.parts[0].delta.z=.009
+ assert.ok(restingCloth(t,52))
+ assert.equal(restingCloth(t,90),false)
+ r.parts[0].delta.z=0
+ r.stops=[0,1,0,0,.1,0,.2]
+ assert.equal(restingCloth(t,52),false)
+ r.lastStops=r.stops.slice()
+ assert.ok(restingCloth(t,52))
+ r.stops[4]+=.02
+ assert.equal(restingCloth(t,52),false)
+ r.stops[4]-=.02
+ r.surface=new Float32Array([0,0,0,.3,0,1,0,.05])
+ r.lastSurface=r.surface.slice()
+ assert.ok(restingCloth(t,52))
+ r.surface[7]+=.04
+ assert.equal(restingCloth(t,52),false)
+})
+
+test('천을 구간별로 검사해도 모서리에 걸친 눌림과 여러 접촉면이 작은 조각으로 그린 결과와 같다',()=>{
+ const points=[]
+ for(let i=0;i<259;i++)points.push(.65*Math.cos(i*.069),.58*Math.sin(i*.069),.03*Math.sin(i*.11))
+ const full=new Float32Array(points)
+ function surface(data){
+  const geo=new BufferGeometry()
+  geo.setAttribute('position',new Float32BufferAttribute(data,3))
+  const t={id:0,size:1,mass:1,x:0,y:deckY+.54,z:0,obj:new Mesh(geo)}
+  rigToy(t)
+  t.rig.awake=true;t.rig.parts[0].delta.y=-.02
+  t.rig.surface=new Float32Array([.58,.1,0,.44,-1,0,0,.07,-.58,.1,0,.38,1,0,0,.05])
+  t.rig.stops=[1,0,0,-.54,0,0,.3,-1,0,0,.54,0,0,.38,0,-1,0,0,.49,0,.2,0,0,1,.57,0,.02,.25]
+  deform(t)
+  const vertices=t.obj.geometry.attributes.position.array.slice()
+  unbind(t);return vertices
+ }
+ const result=surface(full)
+ assert.notDeepEqual(result,full)
+ for(let start=0;start<full.length;start+=3*19){
+  const end=start+3*19
+  assert.deepEqual(result.slice(start,end),surface(full.slice(start,end)))
+ }
+})
