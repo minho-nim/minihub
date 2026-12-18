@@ -111,8 +111,21 @@ writeFileSync('dist/MinoClaw.html',standalone(read('game.js'))+'\n<!--'+(read('t
   writeFileSync('dist/index.html',readFileSync('index.html','utf8')
     .replace('</title>', '</title><link rel="preload" as="script" href="/game.js">')
     .replace('url(korean.woff2)','local("Apple SD Gothic Neo SemiBold"),local("Noto Sans KR SemiBold"),url(korean.woff2)')
+    .replace('</style>',()=>readFileSync('src/rooms.css','utf8')+'</style>')
+    .replace('</body>',()=>readFileSync('src/rooms.html','utf8')+'</body>')
+    .replace(/<aside>(<button id="machines">.*?<\/button>)/,`<aside><div class="machineRow">$1
+      <button type="button" id="roomButton" aria-haspopup="dialog">
+       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6m2 3q4 1 4 5"/></svg>
+       <span id="roomLabel">같이 보기</span>
+      </button></div>`)
     .replace('<header>','<header inert>')
     .replace('<main><section id="view">','<main inert><section id="view"><div id="gameStatus" role="status">저장한 기록을 불러오고 있어요…</div>')
+    .replace('<main inert>',`<main inert><section id="watchPanel" hidden aria-label="친구 기계">
+      <div id="watchBar"><button id="watchSize" type="button" aria-label="같은 크기로 보기" title="같은 크기로 보기" aria-pressed="false">
+        <span>관전</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+       </button><button id="foldWatch" type="button" aria-label="관전 접기" aria-expanded="true">−</button></div>
+      <img id="watchFrame" alt="친구 기계" draggable="false"><span id="watchPhase" role="status">연결 중…</span>
+    </section>`)
     .replace('<script src="game.js"></script>', '<script async type="module" src="/boot.js" onerror="document.getElementById(\'gameStatus\').textContent=\'게임을 불러오지 못했어요. 새로고침해 주세요.\'"></script><div id="trialForecast" hidden></div>'))
   const preview=readFileSync('src/preview.html','utf8')
   rmSync('dist/samples',{recursive:true,force:true})

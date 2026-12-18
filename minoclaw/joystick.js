@@ -44,12 +44,12 @@ export function protectGameSurface(root){
   if(e.pointerType==='touch')cancel(e)
  })
  // A second tap on a view toggle must not undo the first one. Never
- // debounce keyboard clicks, mouse input or the separate drop button.
+ // debounce keyboard clicks, mouse input or the direct press controls.
  let previous=null,when=0
  root.addEventListener('click',e=>{
   if(!e.detail||!(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents))return
   const button=e.target.closest('button')
-  if(!button||button.id==='drop')return
+  if(!button||button.id==='drop'||button.id==='kick')return
   if(previous===button&&e.timeStamp-when<320){
    cancel(e)
    e.stopPropagation()

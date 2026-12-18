@@ -1,0 +1,28 @@
+<dialog id="roomDialog" aria-labelledby="roomTitle">
+ <div class="roomHeading"><h2 id="roomTitle">같이 보기</h2>
+  <button id="dismissRoom" type="button" aria-label="내 기계로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+ </div>
+ <div id="roomStart">
+  <p>친구의 기계를 옆에 띄워 두고 내 뽑기도 계속할 수 있어요.</p>
+  <button id="newRoom" type="button" class="roomPrimary">방 만들기</button>
+  <p class="roomHint">방을 만들면 코드를 받은 회원에게 내 기계 안의 인형과 뽑기 장면이 보여요. 기계를 조작할 수 있는 사람은 나뿐이에요.</p>
+  <form id="joinRoom">
+   <label for="roomInput">친구의 방 코드</label>
+   <input id="roomInput" type="text" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" placeholder="숫자 8자리" autocomplete="off" required>
+   <button type="submit">방 들어가기</button>
+  </form>
+ </div>
+ <div id="roomActive" hidden>
+  <div id="hostTools">
+   <p>친구가 로그인한 뒤 ‘같이 보기’에서 이 코드를 입력하면 돼요.</p>
+   <output id="roomCode" aria-label="내 방 코드"></output>
+   <div class="roomTools">
+    <button type="button" id="copyCode">코드 복사</button>
+    <button type="button" id="shareCode" class="roomPrimary">공유</button>
+   </div>
+  </div>
+  <p id="roomStatus"></p>
+  <button type="button" id="stopRoom"></button>
+ </div>
+ <p role="status" id="roomNote"></p>
+</dialog>

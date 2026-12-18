@@ -1,3 +1,4 @@
+import { rooms } from './rooms';
 import {progress,readProgress} from './progress';
 import { api, ApiError } from '../../shared/client/api';
 import { passkeyRegister, passkeySupported, deviceName } from './passkey';
@@ -74,7 +75,7 @@ async function boot() {
   }
   const status = document.getElementById('gameStatus');
   if (status) status.textContent = '인형을 준비하고 있어요…';
-  Object.assign(window, { claw: { user, record, account:(panel:HTMLElement)=>account(panel,sync.status), segment, progress:sync } });
+  Object.assign(window, { claw: { rooms, user, record, account:(panel:HTMLElement)=>account(panel,sync.status), segment, progress:sync } });
   const signOut = document.createElement('button');
   signOut.id = 'logout';
   signOut.type = 'button';
