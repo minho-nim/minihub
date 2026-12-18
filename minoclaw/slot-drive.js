@@ -1,5 +1,5 @@
 // One solid spring clip per station. The plunger bears directly on its lid.
-import {turntable as wheel,slots,railHeight,chuteFloor,chuteHalf,gravity,targetMark,rotate,slowStep} from './carousel.js'
+import {turntable as wheel,slots,railHeight,chuteFloor,gravity,targetMark,rotate,slowStep} from './carousel.js'
 export {slots,pitch,railHeight,chuteFloor,chuteHalf} from './carousel.js'
 // Five bare clips are part of the wheel. They must never join the
 // replenishment queue when a won prize cycles through the rear.

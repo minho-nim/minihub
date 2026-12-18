@@ -1,3 +1,4 @@
+import {frameBudget,queueRange,setDetail} from './render-budget.js'
 import {advanceAimClock,roundHistory,roundLens,lensStep,lensEase,gifFrame} from './round.js'
 import {clipTable,clipReplay,rotationClock,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
 import {ringCabinet} from './ring-cabinet.js'
@@ -55,7 +56,7 @@ renderer.setOpaqueSort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderO
  a.z-b.z||a.id-b.id)
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(35,1,.1,100)
 const pi=Math.PI,clamp=T.MathUtils.clamp, sin=Math.sin,cos=Math.cos
-const enamel=0xe4ebf3,trim=0x273346,alloy=0x8997aa,white=0xfaffff,milk=0xfff3df,graphite=0x192537,dark=0x232134
+const enamel=0xe4ebf3,trim=0x273346,alloy=0x8997aa,white=0xfaffff,graphite=0x192537,dark=0x232134
 const studio=texture(512,256,(c,w,h)=>{
  const g=c.createLinearGradient(0,0,0,h)
  for(const [a,b] of [[0,'#192436'],[.21,'#f7fdff'],[.31,'#67869f'],[.45,'#eefbff'],[.48,'#17263c'],[.52,'#536881'],[.54,'#fff'],[.75,'#a3c8e9'],[1,'#253554']])g.addColorStop(a,b)
@@ -133,12 +134,30 @@ const finish=texture(768,512,(ctx,w,h)=>{
  ctx.fillStyle=edge;ctx.fillRect(0,0,w,h)
 })
 box(shell,new T.MeshPhongMaterial({map:finish,envMap:studio,combine:T.MixOperation,reflectivity:.038}),0,-1.57,2.353,6.48,4,.043,.025)
+// Side vents and upper stamped slits are fixed paint details.
+// One opaque cutout material for both sides, sorted with the cabinet.
+const grille=texture(256,256,c=>{
+ c.fillStyle='#192537'
+ for(let j=0;j<10;j++)c.fillRect(0,13*j,256,6)
+ c.fillStyle='#273346'
+ for(let j=0;j<6;j++)c.fillRect(0,130+10*j,256,4)
+ c.fillStyle='#8997aa'
+ for(let j=0;j<10;j++){
+  c.save();c.translate(17+24.5*j,224);c.rotate(-.20);c.fillRect(-4,-30,8,60);c.restore()
+ }
+})
+const grilleInk=new T.MeshPhongMaterial({map:grille,alphaTest:.3})
+function grillePanel(side,x,y,z,w,h,top,bottom){
+ const geo=new T.PlaneGeometry(w,h),uv=geo.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setY(i,1-(bottom+(top-bottom)*uv.getY(i))/256)
+ mesh(shell,geo,grilleInk,x*side,y,z).rotation.y=side*pi/2
+}
 for(const i of [-1,1]){
  box(shell,blue,i*3.31,-1.50,2.345,.056,4.22,.04,.01)
  box(shell,led,i*3.31,-1.50,2.37,.02,4.2,.015,0)
  box(shell,chrome,i*3.475,-1.04,0,.014,5.27,4.36,0)
  box(shell,0x253144,i*3.49,-1.04,0,.02,5.04,4.19,0)
- for(let j=0;j<10;j++)box(shell,graphite,i*3.51,-3.32+j*.085,0,.02,.04,2.48,0)
+ grillePanel(i,3.52,-2.9375,0,2.48,.805,0,123)
 }
 const vents=texture(384,240,(ctx,w,h)=>{
  for(let j=0;j<9;j++){
@@ -190,7 +209,7 @@ for(let i of [-1,1]){
  }
  box(shell,chrome,3.33*i,2.11,0,.27,.19,4.5)
  bar(shell,chrome,[i*2.99,7.04,-2.1],[i*2.99,7.04,2.1],.105)
- for(let j=0;j<6;j++)box(shell,trim,3.48*i,1.39-j*.105,1.18,.02,.043,.92,.008)
+ grillePanel(i,3.51,1.1275,1.18,.92,.568,130,184)
 }
 box(shell,graphite,0,7.42,0,7.04,.25,4.67,.05)
 box(shell,enamel,0,7.99,0,7.12,1.1,4.78,.09)
@@ -201,7 +220,7 @@ plane(shell,glow,0,7.42,2.45,.62,6.9,.8).rotation.z=pi/2
 for(let i of [-1,1]){
  box(shell,graphite,3.565*i,8,0,.02,.76,4.45,.01)
  box(shell,blue,3.578*i,7.76,0,.02,.053,4.4,.01)
- for(let j=0;j<10;j++)box(shell,alloy,3.58*i,8.055,1.88-j*.145,.02,.36,.052,.008).rotation.x=-.38
+ grillePanel(i,3.59,8.055,1.228,1.51,.38,192,256)
  for(let j=0;j<3;j++)box(shell,[blue,led,blue][j],i*(2.51+j*.238),8,2.435,.13,.49,.022,.01).rotation.z=-.395
 }
 function sign(txt,x,y,z,w,h,color){
@@ -259,14 +278,15 @@ const push=cyl(deck,0xe73219,1.27,.4,0,.374,.19)
 cyl(push,0xff4a2a,0,.094,0,.326,.02)
 const slot=group(deck,0,.29,0);box(slot,graphite,0,0,0,.83,.1,.5);box(slot,dark,0,.06,0,.61,.04,.12)
 const token=cyl(slot,0xffc024,0,.38,0,.24,.08);token.rotation.x=pi/2
-box(machine,dark,hole.x,floor-4.25,hole.z,1.64,.05,1.56)
+const shaft=group(machine)
+box(shaft,dark,hole.x,floor-4.25,hole.z,1.64,.05,1.56)
 for(const side of [-1,1]){
- box(machine,graphite,hole.x+side*.79,floor-2.13,hole.z,.018,4.23,1.5,0)
- box(machine,graphite,hole.x,floor-2.13,hole.z+side*.75,1.58,4.23,.018,0)
+ box(shaft,graphite,hole.x+side*.79,floor-2.13,hole.z,.018,4.23,1.5,0)
+ box(shaft,graphite,hole.x,floor-2.13,hole.z+side*.75,1.58,4.23,.018,0)
 }
 for(let i of [-1,1]){
-box(machine,white,hole.x+i*.83,2.16,hole.z,.084,.23,1.64)
-box(machine,white,hole.x,2.16,hole.z+i*.78,1.69,.23,.084)
+box(shaft,white,hole.x+i*.83,2.16,hole.z,.084,.23,1.64)
+box(shaft,white,hole.x,2.16,hole.z+i*.78,1.69,.23,.084)
 }
 // One clear sheet per pane. The previous closed boxes blended their
 // near and far faces separately, even viewed from inside the cabinet.
@@ -309,6 +329,7 @@ function batchCabinet(root){
  }
 }
 batchCabinet(shell)
+batchCabinet(shaft)
 // Preserve scan IDs starting at 9, including in legacy offline saves.
 const types=new Array(stock.length)
 const themes=[['기본',0],['라벤더',40],['코랄',60],['민트',80]]
@@ -354,20 +375,33 @@ const pileShadow=mesh(machine,shadePlanes,new T.MeshBasicMaterial({
  map:shade,vertexColors:true,transparent:true,depthWrite:false
 }),0,2.064,0)
 pileShadow.frustumCulled=false
+// Same 2.5D contact shadows. Cache by draw slot, not by prize, so
+// collection, replay and reordering cannot leave a stale silhouette.
+const footprints=new Float64Array(heads.length*3).fill(NaN)
 function updateShadows(){
  const attr=shadePlanes.attributes.position
- let n=0
+ let n=0,left=Infinity,right=0,first=Infinity,last=0
  for(const t of toys){
   if(t.y<floor)continue
-  const w=t.size,d=.76*w,opacity=clamp(.93-(t.y-t.rest)*.34,.12,.93)
-  attr.setXYZ(n,t.x-w,0,t.z-d)
-  attr.setXYZ(n+1,t.x+w,0,t.z-d)
-  attr.setXYZ(n+2,t.x-w,0,t.z+d)
-  attr.setXYZ(n+3,t.x+w,0,t.z+d)
-  for(let k=0;k<4;k++)shadeAlpha.setW(n++,opacity)
+  const w=t.size,d=.76*w,opacity=Math.fround(clamp(.93-(t.y-t.rest)*.34,.12,.93))
+  const i=3*n/4
+  if(footprints[i]!==t.x||footprints[i+1]!==t.z||footprints[i+2]!==w){
+   footprints[i]=t.x;footprints[i+1]=t.z;footprints[i+2]=w
+   attr.setXYZ(n,t.x-w,0,t.z-d)
+   attr.setXYZ(n+1,t.x+w,0,t.z-d)
+   attr.setXYZ(n+2,t.x-w,0,t.z+d)
+   attr.setXYZ(n+3,t.x+w,0,t.z+d)
+   left=Math.min(left,n);right=n+4
+  }
+  if(shadeAlpha.getW(n)!==opacity){
+   for(let k=0;k<4;k++)shadeAlpha.setW(n+k,opacity)
+   first=Math.min(first,n);last=n+4
+  }
+  n+=4
  }
  shadePlanes.setDrawRange(0,n/4*6)
- attr.needsUpdate=shadeAlpha.needsUpdate=true
+ queueRange(attr,3*left,3*right)
+ queueRange(shadeAlpha,4*first,4*last)
 }
 const jawTips=angles.map(()=>new T.Vector4(0,-20,0,1))
 const jawSpans=angles.map(()=>new T.Vector3())
@@ -747,7 +781,8 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let focus=0,inside=false,shotView
 const homeYaw=0,homePitch=.105
 let yaw=homeYaw,pitch=homePitch,zoom=1,dirty=true
-let quality=1,slow=0,fast=0,viewHeight=14.38
+const budget=frameBudget()
+let quality=1,viewHeight=14.38
 let lastWidth=0,lastHeight=0,fullDetail=true,encoding=false
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
@@ -767,6 +802,7 @@ function resize(){
  dirty=true
 }
 new ResizeObserver(resize).observe(canvas);if(!startOnRing)resize()
+const clothView=new T.Frustum(),clipMatrix=new T.Matrix4(),envelope=new T.Box3()
 function frame(cameraOnly=false){
  const blend=lensEase(focus)
  marquee.material.opacity=1-T.MathUtils.smoothstep(blend,.36,.77)
@@ -792,6 +828,34 @@ function frame(cameraOnly=false){
  camera.fov=2*Math.atan(height/(2*distance))*180/pi
  camera.zoom=zoom
  camera.updateProjectionMatrix()
+ // Project head size along the actual viewing direction, including
+ // side and top views. Keep the working area and replay at full detail.
+ const pixels=lastHeight*zoom*distance/height
+ camera.updateMatrixWorld()
+ const eye=camera.matrixWorldInverse.elements
+ clothView.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+ for(const t of toys){
+  const depth=-(eye[2]*t.x+eye[6]*t.y+eye[10]*t.z+eye[14])
+  const near=(t.x-claw.position.x)**2+(t.z-claw.position.z)**2<(scale()+t.size)**2
+  const px=1.32*t.size*pixels/Math.max(1,depth)
+  const precise=near||grips.has(t)||playing||zoom>1.15
+  const r=t.rig
+  if(!precise&&toys.length>=40){
+   // Include the entire flexible rig plus the surrounding nap. Only
+   // defer vertices, never the position, contact solver or replay pose.
+   const pad=.32*t.size
+   envelope.min.set(t.x+r.left-pad,t.y+r.low-pad,t.z+r.back-pad)
+   envelope.max.set(t.x+r.right+pad,t.y+r.ceiling+pad,t.z+r.front+pad)
+   if(!clothView.intersectsBox(envelope)){r.deferred=true;continue}
+  }
+  if(!cameraOnly||r.deferred||precise&&r.coarse){
+   // Accumulate subpixel motion against the last completed skin.
+   const coarse=!precise&&toys.length>=40&&px<95
+   deform(t,!playing&&toys.length>=24&&!grips.has(t),coarse?Math.min(.005,.29/px):0)
+   r.deferred=false;r.coarse=coarse
+  }
+  setDetail(t,px,precise)
+ }
  if(!cameraOnly)batchBalls()
  renderer.render(scene,camera);dirty=false
 }
@@ -985,52 +1049,6 @@ $('side').onclick=()=>{
  yaw=Math.abs(yaw)>1.3?0:pi/2;pitch=.165;zoom=1;dirty=true
  $('side').textContent=yaw?'정면 보기':'측면 보기'
 }
-// Keep the manual placement implementation out of the player menu.
-function arrange(){
- show('<h2>인형 재배치</h2><p id="moveHint" role="status">위에서 본 기계예요. 옮길 인형을 고르세요.</p><div id="pileMap"><span>배출구</span></div><p>빈 곳에 놓거나 다른 인형을 눌러 위에 쌓을 수 있어요. 기울어진 인형은 굴러 떨어질 수 있어요.</p>','닫기')
- const map=$('pileMap')
- let chosen=null
- for(const t of [...toys].sort((a,b)=>a.y-b.y)){
-  const btn=document.createElement('button')
-  btn.setAttribute('aria-label',types[t.id][0]+' 이동')
-  btn.style.left=(50+50*t.x/wallX)+'%';btn.style.top=(50+50*t.z/wallZ)+'%'
-  btn.style.width=64*t.size/wallX+'%'
-  const img=document.createElement('img');img.src=icons[t.id];img.alt=''
-  btn.append(img);map.append(btn)
-  btn.onclick=e=>{
-   e.stopPropagation()
-   if(chosen===t)return arrange()
-   if(chosen)return place(t.x,t.z)
-   chosen=t;btn.classList.add('active')
-   $('moveHint').textContent=types[t.id][0]+' · 놓을 자리나 받칠 인형을 고르세요.'
-  }
- }
- map.onclick=e=>{
-  if(!chosen)return
-  const r=map.getBoundingClientRect()
-  place(((e.clientX-r.left)/r.width*2-1)*wallX,((e.clientY-r.top)/r.height*2-1)*wallZ)
- }
- function place(x,z){
-  const t=chosen
-  const edge=wallX-.6*t.size,side=wallZ-.6*t.size
-  x=clamp(x,-edge,edge);z=clamp(z,-side,side)
-  if(x<lipX+.38*t.size&&z>lipZ-.38*t.size){
-   $('moveHint').textContent='배출구에서 조금 더 떨어진 곳을 골라 주세요.';return
-  }
-  let y=t.rest
-  const placed={...t,x,z}
-  for(const b of toys)if(b!==t){
-   const height=stackHeight(placed,b,true)
-   if(height>0)y=Math.max(y,b.y+height)
-  }
-  if(y+t.size*.8>6.1){
-   $('moveHint').textContent='집게에 닿아요. 더 낮은 자리를 골라 주세요.';return
-  }
-  clearReplay()
-  Object.assign(t,{x,y,z,vx:0,vy:0,vz:0,spin:0,pitchSpeed:0})
-  settle();saveBoard();dirty=true;arrange()
- }
-}
 function insert(){
  if(g.phase!=='idle'||g.paused||playing)return
  if(document.hidden||ringMode&&(ringArmed||carousel.shot))return
@@ -1158,7 +1176,7 @@ function switchRing(active){
   $('focus').textContent=inside?'전체 보기':'내부 보기'
  }
  canvas.ariaLabel=active?'회전 클립 뽑기 기계':'미노클로 인형뽑기 기계'
- quality=1;slow=fast=0;dirty=true
+ quality=budget(1,0,ringMode);dirty=true
  resize();last=performance.now();refresh()
 }
 const sight=$('ringSight'),needle=$('ringNeedle'),feedback=$('roundFeedback')
@@ -2023,7 +2041,6 @@ function draw(){
    pad.drawn.copy(pad.delta)
   }
  }
- deform(toy,!playing&&toys.length>=24&&!grips.has(toy))
  placePlush(toy)
  toy.drawnFill??=new T.Vector3()
  toy.drawnFill.copy(toy.fill)
@@ -2046,11 +2063,13 @@ function aimMoved(){
   const o=t.obj
   // Compressed stuffing may stay awake indefinitely under a pile.
   // Redraw only if it deforms, including the final return to rest.
-  if(!samePressure(t.rig.lastSurface,t.rig.surface,.0015))return true
-  if(t.rig.awake){
-   if(!t.rig.skins)return true
-   for(const pad of t.rig.parts)if(!pad.drawn||pad.delta.distanceToSquared(pad.drawn)>.000009)return true
-  }else if(t.rig.skins&&!t.rig.surface&&!t.rig.deckPlane)return true
+  if(!t.rig.deferred){
+   if(!samePressure(t.rig.lastSurface,t.rig.surface,t.rig.coarse?.0025:.0015))return true
+   if(t.rig.awake){
+    if(!t.rig.skins)return true
+    for(const pad of t.rig.parts)if(!pad.drawn||pad.delta.distanceToSquared(pad.drawn)>.000009)return true
+   }else if(t.rig.skins&&!t.rig.surface&&!t.rig.deckPlane)return true
+  }
   if(!t.drawnQ||Math.abs(o.position.x-t.x)>.0015||
      Math.abs(o.position.y-t.y)>.0015||Math.abs(o.position.z-t.z)>.0015||
      !t.drawnFill||t.drawnFill.distanceToSquared(t.fill)>.00000225||
@@ -2061,17 +2080,13 @@ function aimMoved(){
 let last=performance.now(),acc=0,submitted=false
 function loop(now){
  if(document.hidden){
-  last=now;submitted=false;requestAnimationFrame(loop);return
+  last=now;submitted=false;budget(quality,0,ringMode);requestAnimationFrame(loop);return
  }
  let dt=Math.max(0,(now-last)/1000);last=Math.max(now,last)
- if(submitted&&!g.paused&&!capture&&(ringArmed||g.phase!=='idle'||playing)){
-  slow=dt>.026?slow+(dt>.08?2:1):Math.max(0,slow-1)
-  fast=dt<.021?fast+1:0
-  const floorQuality=ringMode?(dt>.08?.64:.76):dt>.08?.5:.64
-  // Avoid repeated canvas reallocations on very slow frames.
-  if(slow>=6&&quality>floorQuality){quality=dt>.08?floorQuality:Math.max(floorQuality,quality-.18);slow=fast=0;resize()}
-  else if(fast>=150&&quality<1){quality=Math.min(1,quality+.18);fast=slow=0;resize()}
- }
+ if(submitted&&!g.paused&&!capture&&!playing&&(ringArmed||g.phase!=='idle')){
+  const next=budget(quality,dt,ringMode)
+  if(next!==quality){quality=next;resize()}
+ }else budget(quality,0,ringMode)
  if(playing){
   submitted=!g.paused
   if(submitted)playFrame(dt)

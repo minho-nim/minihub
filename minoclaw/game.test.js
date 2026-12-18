@@ -2638,6 +2638,37 @@ test('테리어몬과 로프몬의 귀는 뿌리부터 색이 다른 끝까지 �
   assert.ok(left[0].delta.distanceTo(left.at(-1).delta)>.08)
  }
 })
+test('같은 접촉이 두 번 보고돼도 솜과 테두리는 한 번만 눌린다',()=>{
+ const geometry=new BufferGeometry()
+ geometry.setAttribute('position',new Float32BufferAttribute([0,.5,0,.126,.5,0,.21,.5,0],3))
+ const obj=new Mesh(geometry),t={id:0,size:1,mass:1,obj}
+ rigToy(t)
+ t.rig.awake=true
+ t.rig.surface=new Float32Array([0,.5,0,.25,0,-1,0,.06])
+ deform(t)
+ const once=obj.geometry.attributes.position.array.slice()
+ assert.ok(once[1]<.5&&once[3]>.126)
+ t.rig.surface=new Float32Array([...t.rig.surface,...t.rig.surface])
+ deform(t)
+ assert.deepEqual(obj.geometry.attributes.position.array,once)
+ unbind(t)
+})
+test('깊이 파고든 귀 끝만 접촉면으로 돌리고 반대편과 바깥은 그대로 둔다',()=>{
+ const t=clothSample('earTip',0)
+ t.y=4
+ const geometry=new BufferGeometry()
+ geometry.setAttribute('position',new Float32BufferAttribute([.16,0,0,-.16,0,0,.16,.25,0],3))
+ t.obj=new Mesh(geometry)
+ pose(t)
+ t.rig.stops=[-1,0,0,0,0,0,.1]
+ deform(t)
+ const p=t.obj.geometry.attributes.position
+ assert.ok(Math.abs(p.getX(0))<.001&&p.getX(1)<-.15&&p.getX(2)>.15)
+ t.rig.stops=[]
+ deform(t)
+ assert.deepEqual(t.obj.geometry.attributes.position.array,geometry.attributes.position.array)
+ unbind(t)
+})
 test('원단이 맞닿은 곳의 그림자는 멀리 번지지 않고 압력을 풀면 사라진다',()=>{
  const geo=new BufferGeometry()
  geo.setAttribute('position',new Float32BufferAttribute([0,.5,0,.45,.5,0],3))
@@ -2852,7 +2883,7 @@ test('신규 삼면도는 받침을 제외한 원본 높이로 맞췄을 때 각
   const id=i+39
   const outline=await sharp('stock/turns/ref-'+id+'.svg').metadata()
   assert.deepEqual([outline.width,outline.height],[1632,544])
-  const images=[id===39?'ganadi-post':id]
+  const images=id===46?[46,8]:[id===39?'ganadi-post':id]
   if(id<=45)images.push('base-'+id)
   for(const key of images){
    const {data,info:{width,height}}=await sharp('stock/turns/'+key+'.webp').extractChannel(3).raw().toBuffer({resolveWithObject:true})
@@ -2866,7 +2897,7 @@ test('신규 삼면도는 받침을 제외한 원본 높이로 맞췄을 때 각
     }
     assert.ok(l>0&&t>0&&r<height-1&&b<height-1&&r>l&&b>t,key+' '+j)
     if(j===0)span=b-t
-    if(key===images[0])assert.ok(Math.abs((r-l)/span*ref[3]/ref[j]-1)<=.03,key+' '+j)
+    if(key===images[0]||key===8)assert.ok(Math.abs((r-l)/span*ref[3]/ref[j]-1)<=.03,key+' '+j)
    }
   }
  }
@@ -2895,7 +2926,7 @@ test('의상을 가려도 주요 봉제면과 꼬리 자수가 몸통까지 연�
   }
   return false
  }
- for(const key of ['post',...outfits.map(([key])=>key)]){
+ for(const key of ['post','veemonClassic',...outfits.map(([key])=>key)]){
   const panels=[]
   cutOutfit(key,true,(name,geometry)=>{
    geometry.computeBoundingBox()
@@ -3740,4 +3771,83 @@ test('방향 입력 전에는 40초를 보존하고 첫 이동부터 손을 떼�
  const next={time:40,clockRunning:false}
  assert.equal(advanceAimClock(next,1,0,1),true)
  assert.equal(next.time,39)
+})
+
+import {frameBudget,queueRange,panelGrid,prepareDetail,setDetail,beginPatch,endPatch} from './render-budget.js'
+import {SphereGeometry} from 'three'
+test('움직이지 않는 인형도 이웃 귀 끝이나 받침이 바뀌면 접촉면을 다시 계산한다',()=>{
+ const a=clothSample('head',0),b=clothSample('earTip',.24),c=clothSample('foot',3)
+ const pile=[a,b,c]
+ clothStops(pile)
+ const first=a.rig.stops.slice()
+ assert.ok(first.length)
+ c.x+=.1;clothStops(pile)
+ assert.equal(a.rig.clothCache.dirty,false)
+ assert.deepEqual(a.rig.stops,first)
+ b.rig.parts[0].delta.x=.03;pose(b);clothStops(pile)
+ assert.ok(a.rig.clothCache.dirty)
+ assert.notDeepEqual(a.rig.stops,first)
+ clothStops([a,c])
+ assert.deepEqual(a.rig.stops,[])
+ const replacement=clothSample('tail',.24)
+ clothStops([a,replacement,c])
+ assert.deepEqual(a.rig.stops,first)
+})
+test('멀리 보이는 재단면을 줄여도 원본과 옆 인형은 유지하고 집게 근처에서 바로 복원한다',()=>{
+ const geo=new SphereGeometry(1,42,30)
+ geo.userData.grids=[panelGrid(geo)]
+ const original=geo.index.array.slice()
+ const make=()=>{
+  const mesh=new Mesh(new BufferGeometry().copy(geo))
+  const detail=prepareDetail(mesh.geometry,geo)
+  return {rig:{skins:[{mesh,detail}]}}
+ }
+ const a=make(),b=make(),skin=a.rig.skins[0]
+ setDetail(a,65,false)
+ const {start,count}=skin.mesh.geometry.drawRange
+ assert.equal(start,original.length)
+ assert.ok(count>0&&count<start)
+ for(const index of skin.mesh.geometry.index.array.subarray(start))assert.ok(index<geo.attributes.position.count)
+ assert.equal(b.rig.skins[0].mesh.geometry.drawRange.start,0)
+ setDetail(a,85,false)
+ assert.equal(skin.mesh.geometry.drawRange.start,start)
+ setDetail(a,65,true)
+ assert.deepEqual(skin.mesh.geometry.drawRange,{start:0,count:original.length})
+ assert.deepEqual(geo.index.array,original)
+ assert.deepEqual(skin.mesh.geometry.index.array.slice(0,original.length),original)
+ assert.equal(panelGrid(new SphereGeometry(1,8,6)),null)
+})
+test('화면 밖에서 기다리는 옷감은 누적한 변경 범위만 전송하고 같은 값은 재전송하지 않는다',()=>{
+ const attr=new Float32BufferAttribute(new Float32Array(27),3)
+ const skin={mesh:new Mesh(new BufferGeometry().setAttribute('position',attr))}
+ beginPatch(skin,false);endPatch(skin)
+ assert.equal(attr.version,0)
+ beginPatch(skin,false);attr.setY(3,.25);endPatch(skin)
+ assert.deepEqual(attr.updateRanges,[{start:10,count:1}])
+ beginPatch(skin,false);attr.setX(1,1);endPatch(skin)
+ assert.deepEqual(attr.updateRanges,[{start:3,count:8}])
+ queueRange(attr,18,24)
+ assert.deepEqual(attr.updateRanges,[{start:3,count:21}])
+ const version=attr.version
+ beginPatch(skin,false);attr.setX(1,0);attr.setX(1,1);endPatch(skin)
+ assert.equal(attr.version,version)
+ attr.clearUpdateRanges()
+ beginPatch(skin,false);attr.setY(3,0);endPatch(skin)
+ assert.deepEqual(attr.updateRanges,[{start:10,count:1}])
+})
+test('잠깐 느려진 화면은 해상도를 유지하고 지속적인 부하만 단계별로 조절한다',()=>{
+ for(const ring of [false,true]){
+  const budget=frameBudget()
+  let q=1
+  for(const dt of [.032,.032,.12,0,.1,.1,1,.1,.1])q=budget(q,dt,ring)
+  assert.equal(q,1)
+  q=budget(q,.1,ring)
+  assert.equal(q,ring?.64:.5)
+  for(let i=0;i<550;i++)q=budget(q,1/60,ring)
+  assert.equal(q,1)
+  for(let i=0;i<60;i++)q=budget(q,1/30,ring)
+  assert.equal(q,ring?.76:.64)
+  for(let i=0;i<30;i++)q=budget(q,1/60,ring)
+  assert.equal(q,ring?.76:.64)
+ }
 })

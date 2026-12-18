@@ -1,3 +1,4 @@
+import {panelGrid} from './render-budget.js'
 import {applyGrain} from './cloth-grain.js'
 import {brushedGanadi} from './ganadi-fleece.js'
 import {cutOutfit} from './stock/collection.js'
@@ -258,6 +259,7 @@ const makeSkin=(kind,belly=false)=>{
 function panel(head,cut='',profile=-1){
  const cols=cabinet?(head?26:18):56,rows=cabinet?(head?18:12):36
  const geo=new T.SphereGeometry(1,cols,rows)
+ if(cabinet)geo.userData.grids=[panelGrid(geo)]
  const pos=geo.attributes.position
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
@@ -341,11 +343,13 @@ function sewStudioCut(parent,id){
  const key=ganadiKey(id)
  const frames=[head,body,[1,1,1,0]]
  if(!cabinetCuts.has(id)){
-  const groups=frames.map(()=>({positions:[],normals:[],colors:[],indices:[],seams:[],napRest:[]}))
+  const groups=frames.map(()=>({positions:[],normals:[],colors:[],indices:[],seams:[],napRest:[],grids:[]}))
   function panel(name,geo,tint,paint,nap=false){
    const seam=({ear:1,tail:2,paw:3,foot:4})[name]||0
    const group=groups[seam?2:['body','stripe','outfit'].includes(name)?1:0]
    const offset=group.seams.length
+   const grid=!seam&&panelGrid(geo,offset)
+   if(grid)group.grids.push(grid)
    const {position,normal}=geo.attributes
    const color=new T.Color(tint)
    // Shared cuts carry embroidery and fabric in one mesh. Leave small
@@ -377,9 +381,10 @@ function sewStudioCut(parent,id){
    geo.dispose()
   }
   if(key)buildGanadi(parent,key,panel)
+  else if(id===8)cutOutfit('veemonClassic',true,panel)
   else if(isOutfit(id))cutOutfit(outfitKey(id),true,panel)
   else cutPikachu(panel,true)
-  cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams,napRest},i)=>{
+  cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams,napRest,grids},i)=>{
    const [w,h,d,y]=frames[i],geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
    geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
@@ -388,6 +393,7 @@ function sewStudioCut(parent,id){
    geo.translate(0,-y,i===0?-headZ:0).scale(1/w,1/h,1/d)
    geo.setAttribute('napRest',new T.Float32BufferAttribute(napRest,4))
    geo.userData.seams=Uint8Array.from(seams)
+   geo.userData.grids=grids
    return geo
   }))
  }
@@ -400,7 +406,7 @@ function sewStudioCut(parent,id){
 }
 
 export function sewExtra(parent,id){
- if(id===29||ganadiKey(id)||isOutfit(id))return sewStudioCut(parent,id)
+ if(id===8||id===29||ganadiKey(id)||isOutfit(id))return sewStudioCut(parent,id)
  const {head:h,headZ,body:b,fur,suit,pieces,torsoCut}=cut(id)
  const kind=faceIndex(id)
  const shared=[17,18,21].includes(id)?16:id===25?24:id
@@ -417,7 +423,7 @@ export function sewExtra(parent,id){
  if(updated&&!torsoPanels.has(profile))torsoPanels.set(profile,panel(true,'',id))
  const face=new T.Mesh(updated?torsoPanels.get(profile):id>=16&&id<=21?puppy:head,faces[kind])
  face.scale.set(...h.slice(0,3));face.position.set(0,h[3],headZ)
- const jacket=id<=2||id===28||id===22||id===23||id===7||id===8||id===9||id===26
+ const jacket=id<=2||id===28||id===22||id===23||id===7||id===9||id===26
  preparePanels(kind,jacket)
  if(jacket&&!torsos[kind]){
   torsos[kind]=id===1&&torsos[24]?torsos[24]:new T.MeshPhongMaterial({...makeSkin(kind,true),vertexColors:true,shininess:4,specular:0x131112})
@@ -429,22 +435,6 @@ export function sewExtra(parent,id){
  torso.scale.set(...b.slice(0,3));torso.position.y=b[3]
  parent.add(face,torso)
  if(!decor.has(id)){
-  if(id===8){
-   for(const s of [-1,1]){
-    sweep(parent,fur,[[s*.201,.5,0,0],[s*.301,.622,-.049,.122],[s*.416,.729,-.1,.126],[s*.469,.788,-.156,.081],[s*.506,.922,-.185,.048],[s*.52,.976,-.187,0]])
-   }
-   // Run the black thread directly over the projecting cheek panel.
-   const line=[[-.335,.135],[-.255,.055],[-.195,.111],[-.104,.046],[0,-.004],[.104,.046],[.195,.111],[.255,.055],[.335,.135]]
-   const onCheek=(x,y,r)=>[x,y,.363+.203*Math.sqrt(Math.max(0,1-(x/.399)**2-((y-.087)/.163)**2)),r]
-   const path=[]
-   for(let i=1;i<line.length;i++){
-    const [x,y]=line[i-1],[a,b]=line[i]
-    for(let j=0;j<3;j++)path.push(onCheek(x+(a-x)*j/3,y+(b-y)*j/3,.0056))
-   }
-   path.push(onCheek(.335,.135,.0056))
-   sweep(parent,0x241928,path)
-   for(const s of [-1,1])sweep(parent,0x241928,[onCheek(s*.32,.12,.0029),onCheek(s*.313,.071,.0029),onCheek(s*.29,.09,.0029)])
-  }
   if(id===7||id===26){
    for(const s of [-1,1]){
     const x=s*(id===7?.208:.211),z=id===7?.218:.204
@@ -452,11 +442,6 @@ export function sewExtra(parent,id){
     sweep(parent,0x30212a,arc.map(([u,v,w])=>[x+u,v,z+w,.0065]))
     sweep(parent,0x30212a,[[x,-.87,z,.006],[x,-.85,z+.005,.006],[x,-.836,z+.008,.005]])
    }
-  }
-  if(id===8){
-   sweep(parent,fur,[[0,-.47,-.1,0],[0,-.481,-.295,.15],[0,-.49,-.473,.139],
-    [0,-.443,-.667,.108],[0,-.308,-.795,.09],[0,-.228,-.881,.081],
-    [0,-.211,-.982,.058],[0,-.201,-1.022,.039],[0,-.2,-1.041,0]])
   }
   if(id===9){
    sweep(parent,fur,[[0,-.433,-.12,0],[0,-.517,-.418,.149],[0,-.61,-.683,.118],
@@ -692,14 +677,18 @@ export function shadePlush(centers,jawShadows,jawSpan,treadSpan,jawElbows,jawRoo
    `)
    shader.fragmentShader='varying float occlusion;varying vec3 thread;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
-    vec3 nap=fract(floor(thread*vec3(231.,171.,218.)+vec3(thread.y*17.,0.,thread.x*9.))*.1031);
-    nap+=dot(nap,nap.yzx+33.33);
-    float tuft=fract((nap.x+nap.y)*nap.z)-.5;
+    // Keep the broad soft highlight. Skip individual fibres once the
+    // footprint covers the whole tuft, including on a small phone.
     float visiblePile=1.-smoothstep(.012,.04,length(fwidth(thread)));
-    // A broader, soft glancing highlight follows the short pile.
+    float tuft=0.,sheen=0.;
+    if(visiblePile>0.){
+     vec3 nap=fract(floor(thread*vec3(231.,171.,218.)+vec3(thread.y*17.,0.,thread.x*9.))*.1031);
+     nap+=dot(nap,nap.yzx+33.33);
+     tuft=fract((nap.x+nap.y)*nap.z)-.5;
+     float brushed=sin(34.*thread.y+8.*sin(thread.x*15.+thread.z*31.)+tuft*6.);
+     sheen=brushed*visiblePile*grazing*.028;
+    }
     float pile=pow(clamp(grazing,0.,1.),2.3)*(.125+.08*tuft*visiblePile);
-    float brushed=sin(34.*thread.y+8.*sin(thread.x*15.+thread.z*31.)+tuft*6.);
-    float sheen=brushed*visiblePile*grazing*.028;
     vec3 bounce=vec3(1.,.94,.85)*(pile+sheen);
     outgoingLight=(outgoingLight*(.97+.135*tuft*visiblePile)+bounce)*max(.16,occlusion);
     #include <opaque_fragment>

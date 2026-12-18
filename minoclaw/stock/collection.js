@@ -11,7 +11,7 @@ export function cutOutfit(key,compact,emit,bare=false){
  if(key==='night'||key==='checks')return kittyOutfit(key==='night',compact,emit,bare)
  const kit=sewing(compact,emit)
  const opts={key,compact,emit,bare,...kit}
- if(key==='veemon')return veemon(opts)
+ if(key==='veemon'||key==='veemonClassic')return veemon(opts)
  if(key==='mimikyu')return mimikyu(opts)
  const bunny=key==='bunny',cat=key==='sailor'
  const melody=key==='melody'
@@ -171,7 +171,6 @@ function schoolUniform(o){
  const shirt=sailor?0xfffeff:melody?0xfff0d6:0xe5b4da
  const skirt=sailor?red:melody?0xffb9c9:0xbb89d3
  const accent=sailor?0x26355c:melody?0xee91a6:0xb798d0
- const sleeve=bare?white:shirt
  const radius=scale*.302
  const shift=waist-y0
  sections('body',white,[
@@ -288,74 +287,106 @@ function bunnySuit({puff,seam,sections,badge,bare}){
  }
 }
 
-function veemon(o){
- const {sections,puff,seam,emit,compact,bare}=o
- const blue=0x235383,ivory=0xffedcf
- const face=roundedHead(o,blue,.491,.458,.433,.381,.927)
- sections('body',blue,[[-.712,0,0],[-.681,.19,.161],[-.604,.307,.25],[-.468,.344,.293],
-  [-.32,.312,.272],[-.169,.266,.23],[-.05,.229,.21],[.018,.11,.114]])
- puff('body',ivory,0,-.332,.217,.266,.304,.126,0,-.111)
- // The root of the cream chin enters the head on both cheeks.
- puff('face',ivory,0,.092,.289,.394,.184,.193)
- const lip=(x,y)=>.289+.193*Math.sqrt(Math.max(0,1-(x/.394)**2-((y-.092)/.184)**2))
- for(const s of [-1,1]){
-  sections('ear',blue,[
-   [.582,.065,.089,s*.316,0],[.688,.126,.132,s*.334,0],[.787,.131,.141,s*.399,-.032],
-   [.823,.144,.142,s*.466,-.061],[.874,.113,.13,s*.506,-.1],[.889,.068,.093,s*.558,-.132],[.914,.061,.077,s*.607,-.17],[.945,.048,.059,s*.625,-.202],[.963,0,0,s*.634,-.212]
-  ])
-  for(const [y,x,d] of [[.206,.451,.137],[.079,.422,.119]])puff('face',blue,s*x,y,.051,d,.058,.103,s*.44)
-  const eye=(color,x,y,w,h,d,delta,angle=0)=>puff('face',color,s*x,y,face(x,y)+delta,w,h,d,-s*angle,-.076,.881,s*.49)
-  eye(0x211927,.255,.394,.123,.158,.04,.005,.086)
-  eye(white,.255,.391,.11,.142,.037,.028,.09)
-  eye(0x9a3441,.251,.398,.09,.136,.037,.044,.09)
-  eye(0x261e23,.249,.397,.057,.092,.028,.071,.09)
-  eye(white,.265,.453,.038,.058,.019,.098)
-  eye(0xffe2e0,.207,.333,.026,.038,.015,.088)
-  embroidery(seam,face,inkBlue,[[.141*s,.307],[.249*s,.267],[.329*s,.288],[.379*s,.331]],.011)
-  embroidery(seam,face,gold,[[.367*s,.241],[.391*s,.25],[.408*s,.286]],.014)
-  // Rounded cuff with individual ivory nails, and seated toes extending
-  // ahead of the heavier haunch. No spheres at the shoulder joint.
-  sections('paw',blue,[[-.477,0,0,s*.54,.091],[-.469,.063,.071,s*.539,.081],[-.438,.092,.103,s*.53,.081],[-.4,.104,.121,s*.526,.054],
-   [-.339,.113,.112,s*.483,.03],[-.238,.117,.121,s*.397,.013],[-.137,.121,.113,s*.292,0],[-.082,0,0,s*.219,-.009]])
-  for(let j=0;j<3;j++){
-   const nail=new T.ConeGeometry(.028,.082,compact?7:16)
-   nail.rotateX(2.53);nail.rotateZ(s*.36)
-   nail.translate(s*(.524+.048*j),-.45-.009*j,.18-.052*j)
-   emit('paw',nail,white)
+// The two prizes share the supplied turn sheet. Keep their dyes, inventory
+// IDs and physical rigs separate. Stitch the eyes directly to the crown.
+function veemon({key,sections,puff,seam,emit,compact}){
+ const classic=key==='veemonClassic'
+ const blue=classic?0x186699:0x245583,ivory=classic?0xffefd5:0xffedcf,ink=0x211d2b
+ const face=roundedHead({compact,emit},blue,.49,.456,.432,.384,.856)
+ // Use a curved appliqué, including for the triangular crest. All layers
+ // follow the same height field, even at the outside of the two eyes.
+ function patch(color,outline,depth,curved=true){
+  const vertices=[],indices=[],steps=compact?5:11
+  const path=outline.map(([x,y])=>new T.Vector2(x,y))
+  if(T.ShapeUtils.isClockWise(path))path.reverse()
+  const edge=curved?new T.SplineCurve([...path,path[0]]).getPoints(compact?24:64).slice(0,-1):
+   path.flatMap((p,i)=>Array.from({length:6},(_,j)=>p.clone().lerp(path[(i+1)%path.length],j/6)))
+  const centre=path.reduce((c,p)=>c.add(p),new T.Vector2()).multiplyScalar(1/path.length)
+  for(let ring=0;ring<=steps;ring++){
+   for(let i=0;i<edge.length;i++){
+    const {x,y}=centre.clone().lerp(edge[i],ring/steps)
+    vertices.push(x,y,face(x,y)+depth)
+    if(!ring)continue
+    const a=(ring-1)*edge.length+i,b=(ring-1)*edge.length+(i+1)%edge.length
+    indices.push(a,a+edge.length,b+edge.length,a,b+edge.length,b)
+   }
   }
-  sections('foot',blue,[[-.854,0,0,.308*s,0],[-.786,.139,.155,.31*s,.01],[-.65,.153,.165,.289*s,.017],
-   [-.54,.137,.164,.266*s,.011],[-.439,.097,.121,.237*s,0],[-.39,0,0,.212*s,0]])
-  puff('foot',blue,.314*s,-.867,.083,.19,.107,.228,0,0,.82)
-  for(let j=-1;j<=1;j++){
-   const toe=new T.ConeGeometry(.052,.125,compact?9:20)
-   toe.rotateX(1.76);toe.rotateY(j*.37)
-   toe.translate(s*.317+j*.108,-.908,.307-.039*Math.abs(j))
-   emit('foot',toe,white)
-  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setIndex(indices);g.computeVertexNormals()
+  emit('face',g,color,null,false)
  }
- // A single padded tail, broad where it joins the pelvis.
- sections('tail',blue,[[-.664,0,0,0,-.295],[-.628,.089,.119,0,-.336],
-  [-.554,.149,.226,0,-.34],[-.485,.163,.247,0,-.36],[-.418,.149,.242,0,-.428],
-  [-.31,.099,.15,0,-.603],[-.211,.078,.095,0,-.697],[-.166,.061,.066,0,-.751],[-.134,0,0,0,-.804]])
- // The embroidered V and bridge horn sit above the nose.
- for(const s of [-1,1]){
-  for(let j=0;j<=5;j++){
-   const y=.424+.014*j
-   embroidery(seam,face,gold,[[0,y],[s*.061,(y+.59)*.5],[s*.124,.59]],.008)
-  }
+ // The round belly rises into the common neck, overlapping both shoulder
+ // roots. Its bib narrows just under the chin.
+ sections('body',blue,[[-.714,0,0],[-.699,.154,.135],[-.656,.245,.214],[-.575,.311,.272],
+  [-.476,.342,.29],[-.346,.32,.277],[-.2,.28,.25],[-.11,.263,.233],[-.01,.24,.206],[.056,0,0]])
+ sections('body',ivory,[[-.629,0,0,0,.208],[-.604,.125,.068,0,.194],[-.558,.207,.109,0,.19],
+  [-.488,.249,.138,0,.189],[-.393,.261,.152,0,.183],[-.285,.241,.15,0,.174],
+  [-.164,.202,.131,0,.161],[-.052,.165,.119,0,.151],[.034,.117,.086,0,.115]])
+ // A continuous chin, with the raised centre of the muzzle beneath the horn.
+ const chin=new T.SphereGeometry(1,compact?32:88,compact?22:56)
+ const rise=x=>.151+.077*bell(x/.138)-.012*bell((Math.abs(x)-.24)/.077)
+ const pos=chin.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const x=.405*pos.getX(i),v=pos.getY(i)
+  pos.setXYZ(i,x,.073+(v>0?rise(x):.16)*v,.315+pos.getZ(i)*.231)
  }
- sections('face',ivory,[[.151,.053,.058,0,.458],[.183,.068,.069,0,.466],[.225,.051,.068,0,.481],[.297,0,0,0,.523]])
- embroidery(seam,lip,inkBlue,[[-.331,.128],[-.249,.042],[-.193,.09],[-.079,.006],[0,-.02],[.079,.006],[.193,.09],[.249,.042],[.331,.128]],.0044)
+ chin.computeVertexNormals()
+ emit('face',chin,ivory)
+ const lip=(x,y)=>.315+.231*Math.sqrt(Math.max(0,1-(x/.405)**2-((y-.073)/(y>.073?rise(x):.16))**2))
  for(const s of [-1,1]){
-  const fang=new T.ConeGeometry(.019,.052,8)
-  fang.rotateZ(pi+s*.22);fang.translate(s*.293,.075,lip(.293,.075)+.009)
-  emit('face',fang,white)
+  // Thick at the crown, dipped in the middle and turned up at the tip.
+  sections('ear',blue,[[.544,.047,.074,.308*s,0],[.64,.129,.12,.322*s,0],
+   [.72,.14,.135,.365*s,-.015],[.796,.142,.146,.404*s,-.054],
+   [.854,.134,.131,.449*s,-.085],[.895,.098,.104,.48*s,-.13],[.926,0,0,.482*s,-.152]])
+  sections('ear',blue,[[.707,.045,.055,.48*s,-.07],[.749,.104,.109,.513*s,-.094],
+   [.819,.109,.117,.546*s,-.135],[.886,.088,.086,.573*s,-.166],
+   [.948,.058,.065,.611*s,-.193],[.969,.046,.048,.62*s,-.201],[.975,0,0,.628*s,-.206]])
+  for(const [y,x,d] of [[.213,.477,.125],[.073,.435,.121]])puff('face',blue,s*x,y,.035,d,.063,.104,s*.42)
+  const eye=(color,scale,offset,z)=>patch(color,[[.137,.307],[.155,.422],[.195,.513],[.249,.556],
+   [.3,.544],[.351,.469],[.367,.372],[.346,.29],[.278,.256],[.198,.266]]
+   .map(([x,y])=>[s*(.252+(x-.252)*scale+offset),.405+(y-.405)*scale]),z)
+  eye(ink,1,0,.009)
+  eye(white,.901,0,.016)
+  eye(classic?0xb12e36:0x99343d,.843,-.005,.022)
+  const oval=(color,x,y,w,h,z)=>patch(color,Array.from({length:12},(_,i)=>{
+   const a=i*pi/6
+   return [s*(x+w*Math.cos(a)),y+h*Math.sin(a)]
+  }),z)
+  oval(ink,.239,.394,.057,.085,.029)
+  oval(white,.272,.458,.04,.06,.036)
+  oval(0xffe9f5,.199,.334,.028,.04,.036)
+  embroidery(seam,face,ink,[[s*.137,.302],[s*.216,.269],[s*.304,.267],[s*.361,.302],[s*.383,.341]],.009,.017)
+  patch(gold,[[.342*s,.234],[.397*s,.262],[.425*s,.312],[.413*s,.232]],.011,false)
+  patch(gold,[[0,.422],[.134*s,.612],[0,.518]],.011,false)
+  sections('paw',blue,[[-.484,0,0,.551*s,.091],[-.471,.059,.066,.544*s,.086],
+   [-.435,.094,.098,.537*s,.074],[-.384,.108,.118,.519*s,.059],[-.317,.12,.12,.467*s,.035],
+   [-.241,.124,.117,.396*s,.016],[-.174,.125,.121,.325*s,.002],
+   [-.112,.11,.102,.257*s,-.008],[-.079,.074,.076,.218*s,-.012],[-.055,0,0,.18*s,-.013]])
+  for(let j=-1;j<=1;j++)puff('paw',white,s*(.552+.068*j),-.458+.012*j,.154-.027*j,
+    .027,.047,.032,s*.36,-.32)
+  // The hip flows into a short, weight-bearing ankle inside the foot.
+  sections('foot',blue,[[-.899,0,0,.314*s,.021],[-.821,.132,.144,.307*s,.013],
+   [-.756,.145,.158,.299*s,.009],[-.661,.161,.181,.283*s,.008],[-.581,.158,.179,.27*s,.008],
+   [-.501,.137,.147,.249*s,.005],[-.421,.085,.096,.216*s,.002],[-.372,0,0,.19*s,0]])
+  puff('foot',blue,.317*s,-.867,.083,.188,.108,.226,0,0,.84)
+  for(let j=-1;j<=1;j++)puff('foot',white,s*.319+.11*j,-.909,.302-.037*Math.abs(j),
+    .043,.04,.068,0,.23,.91,j*.39)
+ }
+ sections('tail',blue,[[-.659,0,0,0,-.264],[-.633,.091,.132,0,-.289],
+  [-.55,.149,.233,0,-.315],[-.482,.166,.26,0,-.345],[-.397,.142,.267,0,-.395],
+  [-.325,.116,.174,0,-.533],[-.245,.09,.134,0,-.605],[-.19,.079,.109,0,-.646],
+  [-.152,.063,.091,0,-.687],[-.132,.043,.068,0,-.72],[-.124,0,0,0,-.748]])
+ sections('face',ivory,[[.154,.03,.04,0,.493],[.174,.065,.058,0,.5],
+  [.2,.069,.071,0,.505],[.226,.058,.066,0,.51],[.288,.035,.044,0,.514],[.322,.022,.026,0,.511],[.332,0,0,0,.511]])
+ embroidery(seam,lip,ink,[[-.337,.133],[-.245,.049],[-.191,.094],[-.088,.018],[0,-.014],[.088,.018],[.191,.094],[.245,.049],[.337,.133]],.0045,.004)
+ for(const s of [-1,1]){
+  embroidery(seam,lip,ink,[[.323*s,.119],[.305*s,.058],[.276*s,.081]],.003,.005)
  }
 }
-const inkBlue=0x211d2b
 
 function mimikyu(o){
- const {sections,puff,seam,compact,emit,bare}=o
+ const {sections,puff,seam,compact,emit}=o
  const cloth=0xfbedcb,dark=0x29252a
  const face=roundedHead(o,cloth,.465,.395,.414,.114,.865)
  // The pointed ear and the one folded to the side have different spines.
