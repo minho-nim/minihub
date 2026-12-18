@@ -536,14 +536,31 @@ function projectSection(p,q,min,max,ground){
 // Enforce the outside of the touching surface together with the seam
 // lengths. Near the rump the neighbour must take more of the load.
 function seatTail(p){
- const depth=p.contactPlane-p.fold.dot(p.delta)
- if(depth<=0)return 0
- const push=Math.min(depth,p.r*.55)
- const v=foldTarget.copy(p.delta).addScaledVector(p.fold,push)
+ const v=foldTarget.copy(p.delta)
+ if(!p.planeCount){
+  const depth=p.contactPlane-p.fold.dot(p.delta)
+  if(depth<=0)return 0
+  v.addScaledVector(p.fold,Math.min(depth,p.r*.55))
+ }
+ for(let i=0;i<p.planeCount;i++){
+  const plane=p.planes[i],depth=plane.depth-plane.normal.dot(v)
+  if(depth>0)v.addScaledVector(plane.normal,Math.min(depth,p.r*.55))
+ }
  v.sub(p.parent.delta).clampLength(0,p.foldTravel).add(p.parent.delta).sub(p.delta)
  p.delta.add(v)
  p.correction.add(v)
  return v.length()
+}
+// Keep every contacting normal for this step. The most loaded pad alone
+// cannot guide a moving tail around a cheek and a shoulder at once.
+// Reuse the planes on the next step without retaining any toy references.
+function rememberTailPlane(t,p,x,y,z,depth){
+ p.planes??=[]
+ const i=p.planeCount??0
+ const plane=p.planes[i]??={normal:new Vector3(),depth:0}
+ const n=plane.normal.set(x,y,z).applyQuaternion(inv.copy(t.rig.q).invert())
+ plane.depth=n.dot(p.delta)+Math.min(.16,depth/t.size)-Math.min(.007,.05*p.r)
+ p.planeCount=i+1
 }
 function protectSeams(rig,floorDistance){
  const {flexible,links,parts}=rig
@@ -713,6 +730,7 @@ export function drape(t,deck,dt){
  }
  if(changed||rig.awake){
   protectSeams(rig,Math.max(core+.026*size,height-.055*size)/(size*fill.y))
+  for(const p of rig.tails)p.planeCount=0
   if(changed||rig.flexible.some(p=>p.correction.lengthSq()>0)){
    rig.awake=true
    pose(t)
@@ -934,7 +952,8 @@ function bind(mesh,t){
  if(!weights.has(key)){
   const index=new Uint8Array(source.count*2),blend=new Float32Array(source.count)
   const point=new Vector3(),along=new Vector3(),relative=new Vector3()
-  const seams=original.userData.seams
+  const {seams,sections}=original.userData
+  let section=0
   const sewn=seams?new Uint8Array(source.count):null
   const radial=seams?new Float32Array(source.count*4):null
   mesh.updateMatrix()
@@ -977,6 +996,19 @@ function bind(mesh,t){
     continue
    }
    if(kind===1||kind===2){
+    // Opposite sides of a stuffed cross-section must rotate together.
+    // Weight the centre once, leaving the radial offsets on the cloth.
+    const span=sections?.[section]
+    if(span&&i>=span.start){
+     const j=i-span.start
+     if(j+1===span.stride*span.centres.length/3)section++
+     if(j%span.stride){
+      index[2*i]=index[2*i-2];index[2*i+1]=index[2*i-1]
+      blend[i]=blend[i-1];sewn[i]=sewn[i-1];radial[4*i+3]=radial[4*i-1]
+      continue
+     }
+     point.fromArray(span.centres,3*j/span.stride)
+    }
     let distance=Infinity
     for(const {root,tip} of t.rig.links){
      if((tip.kind==='tail'?2:1)!==kind||kind===1&&tip.rest.x*point.x<0)continue
@@ -1053,7 +1085,8 @@ function bind(mesh,t){
    offset[3*i+2]=Math.round(point.z*scale)
   }
   // A cut can contain only rigid panels. No changed joint normals then.
-  weights.set(key,{index,blend,offset,sewn:sewn?.some(Boolean)?sewn:null,radial})
+  const tip=sections?.find(row=>row.cols)
+  weights.set(key,{index,blend,offset,tipStart:tip?3*tip.start:Infinity,sewn:sewn?.some(Boolean)?sewn:null,radial})
  }
  // Child meshes use their own rest axes. Undo both rotation and scale
  // when transferring panel displacements from the shared toy frame.
@@ -1136,8 +1169,9 @@ export function clothStops(toys){
  for(let i=0;i<toys.length;i++)for(let j=0;j<i;j++){
   const a=toys[i],b=toys[j],ar=a.rig,br=b.rig
   const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
-  if(dx+ar.right<br.left||dx+ar.left>br.right||dy+ar.ceiling<br.low||
-    dy+ar.low>br.ceiling||dz+ar.front<br.back||dz+ar.back>br.front)continue
+  const hem=(ar.tails.length||br.tails.length) ? .068*Math.min(a.size,b.size) : 0
+  if(dx+ar.right+hem<br.left||dx+ar.left-hem>br.right||dy+ar.ceiling+hem<br.low||
+    dy+ar.low-hem>br.ceiling||dz+ar.front+hem<br.back||dz+ar.back-hem>br.front)continue
   clothPairs[count++]=i;clothPairs[count++]=j
   neighbour(ar.clothCache,br.clothCache)
   neighbour(br.clothCache,ar.clothCache)
@@ -1153,15 +1187,22 @@ export function clothStops(toys){
   const ac=ar.clothCache,bc=br.clothCache
   if(!ac.dirty&&!bc.dirty)continue
   const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z
+  const allowance=.068*Math.min(a.size,b.size)
   for(const p of ar.parts){
    const px=dx+p.world.x,py=dy+p.world.y,pz=dz+p.world.z
    const bound=1.11*(p.reach??p.r)*a.size
-   if(px+bound<br.left||px-bound>br.right||py+bound<br.low||py-bound>br.ceiling||
-     pz+bound<br.back||pz-bound>br.front)continue
+   // The broad phase must include the same seam allowance as the
+   // contact test, even when both pads are small (e.g. a paw and tail).
+   const movingTail=p.kind==='tail'&&p.mobility
+   const hem=(movingTail||br.tails.length)?allowance:0
+   const reach=bound+hem
+   if(px+reach<br.left||px-reach>br.right||py+reach<br.low||py-reach>br.ceiling||
+     pz+reach<br.back||pz-reach>br.front)continue
    for(const q of br.parts){
     const x=px-q.world.x,y=py-q.world.y,z=pz-q.world.z
     const d2=x*x+y*y+z*z
-    if(d2>=(bound+1.11*(q.reach??q.r)*b.size)**2)continue
+    const tail=movingTail||(q.kind==='tail'&&q.mobility)
+    if(d2>=(bound+1.11*(q.reach??q.r)*b.size+(tail?allowance:0))**2)continue
     const d=Math.sqrt(d2),span=d||Math.hypot(dx,dy,dz)||1
     const u=(d?x:dx||(!dy&&!dz?1:0))/span,v=(d?y:dy)/span,w=(d?z:dz)/span
     const ra=contactRadius(a,p,u,v,w),rb=contactRadius(b,q,u,v,w)
@@ -1169,8 +1210,10 @@ export function clothStops(toys){
     // Tail seams, flame tips and embroidery can extend between the
     // contact rings. Clip the actual cloth against the shared tangent
     // even within the narrow gap between padded collision samples.
-    const tail=(p.kind==='tail'&&p.mobility)||(q.kind==='tail'&&q.mobility)
-    if(overlap<=(tail?-Math.min(.068*Math.min(a.size,b.size),.55*Math.min(ra,rb)):0))continue
+    // Allow for the curved fabric beyond the ellipsoid on a cheek.
+    const face=p.kind==='head'||q.kind==='head'
+    const skin=face ? .05*Math.min(a.size,b.size) : 0
+    if(overlap<=(tail?-Math.min(allowance,.55*Math.min(ra,rb)):-skin))continue
     // The smaller and more tightly filled side retains more thickness.
     const ca=ra/(p.k*ar.density),cb=rb/(q.k*br.density)
     const at=clamp(ra-overlap*ca/(ca+cb),0,d)
@@ -1178,7 +1221,7 @@ export function clothStops(toys){
     // Include its adjacent vertices without flattening the whole panel.
     const narrow=Math.min(ra,rb)
     const width=tail?clamp(.29*Math.max(ra,rb),1.55*narrow,2.35*narrow):
-     Math.min(1.28*Math.min(ra,rb),Math.sqrt(2*overlap*ra*rb/(ra+rb))+.038*Math.min(a.size,b.size))
+     Math.min((face?1.8:1.28)*narrow,Math.sqrt(2*(overlap+skin)*ra*rb/(ra+rb))+.038*Math.min(a.size,b.size))
     if(ac.dirty)addStop(a,p,u,v,w,at,width)
     if(bc.dirty)addStop(b,q,-u,-v,-w,d-at,width)
    }
@@ -1193,6 +1236,7 @@ export function clothStops(toys){
 let patchBoxes
 function sealSkin(t,skin,stops){
  const attr=skin.mesh.geometry.attributes.position
+ skin.tipPressure=false
  const boxes=stops.length>=28&&attr.count>=128?(patchBoxes=surfaceBounds(attr.array,patchBoxes)):null
  for(let i=0;i<stops.length;i+=7){
   const n=patchNormal.fromArray(stops,i)
@@ -1240,6 +1284,7 @@ function flattenPatch(t,skin,n,h,centre=null,radius=0,boxes=null){
      move*=f*f*(3-2*f)
     }
    }
+   if(centre&&move>.003&&!skin.tipPressure&&i>=skin.tipStart)skin.tipPressure=true
    vertices[i]=px+u*move;vertices[i+1]=py+v*move;vertices[i+2]=pz+w*move
    shift=Math.max(shift,move)
   }
@@ -1270,6 +1315,52 @@ function sectionFrames(rig){
   }
  }
  for(const p of rig.flexible)p.frame.normalize()
+}
+// A small, round ornament has duplicate vertices at the two poles
+// and along its UV seam. Diffuse a dent over neighbouring stitches,
+// keeping every copy of each pole in the same place.
+let tipScratch=new Float32Array(0)
+function settleTip(points,first,count,cols){
+ if(count<=cols||cols<3||count%cols)return
+ const length=count*3,step=cols*3,offset=3*first
+ if(tipScratch.length<length)tipScratch=new Float32Array(length)
+ for(let pass=0;pass<2;pass++){
+  for(let i=0;i<length;i++){
+   const u=i%step,j=offset+i
+   const left=u<3?j+step-6:j-3,right=u>=step-3?j-step+6:j+3
+   tipScratch[i]=.5*points[j]+.25*(points[left]+points[right])
+  }
+  for(let i=0;i<length;i++){
+   const a=i<step?i:i-step,b=i>=length-step?i:i+step
+   points[offset+i]=.64*tipScratch[i]+.18*(tipScratch[a]+tipScratch[b])
+  }
+  for(let pole=offset;pole<offset+length;pole+=length-step)for(let axis=0;axis<3;axis++){
+   let sum=0
+   for(let j=axis;j<step-3;j+=3)sum+=points[pole+j]
+   for(let j=axis;j<step;j+=3)points[pole+j]=sum/(cols-1)
+  }
+ }
+}
+// Opposing neighbours can press successive rows of a tail in opposite
+// directions. Share the displacement along each line of stitches, not
+// around the circumference. Leave the two sewn ends and rest radii intact.
+function spreadPressure(skin){
+ const rows=skin.original.userData.sections
+ if(!rows)return
+ const rest=skin.source.array,points=skin.mesh.geometry.attributes.position.array
+ for(const {start,stride,centres,cols} of rows){
+  if(cols&&skin.tipPressure)settleTip(points,start,stride,cols)
+  if(centres.length<9)continue
+  const step=3*stride,end=3*start+stride*(centres.length-3)
+  for(let a=3*start;a<3*start+step;a++){
+   let prev=points[a]-rest[a]
+   for(let i=a+step;i<end;i+=step){
+    const current=points[i]-rest[i],next=points[i+step]-rest[i+step]
+    points[i]+=.25*(prev+next-2*current)
+    prev=current
+   }
+  }
+ }
 }
 export function deform(t,packed=false,tolerance=0){
  const rig=t.rig
@@ -1339,7 +1430,10 @@ export function deform(t,packed=false,tolerance=0){
     source.getZ(i)+(e[2]*dx+e[6]*dy+e[10]*dz)*yieldScale)
   }
   if(rig.surface||skin.bent||skin.shaded)shapeSurface(skin,rig.surface)
-  if(stops)sealSkin(t,skin,stops)
+  if(stops){
+   sealSkin(t,skin,stops)
+   spreadPressure(skin)
+  }
   if(deck)flattenPatch(t,skin,rig.deckPlane,height)
   endPatch(skin)
  }
@@ -1379,19 +1473,22 @@ function brushDetails(t,other,parts,space=null,side=1){
   if(ax+margin<bounds.left||ax-margin>bounds.right||
      ay+margin<bounds.low||ay-margin>bounds.ceiling||
      az+margin<bounds.back||az-margin>bounds.front)continue
+  const chain=p.kind==='tail'&&p.mobility
   let best=.008*t.size,nx=0,ny=0,nz=0,pad
   for(let i=0;i<neighbours.length;i++){
    const j=i*4
    const dx=ax-packed[j],dy=ay-packed[j+1],dz=az-packed[j+2]
    const d2=dx*dx+dy*dy+dz*dz
    const limit=margin+packed[j+3]
-   if(limit<=best||d2>=(limit-best)**2)continue
+   const epsilon=chain ? .008*t.size : best
+   if(limit<=epsilon||d2>=(limit-epsilon)**2)continue
    const q=neighbours[i]
    const d=Math.sqrt(d2)
    // At coincident centres use the line between toys, never a random kick.
    const mag=d?0:Math.sqrt(x*x+y*y+z*z)
    const u=d?dx/d:mag?x/mag:1,v=d?dy/d:mag?y/mag:0,w=d?dz/d:mag?z/mag:0
    const reach=r*radiusAlong(t,u,v,w)+(other.fill?contactRadius(other,q,u,v,w):q.r*other.size)
+   if(chain&&reach-d>epsilon)rememberTailPlane(t,p,u,v,w,reach-d)
    if(reach-d<=best)continue
    best=reach-d;nx=u;ny=v;nz=w;pad=q
   }
