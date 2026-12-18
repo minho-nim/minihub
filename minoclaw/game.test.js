@@ -4112,3 +4112,48 @@ test('연타 반동은 현재 위치에서 시작해 제한된 범위 안에서 
   }
  }
 })
+
+test('상대 기계의 발차기는 움직이는 집게에만 제한된 충격을 주고 조작 전 시간과 결과를 지킨다',async()=>{
+ const {peerImpact}=await import('./kick.js')
+ const k=peerImpact()
+ const g={phase:'aim',paused:false,clockRunning:false,x:-1,z:1,sx:0,sz:0,wx:0,wz:0,time:40}
+ const idle={...g}
+ assert.equal(k.hit(g,false,false,6,100,1),false)
+ assert.deepEqual(g,idle)
+ g.clockRunning=true
+ assert.ok(k.hit(g,false,false,6,110,1))
+ assert.ok(g.wx>0&&g.wx<=1.9&&g.wz<0)
+ const moving={...g}
+ assert.equal(k.hit(g,false,false,6,1709,1),false)
+ assert.deepEqual(g,moving)
+ g.phase='carry'
+ assert.ok(k.hit(g,false,false,6,1710,1))
+ assert.ok(g.wx<=1.9)
+ for(const phase of ['idle','release','return']){
+  g.phase=phase
+  assert.equal(k.hit(g,false,false,1,5000,1),false)
+ }
+ assert.equal(g.time,40)
+ assert.equal(g.x,idle.x)
+ assert.equal(g.z,idle.z)
+ g.paused=true
+ assert.equal(k.hit(g,true,true,5,5001,1),false)
+})
+
+test('공유 발차기의 원판 가속은 프레임과 무관하게 감쇠하고 누른 뒤에는 적용되지 않는다',async()=>{
+ const {peerImpact}=await import('./kick.js')
+ const duration=hz=>{
+  const k=peerImpact()
+  assert.equal(k.hit({},true,false,1,0,1),false)
+  assert.ok(k.hit({},true,true,3,1,1))
+  let t=0
+  for(let i=0;i<2*hz;i++)t+=k.wheelStep(1/hz)
+  assert.ok(t>2.05&&t<2.09)
+  assert.equal(k.wheelStep(.1),.1)
+  assert.ok(k.hit({},true,true,1,2010,1))
+  k.reset()
+  assert.equal(k.wheelStep(.02),.02)
+  return t
+ }
+ assert.ok(Math.abs(duration(30)-duration(120))<.0001)
+})

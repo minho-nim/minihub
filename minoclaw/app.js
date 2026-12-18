@@ -1,6 +1,7 @@
-import {wireKick} from './kick.js'
+import {rooms as trialRooms} from './src/rooms.js'
+import {wireKick,cabinetShake,peerImpact} from './kick.js'
 import {frameBudget,queueRange,setDetail,restingCloth} from './render-budget.js'
-import {advanceAimClock,roundHistory,roundLens,lensStep,lensEase,cabinetHeight,gifFrame} from './round.js'
+import {advanceAimClock,roundHistory,roundLens,lensStep,lensEase,ringSlope,cabinetHeight,gifFrame} from './round.js'
 import {clipTable,clipReplay,rotationClock,fire,clipPeriod as period,tolerance,timingMark,playStep,unlock} from './slot-drive.js'
 import {ringCabinet} from './ring-cabinet.js'
 import {samePressure} from './pressure.js'
@@ -342,6 +343,9 @@ const machines=[
  {name:'대형 인형',hint:'넓은 집게와 묵직한 이동',cost:60,size:1.18,speed:1.24,power:1.055,rows:[4,4,3],accent:0xff7851},
  {name:'초소형 인형',hint:'작은 집게로 정밀 조준',cost:90,size:.55,speed:1.05,power:1.21,rows:[9,9,9,8,7],accent:0x38eac7}
 ]
+// Keep stable IDs when a trial viewer watches an account-only cabinet.
+const roomNames=[...machines.map(m=>m.name),'회전 클립 뽑기']
+const ringRoomId=roomNames.length-1
 if(trial)machines.length=1
 const ringIndex=machines.length
 const rounds=roundHistory(attemptRuns(machines.length+Number(trial),trial?null:localStorage,storageKey('minoAttempts')))
@@ -874,6 +878,22 @@ function frame(cameraOnly=false){
 const g={turn:0,twist:0,tipPitch:0,tipBank:0,leanX:0,leanZ:0,pitchRate:0,bankRate:0,blocked:0,pivot:null,attempt:0,phase:'idle',t:0,time:40,clockRunning:false,x:hole.x,z:hole.z,y:6.03,vx:0,vz:0,sx:0,sz:0,wx:0,wz:0,close:0,held:null,paused:false}
 let clack,ac,mute=false,motor,volume,notice,winch,wire
 const resetKick=trial?wireKick(canvas,reducedMotion,()=>playing||g.paused):null
+const impactDrive=peerImpact()
+const remoteShake=$('watchFrame')?cabinetShake($('watchFrame')):null
+const incomingShake=$('peerKick')?cabinetShake(canvas):null
+function roomImpact(hits,preview){
+ if(!hits){
+  incomingShake?.reset();remoteShake?.reset();impactDrive.reset()
+  return
+ }
+ if(playing||g.paused||document.hidden||encoding)return
+ if(preview){
+  if(!reducedMotion.matches)remoteShake?.strike(hits)
+  return
+ }
+ if(!reducedMotion.matches)incomingShake?.strike(hits)
+ if(impactDrive.hit(g,ringMode,ringArmed&&!carousel?.shot,hits,performance.now(),scale()))dirty=true
+}
 const coinHTML=$('coin').innerHTML
 function enableSound(){
  if(!window.AudioContext)return
@@ -966,7 +986,7 @@ function recordFrame(){
   poses:toys.map((t,i)=>capturePose(t,false,previous?.[i]))})
 }
 function playback(active){
- resetKick?.()
+ resetKick?.();incomingShake?.reset();impactDrive.reset()
  playing=active
  fullDetail=!active
  encoding=!!capture&&active
@@ -1009,7 +1029,7 @@ function playFrame(dt){
  const caption=capture?'GIF 만드는 중 '+Math.round(100*gifIndex/frames.length)+'%':loss&&elapsed>=lossTime&&elapsed<lossTime+.85?loss:'0.5배 재생 중'
  if($('coin').textContent!==caption)$('coin').textContent=caption
  if(ringMode){
-  renderRing(renderer,f,camera.aspect,f.zoom)
+  drawRing(f,f.zoom)
   dirty=false
   encodeFrame()
   return
@@ -1151,6 +1171,13 @@ $('studio').onclick=()=>{
  }})
 }
 const ringOption='<div class="shop"><button id="openRing"><span>회전 클립 뽑기<small>흰 클립 뒤쪽 중앙을 눌러요.</small></span><em>무료</em></button></div>'
+function drawRing(table,lens){
+ renderRing(renderer,table,camera.aspect,lens)
+ if(!shareFrame||encoding)return
+ const blend=lensEase(lens)
+ const phase=playing?'replay':ringArmed?(table.shot?'press':'spin'):resultCard?.status??'idle'
+ shareFrame(phase,ringSlope(camera.aspect,blend)*32,blend,ringRoomId)
+}
 function ringControls(){
  document.body.toggleAttribute('data-ring-play',ringArmed)
  $('ringPush').disabled=!ringArmed||!!carousel.shot
@@ -1162,7 +1189,7 @@ function ringControls(){
 }
 function switchRing(active){
  if(!trial)return
- resetKick?.()
+ resetKick?.();incomingShake?.reset();impactDrive.reset()
  clearReplay()
  if(active){
   if(!carousel){
@@ -1231,6 +1258,7 @@ function pressRing(){
  if(!ringMode||!ringArmed||g.paused||document.hidden||carousel.shot)return
  // Start from the last visible pose. The wheel coasts during descent.
  if(!fire(carousel))return
+ impactDrive.reset()
  rounds.begin(ringIndex)
  roundView.hold(focus)
  frames.push(...clipReplay(carousel,focus))
@@ -1404,7 +1432,7 @@ const keyMap={ArrowUp:0,ArrowLeft:1,ArrowRight:2,ArrowDown:3,KeyW:0,KeyA:1,KeyD:
 window.onkeydown=e=>{
  if(e.target.closest?.('#roomDialog'))return
  if(g.paused||playing)return
- if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('#replayActions,#kick,#roomButton'))return
+ if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('#replayActions,#kick,#peerKick,#roomButton'))return
  if(ringMode){
   if(e.code==='Space'||e.code==='Enter'){
    if(e.target instanceof HTMLButtonElement&&e.target!==$('ringPush')&&e.target!==$('coin')&&e.target.matches(':focus-visible'))return
@@ -2155,9 +2183,9 @@ function loop(now){
   submitted=dirty||movingLens||!g.paused&&ringArmed
   if(!g.paused&&ringArmed){
    const elapsed=Math.min(dt,.12)
-   stepRing(carousel.shot?elapsed:wheelClock.step(elapsed))
+   stepRing(carousel.shot?elapsed:impactDrive.wheelStep(wheelClock.step(elapsed)))
   }
-  if(submitted)renderRing(renderer,carousel,camera.aspect,focus)
+  if(submitted)drawRing(carousel,focus)
   dirty=false;requestAnimationFrame(loop);return
  }
  // Wait for actual rest before sleeping. Freezing a moving pile makes
@@ -2200,11 +2228,12 @@ function loop(now){
 document.fonts.ready.then(()=>{if(!ringMode)dirty=true})
 if(startOnRing){
  switchRing(true)
- if(renderRing)renderRing(renderer,carousel,camera.aspect,focus)
+ if(renderRing)drawRing(carousel,focus)
  dirty=false
 }else draw()
 requestAnimationFrame(loop)
-if(window.claw?.rooms){
+const setupRooms=trial?trialRooms:window.claw?.rooms
+if(setupRooms&&$('roomButton')){
  // Tint only the illuminated strips in the outgoing copy. The cabinet,
  // fabric colours and the player's own lighting stay untouched.
  const light=new T.Vector3()
@@ -2235,7 +2264,8 @@ if(window.claw?.rooms){
   }
   ctx.restore()
  }
- shareFrame=window.claw.rooms(canvas,()=>{dirty=true},cabinetHeight,visitorLights,machines.map(m=>m.name))
+ shareFrame=setupRooms(canvas,()=>{dirty=true},(w,h,blend,id)=>
+  id===ringRoomId?ringSlope(w/h,blend)*32:cabinetHeight(w,h,blend),visitorLights,roomNames,roomImpact)
 }
 const loading=$(trial?'trialStatus':'gameStatus')
 if(loading){

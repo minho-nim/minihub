@@ -9,7 +9,7 @@ export function trialDocument(html,script,font){
   .replace('<header>','<header inert>')
   .replace('Mino<span>Claw</span>','Mino<span>Claw</span><small>체험</small>')
   .replace(/<button id="studio"[^>]*>.*?<\/button>/,
-    '<button id="studio" aria-label="체험 종료 후 로그인">로그인</button><button id="resetTrial" aria-label="체험판 초기화">초기화</button>')
+    '<button id="studio" aria-label="체험 종료 후 로그인">로그인</button><button id="resetTrial" aria-label="체험판 초기화"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg><span>초기화</span></button>')
   .replace('<main><section id="view">','<main inert><section id="view"><div id="trialStatus" role="status">인형을 준비하고 있어요…</div>')
   .replace(/<aside>(<button id="machines">.*?<\/button>)/,`<aside><div class="machineRow">$1
    <div id="kickZone">

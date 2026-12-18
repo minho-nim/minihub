@@ -80,6 +80,9 @@ export const lensHeight=(wide,close,mix)=>mix<=0?wide:mix>=1?close:wide*(close/w
 
 // Use the same scale for both cabinets, even when the other player is
 // on a different aspect ratio. The camera's own zoom stays independent.
+export function ringSlope(aspect,blend){
+ return lensHeight(Math.max(5.71,3.95/aspect)/13.6,Math.max(3.81,3.08/aspect)/10.3,blend)
+}
 export function cabinetHeight(width,height,blend,yaw=0){
  const aspect=width/height,mobile=width<760&&height>width
  const view=Math.max(14.38,9.46/aspect)

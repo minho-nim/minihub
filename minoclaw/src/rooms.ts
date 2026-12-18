@@ -1,15 +1,36 @@
 // Only the transparent WebGL machine is sampled, immediately after rendering.
 // No screen, camera, audio, account UI, controls or spectators are captured.
-const phases=['idle','aim','lower','close','raise','carry','release','return','win','miss','replay']
-const labels=['대기 중','조준 중','집게 하강 중','집는 중','들어 올리는 중','옮기는 중','집게 여는 중','돌아오는 중','뽑기 성공!','아쉬워요','다시보기']
+const phases=['idle','aim','lower','close','raise','carry','release','return','win','miss','replay','spin','press']
+const labels=['대기 중','조준 중','집게 하강 중','집는 중','들어 올리는 중','옮기는 중','집게 여는 중','돌아오는 중','뽑기 성공!','아쉬워요','다시보기','회전 중','클립 누르는 중']
 type Frame={machine:number;phase:number;image:Blob;height:number;blend:number}
 type Ticket={id:string;key:string;code:string}
-type Connection=Ticket & {host:boolean; cipher:CryptoKey; seq:number; viewers:number; last:number}
+type Connection=Ticket & {host:boolean; cipher:CryptoKey; seq:number; viewers:number; last:number; kicks:number; lastHit:string}
 const byId=(id:string)=>document.getElementById(id)!
 class RoomError extends Error {}
 
-async function request(action:string,room?:Ticket,seq=0,body?:Blob,code?:string){
- const headers:Record<string,string>={'x-room-action':action}
+// The page retains connect-src 'none' during ordinary play. A dedicated worker
+// can reach the single room endpoint, and has no access to the DOM.
+let worker:Worker|undefined
+function guestRequest(path:string,headers:Record<string,string>,body:Blob|undefined,signal:AbortSignal){
+ const transport=worker??=new Worker(path)
+ return new Promise<Response>((resolve,reject)=>{
+  const {port1,port2}=new MessageChannel()
+  const close=()=>{port1.close();signal.removeEventListener('abort',abort)}
+  const abort=()=>{close();reject(Error())}
+  signal.addEventListener('abort',abort)
+  port1.onmessage=({data})=>{
+   close()
+   if(!data)return reject(Error())
+   resolve(new Response(data.status===204?null:data.bytes,{status:data.status,
+    headers:{'x-room-seq':data.seq??'','x-room-hit':data.hit??''}}))
+  }
+  transport.postMessage({headers,body},[port2])
+ })
+}
+
+async function request(action:string,room?:Ticket,seq=0,body?:Blob,code?:string,kicks=0){
+ const headers:Record<string,string>={'x-room-action':action,'x-room-scope':'shared'}
+ if(kicks)headers['x-room-kicks']=String(kicks)
  if(room){
   headers['x-room-id']=room.id
   headers['x-room-key']=room.key
@@ -18,10 +39,11 @@ async function request(action:string,room?:Ticket,seq=0,body?:Blob,code?:string)
  if(code)headers['x-room-code']=code
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000)
  try{
-  const r=await fetch('/api/rooms',{method:'POST',body,headers,cache:'no-store',
+  const path=document.body.dataset.roomWorker
+  const r=path?await guestRequest(path,headers,body,controller.signal):await fetch('/api/rooms',{method:'POST',body,headers,cache:'no-store',
     signal:controller.signal,keepalive:action==='end'||action==='leave'})
   if(r.status>=400&&r.status<500){
-   if(r.status===401||r.status===403)throw new RoomError('다시 로그인해 주세요.')
+   if(r.status===401||r.status===403)throw new RoomError(path?'체험판을 새로 열어 주세요.':'다시 로그인해 주세요.')
    if(r.status===429)throw new RoomError('입력이 너무 많아요. 1분 후 다시 시도해 주세요.')
    throw new RoomError(action==='join'?'방 코드를 확인해 주세요. 방이 닫혔을 수도 있어요.':'방 연결이 종료됐어요.')
   }
@@ -56,7 +78,7 @@ async function unpack(bytes:ArrayBuffer,r:Connection,seq:number){
   const machine=data[i++],phase=data[i++],size=(data[i++]<<8)|data[i++]
   const height=((data[i++]<<8)|data[i++])/256,blend=data[i++]/255
   const type=data[i]===82?'image/webp':data[i]===137?'image/png':''
-  if(machine>3||!labels[phase]||!type||!height||size<12||size+i>data.length||frames.length>=6)throw Error()
+  if(machine>4||!labels[phase]||!type||!height||size<12||size+i>data.length||frames.length>=6)throw Error()
   frames.push({machine,phase,height,blend,image:new Blob([data.slice(i,i+size)],{type})})
   i+=size
  }
@@ -122,7 +144,7 @@ export function sampleBudget(ms:number){
 }
 
 export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
- heightFor:(w:number,h:number,blend:number)=>number,lights:(ctx:CanvasRenderingContext2D,w:number,h:number)=>void,names:string[]){
+ heightFor:(w:number,h:number,blend:number,machine:number)=>number,lights:(ctx:CanvasRenderingContext2D,w:number,h:number)=>void,names:string[],impact:(hits:number,preview:boolean)=>void){
  const panel=byId('watchPanel'),viewer=byId('watchFrame') as HTMLImageElement,phase=byId('watchPhase')
  const dialog=byId('roomDialog') as HTMLDialogElement,input=byId('roomInput') as HTMLInputElement
  const note=byId('roomNote'),message=byId('roomStatus'),label=byId('roomLabel')
@@ -135,7 +157,7 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
   }
   if(!current||!panel.clientWidth||!panel.clientHeight)return
   const {height,blend}=current
-  viewer.style.height=100*height/heightFor(panel.clientWidth,panel.clientHeight,blend)+'%'
+  viewer.style.height=100*height/heightFor(panel.clientWidth,panel.clientHeight,blend,current.machine)+'%'
   viewer.classList.toggle('closeup',blend>.32)
  }
  const resetLayout=watchLayout(panel,fit)
@@ -144,7 +166,35 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
  preview.width=preview.height=1
  let active:Connection|undefined,timer=0,showTimer=0,lastSample=0,encoding=false,busy=false
  let pending:Frame[]=[],url=''
+ const allow=byId('allowKicks') as HTMLInputElement,button=byId('peerKick') as HTMLButtonElement
+ function kick(){
+  if(!active||!allow.checked||button.disabled||document.body.hasAttribute('data-replaying'))return
+  active.kicks=Math.min(6,active.kicks+1)
+  if(!active.host)impact(1,true)
+  // Bring the next batch forward for a kick, without a second polling loop.
+  if(timer&&active.kicks===1){
+   const r=active
+   clearTimeout(timer)
+   timer=window.setTimeout(()=>sync(r),Math.max(100,350-(performance.now()-r.last)))
+  }
+ }
+ button.onpointerdown=e=>{if(!e.button){e.preventDefault();kick()}}
+ button.onclick=e=>{if(!e.detail)kick()}
+ allow.onchange=()=>{
+  if(active)active.kicks=0
+  impact(0,false);update()
+ }
+ function receive(r:Connection,response:Response){
+  const hit=response.headers.get('x-room-hit')
+  if(!hit||active!==r||hit===r.lastHit||!/^\d{10,16}\.[1-6]$/.test(hit))return
+  r.lastHit=hit
+  if(allow.checked&&!dialog.open)impact(Number(hit.slice(-1)),false)
+ }
  function update(){
+  document.body.toggleAttribute('data-room',!!active)
+  button.hidden=!active||!allow.checked
+  button.disabled=!!active?.host&&active.viewers!==1
+  button.title=button.disabled?'한 명이 관전할 때 찰 수 있어요':'상대 기계 차기'
   byId('roomStart').hidden=!!active
   byId('roomActive').hidden=!active
   byId('hostTools').hidden=!active?.host
@@ -153,13 +203,13 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
   byId('roomTitle').textContent=active?.host?'내 관전 방':active?'친구 기계':'같이 보기'
   label.textContent=active?.host?'내 방 · '+active.viewers:active?'관전 중':'같이 보기'
   byId('stopRoom').textContent=active?.host?'방 닫기':'관전 끝내기'
-  message.textContent=active?.host?(active.viewers?'관전 중인 친구 '+active.viewers+'명':'친구를 기다리고 있어요.'):
-    '친구 기계는 보기 전용이에요. 내 기계는 평소처럼 조작하세요.'
+  message.textContent=active?.host?(active.viewers?'관전 중인 친구 '+active.viewers+'명'+(active.viewers>1?' · 한 명이 관전할 때만 상대를 찰 수 있어요.':''):'친구를 기다리고 있어요.'):
+    '내 기계로 플레이하면서 옆 기계를 볼 수 있어요.'
   const hide=!active||active.host
   if(panel.hidden!==hide){panel.hidden=hide;resetLayout()}
  }
  function clear(){
-  clearTimeout(timer);clearTimeout(showTimer)
+  clearTimeout(timer);timer=0;clearTimeout(showTimer);impact(0,false)
   pending=[];previousFrame=frameCost=lastSample=0;active=undefined
   viewer.removeAttribute('src')
   if(url)URL.revokeObjectURL(url)
@@ -191,14 +241,19 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
  }
  async function sync(r:Connection){
   if(active!==r)return
+  timer=0
   const now=performance.now()
   let delay=760
   try{
+   const kicks=r.kicks
+   r.kicks=0
    if(r.host){
     const frames=pending.splice(0)
     if(frames.length)r.seq++
     const packet=frames.length?await pack(frames,r):undefined
-    const {viewers}=await (await request(packet?'publish':'ping',r,r.seq,packet)).json()
+    const response=await request(packet?'publish':'ping',r,r.seq,packet,undefined,kicks)
+    const {viewers}=await response.json()
+    receive(r,response)
     if(active!==r)return
     if(r.viewers!==viewers){
      r.viewers=viewers
@@ -207,7 +262,8 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
     }
     if(!viewers)delay=2200
    }else{
-    const response=await request('watch',r,r.seq)
+    const response=await request('watch',r,r.seq,undefined,undefined,kicks)
+    receive(r,response)
     if(response.status===200){
      const seq=Number(response.headers.get('x-room-seq'))
      const frames=await unpack(await response.arrayBuffer(),r,seq)
@@ -228,6 +284,7 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
    else redraw()
    delay=1500
   }
+  if(r.kicks)delay=Math.min(delay,350)
   if(active===r)timer=window.setTimeout(()=>sync(r),Math.max(160,delay-(performance.now()-now)))
  }
  async function enter(host:boolean){
@@ -242,7 +299,7 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
    const ticket:Ticket=await (await request(host?'create':'join',undefined,0,undefined,host?undefined:code)).json()
    const cipher=await roomCipher(host?ticket.code:code,ticket.id)
    if(!dialog.open){void request(host?'end':'leave',ticket).catch(()=>{});return}
-   active={...ticket,host,cipher,seq:0,viewers:0,last:performance.now()}
+   active={...ticket,host,cipher,seq:0,viewers:0,last:performance.now(),kicks:0,lastHit:''}
    note.textContent='';input.value=''
    update()
    if(host)byId('copyCode').focus()
@@ -272,7 +329,7 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
  byId('shareCode').hidden=!navigator.share
  byId('shareCode').onclick=async()=>{
   if(!active?.host)return
-  try{await navigator.share({title:'미노클로 같이 보기',text:'미노클로에서 같이 보기 → 방 들어가기를 눌러 주세요. 방 코드 '+active.code,url:location.origin+'/'})}
+  try{await navigator.share({title:'미노클로 같이 보기',text:'미노클로 체험판이나 회원 화면에서 같이 보기를 눌러 주세요. 방 코드 '+active.code,url:location.origin+'/try'})}
   catch(error){if((error as Error).name!=='AbortError')note.textContent='코드를 복사해서 보내 주세요.'}
  }
  function leave(){
@@ -319,7 +376,7 @@ export function rooms(canvas:HTMLCanvasElement,redraw:()=>void,
   if(!ctx)return
   ctx.clearRect(0,0,w,h)
   ctx.drawImage(canvas,0,0,w,h)
-  lights(ctx,w,h)
+  if(machine!==names.length-1)lights(ctx,w,h)
   encoding=true
   preview.toBlob(image=>{
    encoding=false
