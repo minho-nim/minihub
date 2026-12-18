@@ -28,7 +28,7 @@ export const AI_ERROR_MESSAGES: Record<AiErrorCode, string> = {
 };
 
 export class AiError extends Error {
-  constructor(public code: AiErrorCode, public status = 502) { super(AI_ERROR_MESSAGES[code]); }
+  constructor(public code: AiErrorCode, public status = 502, message?: string) { super(message ?? AI_ERROR_MESSAGES[code]); }
 }
 
 export function geminiKey(env: HubEnv, user: UserName): string | null {
@@ -63,8 +63,30 @@ async function record(db: D1Database, r: { user: string; app: string; model: str
     .bind(r.user, r.app, r.model, r.task, r.input, r.output, r.status, r.error ?? null, Date.now()).run();
 }
 
+/**
+ * 429 답의 구조(google.rpc.QuotaFailure·RetryInfo)에서 하루 한도인지 분 한도인지, 몇 초 뒤에 다시 되는지 읽는다.
+ * 2026-12-18 소유자 "1분 뒤에 다시 시도로 계속 막힘": 글자만 보고 짐작하던 것을 구글이 준 한도 이름(quotaId)으로 판단한다.
+ */
+export function limitInfo(text: string): { daily: boolean | null; retrySec: number | null } {
+  let ids: string[] = [], delay: string | undefined;
+  try {
+    const details = (JSON.parse(text) as { error?: { details?: { quotaId?: string; violations?: { quotaId?: string }[]; retryDelay?: string }[] } }).error?.details ?? [];
+    for (const d of details) {
+      for (const v of d.violations ?? []) if (typeof v.quotaId === 'string') ids.push(v.quotaId);
+      if (typeof d.retryDelay === 'string') delay = d.retryDelay;
+    }
+  } catch { ids = []; }
+  const sec = Number((delay ?? text.match(/retry in ([\d.]+)\s*s/i)?.[1] ?? '').replace(/s$/, ''));
+  const daily = ids.some(id => /PerDay/i.test(id)) ? true : ids.some(id => /PerMinute/i.test(id)) ? false : null;
+  return { daily, retrySec: Number.isFinite(sec) && sec > 0 ? Math.ceil(sec) : null };
+}
+
 function classify(status: number, text: string): AiErrorCode {
-  if (status === 429) return /quota|exceeded|limit: 0|per day/i.test(text) && !/per minute/i.test(text) ? 'quota_exceeded' : 'rate_limited';
+  if (status === 429) {
+    const { daily } = limitInfo(text);
+    if (daily !== null) return daily ? 'quota_exceeded' : 'rate_limited';
+    return /quota|exceeded|limit: 0|per day/i.test(text) && !/per minute/i.test(text) ? 'quota_exceeded' : 'rate_limited';
+  }
   if (status === 400 && /api key/i.test(text)) return 'invalid_key';
   if (status === 401 || status === 403) return 'invalid_key';
   if (status === 503 || /overloaded|UNAVAILABLE/i.test(text)) return 'overloaded';
@@ -84,7 +106,11 @@ export const MODEL_FALLBACK: Record<string, string> = {
 };
 const modelGone = (status: number, text: string) => status === 404 && /model|NOT_FOUND|no longer available/i.test(text);
 
-/** Gemini를 부르고 결과와 관계없이 ai_usage에 한 줄 남긴다. 실패하면 AiError를 던진다. 모델이 없어졌으면 권장 대체 모델로 한 번 더 */
+/**
+ * Gemini를 부르고 결과와 관계없이 ai_usage에 한 줄 남긴다. 실패하면 AiError를 던진다.
+ * 모델이 없어졌거나, 그 모델의 한도(분·하루)에 걸리면 대체 모델로 한 번 더 부른다(무료 한도는 모델마다 따로라서).
+ * 대체 모델도 안 되면 처음 오류(한도 안내)를 그대로 알린다.
+ */
 export async function callGemini(req: GeminiRequest): Promise<GeminiResult> {
   const first = req.model || (typeof req.env.GEMINI_MODEL === 'string' && req.env.GEMINI_MODEL) || DEFAULT_MODEL;
   try { return await callModel(req, first); }
@@ -92,6 +118,14 @@ export async function callGemini(req: GeminiRequest): Promise<GeminiResult> {
     const next = MODEL_FALLBACK[first];
     if (error instanceof ModelGone && next) { console.error(`gemini ${req.app}/${req.task} 모델 ${first} 사용 불가 → ${next}로 다시`); return callModel(req, next); }
     if (error instanceof ModelGone) throw error.ai;
+    if (error instanceof AiError && (error.code === 'rate_limited' || error.code === 'quota_exceeded') && next) {
+      console.error(`gemini ${req.app}/${req.task} 모델 ${first} 한도(${error.code}) → ${next}로 다시`);
+      try { return await callModel(req, next); }
+      catch (second) {
+        if (second instanceof AiError && second.code === 'rate_limited' && error.code === 'quota_exceeded') throw second; // 대체 모델은 잠깐만 막힘: 그쪽 안내가 더 정확
+        throw error;
+      }
+    }
     throw error;
   }
 }
@@ -99,9 +133,9 @@ class ModelGone extends Error { constructor(public ai: AiError) { super(ai.messa
 
 async function callModel(req: GeminiRequest, model: string): Promise<GeminiResult> {
   const base = (typeof req.env.GEMINI_API_BASE === 'string' && req.env.GEMINI_API_BASE) || DEFAULT_BASE;
-  const fail = async (code: AiErrorCode, status = 502): Promise<never> => {
+  const fail = async (code: AiErrorCode, status = 502, message?: string): Promise<never> => {
     await record(req.db, { user: req.user, app: req.app, model, task: req.task, input: 0, output: 0, status: 'error', error: code });
-    throw new AiError(code, status);
+    throw new AiError(code, status, message);
   };
   const key = geminiKey(req.env, req.user);
   if (!key) return fail('no_key', 409);
@@ -123,10 +157,17 @@ async function callModel(req: GeminiRequest, model: string): Promise<GeminiResul
       if (error instanceof Error && error.name === 'TimeoutError') return fail('timeout');
       response = null;
     }
-    const retryable = !response || response.status >= 500;
-    if (!retryable || attempt >= RETRIES.length || Date.now() - started > TIMEOUT_MS / 2) break;
+    // 분 한도에 걸렸는데 구글이 '몇 초 뒤'(10초 이하)라고 알려 주면 그만큼 기다렸다가 한 번 더(사람이 다시 누르지 않게)
+    let wait = RETRIES[attempt];
+    if (response?.status === 429) {
+      const text = await response.clone().text().catch(() => '');
+      const info = limitInfo(text);
+      if (attempt > 0 || info.daily === true || info.retrySec === null || info.retrySec > 10) break;
+      wait = info.retrySec * 1000;
+    } else if (response && response.status < 500) break;
+    if (attempt >= RETRIES.length || Date.now() - started > TIMEOUT_MS / 2) break;
     await response?.body?.cancel().catch(() => {});
-    await new Promise(resolve => setTimeout(resolve, RETRIES[attempt]));
+    await new Promise(resolve => setTimeout(resolve, wait));
   }
   if (!response) return fail('upstream_error');
   if (!response.ok) {
@@ -138,7 +179,9 @@ async function callModel(req: GeminiRequest, model: string): Promise<GeminiResul
       await record(req.db, { user: req.user, app: req.app, model, task: req.task, input: 0, output: 0, status: 'error', error: 'model_gone' });
       throw new ModelGone(new AiError('bad_request', 502));
     }
-    return fail(code, code === 'rate_limited' || code === 'quota_exceeded' ? 429 : code === 'overloaded' ? 503 : 502);
+    const retry = code === 'rate_limited' ? limitInfo(detail).retrySec : null;
+    const message = retry ? `Gemini 호출이 잠시 너무 많아요. ${retry < 60 ? `${retry}초` : `${Math.ceil(retry / 60)}분`}쯤 뒤에 다시 시도해 주세요.` : undefined;
+    return fail(code, code === 'rate_limited' || code === 'quota_exceeded' ? 429 : code === 'overloaded' ? 503 : 502, message);
   }
   let data: { candidates?: { content?: { parts?: { text?: string; inlineData?: { mimeType?: string; data?: string }; inline_data?: { mime_type?: string; data?: string } }[] }; finishReason?: string }[]; promptFeedback?: { blockReason?: string }; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
   try { data = await response.json(); } catch { return fail('bad_response'); }
