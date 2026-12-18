@@ -72,6 +72,9 @@ test('통합 대시보드에 C·D 합계와 사용자별 숫자가 보이고, �
   camp.run('c2', 'D', '○○카페', '신메뉴', 50000, soon, 'in_progress', null, now, now);
   db.prepare("INSERT INTO minilog_drafts (id, user, status, published_at, created_at, updated_at) VALUES ('w1', 'D', 'published', ?, ?, ?)").run(now, now, now);
   db.prepare("INSERT INTO minilog_shares (user, draft_id, channel, shared_at) VALUES ('D', 'w1', 'threads', ?), ('D', 'w1', 'x', ?)").run(now, now);
+  // 다른 앱 횟수: C는 미노클로 2판 1개 획득, 캐릭터 1개·내보내기 1번(24장), D는 캐릭터 1개
+  db.prepare("INSERT INTO minoclaw_activity (user, event_id, kind, created_at) VALUES ('C', 'e1', 'play', ?), ('C', 'e2', 'play', ?), ('C', 'e3', 'win', ?)").run(now, now, now);
+  db.prepare("INSERT INTO mimoticon_activity (user, kind, event_id, count, created_at) VALUES ('C', 'character', 'm1', 1, ?), ('C', 'export', 'm2', 24, ?), ('D', 'character', 'm3', 1, ?)").run(now, now, now);
   db.close();
   await page.reload();
   await expect(page.getByRole('button', { name: '두 사람 같이' })).toHaveAttribute('aria-pressed', 'true');
@@ -99,7 +102,20 @@ test('통합 대시보드에 C·D 합계와 사용자별 숫자가 보이고, �
   const todayTable = page.getByRole('table', { name: '오늘 사람·모델별 Gemini 사용' });
   await expect(todayTable.getByRole('row', { name: /사용자 C gemini-2\.5-flash 1 0/ })).toBeVisible();
   await expect(todayTable.getByRole('row', { name: /사용자 D gemini-2\.5-flash 2 1번 \(한도에 걸림\)/ })).toBeVisible();
+  // 다른 앱(미노클로·미모티콘) 사람별 횟수
+  const apps = page.getByRole('table', { name: /사람별 미노클로·미모티콘 횟수/ });
+  await expect(apps.getByRole('row', { name: '미노클로 플레이 2번 0번' })).toBeVisible();
+  await expect(apps.getByRole('row', { name: '미노클로 획득 1개 0개' })).toBeVisible();
+  await expect(apps.getByRole('row', { name: '미모티콘 캐릭터 1개 1개' })).toBeVisible();
+  await expect(apps.getByRole('row', { name: '미모티콘 내보내기 1번 0번' })).toBeVisible();
   await page.screenshot({ path: 'test-results/hub-overview.png', fullPage: true });
+  // 월간 보고에도 같은 횟수(합계 칸 포함)
+  await page.getByRole('navigation', { name: '미니허브 메뉴' }).getByRole('link', { name: '월간 보고' }).click();
+  const monthly = page.locator('#monthly table.compare');
+  await expect(monthly.getByRole('row').filter({ hasText: '미노클로 플레이' })).toContainText('2번');
+  await expect(monthly.getByRole('row').filter({ hasText: '미모티콘 캐릭터' }).locator('td').last()).toContainText('2개');
+  await page.screenshot({ path: 'test-results/hub-monthly.png', fullPage: true });
+  await page.getByRole('navigation', { name: '미니허브 메뉴' }).getByRole('link', { name: '비교' }).click();
   // 협찬·수익: 통합 화면에서 C·D 모두 보임
   const revenue = page.locator('section', { has: page.getByRole('heading', { name: '협찬·광고 수익' }) });
   await expect(revenue.locator('.totals')).toContainText('100,000원');
@@ -110,6 +126,9 @@ test('통합 대시보드에 C·D 합계와 사용자별 숫자가 보이고, �
   // 내 대시보드: C 것만, 새로고침해도 선택 유지
   await page.getByRole('button', { name: '나만', exact: true }).click();
   await expect(page.locator('.kpi').filter({ hasText: /AI 호출/ }).locator('.value')).toHaveText('1');
+  await expect(page.locator('.app-card.mimoticon .app-stats')).toContainText('이번 달 만든 캐릭터 1');
+  await expect(page.locator('.app-card.mimoticon .app-stats')).toContainText('내보내기 1');
+  await expect(page.locator('.app-card.minoclaw .app-stats')).toContainText('이번 달 플레이 2');
   await page.reload();
   await expect(page.getByRole('button', { name: '나만', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(async () => (await fetch('/api/overview')).status)).toBe(200);
@@ -123,9 +142,11 @@ test('통계 API는 맞는 토큰에만 숫자만 내보내고, 세션 API는 �
   const ok = await request.get('/api/stats?since=2020-01-01', { headers: { authorization: 'Bearer test-stats-token' } });
   expect(ok.status()).toBe(200);
   const body = await ok.json();
-  expect(Object.keys(body).sort()).toEqual(['errors', 'minoclaw', 'since', 'usage', 'users']); // Minoffia 통계에는 협찬 정보 없음
+  expect(Object.keys(body).sort()).toEqual(['errors', 'mimoticon', 'minoclaw', 'since', 'usage', 'users']); // Minoffia 통계에는 협찬 정보 없음
   expect(body.minoclaw.map((r: { user: string }) => r.user)).toEqual(['C', 'D']); // 미노클로는 사람별 횟수만
   for (const r of body.minoclaw) expect(Object.keys(r).sort()).toEqual(['play', 'scan', 'user', 'win']);
+  expect(body.mimoticon.map((r: { user: string }) => r.user)).toEqual(['C', 'D']); // 미모티콘도 횟수만
+  for (const r of body.mimoticon) expect(Object.keys(r).sort()).toEqual(['exports', 'made', 'user']);
   expect(body.users).toEqual([{ user: 'C', gemini_connected: true }, { user: 'D', gemini_connected: false }]);
   expect(JSON.stringify(body)).not.toContain('test-key'); // 키 원문은 절대 내보내지 않음
   expect(await (await request.get('/api/me')).json()).toEqual({ user: null });

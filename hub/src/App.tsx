@@ -18,6 +18,7 @@ import { passkeyLogin, passkeySupported } from './passkey';
 
 interface Me {
   minoclaw?: { play: number; win: number; scan: number };
+  mimoticon?: { made: number; exports: number };
   user: 'C' | 'D';
   name: string;
   theme: Theme;
@@ -159,6 +160,8 @@ interface Overview {
   helpers?: HelperMonth[];
   /** 오늘(한국 시간) 사람·모델별 Gemini 호출 수와 한도 오류 수 */
   today?: { user: string; model: string; calls: number; limited: number }[];
+  /** 다른 앱 이번 달 사람별 횟수(미노클로·미모티콘) */
+  apps?: { user: string; claw_play: number; claw_win: number; claw_scan: number; moticon_made: number; moticon_exports: number }[];
   revenue: {
     month: string;
     months: { month: string; total: number }[];
@@ -220,6 +223,16 @@ function summarize(data: Overview, nameOf: (u: string) => string) {
   ];
   return { users, apps, byModelTask, errorCodes, total, connected, fixes, tokens };
 }
+
+// '비교'의 다른 앱 표(줄 = 항목, 칸 = 사람: 휴대폰에서도 머리글이 꺾이지 않게)
+type OtherAppKey = 'claw_play' | 'claw_win' | 'claw_scan' | 'moticon_made' | 'moticon_exports';
+const OTHER_APP_ROWS: { key: OtherAppKey; label: string; unit: string }[] = [
+  { key: 'claw_play', label: '미노클로 플레이', unit: '번' },
+  { key: 'claw_win', label: '미노클로 획득', unit: '개' },
+  { key: 'claw_scan', label: '미노클로 스캔', unit: '번' },
+  { key: 'moticon_made', label: '미모티콘 캐릭터', unit: '개' },
+  { key: 'moticon_exports', label: '미모티콘 내보내기', unit: '번' },
+];
 
 type OverviewProps = { data: Overview | null; error: string; month: number };
 function OverviewWait({ data, error }: { data: Overview | null; error: string }) {
@@ -289,6 +302,25 @@ function OverviewCompare({ data, error, month }: OverviewProps) {
           </table>
         </div>
       </section>
+
+      {data.apps && (
+        <section className="card" aria-labelledby="other-apps-title">
+          <h2 id="other-apps-title" className="section-title">{month}월 다른 앱</h2>
+          <div className="table-wrap">
+            <table className="usage" aria-label={`${month}월 사람별 미노클로·미모티콘 횟수`}>
+              <thead><tr><th scope="col">항목</th>{data.apps.map(a => <th key={a.user} scope="col">{nameOf(a.user)}</th>)}</tr></thead>
+              <tbody>
+                {OTHER_APP_ROWS.map(row => (
+                  <tr key={row.key}>
+                    <th scope="row">{row.label}</th>
+                    {data.apps!.map(a => <td key={a.user}>{formatNumber(a[row.key])}{row.unit}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {data.helpers && <Helpers months={data.helpers} users={data.users.map(u => u.user)} />}
 
@@ -682,6 +714,11 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
                         <span>이번 달 플레이 <strong>{me.minoclaw?.play ?? 0}</strong></span>
                         <span>획득 <strong>{me.minoclaw?.win ?? 0}</strong></span>
                         <span>스캔 <strong>{me.minoclaw?.scan ?? 0}</strong></span>
+                      </div>
+                    ) : app.id === 'mimoticon' ? (
+                      <div className="app-stats">
+                        <span>이번 달 만든 캐릭터 <strong>{formatNumber(me.mimoticon?.made ?? 0)}</strong></span>
+                        <span>내보내기 <strong>{formatNumber(me.mimoticon?.exports ?? 0)}</strong></span>
                       </div>
                     ) : <div className="app-stats">
                       <span>내 AI 호출 <strong>{formatNumber(row?.calls ?? 0)}</strong></span>

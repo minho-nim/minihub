@@ -18,6 +18,9 @@ async function ensureColumn(db: D1Database, table: string, column: string, type:
 const TABLES = [
   "CREATE TABLE IF NOT EXISTS minoclaw_activity (user TEXT NOT NULL, event_id TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(user, event_id))",
   "CREATE INDEX IF NOT EXISTS minoclaw_month ON minoclaw_activity(user, created_at, kind)",
+  // 미모티콘 활동(만든 캐릭터·내보내기 횟수). mimoticon/functions/api/activity.ts와 같은 모양(허브가 먼저 읽어도 표가 있게)
+  'CREATE TABLE IF NOT EXISTS mimoticon_activity (user TEXT NOT NULL, kind TEXT NOT NULL, event_id TEXT NOT NULL, count INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user, kind, event_id))',
+  'CREATE INDEX IF NOT EXISTS mimoticon_month ON mimoticon_activity(user, created_at, kind)',
   // 서버 세션: 토큰 원문 대신 해시만 저장. app은 세션을 만든 앱(다른 앱에서는 못 씀).
   'CREATE TABLE IF NOT EXISTS hub_sessions (token_hash TEXT PRIMARY KEY, user TEXT NOT NULL, app TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS hub_sessions_user ON hub_sessions (user)',

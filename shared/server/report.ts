@@ -7,7 +7,7 @@ export const validMonth = (value: unknown): value is string => typeof value === 
 export const prevMonth = (month: string) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); };
 const nextMonth = (month: string) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7); };
 /** 한국 시간 기준 그달 1일 0시 ~ 다음 달 1일 0시(밀리초) */
-const monthRange = (month: string) => [Date.parse(`${month}-01T00:00:00+09:00`), Date.parse(`${nextMonth(month)}-01T00:00:00+09:00`)] as const;
+export const monthRange = (month: string) => [Date.parse(`${month}-01T00:00:00+09:00`), Date.parse(`${nextMonth(month)}-01T00:00:00+09:00`)] as const;
 
 export interface MonthSummary {
   posts: number; minilog_published: number; views: number; likes: number; comments: number; with_stats: number;
