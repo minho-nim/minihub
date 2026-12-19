@@ -2,7 +2,7 @@
 // 기록은 이 기기(IndexedDB)에만 저장되고 서버와 맞추지 않는다(syncEngine에 코드가 없으므로 동기화 요청이 나가지 않음).
 // 체험을 끝내면 이 기기의 체험 데이터를 모두 지우고 로그인 화면으로 돌아간다.
 import { getDB } from '../db/indexedDB';
-import type { CategoryItem, PhrasePreset, PresetGroup, RecurrenceException, RecurrenceRule, Schedule, Task } from '../types';
+import type { CategoryItem, Note, PhrasePreset, PresetGroup, RecurrenceException, RecurrenceRule, Schedule, Task } from '../types';
 import { expandRecurringSchedules } from '../utils/recurrenceEngine';
 
 const DEMO_KEY = 'minially-demo';
@@ -94,6 +94,10 @@ export function demoData(today = new Date()) {
   add(ymd(today, 11), '모의고사', 'demo-study', { isImportant: true });
   add(ymd(today, 14), '가족 저녁', 'demo-meet', { startTime: '18:00' });
   add(ymd(today, -9), '치과', 'demo-meet', { startTime: '16:30' });
+  // 다음 말 추천을 체험할 수 있게, 지난 일정 몇 개에 비슷한 메모를 적어 둔다
+  add(ymd(today, -2), '도서관 공부', 'demo-study', { memo: '수학 문제집 풀고 영어 단어 외우기' });
+  add(ymd(today, -6), '도서관 공부', 'demo-study', { memo: '수학 문제집 풀고 과학 노트 정리' });
+  add(ymd(today, -13), '도서관 공부', 'demo-study', { memo: '영어 단어 외우기' });
 
   const t = (n: number, offset: number, title: string, priority: Task['priority'], status: Task['status'] = 'todo'): Task =>
     ({ id: `demo-t${n}`, title, startDate: ymd(today, offset), dueDate: ymd(today, offset), status, priority });
@@ -104,15 +108,16 @@ export function demoData(today = new Date()) {
   const presets: PhrasePreset[] = presetDefs.map(([id, text, groupId], i) => ({
     id, type: 'title', text, groupId, isFavorite: i === 0 || i === 5, usageCount: usage.get(id) ?? 0, createdAt: now, updatedAt: now, sortOrder: i,
   }));
-  return { categories, schedules, tasks, presets, presetGroups, rules, exceptions };
+  const notes: Note[] = [{ id: 'demo-n1', title: '공부 계획', body: '월: 수학 문제집 풀기\n화: 영어 단어 외우기\n수: 수학 문제집 풀기\n목: 영어 단어 외우기', folderId: '', tags: [], pinned: false, createdAt: now, updatedAt: now }];
+  return { categories, schedules, tasks, presets, presetGroups, rules, exceptions, notes };
 }
 
 /** 체험 시작: 이 기기 데이터를 비우고 예시 데이터를 넣은 뒤 새로고침 */
 export async function startDemo() {
   await clearLocal();
-  const { categories, schedules, tasks, presets, presetGroups, rules, exceptions } = demoData();
+  const { categories, schedules, tasks, presets, presetGroups, rules, exceptions, notes } = demoData();
   const db = await getDB();
-  const tx = db.transaction(['categories', 'schedules', 'tasks', 'presets', 'appSettings', 'recurrenceRules', 'recurrenceExceptions'], 'readwrite');
+  const tx = db.transaction(['categories', 'schedules', 'tasks', 'presets', 'appSettings', 'recurrenceRules', 'recurrenceExceptions', 'notes'], 'readwrite');
   for (const x of rules) await tx.objectStore('recurrenceRules').put(x);
   for (const x of exceptions) await tx.objectStore('recurrenceExceptions').put(x);
   await tx.objectStore('appSettings').put({ id: 'global_settings', presetGroups } as never);
@@ -120,6 +125,7 @@ export async function startDemo() {
   for (const x of schedules) await tx.objectStore('schedules').put(x);
   for (const x of tasks) await tx.objectStore('tasks').put(x);
   for (const x of presets) await tx.objectStore('presets').put(x);
+  for (const x of notes) await tx.objectStore('notes').put(x);
   await tx.done;
   try {
     localStorage.setItem(DEMO_KEY, '1');
