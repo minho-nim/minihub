@@ -140,6 +140,8 @@ export function TitleIdeas({ draftId, body, title, disabled, onPick, onError }: 
         <button type="button" className="btn small soft pop-trigger" onClick={() => { if (ideas && !busy) { setOpen(o => !o); return; } void load().then(() => setOpen(true)); }} disabled={disabled || busy || body.trim().length < 50}>
           {busy ? '제목 고르는 중…' : ideas ? '제목 후보 보기' : '제목 후보 5개'}
         </button>
+        {/* 사용성 훑기 2: 흐린 까닭을 옆에 적는다 */}
+        {!busy && !ideas && body.trim().length < 50 && <span className="muted small title-why">본문을 50자 넘게 쓰면 눌러져요</span>}
         <Popover open={open && !!ideas} onClose={() => setOpen(false)} label="제목 후보">
           {ideas && (
             <div className="title-list" aria-label="추천 후보 목록">

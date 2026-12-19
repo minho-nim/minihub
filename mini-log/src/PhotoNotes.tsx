@@ -63,7 +63,7 @@ export function PhotoNotes({ photos, onSaved, onError, draftId, canAi = false }:
             <label className="sr-only" htmlFor={`note-${photo.id}`}>사진 {index + 1} 메모</label>
             <span className="note-n" aria-hidden="true">{index + 1}</span>
             <input
-              id={`note-${photo.id}`} className="input" maxLength={300} placeholder={`사진 ${index + 1}: 예) 소금빵 3,500원, 겉바속촉`}
+              id={`note-${photo.id}`} className="input" maxLength={300} placeholder={`사진 ${index + 1}: 메뉴·가격·느낌`}
               value={text[photo.id] ?? photo.note ?? ''}
               onChange={e => setText(t => ({ ...t, [photo.id]: e.target.value }))}
               onBlur={() => { void save(photo); }}
