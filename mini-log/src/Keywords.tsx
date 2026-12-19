@@ -99,10 +99,12 @@ export function KeywordPick({ draftId, title, experience, disabled, onChoice, on
               })}
             </tbody>
           </table>
-        ) : <span className="small muted">키워드를 고르면 개요·초안·점검이 그 키워드를 써요</span>}
+        ) : null}
         {choice?.how && <p className="small kw-how"><b>쓰는 법</b> {choice.how}</p>}
         <span className="kw-actions">
           <button type="button" className="btn small" onClick={() => { void load(); }} disabled={disabled || busy}>{busy ? '고르는 중…' : choice ? '다시 고르기' : '키워드 5개 고르기'}</button>
+          {/* 사용성 훑기 2: 설명은 버튼 옆에(버튼 앞에 따로 떨어져 있었다) */}
+          {!choice && <span className="small muted">고르면 개요·초안·점검이 그 키워드를 써요</span>}
           {choice && <button type="button" className="btn small ghost" onClick={() => { void save(null); }} disabled={busy}>지우기</button>}
         </span>
       </div>
