@@ -88,8 +88,7 @@ export function BodyEditor({ value, onChange, sources, draftId, canAi = false, o
               </> : <button type="button" className="btn small" onClick={() => go(1)} aria-label="다음 문제">보기 ›</button>}
             </>
           : <span className="muted small">{on ? (value.trim() ? '본문에 표시할 문제가 없어요' : '') : '밑줄 표시를 껐어요'}</span>}
-        {/* 사용성 훑기 2(2026-12-19): 표시할 문제가 없을 때 '밑줄 끄기'는 할 일이 없어 숨긴다(꺼 둔 뒤에는 '켜기'가 보인다) */}
-        {(!on || issues.length > 0) && <button type="button" className="btn small ghost issue-toggle" aria-pressed={on} onClick={toggle}>{on ? '밑줄 끄기' : '밑줄 켜기'}</button>}
+        <button type="button" className="btn small ghost issue-toggle" aria-pressed={on} onClick={toggle}>{on ? '밑줄 끄기' : '밑줄 켜기'}</button>
       </div>
       {cur && <p className={`issue-reason small issue-${cur.kind}`}><b>{KIND_LABEL[cur.kind]}</b> {cur.reason}</p>}
       <div className="body-wrap">

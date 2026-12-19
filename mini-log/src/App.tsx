@@ -599,9 +599,9 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
       </main>
       {drawer && <DraftDrawer drafts={drafts ?? []} current={selected?.id ?? null} onPick={id => { setSelectedId(id); setView('drafts'); }} onClose={() => setDrawer(false)} />}
       {/* 2026-12-11 시안 D2: 아래 떠 있는 메뉴(오늘·글·협찬) + 새 원고. 휴대폰에서 원고를 쓰는 동안은 숨긴다(넓은 화면은 단계 막대를 메뉴 위로 올림, 2026-12-13). 찾기는 위 막대 하나로 */}
-      {/* 사용성 훑기 2(2026-12-19): 넓은 화면에서도 원고를 쓰는 동안은 숨긴다(단계 막대와 둘이 떠서 아래 130px를 가렸다). 다른 화면은 위 메뉴로 */}
-      {!(view === 'drafts' && selected) && (
-        <nav className="dock no-print" aria-label="미니로그 메뉴">
+      {!(phone && view === 'drafts' && selected) && (
+        // 사용성 훑기 2(2026-12-19): 넓은 화면에서 원고를 쓰는 동안은 메뉴를 오른쪽 아래 구석으로(가운데에서 단계 막대 위에 겹쳐 떠 아래 130px를 가렸다)
+        <nav className={`dock no-print${view === 'drafts' && selected ? ' dock-corner' : ''}`} aria-label="미니로그 메뉴">
           <div className="dock-pill">
             {GROUPS.slice(0, 3).map(g => {
               const n = g.id === 'today' ? todo.all : g.id === 'deal' ? todo.deal + mailWaiting : 0;

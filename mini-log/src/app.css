@@ -2431,7 +2431,7 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; } /* 위 막대·�
 .post-kit li.kit-sub .kit-label { padding-left: 0; white-space: nowrap; }
 .kit-more-t { white-space: nowrap; font-weight: 800; }
 .title-why { margin-left: 8px; }
-.brief-hero-name { display: inline-block; max-width: calc(100% - 5.5em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.brief-hero-t b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } /* 사용성 훑기 2: 긴 제목은 두 줄까지 */
 /* 사용성 훑기 2(2026-12-19): 휴대폰 도구 탭 줄 — ☆는 지금 탭과 고정한 탭에만, 누르는 칸은 넓게(탭 이름이 덜 잘리게) */
 @media (max-width: 599px) {
   .gt-pin-wrap:not(:has(> [aria-current="true"])) .gt-pin[aria-pressed="false"] { display: none; }
@@ -2442,3 +2442,4 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; } /* 위 막대·�
   .affiliate-programs li a { display: inline-flex; align-items: center; min-height: 36px; }
   .pv-fix { min-height: 34px; min-width: 44px; opacity: 1; }
 }
+@media (min-width: 840px) { .dock.dock-corner { left: auto; right: 20px; transform: none; } }
