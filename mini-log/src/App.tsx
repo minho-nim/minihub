@@ -598,7 +598,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         </ErrorBoundary>
       </main>
       {drawer && <DraftDrawer drafts={drafts ?? []} current={selected?.id ?? null} onPick={id => { setSelectedId(id); setView('drafts'); }} onClose={() => setDrawer(false)} />}
-      {/* 2026-12-11 시안 D2: 아래 떠 있는 메뉴(오늘·글·협찬) + 새 원고. 휴대폰에서 원고를 쓰는 동안은 숨긴다(넓은 화면은 단계 막대를 메뉴 위로 올림, 2026-12-13). 찾기는 위 막대 하나로 */}
+      {/* 2026-12-11 시안 D2: 아래 떠 있는 메뉴(오늘·글·협찬) + 새 원고. 휴대폰에서 원고를 쓰는 동안은 숨긴다(넓은 화면은 메뉴를 남기고 단계 버튼을 단계 끝에 둠, 2026-12-19). 찾기는 위 막대 하나로 */}
       {!(phone && view === 'drafts' && selected) && (
         // 사용성 훑기 2(2026-12-19): 넓은 화면에서 원고를 쓰는 동안은 메뉴를 오른쪽 아래 구석으로(가운데에서 단계 막대 위에 겹쳐 떠 아래 130px를 가렸다)
         <nav className={`dock no-print${view === 'drafts' && selected ? ' dock-corner' : ''}`} aria-label="미니로그 메뉴">
@@ -2138,7 +2138,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
         <button type="button" onClick={() => jump('ed-preview')}>미리보기</button>
         <button type="button" onClick={() => jump('ed-publish')}>올리기</button>
       </nav>}
-      {/* 한 단계씩: 아래 버튼은 단계가 바뀌어도 같은 자리(이전 칸은 비어도 자리 유지) */}
+      {/* 한 단계씩: 아래 버튼은 단계가 바뀌어도 같은 자리(이전 칸은 비어도 자리 유지). 휴대폰은 아래에 떠 있고, 넓은 화면은 단계 끝에 붙는다(2026-12-19) */}
       {wmode === 'step' && (
         <div className={`wiz-foot ed-wiz-foot${wstep >= 4 ? ' last' : ''}${focus ? '' : ' with-side'}`} style={{ ['--ed-side' as string]: `${sideW}px` }} role="group" aria-label="단계 이동">
           <button type="button" className="btn ghost" style={{ visibility: wstep > 0 ? 'visible' : 'hidden' }} disabled={wstep === 0} onClick={() => { setWstep(w => Math.max(0, w - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>← {steps[Math.max(0, wstep - 1)].label}</button>
