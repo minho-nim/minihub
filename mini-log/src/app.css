@@ -2382,8 +2382,12 @@ html { scroll-padding-top: 72px; scroll-padding-bottom: 96px; } /* 위 막대·�
   .lg-top .lg-new { width: 40px; padding: 0; justify-content: center; }
   .lg-new-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
-/* 넓은 화면에서 원고를 쓰는 동안: 단계 막대(← 경험 / 다음)를 아래 메뉴 위로 올려 겹치지 않게 */
-@media (min-width: 840px) { .ed-wiz-foot { bottom: 84px; } }
+/* 2026-12-19 소유자 '2 ㄱ'(안 2): 넓은 화면은 아래 메뉴를 남기고, 단계 버튼(← 경험 / 다음)은 떠 있지 않게 단계 끝에 둔다.
+   예전에는 메뉴 위로 올려 띄워서(bottom: 84px) 막대 둘이 글 끝을 가렸다. 아래 메뉴에 가리지 않게 원고 화면 아래 여백도 메뉴 높이만큼 */
+@media (min-width: 840px) {
+  .ed-wiz-foot { position: static; box-shadow: none; }
+  .shell.editing { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+}
 /* 2026-12-18 소유자 '어색': 단계 막대가 옆 칸(점검)까지 덮고 뒤 글자가 비쳐 보였다 → 막대는 쓰기 칸 폭만, 바탕은 불투명 */
 @media (min-width: 1200px) { .ed-wiz-foot.with-side:not(.last) { margin-right: calc(var(--ed-side, 400px) + 12px); } }
 
