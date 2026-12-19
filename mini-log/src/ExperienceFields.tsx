@@ -109,7 +109,7 @@ export function ExperienceFields({ outline, value, onChange, sponsor = null }: {
         </>
       ) : (
         <>
-          <textarea id="experience" aria-label="직접 겪은 내용만 적어요(언제·어디서·무엇·어땠는지). AI는 여기 적힌 것만 써요." className="textarea experience-input" rows={8} value={value} maxLength={5000} onChange={e => onChange(e.target.value)} />
+          <textarea id="experience" aria-label="직접 겪은 내용만 적어요(언제·어디서·무엇·어땠는지). AI는 여기 적힌 것만 써요." className="textarea experience-input" rows={8} placeholder={'예) 12월 14일 점심, 친구랑 둘이 갔어요. 소금빵·라테 주문.\n소금빵 겉은 바삭, 속은 촉촉. 2층 창가 자리가 조용했어요.'} value={value} maxLength={5000} onChange={e => onChange(e.target.value)} />
           {emptyOutline(value).length > 0 && <p className="muted small" data-empty-outline style={{ margin: 0 }}>아직 비어 있는 항목: {emptyOutline(value).join(' · ')} — 비워 두면 AI가 [작성자 확인 필요]로 남겨요.</p>}
         </>
       )}

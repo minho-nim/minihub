@@ -20,7 +20,7 @@ export function PhotoPicks({ draftId, photos, canAi, onThumb, onError }: {
   return (
     <div className="photo-picks">
       <div className="ai-row">
-        <button type="button" className="btn small ghost" onClick={() => { void ask(); }} disabled={busy}>{busy ? '사진 보는 중…' : picks ? '다시 추천' : '소제목별 사진·썸네일 추천'}</button>
+        <button type="button" className="btn small" onClick={() => { void ask(); }} disabled={busy}>{busy ? '사진 보는 중…' : picks ? '다시 추천' : '소제목별 사진·썸네일 추천'}</button>
         {!picks && <span className="muted small">내 사진 중에서만 골라요(인터넷 사진·AI 그림 없음).</span>}
       </div>
       {picks && (

@@ -125,9 +125,9 @@ export function BriefCard({ name, onGo, drafts = [], campaigns = [], onOpenDraft
             </>
           ) : (
             <>
-              <div className="brief-hero-t"><span className="small">{brief.items.length ? '남은 할 일은 모두 나중으로 미뤘어요' : '오늘 급한 일은 없어요'}</span><b>{writing ? `‘${(writing.title.trim() || '제목 없는 원고').slice(0, 24)}’ 마무리하기` : '새 글 시작하기'}</b><span className="small">{writing ? '쓰던 원고를 이어서 마무리해 볼까요?' : '마감·답장·쓰던 원고가 없어요. 새 글을 시작해 볼까요?'}</span></div>
+              <div className="brief-hero-t"><span className="small">{brief.items.length ? '남은 할 일은 모두 나중으로 미뤘어요' : '오늘 급한 일은 없어요'}</span><b>{writing ? <><span className="brief-hero-name">‘{writing.title.trim() || '제목 없는 원고'}’</span> 마무리하기</> : '새 글 시작하기'}</b><span className="small">{writing ? '쓰던 원고를 이어서 마무리해 볼까요?' : '마감·답장·쓰던 원고가 없어요. 새 글을 시작해 볼까요?'}</span></div>
               <div className="ai-row">
-                {writing && onOpenDraft && <button type="button" className="btn brief-hero-go" onClick={() => onOpenDraft(writing.id)}>‘{(writing.title.trim() || '제목 없는 원고').slice(0, 18)}’ 이어 쓰기 →</button>}
+                {writing && onOpenDraft && <button type="button" className="btn brief-hero-go" onClick={() => onOpenDraft(writing.id)} aria-label={`‘${writing.title.trim() || '제목 없는 원고'}’ 이어 쓰기`}>이어 쓰기 →</button>}
                 {!writing && onCreate && <button type="button" className="btn brief-hero-go" onClick={onCreate}>첫 글 쓰기 →</button>}
                 {onIdeas && <button type="button" className="btn ghost" onClick={onIdeas}>글감에서 고르기</button>}
                 {later.length > 0 && <button type="button" className="btn ghost" onClick={() => { saveLater(brief.today, []); bump(n => n + 1); }}>미룬 일 다시 보기</button>}
@@ -194,7 +194,7 @@ export function BriefCard({ name, onGo, drafts = [], campaigns = [], onOpenDraft
               <div className="brief-next">
                 <p className="small" style={{ margin: 0 }}>{writing ? '마감·답장은 없어요. 쓰던 원고를 이어서 마무리해 볼까요?' : '마감·답장·쓰던 원고가 없어요. 새 글을 시작해 볼까요?'}</p>
                 <div className="ai-row">
-                  {writing && onOpenDraft && <button type="button" className="btn small brief-go" onClick={() => onOpenDraft(writing.id)}>‘{(writing.title.trim() || '제목 없는 원고').slice(0, 18)}’ 이어 쓰기 →</button>}
+                  {writing && onOpenDraft && <button type="button" className="btn small brief-go" onClick={() => onOpenDraft(writing.id)} aria-label={`‘${writing.title.trim() || '제목 없는 원고'}’ 이어 쓰기`}>이어 쓰기 →</button>}
                   {!writing && onCreate && <button type="button" className="btn small brief-go" onClick={onCreate}>첫 글 쓰기 →</button>}
                   {onIdeas && <button type="button" className="btn small ghost brief-alt" onClick={onIdeas}>글감에서 고르기</button>}
                 </div>

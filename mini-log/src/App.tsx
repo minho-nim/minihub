@@ -600,7 +600,8 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
       {drawer && <DraftDrawer drafts={drafts ?? []} current={selected?.id ?? null} onPick={id => { setSelectedId(id); setView('drafts'); }} onClose={() => setDrawer(false)} />}
       {/* 2026-12-11 시안 D2: 아래 떠 있는 메뉴(오늘·글·협찬) + 새 원고. 휴대폰에서 원고를 쓰는 동안은 숨긴다(넓은 화면은 메뉴를 남기고 단계 버튼을 단계 끝에 둠, 2026-12-19). 찾기는 위 막대 하나로 */}
       {!(phone && view === 'drafts' && selected) && (
-        <nav className="dock no-print" aria-label="미니로그 메뉴">
+        // 사용성 훑기 2(2026-12-19): 넓은 화면에서 원고를 쓰는 동안은 메뉴를 오른쪽 아래 구석으로(가운데에서 단계 막대 위에 겹쳐 떠 아래 130px를 가렸다)
+        <nav className={`dock no-print${view === 'drafts' && selected ? ' dock-corner' : ''}`} aria-label="미니로그 메뉴">
           <div className="dock-pill">
             {GROUPS.slice(0, 3).map(g => {
               const n = g.id === 'today' ? todo.all : g.id === 'deal' ? todo.deal + mailWaiting : 0;
@@ -1784,10 +1785,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                     <button type="button" className="photo-grip" onPointerDown={e => photoDragStart(e, photo.id)} aria-label={`사진 ${index + 1} 끌어서 옮기기`} title="끌어서 옮기기">⠿</button>
                     <button type="button" className="photo-edit-btn" onClick={() => setEditPhoto(photo.id)} aria-label={`사진 ${index + 1} 고치기`} title="자르기·돌리기·밝기">✎</button>
                     <button className="photo-x" onClick={() => removePhoto(photo, index)} aria-label={`사진 ${index + 1} 지우기`}>×</button>
-                    <span className="photo-move">
+                    {photos.length > 1 && <span className="photo-move">
                       <button onClick={() => movePhoto(index, -1)} disabled={index === 0} aria-label={`사진 ${index + 1} 앞으로`}>‹</button>
                       <button onClick={() => movePhoto(index, 1)} disabled={index === photos.length - 1} aria-label={`사진 ${index + 1} 뒤로`}>›</button>
-                    </span>
+                    </span>}
                   </li>
                 ))}
               </ol>
@@ -1902,7 +1903,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
           <button type="button" className="btn ghost ai-more" aria-expanded={aiMore} onClick={() => setAiMore(v => !v)}>자세히 설정 {aiMore ? '▴' : '▾'}</button>
         </div>
         {/* R11: 두 버튼이 무엇이 다른지 한 줄 */}
-        {gemini && !aiBusy && <p className="muted small" style={{ margin: 0 }}>초안: 바로 글 전체를 써요 · 개요: 소제목만 먼저 보고 고친 뒤 써요</p>}
+        {gemini && !aiBusy && <p className="muted small" style={{ margin: 0 }}>{wmode === 'step' && aiNext ? "아래 'AI 초안 만들기'는 바로 글 전체를 써요 · '개요 먼저 보기'는 소제목부터 고친 뒤 써요" : '초안: 바로 글 전체를 써요 · 개요: 소제목만 먼저 보고 고친 뒤 써요'}</p>}
         {aiNote && (aiNote.variety || aiNote.similar) && (
           <div className="ai-note" role="status">
             {aiNote.variety && <span className="small">이번 초안: <b>{aiNote.variety}</b></span>}
@@ -2066,10 +2067,10 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
               </li>
               <li className="kit-wide kit-more">
                 <button type="button" className="btn ghost kit-more-toggle" aria-expanded={kitMore} onClick={() => setKitMore(v => !v)}>
-                  더 올리기 <span className="muted small">댓글 답글·인스타·카드뉴스·스레드·X</span> <span aria-hidden="true">{kitMore ? '▴' : '▾'}</span>
+                  <span className="kit-more-t">더 올리기</span> <span className="muted small">댓글 답글·인스타·카드뉴스·스레드·X</span> <span aria-hidden="true">{kitMore ? '▴' : '▾'}</span>
                 </button>
                 {/* 소유자 결정(2026-11-30): 올릴 곳을 내가 고르고 → 한 번에 만들고 → 검토하고 → 올리기 */}
-                <button type="button" className="btn small og-open" onClick={() => setOneGo(true)}>한 번에 만들기</button>
+                <button type="button" className="btn small og-open" onClick={() => setOneGo(true)} title="인스타·스레드 등 고른 곳의 글을 한 번에 만들어요">여러 곳 한 번에 만들기</button>
                 {oneGo && <OneGo draftId={draft.id} name={myName} title={fields.title} body={fields.body} hashtags={fields.hashtags} url={publishUrl} photoIds={(photos ?? []).map(p => p.id)} canAi={Boolean(gemini)} beforeAi={flush} onClose={() => { setOneGo(false); setSharesVer(v => v + 1); }} onMessage={setMessage} />}
               </li>
               {kitMore && (<>
@@ -2141,7 +2142,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
       {wmode === 'step' && (
         <div className={`wiz-foot ed-wiz-foot${wstep >= 4 ? ' last' : ''}${focus ? '' : ' with-side'}`} style={{ ['--ed-side' as string]: `${sideW}px` }} role="group" aria-label="단계 이동">
           <button type="button" className="btn ghost" style={{ visibility: wstep > 0 ? 'visible' : 'hidden' }} disabled={wstep === 0} onClick={() => { setWstep(w => Math.max(0, w - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>← {steps[Math.max(0, wstep - 1)].label}</button>
-          {wstep < 4 ? <button type="button" className="btn primary" onClick={goNextStep} disabled={Boolean(approveBlock) || (aiNext && aiBusy)}>{approveBlock || (aiNext ? (aiBusy ? 'AI가 쓰는 중…' : 'AI 초안 만들기 →') : `다음: ${wizNext(wstep)} →`)}</button> : <span className="small muted">마지막 단계예요</span>}
+          {wstep < 4 ? <button type="button" className="btn primary" onClick={goNextStep} disabled={Boolean(approveBlock) || (aiNext && aiBusy)}>{approveBlock || (aiNext ? (aiBusy ? 'AI가 쓰는 중…' : 'AI 초안 만들기 →') : `다음: ${wizNext(wstep)} →`)}</button> : <button type="button" className="btn primary" onClick={() => reveal(document.getElementById('published-url'), el => el.focus({ preventScroll: true }))} disabled={fields.status === 'published'}>{fields.status === 'published' ? '게시 완료 ✓' : '올렸으면 게시 완료 ↓'}</button>}
         </div>
       )}
     </article>
@@ -2161,7 +2162,7 @@ function CardTools({ label, children }: { label: string; children: React.ReactNo
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('minilog.editor.tools') === '1'; } catch { return false; } });
   return (
     <details className="card-tools" open={open} onToggle={e => { const o = e.currentTarget.open; if (o === open) return; setOpen(o); try { localStorage.setItem('minilog.editor.tools', o ? '1' : '0'); } catch { /* 기억 못 해도 됨 */ } }}>
-      <summary><span className="card-tools-btn">도구 ▾</span><span className="small muted">{label}</span></summary>
+      <summary><span className="card-tools-btn">{open ? '도구 접기 ▴' : '도구 ▾'}</span>{/* 사용성 훑기 2: 펼치면 아래 버튼과 같은 말이라 설명은 접혔을 때만 */}{!open && <span className="small muted">{label}</span>}</summary>
       <div className="card-tools-body">{children}</div>
     </details>
   );
