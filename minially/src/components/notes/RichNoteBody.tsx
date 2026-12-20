@@ -7,6 +7,7 @@ import {NOTE_FONTS,NOTE_SIZES,NOTE_LINE_HEIGHTS,flattenNoteBlocks} from '../../u
 import {notePhotoFigure,readNoteDocument,renderNoteDocument,renderNoteRuns} from './noteRichDom';
 import {useNextWordModel} from '../../hooks/useNextWord';
 import {recordNextWord,suggestNextWords} from '../../utils/nextWord';
+import {NextWordLabel} from '../common/NextWordBar';
 export {readNoteRuns} from './noteRichDom';
 const formats=[['bold','굵게',Bold],['italic','기울임',Italic],['underline','밑줄',Underline],['strikeThrough','취소선',Strikethrough],['superscript','위첨자',Superscript],['subscript','아래첨자',Subscript]] as const;
 const alignments=[['justifyLeft','왼쪽 정렬',AlignLeft],['justifyCenter','가운데 정렬',AlignCenter],['justifyRight','오른쪽 정렬',AlignRight],['justifyFull','양쪽 정렬',AlignJustify]] as const;
@@ -138,5 +139,5 @@ function RichNextWords({before,onPick}:{before:string;onPick:(partial:string,wor
  const key=suggestion.words.join('|'),shown=useRef('');
  useEffect(()=>{if(key&&key!==shown.current)recordNextWord('shown');shown.current=key;},[key]);
  if(!suggestion.words.length)return null;
- return <div role="group" aria-label="다음 말 추천" data-next-word className="flex gap-1.5 overflow-x-auto px-3 pt-1.5">{suggestion.words.map(word=><button key={word} type="button" onPointerDown={e=>e.preventDefault()} onMouseDown={e=>e.preventDefault()} onClick={()=>onPick(suggestion.partial,word)} className="shrink-0 min-h-8 max-w-[45%] truncate px-3 rounded-full border border-app-line bg-white text-sm text-app-ink hover:bg-app-soft active:bg-app-soft">{word}</button>)}</div>;
+ return <div role="group" aria-label="다음 말 추천" data-next-word className="flex items-center gap-1.5 overflow-x-auto px-3 pt-1.5"><NextWordLabel/>{suggestion.words.map(word=><button key={word} type="button" onPointerDown={e=>e.preventDefault()} onMouseDown={e=>e.preventDefault()} onClick={()=>onPick(suggestion.partial,word)} className="shrink-0 min-h-8 max-w-[45%] truncate px-3 rounded-full border border-app-line bg-white text-sm text-app-ink hover:bg-app-soft active:bg-app-soft">{word}</button>)}</div>;
 }
