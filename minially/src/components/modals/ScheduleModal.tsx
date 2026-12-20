@@ -432,6 +432,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
               className="w-full min-w-0 px-3 py-1.5 text-base sm:text-sm bg-app-canvas border border-app-line rounded-xl focus:outline-none focus:border-app-accent text-app-ink placeholder:text-app-muted/70 transition-colors"
             />
 
+              <button type="button" aria-label="카테고리 선택" title="카테고리" className="shrink-0 min-h-9 max-w-[5.5rem] px-2 inline-flex items-center gap-1.5 border border-app-line rounded-xl bg-white text-xs text-app-ink" onClick={() => setCategoryPanel('select')}><span aria-hidden="true" className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: categories.find(c => c.id === category)?.color || '#D6CCD0' }} /><span className="truncate">{categories.find(c => c.id === category)?.name || '미분류'}</span></button>
               <button type="button" className="shrink-0 min-h-9 px-3 bg-app-soft rounded-xl text-sm text-app-accent-ink" aria-expanded={inlinePresetsOpen} onClick={() => setInlinePresetsOpen(value => !value)}>프리셋</button>
             </div>
             {completions.length > 0 && <div role="group" aria-label="제목 자동완성" className="mt-1 rounded-xl border border-app-line bg-white shadow-sm overflow-hidden">
@@ -459,14 +460,16 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
 
           <div className="space-y-1">
             <div className="flex items-center justify-between"><span className="text-xs font-semibold">날짜</span>{!isEditing && <button type="button" className="schedule-inline-action text-xs text-app-accent-ink px-1" onClick={() => setDatePanel(true)}>{allDates.length > 1 ? allDates.length + '개 날짜' : '여러 날짜 선택'}</button>}</div>
-            <DatePicker label="일정 날짜" value={date} onChange={next => { if (endDate && next) setEndDate(addDaysStr(next, Math.max(1, daysBetween(date || next, endDate)))); setDate(next); }} />
+            {/* 2026-12-20 소유자 '하루·기간 날짜 칸 안으로': 따로 있던 줄을 날짜 칸 오른쪽에 */}
             <div className="flex items-center gap-2 min-w-0">
+              <div className="flex-1 min-w-0">
+                <DatePicker label="일정 날짜" value={date} onChange={next => { if (endDate && next) setEndDate(addDaysStr(next, Math.max(1, daysBetween(date || next, endDate)))); setDate(next); }} />
+              </div>
               <div role="radiogroup" aria-label="일정 기간" className="flex shrink-0 rounded-lg border border-app-line bg-white overflow-hidden">
                 {([['day', '하루'], ['period', '기간']] as const).map(([k, l], i) => { const on = (k === 'period') === !!endDate; return <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setEndDate(k === 'period' ? (endDate || (date ? addDaysStr(date, 1) : '')) : '')} className={`shrink-0 px-2.5 min-h-7 text-xs whitespace-nowrap cursor-pointer ${i ? 'border-l border-app-line' : ''} ${on ? 'bg-app-accent-ink text-white font-bold' : 'text-app-muted hover:text-app-ink'}`}>{l}</button>; })}
               </div>
-              {endDate ? <span className="text-xs text-app-muted min-w-0 truncate">{periodDays({ date, endDate }) > 1 ? `${periodDays({ date, endDate })}일 · 달력에 띠로 보여요` : '끝나는 날을 시작일 뒤로 골라 주세요'}</span>
-                : null}
             </div>
+            {endDate && <p className="text-xs text-app-muted min-w-0 truncate">{periodDays({ date, endDate }) > 1 ? `${periodDays({ date, endDate })}일 · 달력에 띠로 보여요` : '끝나는 날을 시작일 뒤로 골라 주세요'}</p>}
             {endDate && <DatePicker label="끝나는 날" value={endDate} onChange={setEndDate} />}
           </div>
 
@@ -499,12 +502,12 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                         </div>
                       </div>
                       {/* A(2026-12-05 소유자): 녹음 알림은 상세 옵션 밖, 시간 바로 아래 */}
-                      <RecordField value={record} onChange={setRecord} allDay={isAllDay} />
+                      <RecordField compact value={record} onChange={setRecord} allDay={isAllDay} />
                     </div>
                   )}
                 </div>
 
-          <div><label className="block text-xs font-semibold mb-1">카테고리</label><button type="button" aria-label="카테고리 선택" className="w-full flex items-center gap-2 px-3 py-2.5 border border-app-line rounded-xl text-sm" onClick={() => setCategoryPanel('select')}><span className="w-2.5 h-2.5 rounded-full" style={{ background: categories.find(c => c.id === category)?.color || '#D6CCD0' }} />{categories.find(c => c.id === category)?.name || '미분류'}<ChevronDown className="w-4 h-4 ml-auto" /></button></div>
+          {/* 2026-12-20 소유자 '카테고리 작은 점 버튼으로': 카테고리 줄은 제목 줄 옆 버튼으로 옮김 */}
           {/* 3. Collapsible Additional Options Toggle */}
           <div>
             <button
@@ -547,7 +550,6 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                     </button>
                   </div>
 
-                  <NextWordBar field={memoRef} value={memo} label="메모 다음 말 추천" onChange={setMemo} />
                   <textarea
                     ref={memoRef}
                     value={memo}
@@ -556,6 +558,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                     rows={2}
                     className="w-full px-3 py-2 text-xs bg-app-canvas border border-app-line rounded-xl focus:outline-none focus:border-app-accent text-app-ink resize-none"
                   />
+                  <NextWordBar below field={memoRef} value={memo} label="메모 다음 말 추천" onChange={setMemo} />
                 </div>
               </div>
             )}
