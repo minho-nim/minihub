@@ -8,7 +8,7 @@ interface Found { name: string; address: string; lat: number; lng: number }
 
 /** 일정 창의 '녹음 알림'(시간 있는 일정만). 켜면 시작 시각에 녹음하라는 알림이 오고, 알림을 열면 그 장소 근처인지 확인한다.
  *  장소는 이름·주소로 찾거나(OpenStreetMap) '지금 여기'로 잡는다. 장소 없이 켜도 된다(시각만 알림) */
-export function RecordField({ value, onChange, allDay, bare = false }: { value: RecordPlace | null; onChange: (v: RecordPlace | null) => void; allDay: boolean; /** 켜고 끄기는 바깥 버튼이 맡을 때(할 일 창 마이크) */ bare?: boolean }) {
+export function RecordField({ value, onChange, allDay, bare = false, compact = false }: { value: RecordPlace | null; onChange: (v: RecordPlace | null) => void; allDay: boolean; /** 켜고 끄기는 바깥 버튼이 맡을 때(할 일 창 마이크) */ bare?: boolean; /** 일정 창(2026-12-20 소유자 '녹음 알림 한 줄로'): 꺼져 있으면 상자 없이 체크 한 줄, 설명은 화면 읽기용으로만 */ compact?: boolean }) {
   const [q, setQ] = useState(''), [found, setFound] = useState<Found[] | null>(null), [busy, setBusy] = useState(''), [msg, setMsg] = useState('');
   // 5(2026-12-05 소유자 '장소는 일정 이름에 있을 듯'): 장소 칸은 접어 두고 눌러야 연다
   const [placeOpen, setPlaceOpen] = useState(false);
@@ -46,11 +46,12 @@ export function RecordField({ value, onChange, allDay, bare = false }: { value: 
   const btn = 'min-h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 shrink-0';
   // A(2026-12-05 소유자): 위치를 잡으면 찾기 줄은 접는다(× 눌러 지우면 다시 보임)
   const located = value?.lat !== undefined;
-  return <div data-record-alarm className={bare ? 'space-y-2' : 'rounded-xl border border-app-line bg-app-canvas px-3 py-2 space-y-2'}>
-    {!bare && <label className="flex items-start gap-2 min-h-9 cursor-pointer">
-      <input type="checkbox" className="mt-1" checked={on} onChange={e => { onChange(e.target.checked ? {} : null); setFound(null); setMsg(''); }} />
+  const boxed = bare ? 'space-y-2' : compact && !on ? '' : 'rounded-xl border border-app-line bg-app-canvas px-3 py-2 space-y-2';
+  return <div data-record-alarm className={boxed}>
+    {!bare && <label className={compact ? 'flex items-center gap-2 min-h-9 cursor-pointer' : 'flex items-start gap-2 min-h-9 cursor-pointer'}>
+      <input type="checkbox" className={compact ? '' : 'mt-1'} checked={on} onChange={e => { onChange(e.target.checked ? {} : null); setFound(null); setMsg(''); }} />
       <span className="min-w-0 flex-1"><span className="flex items-center gap-1 text-xs font-semibold text-app-ink"><Mic aria-hidden="true" className="w-3.5 h-3.5" />녹음 알림</span>
-        <span className="block text-xs text-app-muted">시작 시각에 ‘녹음 시작’ 알림이 와요.</span></span>
+        <span className={compact ? 'sr-only' : 'block text-xs text-app-muted'}>시작 시각에 ‘녹음 시작’ 알림이 와요.</span></span>
     </label>}
     {on && <>
       {pushOff && <p className="text-xs text-app-muted">이 기기는 아직 알림이 꺼져 있어요. 켜는 법: 설정 › 달력 › 녹음 알림</p>}
