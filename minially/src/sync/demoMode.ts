@@ -94,6 +94,10 @@ export function demoData(today = new Date()) {
   add(ymd(today, 11), '모의고사', 'demo-study', { isImportant: true });
   add(ymd(today, 14), '가족 저녁', 'demo-meet', { startTime: '18:00' });
   add(ymd(today, -9), '치과', 'demo-meet', { startTime: '16:30' });
+  // 다음 말 추천을 체험할 수 있게, 지난 일정 몇 개에 비슷한 메모를 적어 둔다
+  add(ymd(today, -2), '도서관 공부', 'demo-study', { memo: '수학 문제집 풀고 영어 단어 외우기' });
+  add(ymd(today, -6), '도서관 공부', 'demo-study', { memo: '수학 문제집 풀고 과학 노트 정리' });
+  add(ymd(today, -13), '도서관 공부', 'demo-study', { memo: '영어 단어 외우기' });
 
   const t = (n: number, offset: number, title: string, priority: Task['priority'], status: Task['status'] = 'todo'): Task =>
     ({ id: `demo-t${n}`, title, startDate: ymd(today, offset), dueDate: ymd(today, offset), status, priority });

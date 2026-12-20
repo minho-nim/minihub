@@ -92,6 +92,7 @@ import { TodaySchedulesModal } from './components/modals/TodaySchedulesModal';
 import { getTodayDateString } from './utils/dateHelpers';
 import { syncEngine } from './sync/syncEngine';
 import { isDemo, endDemo } from './sync/demoMode';
+import { setNextWordSources } from './hooks/useNextWord';
 
 export default function App() {
   const [isReady, setIsReady] = useState(false);
@@ -117,6 +118,8 @@ export default function App() {
   const [focusedTaskId, setFocusedTaskId] = useState<string>();
   const [openNoteId, setOpenNoteId] = useState<string>();
   const [notes, setNotes] = useState<Note[]>([]);
+  // 다음 말 추천: 내 일정·메모로만 배운다(이 기기 안에서)
+  useEffect(() => { setNextWordSources(schedules, notes); }, [schedules, notes]);
   const [noteFolders, setNoteFolders] = useState<NoteFolder[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
 

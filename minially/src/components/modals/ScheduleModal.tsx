@@ -30,6 +30,7 @@ import { InlinePresetPicker } from '../common/InlinePresetPicker';
 import { TitleBlockEditor } from '../common/TitleBlockEditor';
 import { TimeField, hourAfter } from '../common/TimeField';
 import { getPresetBlocks, phraseOrder } from '../../utils/phrases';
+import { NextWordBar } from '../common/NextWordBar';
 import { findRhythm, titleCompletions, usualFill, type Completion, type Rhythm } from '../../utils/presetSuggest';
 import {
   X,
@@ -115,6 +116,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   const [reminderMinutes,setReminderMinutes]=useState<number|null|undefined>(undefined);
   const reminderBaseline=useRef<number|null|undefined>(undefined);
   const [memo, setMemo] = useState('');
+  const memoRef = useRef<HTMLTextAreaElement>(null);
   const [completed, setCompleted] = useState(false);
   const [continuousAdd, setContinuousAdd] = useState(false);
   const [showAdditionalOptions, setShowAdditionalOptions] = useState(false);
@@ -415,6 +417,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
               <button type="button" className="shrink-0 min-h-8 px-3 rounded-lg bg-app-accent-ink text-white text-xs font-semibold" onClick={() => applyRhythm(rhythm)}>그대로 넣기</button>
             </div>}
             <label className="block text-xs font-semibold text-app-ink mb-1" htmlFor="schedule-title">일정 제목</label>
+            <NextWordBar field={titleInputRef} value={title} label="제목 다음 말 추천" onChange={next => { setTitle(next); setTitleBlocks(next ? [{ id: crypto.randomUUID(), text: next }] : []); }} />
 
             <div className="flex gap-2 items-center">
             <button type="button" aria-label="중요 일정" aria-pressed={isImportant} onClick={() => setIsImportant(v => !v)} className="shrink-0 text-app-accent-ink"><Star className={`w-5 h-5 ${isImportant ? 'fill-current' : ''}`} /></button>
@@ -544,7 +547,9 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
                     </button>
                   </div>
 
+                  <NextWordBar field={memoRef} value={memo} label="메모 다음 말 추천" onChange={setMemo} />
                   <textarea
+                    ref={memoRef}
                     value={memo}
                     onChange={(e) => setMemo(e.target.value)}
                     placeholder="상세 내용을 메모하세요"

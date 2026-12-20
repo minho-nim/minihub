@@ -1,10 +1,13 @@
 import {NoteColorPicker} from './NoteColorPicker';
 import {resolveNoteDefaults} from '../../utils/noteFormatting';
-import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {Bold,Italic,Underline,Strikethrough,RemoveFormatting,Superscript,Subscript,Undo2,Redo2,AlignLeft,AlignCenter,AlignRight,AlignJustify,List,ListOrdered,Ellipsis,Table2,Highlighter,Baseline,ImagePlus,type LucideIcon} from 'lucide-react';
 import type {NoteBlock,NoteTextRun,NoteDefaults} from '../../types';
 import {NOTE_FONTS,NOTE_SIZES,NOTE_LINE_HEIGHTS,flattenNoteBlocks} from '../../utils/noteRichDocument';
 import {notePhotoFigure,readNoteDocument,renderNoteDocument,renderNoteRuns} from './noteRichDom';
+import {useNextWordModel} from '../../hooks/useNextWord';
+import {recordNextWord,suggestNextWords} from '../../utils/nextWord';
+import {NextWordLabel} from '../common/NextWordBar';
 export {readNoteRuns} from './noteRichDom';
 const formats=[['bold','굵게',Bold],['italic','기울임',Italic],['underline','밑줄',Underline],['strikeThrough','취소선',Strikethrough],['superscript','위첨자',Superscript],['subscript','아래첨자',Subscript]] as const;
 const alignments=[['justifyLeft','왼쪽 정렬',AlignLeft],['justifyCenter','가운데 정렬',AlignCenter],['justifyRight','오른쪽 정렬',AlignRight],['justifyFull','양쪽 정렬',AlignJustify]] as const;
@@ -18,11 +21,13 @@ export function RichNoteBody({defaults,body,runs,blocks,readOnly,onChange,onAddP
  const base=resolveNoteDefaults(defaults);
  const [color,setColor]=useState(base.color),[highlight,setHighlight]=useState(base.highlight);
  const ref=useRef<HTMLDivElement>(null),range=useRef<Range|null>(null),cell=useRef<HTMLTableCellElement|null>(null),lastValue=useRef('');
+ const [wordBefore,setWordBefore]=useState<string|null>(null);
  const snapshots=useRef<EditorSnapshot[]>([]),position=useRef(0),executing=useRef(false),composing=useRef(false);
  const [more,setMore]=useState(false),[active,setActive]=useState<Record<string,boolean>>({}),[font,setFont]=useState<string>(base.fontFamily),[size,setSize]=useState(base.fontSize),[lineHeight,setLineHeight]=useState(base.lineHeight),[tableOpen,setTableOpen]=useState(false),[rows,setRows]=useState(3),[columns,setColumns]=useState(3),[inTable,setInTable]=useState(false),[history,setHistory]=useState({undo:false,redo:false});
  const remember=()=>{
   const selection=window.getSelection(),root=ref.current;if(!root||!selection?.rangeCount||!root.contains(selection.anchorNode)||!root.contains(selection.focusNode))return;
-  range.current=selection.getRangeAt(0).cloneRange();setActive(Object.fromEntries([...formats,...alignments,['insertUnorderedList'],['insertOrderedList']].map(([command])=>[command,document.queryCommandState(command)])));
+  range.current=selection.getRangeAt(0).cloneRange();
+  if(selection.isCollapsed&&!readOnly){const node=selection.anchorNode,start=node instanceof HTMLElement?node:node?.parentElement,block=start?.closest('p,li,div,td,th,h1,h2,h3');const holder=block&&root.contains(block)?block:root,prefix=document.createRange();prefix.selectNodeContents(holder);prefix.setEnd(range.current.startContainer,range.current.startOffset);setWordBefore(prefix.toString().replace(/\u00a0/g,' '));}else setWordBefore(null);setActive(Object.fromEntries([...formats,...alignments,['insertUnorderedList'],['insertOrderedList']].map(([command])=>[command,document.queryCommandState(command)])));
   setHistory({undo:position.current>0,redo:position.current<snapshots.current.length-1});
   const element=selection.anchorNode instanceof HTMLElement?selection.anchorNode:selection.anchorNode?.parentElement;const selectedCell=element?.closest('td,th');cell.current=selectedCell&&root.contains(selectedCell)?selectedCell as HTMLTableCellElement:null;setInTable(!!cell.current);
   if(element){const style=getComputedStyle(element),family=style.fontFamily.split(',')[0].replace(/["']/g,'').trim();if((NOTE_FONTS as readonly string[]).includes(family))setFont(family);const explicit=element.closest('[style*="font-size"],font[size]');const pt=!explicit||explicit===root?base.fontSize:parseFloat(style.fontSize)*.75;if(pt>=8&&pt<=72)setSize(Math.round(pt*10)/10);}
@@ -88,6 +93,11 @@ export function RichNoteBody({defaults,body,runs,blocks,readOnly,onChange,onAddP
   emit();
  }
  useEffect(()=>{if(inTable)setMore(true);},[inTable]);
+ /** 다음 말 추천을 눌렀을 때: 덜 쓴 낱말을 지우고 추천 낱말과 띄어쓰기를 넣는다 */
+ function pickWord(partial:string,word:string){
+  if(!restore())return;const selection=window.getSelection();for(let i=0;i<partial.length;i++)selection?.modify('extend','backward','character');
+  executing.current=true;try{document.execCommand('insertText',false,word+' ');}finally{executing.current=false;}recordNextWord('used');emit();
+ }
  return <div className="flex-1 min-h-56 flex flex-col min-w-0">
   {!readOnly&&<div role="toolbar" aria-label="메모 글자 서식" className="note-format-toolbar border-y border-app-line px-3 py-1">
    <div className="note-format-controls flex items-center gap-1 flex-wrap">
@@ -115,8 +125,20 @@ export function RichNoteBody({defaults,body,runs,blocks,readOnly,onChange,onAddP
    {inTable&&<div role="group" aria-label="표 편집" className="flex flex-wrap gap-1 py-1">{([['row','아래에 행 추가'],['column','오른쪽에 열 추가'],['deleteRow','행 삭제'],['deleteColumn','열 삭제'],['deleteTable','표 삭제']] as const).map(([action,label])=><button key={action} type="button" onPointerDown={e=>e.preventDefault()} onTouchEnd={e=>{e.preventDefault();editTable(action);}} onClick={()=>editTable(action)} className="min-h-8 px-2 text-xs rounded text-app-muted hover:bg-app-soft">{label}</button>)}</div>}
    </div>
   </div>}
-  <div style={{'--note-font-size':base.fontSize+'pt',fontFamily:`"${base.fontFamily}", "Malgun Gothic", sans-serif`,fontSize:base.fontSize+'pt',lineHeight:base.lineHeight,color:base.color} as CSSProperties} ref={ref} role="textbox" aria-label="메모 본문" aria-multiline="true" aria-readonly={readOnly} contentEditable={!readOnly} suppressContentEditableWarning spellCheck data-placeholder="자유롭게 적으세요. 짧은 생각도, 긴 기록도 좋아요." className="note-rich-body flex-1 min-h-48 w-full min-w-0 px-3 py-2 text-sm leading-7 outline-none bg-transparent overflow-auto" onInput={emit} onCompositionStart={event=>{composing.current=true;event.currentTarget.dataset.noteComposing='true';}} onCompositionEnd={event=>{composing.current=false;event.currentTarget.dataset.noteComposing='false';emit();}} onKeyDown={event=>{if((event.ctrlKey||event.metaKey)&&!event.nativeEvent.isComposing){const key=event.key.toLowerCase();if(['b','i','u'].includes(key)){event.preventDefault();event.stopPropagation();command(({b:'bold',i:'italic',u:'underline'} as const)[key as 'b'|'i'|'u']);return;}if(key==='z'||key==='y'){event.preventDefault();event.stopPropagation();travel(key==='y'||event.shiftKey?1:-1);}}}} onKeyUp={remember} onMouseUp={remember} onTouchEnd={remember} onPaste={event=>{
+  {!readOnly&&wordBefore!==null&&<RichNextWords before={wordBefore} onPick={pickWord}/>}
+  <div style={{'--note-font-size':base.fontSize+'pt',fontFamily:`"${base.fontFamily}", "Malgun Gothic", sans-serif`,fontSize:base.fontSize+'pt',lineHeight:base.lineHeight,color:base.color} as CSSProperties} ref={ref} role="textbox" aria-label="메모 본문" aria-multiline="true" aria-readonly={readOnly} contentEditable={!readOnly} suppressContentEditableWarning spellCheck data-placeholder="자유롭게 적으세요. 짧은 생각도, 긴 기록도 좋아요." className="note-rich-body flex-1 min-h-48 w-full min-w-0 px-3 py-2 text-sm leading-7 outline-none bg-transparent overflow-auto" onInput={emit} onBlur={()=>setWordBefore(null)} onCompositionStart={event=>{composing.current=true;event.currentTarget.dataset.noteComposing='true';}} onCompositionEnd={event=>{composing.current=false;event.currentTarget.dataset.noteComposing='false';emit();}} onKeyDown={event=>{if((event.ctrlKey||event.metaKey)&&!event.nativeEvent.isComposing){const key=event.key.toLowerCase();if(['b','i','u'].includes(key)){event.preventDefault();event.stopPropagation();command(({b:'bold',i:'italic',u:'underline'} as const)[key as 'b'|'i'|'u']);return;}if(key==='z'||key==='y'){event.preventDefault();event.stopPropagation();travel(key==='y'||event.shiftKey?1:-1);}}}} onKeyUp={remember} onMouseUp={remember} onTouchEnd={remember} onPaste={event=>{
    if(readOnly)return;event.preventDefault();const pastedFiles=Array.from(event.clipboardData.files).filter(file=>file.type.startsWith('image/'));if(pastedFiles.length&&onAddPhoto){void insertPhotos(pastedFiles);return;}const html=event.clipboardData.getData('text/html');if(html){const parsed=document.createElement('template');parsed.innerHTML=html;const safe=document.createElement('div');const pasted=readNoteDocument(parsed.content);if(pasted.length===1&&pasted[0].type==='paragraph'&&!pasted[0].align&&!pasted[0].list&&!pasted[0].indent&&!pasted[0].lineHeight)renderNoteRuns(safe,pasted[0].runs);else renderNoteDocument(safe,pasted);document.execCommand('insertHTML',false,safe.innerHTML);}else document.execCommand('insertText',false,event.clipboardData.getData('text/plain'));emit();
   }} onDragOver={event=>{if(onAddPhoto&&event.dataTransfer.types.includes('Files'))event.preventDefault();}} onDrop={event=>{event.preventDefault();const dropped=Array.from(event.dataTransfer.files).filter(file=>file.type.startsWith('image/'));if(dropped.length&&onAddPhoto)void insertPhotos(dropped);}}/>
  </div>;
+}
+
+/** 메모 본문용 다음 말 버튼(최대 3개, 본문 바로 위). 커서가 본문에 있고 확실한 말이 있을 때만 보인다 */
+function RichNextWords({before,onPick}:{before:string;onPick:(partial:string,word:string)=>void}){
+ const model=useNextWordModel(true);
+ const suggestion=useMemo(()=>model?suggestNextWords(model,before):{words:[],partial:''},[model,before]);
+ const key=suggestion.words.join('|'),shown=useRef('');
+ useEffect(()=>{if(key&&key!==shown.current)recordNextWord('shown');shown.current=key;},[key]);
+ // 본문에 커서가 있는 동안 이 줄 자리는 늘 비워 둔다(추천이 생기고 없어질 때마다 본문이 아래위로 움직이지 않게)
+ if(!suggestion.words.length)return <div aria-hidden="true" className="h-9 shrink-0"/>;
+ return <div role="group" aria-label="다음 말 추천" data-next-word className="h-9 shrink-0 flex items-center gap-1.5 overflow-x-auto px-3 pt-1"><NextWordLabel/>{suggestion.words.map(word=><button key={word} type="button" onPointerDown={e=>e.preventDefault()} onMouseDown={e=>e.preventDefault()} onClick={()=>onPick(suggestion.partial,word)} className="shrink-0 min-h-8 max-w-[45%] truncate px-3 rounded-full border border-app-line bg-white text-sm text-app-ink hover:bg-app-soft active:bg-app-soft">{word}</button>)}</div>;
 }
