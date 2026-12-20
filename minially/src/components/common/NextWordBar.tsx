@@ -30,10 +30,13 @@ export function NextWordBar({ field, value, onChange, label = '다음 말 추천
     onChange(next.value); recordNextWord('used'); setCaret(next.caret);
     requestAnimationFrame(() => { const f = field.current; if (!f) return; f.focus({ preventScroll: true }); f.setSelectionRange(next.caret, next.caret); });
   };
-  return <div role="group" aria-label={label} data-next-word className={'flex items-center gap-1.5 overflow-x-auto pb-1 ' + className}>
-    <NextWordLabel />
-    {suggestion.words.map(word => <button key={word} type="button" onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} onClick={() => pick(word)}
-      className="shrink-0 min-h-8 max-w-[45%] truncate px-3 rounded-full border border-app-line bg-white text-sm text-app-ink hover:bg-app-soft active:bg-app-soft">{word}</button>)}
+  // 칸 위에 겹쳐 띄운다(자리를 차지하지 않음): 글자를 칠 때마다 칸이 아래로 밀리거나, 다른 단추를 누르는 순간 화면이 움직이지 않게
+  return <div className="relative h-0 !m-0">
+    <div role="group" aria-label={label} data-next-word className={'absolute bottom-1 left-0 right-0 z-20 flex items-center gap-1.5 overflow-x-auto rounded-xl bg-white/95 px-1 py-0.5 ' + className}>
+      <NextWordLabel />
+      {suggestion.words.map(word => <button key={word} type="button" onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} onClick={() => pick(word)}
+        className="shrink-0 min-h-8 max-w-[45%] truncate px-3 rounded-full border border-app-line bg-white text-sm text-app-ink hover:bg-app-soft active:bg-app-soft">{word}</button>)}
+    </div>
   </div>;
 }
 

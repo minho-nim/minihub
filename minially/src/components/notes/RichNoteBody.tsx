@@ -138,6 +138,7 @@ function RichNextWords({before,onPick}:{before:string;onPick:(partial:string,wor
  const suggestion=useMemo(()=>model?suggestNextWords(model,before):{words:[],partial:''},[model,before]);
  const key=suggestion.words.join('|'),shown=useRef('');
  useEffect(()=>{if(key&&key!==shown.current)recordNextWord('shown');shown.current=key;},[key]);
- if(!suggestion.words.length)return null;
- return <div role="group" aria-label="다음 말 추천" data-next-word className="flex items-center gap-1.5 overflow-x-auto px-3 pt-1.5"><NextWordLabel/>{suggestion.words.map(word=><button key={word} type="button" onPointerDown={e=>e.preventDefault()} onMouseDown={e=>e.preventDefault()} onClick={()=>onPick(suggestion.partial,word)} className="shrink-0 min-h-8 max-w-[45%] truncate px-3 rounded-full border border-app-line bg-white text-sm text-app-ink hover:bg-app-soft active:bg-app-soft">{word}</button>)}</div>;
+ // 본문에 커서가 있는 동안 이 줄 자리는 늘 비워 둔다(추천이 생기고 없어질 때마다 본문이 아래위로 움직이지 않게)
+ if(!suggestion.words.length)return <div aria-hidden="true" className="h-9 shrink-0"/>;
+ return <div role="group" aria-label="다음 말 추천" data-next-word className="h-9 shrink-0 flex items-center gap-1.5 overflow-x-auto px-3 pt-1"><NextWordLabel/>{suggestion.words.map(word=><button key={word} type="button" onPointerDown={e=>e.preventDefault()} onMouseDown={e=>e.preventDefault()} onClick={()=>onPick(suggestion.partial,word)} className="shrink-0 min-h-8 max-w-[45%] truncate px-3 rounded-full border border-app-line bg-white text-sm text-app-ink hover:bg-app-soft active:bg-app-soft">{word}</button>)}</div>;
 }

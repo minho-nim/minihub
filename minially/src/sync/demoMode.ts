@@ -2,7 +2,7 @@
 // 기록은 이 기기(IndexedDB)에만 저장되고 서버와 맞추지 않는다(syncEngine에 코드가 없으므로 동기화 요청이 나가지 않음).
 // 체험을 끝내면 이 기기의 체험 데이터를 모두 지우고 로그인 화면으로 돌아간다.
 import { getDB } from '../db/indexedDB';
-import type { CategoryItem, Note, PhrasePreset, PresetGroup, RecurrenceException, RecurrenceRule, Schedule, Task } from '../types';
+import type { CategoryItem, PhrasePreset, PresetGroup, RecurrenceException, RecurrenceRule, Schedule, Task } from '../types';
 import { expandRecurringSchedules } from '../utils/recurrenceEngine';
 
 const DEMO_KEY = 'minially-demo';
@@ -108,16 +108,15 @@ export function demoData(today = new Date()) {
   const presets: PhrasePreset[] = presetDefs.map(([id, text, groupId], i) => ({
     id, type: 'title', text, groupId, isFavorite: i === 0 || i === 5, usageCount: usage.get(id) ?? 0, createdAt: now, updatedAt: now, sortOrder: i,
   }));
-  const notes: Note[] = [{ id: 'demo-n1', title: '공부 계획', body: '월: 수학 문제집 풀기\n화: 영어 단어 외우기\n수: 수학 문제집 풀기\n목: 영어 단어 외우기', folderId: '', tags: [], pinned: false, createdAt: now, updatedAt: now }];
-  return { categories, schedules, tasks, presets, presetGroups, rules, exceptions, notes };
+  return { categories, schedules, tasks, presets, presetGroups, rules, exceptions };
 }
 
 /** 체험 시작: 이 기기 데이터를 비우고 예시 데이터를 넣은 뒤 새로고침 */
 export async function startDemo() {
   await clearLocal();
-  const { categories, schedules, tasks, presets, presetGroups, rules, exceptions, notes } = demoData();
+  const { categories, schedules, tasks, presets, presetGroups, rules, exceptions } = demoData();
   const db = await getDB();
-  const tx = db.transaction(['categories', 'schedules', 'tasks', 'presets', 'appSettings', 'recurrenceRules', 'recurrenceExceptions', 'notes'], 'readwrite');
+  const tx = db.transaction(['categories', 'schedules', 'tasks', 'presets', 'appSettings', 'recurrenceRules', 'recurrenceExceptions'], 'readwrite');
   for (const x of rules) await tx.objectStore('recurrenceRules').put(x);
   for (const x of exceptions) await tx.objectStore('recurrenceExceptions').put(x);
   await tx.objectStore('appSettings').put({ id: 'global_settings', presetGroups } as never);
@@ -125,7 +124,6 @@ export async function startDemo() {
   for (const x of schedules) await tx.objectStore('schedules').put(x);
   for (const x of tasks) await tx.objectStore('tasks').put(x);
   for (const x of presets) await tx.objectStore('presets').put(x);
-  for (const x of notes) await tx.objectStore('notes').put(x);
   await tx.done;
   try {
     localStorage.setItem(DEMO_KEY, '1');
