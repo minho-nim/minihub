@@ -84,7 +84,7 @@ export function NotesView({noteDefaults,onSaveDefaults,active=true,schedules,onO
    </div>
    <button type="button" className={button+' !min-h-8 mt-2 text-app-accent-ink'} onClick={()=>setFolderDialog({open:true})}><Plus className="w-3.5 h-3.5"/>분류 추가</button>
    {folders.some(folder=>folder.id===filter)&&<button type="button" className={button+' text-app-muted'} onClick={()=>setFolderDialog({open:true,folder:folders.find(item=>item.id===filter)})}>폴더 설정</button>}
-   <p className="hidden md:block mt-3 px-2 text-xs leading-4 text-app-muted">편하게 적고 정리하세요.<br/>내용에 맞는 분류를 추천해요.</p>
+   {/* 2026-12-21 '중복 줄이기': 빈 목록 안내와 겹치는 설명 문장은 뺐다 */}
   </aside>
   <section aria-label="메모 목록" className={'notes-list rounded-2xl border border-app-line bg-white overflow-hidden min-w-0 flex flex-col '+(mobileEditor?'hidden md:flex':'')}>
    <div className="p-2 space-y-1.5 border-b border-app-line">
@@ -111,7 +111,7 @@ export function NotesView({noteDefaults,onSaveDefaults,active=true,schedules,onO
    {context.element}
   </section>
   <div className={'notes-editor rounded-2xl border border-app-line bg-white overflow-hidden min-w-0 '+(!mobileEditor?'hidden md:flex':'flex')}>
-   {current?<NoteEditor noteDefaults={noteDefaults} onSaveDefaults={onSaveDefaults} key={current.id} onRegisterEntries={onRegisterEntries} notes={notes} note={current} onOriginal={async id=>{if(await allowLeave()){setSelected(id);setMobileEditor(true);}}} originalExists={notes.some(note=>note.id===current.conflictOf)} beforeLeave={beforeLeave} schedules={schedules} onOpenTask={onOpenTask} onOpenSchedule={onOpenSchedule} categories={categories} folders={folders} tasks={tasks} onSave={onSave} onTask={onTask} onSchedule={onSchedule} onCreate={create} focus={focus} onFocus={()=>setFocus(!focus)} onBack={()=>{setMobileEditor(false);setFocus(false);}}/>:<div className="flex-1 flex flex-col items-center justify-center text-app-muted p-8 text-center"><FileText className="w-10 h-10 text-app-outline mb-4"/><h2 className="font-semibold text-app-ink">생각을 적는 나만의 공간</h2><p className="text-sm mt-2 leading-6">메모를 선택하거나 새로 작성하세요.<br/>작성한 내용은 할 일과 일정으로 연결할 수 있어요.</p></div>}
+   {current?<NoteEditor noteDefaults={noteDefaults} onSaveDefaults={onSaveDefaults} key={current.id} onRegisterEntries={onRegisterEntries} notes={notes} note={current} onOriginal={async id=>{if(await allowLeave()){setSelected(id);setMobileEditor(true);}}} originalExists={notes.some(note=>note.id===current.conflictOf)} beforeLeave={beforeLeave} schedules={schedules} onOpenTask={onOpenTask} onOpenSchedule={onOpenSchedule} categories={categories} folders={folders} tasks={tasks} onSave={onSave} onTask={onTask} onSchedule={onSchedule} onCreate={create} focus={focus} onFocus={()=>setFocus(!focus)} onBack={()=>{setMobileEditor(false);setFocus(false);}}/>:<div className="flex-1 flex flex-col items-center justify-center text-app-muted p-8 text-center"><FileText className="w-10 h-10 text-app-outline mb-4"/>{/* 2026-12-21 '중복 줄이기': 메모가 없으면 목록 쪽 안내 하나만 보이게, 있으면 한 줄만 */}{notes.some(note=>!note.deletedAt)&&<p className="text-sm">왼쪽 목록에서 메모를 고르세요.</p>}</div>}
   </div>
   {!focus&&<>{panes.separator(0)}{panes.separator(1)}</>}
   <EmptyNoteTrashDialog selectionOnly={trashSelectionOnly} count={trashTargets?.length??null} onClose={()=>setTrashTargets(null)} onEmpty={confirmEmptyTrash}/>

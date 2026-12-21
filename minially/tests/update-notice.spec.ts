@@ -45,7 +45,7 @@ for(const width of [390,1400]) test(`업데이트 뒤 핵심 변경을 바로 �
   const summary=notice.getByRole('list',{name:'핵심 변경'});
   await expect(summary).toBeVisible();
   expect(await summary.getByRole('listitem').count()).toBeLessThanOrEqual(3);
-  await expect(summary.getByRole('listitem').first()).toHaveText('가장자리 메모를 여러 개 붙일 수 있어요. 접힌 탭은 위아래로 쌓이고 메모 제목이 보여요.');
+  await expect(summary.getByRole('listitem').first()).toHaveText('화면에서 같은 표시가 겹치던 곳을 줄였어요.');
   await expect(summary.getByRole('listitem').first()).toHaveCSS('font-size','14px');
   await expect(summary.getByRole('listitem').first()).toHaveCSS('line-height','24px');
   await expect(notice).not.toContainText('RELEASE-NOTES');
