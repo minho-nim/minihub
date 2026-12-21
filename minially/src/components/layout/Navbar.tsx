@@ -66,13 +66,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={onOpenSearchModal}
-            className="w-11 h-11 md:w-9 md:h-9 flex items-center justify-center text-app-muted hover:text-app-ink hover:bg-app-soft rounded-xl transition-colors cursor-pointer"
+            className="w-11 h-11 md:w-9 md:h-9 lg:w-auto lg:px-2 flex items-center justify-center text-app-muted hover:text-app-ink hover:bg-app-soft rounded-xl transition-colors cursor-pointer"
             title={activeTab==='notes'?'메모 검색':'일정 검색'}
             aria-label={activeTab==='notes'?'메모 검색':'일정 검색'}
           >
             <Search className="w-4 h-4" />
+            {/* 2026-12-21 '중복 줄이기': 단축키 표시를 따로 두지 않고 검색 버튼 안에 넣었다 */}
+            <kbd aria-hidden="true" className="hidden lg:inline ml-1.5 px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-muted leading-4">Ctrl K</kbd>
           </button>
-          <kbd aria-hidden="true" title="일정 검색 단축키" className="hidden lg:inline -ml-1 mr-1 px-1 rounded border border-app-line bg-app-canvas text-[10px] font-bold text-app-muted leading-4">Ctrl K</kbd>
 
           {isInstallable && (
             <button

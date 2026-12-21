@@ -248,7 +248,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         >
                           {task.title}
                         </button>
-                        <button type="button" aria-label={task.title+' 날짜 변경'} title={task.dueDate || undefined} disabled={shared} onClick={()=>setDateTarget(task)} className="shrink-0 mt-px inline-flex items-center gap-1 rounded-full bg-app-soft px-2 py-0.5 text-[11px] font-semibold text-app-accent-ink hover:bg-app-line"><Calendar aria-hidden="true" className="w-3 h-3"/>{task.dueDate ? formatFriendlyDate(task.dueDate, todayStr) : '날짜 선택'}</button>
+                        <button type="button" aria-label={task.title+' 날짜 변경'} title={task.dueDate || undefined} disabled={shared} onClick={()=>setDateTarget(task)} className={"shrink-0 mt-px inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-app-accent-ink hover:bg-app-line "+(task.dueDate&&selectedDate===selectedEndDate&&task.dueDate===selectedDate?'text-app-muted':'bg-app-soft')}><Calendar aria-hidden="true" className="w-3 h-3"/>{/* 2026-12-21 소유자 '중복 줄이기': 보고 있는 그 하루의 할 일이면 날짜 글자를 줄마다 되풀이하지 않는다(화면 읽기용 글자는 남김) */}<span className={task.dueDate&&selectedDate===selectedEndDate&&task.dueDate===selectedDate?'sr-only':''}>{task.dueDate ? formatFriendlyDate(task.dueDate, todayStr) : '날짜 선택'}</span></button>
                       </div>
 
                       {task.memo&&<p className="text-xs text-app-muted line-clamp-1 mt-0.5">{task.memo}</p>}
