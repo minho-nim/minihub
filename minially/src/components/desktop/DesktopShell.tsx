@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
-import {Minus,Maximize2,Minimize2,X,Download,RefreshCw} from 'lucide-react';
+import {Minus,Maximize2,Minimize2,X,Download,RefreshCw,Pin,PinOff} from 'lucide-react';
 import type {DesktopState} from '../../desktop';
 import {formatAppVersion} from '../../utils/appVersion';
 import {DesktopUpdates} from '../common/DesktopUpdates';
@@ -21,6 +21,7 @@ export function DesktopShell({children}:{children:ReactNode}){
  async function read(){if(!api)return;setError('');try{const next=await api.getState();if(mounted.current)setState(next);}catch{if(mounted.current)setError('앱 정보를 확인하지 못했습니다.');}}
  useEffect(()=>{mounted.current=true;if(!api)return;const off=api.onState(setState);void read();const online=()=>{void api.checkUpdate().catch(()=>{});};window.addEventListener('online',online);return()=>{mounted.current=false;off();window.removeEventListener('online',online);};},[]);
  if(!api)return <>{children}</>;
+ const pinKey=api.mode==='quick'?'quickOnTop' as const:'alwaysOnTop' as const;
  async function control(action:'minimize'|'maximize'|'close'){setWindowError('');try{await api!.windowAction(action);}catch{setWindowError('창을 조작하지 못했습니다. 다시 시도해 주세요.');}}
  const factor=state?.preferences.zoomFactor??1;
  const kind=state?.update.kind;
@@ -34,6 +35,8 @@ export function DesktopShell({children}:{children:ReactNode}){
    </div>
    <span className="desktop-window-title">{api.mode==='quick'?'빠른 메모':'미니어리'}</span>
    <div className="desktop-titlebar-tools flex items-center gap-1 justify-self-end min-w-0">
+   {/* 2026-12-21 소유자 '맨 위 고정도 뺄 수 있게': 창마다 제목 줄에서 바로 켜고 끈다(빠른 메모는 따로 기억) */}
+   {state&&<button type="button" data-pin-window aria-label="맨 위 고정" aria-pressed={!!state.preferences[pinKey]} title={state.preferences[pinKey]?'맨 위 고정 중 · 누르면 풀어요':'다른 창 위에 늘 보이게 고정'} onClick={()=>void api.updatePreferences({[pinKey]:!state.preferences[pinKey]}).then(setState).catch(()=>setWindowError('맨 위 고정을 바꾸지 못했습니다.'))} className={'min-h-7 px-1.5 rounded-md hover:bg-app-soft flex items-center '+(state.preferences[pinKey]?'text-app-accent-ink':'text-app-muted')}>{state.preferences[pinKey]?<Pin aria-hidden size={13}/>:<PinOff aria-hidden size={13}/>}</button>}
    {api.zoom&&<button type="button" aria-label="화면 배율 기본값으로 복원" title="Ctrl+휠: 50~150% · Ctrl+0: 기본값" onClick={()=>void api.zoom('reset').catch(()=>setWindowError('화면 배율을 바꾸지 못했습니다.'))} className="desktop-zoom-button text-[10px] text-app-muted min-h-7 px-1.5 rounded-md hover:bg-app-soft">{Math.round(factor*100)}%</button>}
    <button type="button" aria-label="앱 버전 및 업데이트 열기" aria-expanded={open} aria-haspopup="dialog" onClick={()=>{if(open)setOpen(false);else if(!document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]'))setOpen(true);}} className="desktop-version-button" data-update-state={kind} title={badge?`버전 정보 · ${badge}`:'버전 정보 · 자동 업데이트'}>
     {['downloading','ready','available'].includes(kind??'')?<Download aria-hidden size={12}/>:kind==='checking'?<RefreshCw aria-hidden size={12} className="animate-spin"/>:<span aria-hidden className={'desktop-update-dot '+(kind==='error'?'needs-attention':'')}/>}

@@ -34,11 +34,13 @@ function createMain(){
  mainWindow=new BrowserWindow({frame:false,roundedCorners:true,backgroundColor:'#FFF8FA',width:1280,height:850,minWidth:840,minHeight:600,title:`미니어리 V.${app.getVersion()}`,icon:path.join(__dirname,'renderer/desktop-icon.png'),alwaysOnTop:preferences.get().alwaysOnTop,webPreferences:webPreferences()});
  secureWindow(mainWindow);mainWindow.on('close',event=>{if(quitAllowed)return;event.preventDefault();if(preferences.get().closeToTray&&tray)mainWindow.hide();else void finishApp(false);});mainWindow.on('closed',()=>{mainWindow=null;});void mainWindow.loadURL(ORIGIN+(testMode?'/demo':'/'));return mainWindow;
 }
-function createQuick(){
- if(quickWindow&&!quickWindow.isDestroyed()){if(quickWindow.isMinimized())quickWindow.restore();quickWindow.show();quickWindow.focus();quickWindow.webContents.send('desktop:quick-focus');return;}
+function createQuick(noteId){
+ // 2026-12-21 소유자 '앱의 메모에서 직접 빠른 메모로 열 수 있게': 메모 번호를 받으면 빠른 메모 창에서 그 메모를 연다
+ const id=typeof noteId==='string'&&noteId&&noteId.length<=200?noteId:undefined;
+ if(quickWindow&&!quickWindow.isDestroyed()){if(quickWindow.isMinimized())quickWindow.restore();quickWindow.show();quickWindow.focus();quickWindow.webContents.send('desktop:quick-focus',id);return;}
  const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,width=Math.min(460,area.width),height=Math.min(600,area.height);
- quickWindow=new BrowserWindow({frame:false,roundedCorners:true,backgroundColor:'#FFF8FA',width,height,minWidth:320,minHeight:360,x:Math.max(area.x,area.x+area.width-width-24),y:Math.max(area.y,area.y+40),title:`빠른 메모 · 미니어리 V.${app.getVersion()}`,icon:path.join(__dirname,'renderer/desktop-icon.png'),alwaysOnTop:preferences.get().alwaysOnTop,webPreferences:webPreferences(true)});
- secureWindow(quickWindow);quickWindow.on('close',event=>{if(quitAllowed)return;event.preventDefault();void closeGuard.ask([quickWindow]).then(ok=>{if(ok)quickWindow?.hide();});});quickWindow.on('closed',()=>{quickWindow=null;});void quickWindow.loadURL(ORIGIN+'/?desktop=quick');
+ quickWindow=new BrowserWindow({frame:false,roundedCorners:true,backgroundColor:'#FFF8FA',width,height,minWidth:320,minHeight:360,x:Math.max(area.x,area.x+area.width-width-24),y:Math.max(area.y,area.y+40),title:`빠른 메모 · 미니어리 V.${app.getVersion()}`,icon:path.join(__dirname,'renderer/desktop-icon.png'),alwaysOnTop:preferences.get().quickOnTop,webPreferences:webPreferences(true)});
+ secureWindow(quickWindow);quickWindow.on('close',event=>{if(quitAllowed)return;event.preventDefault();void closeGuard.ask([quickWindow]).then(ok=>{if(ok)quickWindow?.hide();});});quickWindow.on('closed',()=>{quickWindow=null;});void quickWindow.loadURL(ORIGIN+'/?desktop=quick'+(id?'&note='+encodeURIComponent(id):''));
 }
 async function finishApp(install){
  if(quitPending)return;quitPending=true;
@@ -46,11 +48,11 @@ async function finishApp(install){
  catch(error){quitAllowed=false;if(install)updates.cancelPrepare();if(install)throw new Error('열린 편집창과 메모 저장 상태를 확인한 뒤 다시 시도해 주세요.');const owner=mainWindow||quickWindow;if(owner){owner.show();owner.focus();}await dialog.showMessageBox(owner,{type:'warning',title:'미니어리',message:'아직 종료하지 않았습니다.',detail:'열린 편집창과 메모 저장 상태를 확인한 뒤 다시 시도해 주세요.',buttons:['확인']});}
  finally{quitPending=false;}
 }
-function trayMenu(){if(!tray)return;tray.setContextMenu(Menu.buildFromTemplate([{label:'미니어리 열기',click:()=>createMain()},{label:'빠른 메모  Ctrl+Alt+M',click:()=>createQuick()},{label:'가장자리 메모 펼치기',enabled:!!edgeNote?.state(),click:()=>edgeNote?.restore()},{type:'separator'},{label:'항상 위',type:'checkbox',checked:preferences.get().alwaysOnTop,click:item=>{void changePreferences({alwaysOnTop:item.checked}).catch(()=>{});}},{type:'separator'},{label:'종료',click:()=>{void finishApp(false);}}]));}
+function trayMenu(){if(!tray)return;tray.setContextMenu(Menu.buildFromTemplate([{label:'미니어리 열기',click:()=>createMain()},{label:'빠른 메모  Ctrl+Alt+M',click:()=>createQuick()},{label:'가장자리 메모 펼치기',enabled:!!edgeNote?.state(),click:()=>edgeNote?.restore()},{type:'separator'},{label:'미니어리 창 맨 위 고정',type:'checkbox',checked:preferences.get().alwaysOnTop,click:item=>{void changePreferences({alwaysOnTop:item.checked}).catch(()=>{});}},{type:'separator'},{label:'종료',click:()=>{void finishApp(false);}}]));}
 async function changePreferences(input){
  const patch=preferencePatch(input);if(Object.hasOwn(patch,'startOnLogin')&&process.platform!=='win32')throw new Error('로그인 시 실행은 Windows에서 설정할 수 있습니다.');
  const previous=preferences.get(),next=await preferences.update(patch);
- try{if(Object.hasOwn(patch,'startOnLogin'))app.setLoginItemSettings({openAtLogin:next.startOnLogin});for(const win of windows()){if(Object.hasOwn(patch,'alwaysOnTop'))win.setAlwaysOnTop(edgeNote?.isWindow(win)||next.alwaysOnTop);if(Object.hasOwn(patch,'zoomFactor'))win.webContents.setZoomFactor(next.zoomFactor);}updates.setAutoDownload(next.autoDownload);trayMenu();publishState();return state();}
+ try{if(Object.hasOwn(patch,'startOnLogin'))app.setLoginItemSettings({openAtLogin:next.startOnLogin});for(const win of windows()){if(win===quickWindow){if(Object.hasOwn(patch,'quickOnTop'))win.setAlwaysOnTop(next.quickOnTop);}else if(Object.hasOwn(patch,'alwaysOnTop'))win.setAlwaysOnTop(edgeNote?.isWindow(win)||next.alwaysOnTop);if(Object.hasOwn(patch,'zoomFactor'))win.webContents.setZoomFactor(next.zoomFactor);}updates.setAutoDownload(next.autoDownload);trayMenu();publishState();return state();}
  catch{await preferences.update(previous);publishState();throw new Error('앱 설정을 적용하지 못했습니다. 다시 시도해 주세요.');}
 }
 function registerIPC(){
@@ -60,7 +62,7 @@ function registerIPC(){
  handle('desktop:edge-detach',()=>edgeNote.detach());
  handle('desktop:edge-expand',()=>edgeNote.expand());
  handle('desktop:zoom',(_,action)=>zoom(action));
- handle('desktop:state',event=>state(BrowserWindow.fromWebContents(event.sender)));handle('desktop:preferences',async(event,patch)=>{await changePreferences(patch);return state(BrowserWindow.fromWebContents(event.sender));});handle('desktop:main',()=>{createMain();});handle('desktop:quick',()=>{createQuick();});
+ handle('desktop:state',event=>state(BrowserWindow.fromWebContents(event.sender)));handle('desktop:preferences',async(event,patch)=>{await changePreferences(patch);return state(BrowserWindow.fromWebContents(event.sender));});handle('desktop:main',()=>{createMain();});handle('desktop:quick',(_,id)=>{if(id!==undefined&&(typeof id!=='string'||!id||id.length>200))throw new Error('메모를 확인해 주세요.');createQuick(id);});
  handle('desktop:window',(event,action)=>{
   if(!['minimize','maximize','close'].includes(action))throw new Error('지원하지 않는 창 동작입니다.');
   const win=BrowserWindow.fromWebContents(event.sender);if(!win||win.isDestroyed())return;
@@ -82,7 +84,7 @@ if(!app.requestSingleInstanceLock())app.quit();else{
   session.defaultSession.setPermissionRequestHandler((contents,permission,callback)=>callback(trustedPage(contents.getURL())&&['notifications','clipboard-sanitized-write'].includes(permission)));
   let updater=null;if(app.isPackaged&&process.platform==='win32'){updater=require('electron-updater').autoUpdater;updater.setFeedURL({provider:'generic',url:UPDATE_FEED});}
   updates=createUpdates({updater,currentVersion:app.getVersion(),autoDownload:preferences.get().autoDownload,onChange:()=>{if(updates?.get().kind==='error')quitAllowed=false;publishState();}});registerIPC();
-  if(!testMode){try{tray=new Tray(nativeImage.createFromPath(path.join(__dirname,'renderer/desktop-icon.png')).resize({width:20,height:20}));tray.setToolTip('미니어리');tray.on('double-click',()=>createMain());trayMenu();}catch{tray=null;}shortcutAvailable=globalShortcut.register(shortcut,createQuick);}
+  if(!testMode){try{tray=new Tray(nativeImage.createFromPath(path.join(__dirname,'renderer/desktop-icon.png')).resize({width:20,height:20}));tray.setToolTip('미니어리');tray.on('double-click',()=>createMain());trayMenu();}catch{tray=null;}shortcutAvailable=globalShortcut.register(shortcut,()=>createQuick());}
   edgeNote=await createEdgeNote({root:app.getPath('userData'),screen,canQuit:()=>quitAllowed,guard:(win,reason)=>closeGuard.ask([win],reason),onChange:()=>{publishState();trayMenu();},makeWindow:bounds=>{const win=new BrowserWindow({...bounds,frame:false,roundedCorners:true,resizable:false,minWidth:32,minHeight:80,backgroundColor:'#FFF8FA',title:'가장자리 메모 · 미니어리',webPreferences:webPreferences(false,true)});secureWindow(win);void win.loadURL(ORIGIN+(testMode?'/demo?desktop=edge':'/?desktop=edge'));return win;}});
   createMain();edgeNote.restore();if(process.argv.includes('--quick-note'))createQuick();
   if(updater){setTimeout(()=>{void updates.check();},3000).unref();/* 켜고 3초 뒤 첫 확인(화면 알림은 UpdateNotice) */setInterval(()=>{void updates.check();},4*60*60*1000).unref();}

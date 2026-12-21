@@ -20,6 +20,7 @@ import {
   Check, RotateCcw, ListChecks, X, Plus,
   CalendarPlus, CalendarClock, CalendarDays, CalendarRange, ChevronRight,
 } from 'lucide-react';
+import { useContextMenu } from '../common/ContextMenu';
 import { getTodayDateString, formatFriendlyDate } from '../../utils/dateHelpers';
 import { MoreMenu } from '../common/MoreMenu';
 
@@ -81,6 +82,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   // Selection mode for batch operations
   const [isSelectMode, setIsSelectMode] = useState(false);
+  // 2026-12-21 소유자 '우클릭 동작으로 편의성 개선도': 할 일도 오른쪽 클릭으로 ⋯ 메뉴와 같은 일을 바로 고른다
+  const context = useContextMenu();
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [expandedChecklists, setExpandedChecklists] = useState<Record<string, boolean>>({});
   useEffect(()=>{setSelectedTaskIds([]);},[selectedDate,selectedEndDate]);
@@ -184,10 +187,18 @@ export const TasksView: React.FC<TasksViewProps> = ({
               const hasChecklist = task.checklist && task.checklist.length > 0;
               const completedCount = task.checklist ? task.checklist.filter((c) => c.done).length : 0;
 
+              const taskMenu = [
+                      ...(onEditTask ? [{label:'수정',hint:'제목·메모·우선순위',icon:ListChecks,onClick:()=>onEditTask(task)}] : []),
+                      ...(!task.linkedScheduleId && !scheduleTaskIds.includes(task.id) && onCreateSchedule && !task.id.startsWith('shared~') ? [{ label: '일정으로 등록', hint: '캘린더에 바로 올리기', icon: CalendarPlus, accent: true, onClick: () => onCreateSchedule(task) }] : []),
+                      { label: '날짜 바꾸기', hint: '다른 날로 옮기기', icon: CalendarClock, onClick: () => setDateTarget(task) },
+                      { label: isDone ? '완료 취소' : '완료', hint: isDone ? '다시 할 일로' : '끝낸 일로 표시', icon: isDone ? RotateCcw : CheckCircle2, sheetOnly: true, onClick: () => void run(async () => { await onToggleTaskStatus(task.id); }) },
+                      { label: '삭제', hint: '확인하고 지워요', icon: Trash2, danger: true, onClick: () => onDeleteTask(task.id) },
+                    ];
               return (
                 <div
                   key={task.id}
                   data-task-id={preview ? undefined : task.id}
+                  onContextMenu={preview || isSelectMode || shared ? undefined : event => context.open(event, taskMenu.map(item => ({ label: item.label, icon: <item.icon className="w-4 h-4" />, danger: 'danger' in item ? item.danger : undefined, onSelect: item.onClick })), task.title)}
                   className={`${focusedTaskId===task.id?'ring-1 ring-inset ring-app-accent ':''}px-3 py-1.5 flex items-center justify-between gap-2 transition-colors ${isDone ? 'bg-app-soft/70 border-l-[3px] border-l-app-accent' : ''} ${
                     isSelected
                       ? 'bg-app-soft/30'
@@ -294,13 +305,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   {/* Single Delete Action */}
                   {!isSelectMode && !shared && (
                     // 완료는 왼쪽 동그라미 하나로, 나머지는 ⋯ 안에(시안 3)
-                    <MoreMenu label={task.title+' 더보기'} sheet={task.title} items={[
-                      ...(onEditTask ? [{label:'수정',hint:'제목·메모·우선순위',icon:ListChecks,onClick:()=>onEditTask(task)}] : []),
-                      ...(!task.linkedScheduleId && !scheduleTaskIds.includes(task.id) && onCreateSchedule && !task.id.startsWith('shared~') ? [{ label: '일정으로 등록', hint: '캘린더에 바로 올리기', icon: CalendarPlus, accent: true, onClick: () => onCreateSchedule(task) }] : []),
-                      { label: '날짜 바꾸기', hint: '다른 날로 옮기기', icon: CalendarClock, onClick: () => setDateTarget(task) },
-                      { label: isDone ? '완료 취소' : '완료', hint: isDone ? '다시 할 일로' : '끝낸 일로 표시', icon: isDone ? RotateCcw : CheckCircle2, sheetOnly: true, onClick: () => void run(async () => { await onToggleTaskStatus(task.id); }) },
-                      { label: '삭제', hint: '확인하고 지워요', icon: Trash2, danger: true, onClick: () => onDeleteTask(task.id) },
-                    ]} />
+                    <MoreMenu label={task.title+' 더보기'} sheet={task.title} items={taskMenu}/>
                   )}
                 </div>
               );
@@ -318,6 +323,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   return (
     <fieldset aria-busy={pending} className="task-view max-w-4xl mx-auto space-y-3 min-w-0">
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+      {context.element}
       <TaskPlanningModal task={dateTarget} importing={importing} tasks={tasks} onClose={()=>{setDateTarget(null);setImporting(false);}} onSaveDate={async(id,date)=>{await onRescheduleTask(id,date);chooseDate(date||todayStr);}} />
       {/* Top Filter & Scope Controls */}
       <div className="space-y-2 px-1">

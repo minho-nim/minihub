@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('miniallyDesktop',Object.freeze({
  getState:()=>ipcRenderer.invoke('desktop:state'),
  updatePreferences:patch=>ipcRenderer.invoke('desktop:preferences',patch),
  showMain:()=>ipcRenderer.invoke('desktop:main'),
- showQuick:()=>ipcRenderer.invoke('desktop:quick'),
+ showQuick:id=>ipcRenderer.invoke('desktop:quick',id),
  hideQuick:()=>ipcRenderer.invoke('desktop:hide-quick'),
  openNote:id=>ipcRenderer.invoke('desktop:open-note',id),
  notifySaved:()=>ipcRenderer.send('desktop:records-changed'),
