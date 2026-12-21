@@ -15,7 +15,7 @@ const closeGuard=createCloseGuard(),shortcut='Control+Alt+M';
 let edgeNote,mainWindow,quickWindow,tray,preferences,updates,shortcutAvailable=false,quitAllowed=false,quitPending=false;
 const windows=()=>BrowserWindow.getAllWindows().filter(win=>!win.isDestroyed());
 const broadcast=(channel,value,except)=>{for(const win of windows())if(win.webContents.id!==except)win.webContents.send(channel,value);};
-const state=(win=mainWindow)=>({window:{maximized:!!win&&!win.isDestroyed()&&win.isMaximized(),focused:!!win&&!win.isDestroyed()&&win.isFocused()},version:app.getVersion(),platform:process.platform,preferences:preferences.get(),update:updates.get(),shortcut,shortcutAvailable,edge:edgeNote?.state()??null,canStartOnLogin:process.platform==='win32'});
+const state=(win=mainWindow)=>({window:{maximized:!!win&&!win.isDestroyed()&&win.isMaximized(),focused:!!win&&!win.isDestroyed()&&win.isFocused()},version:app.getVersion(),platform:process.platform,preferences:preferences.get(),update:updates.get(),shortcut,shortcutAvailable,edge:edgeNote?.state(win)??null,canStartOnLogin:process.platform==='win32'});
 const publishState=()=>{if(preferences&&updates)for(const win of windows())win.webContents.send('desktop:state-changed',state(win));};
 function authorized(event){return event.senderFrame===event.sender.mainFrame&&trustedPage(event.senderFrame.url);}
 let zoomQueue=Promise.resolve();
@@ -48,7 +48,7 @@ async function finishApp(install){
  catch(error){quitAllowed=false;if(install)updates.cancelPrepare();if(install)throw new Error('열린 편집창과 메모 저장 상태를 확인한 뒤 다시 시도해 주세요.');const owner=mainWindow||quickWindow;if(owner){owner.show();owner.focus();}await dialog.showMessageBox(owner,{type:'warning',title:'미니어리',message:'아직 종료하지 않았습니다.',detail:'열린 편집창과 메모 저장 상태를 확인한 뒤 다시 시도해 주세요.',buttons:['확인']});}
  finally{quitPending=false;}
 }
-function trayMenu(){if(!tray)return;tray.setContextMenu(Menu.buildFromTemplate([{label:'미니어리 열기',click:()=>createMain()},{label:'빠른 메모  Ctrl+Alt+M',click:()=>createQuick()},{label:'가장자리 메모 펼치기',enabled:!!edgeNote?.state(),click:()=>edgeNote?.restore()},{type:'separator'},{label:'미니어리 창 맨 위 고정',type:'checkbox',checked:preferences.get().alwaysOnTop,click:item=>{void changePreferences({alwaysOnTop:item.checked}).catch(()=>{});}},{type:'separator'},{label:'종료',click:()=>{void finishApp(false);}}]));}
+function trayMenu(){if(!tray)return;tray.setContextMenu(Menu.buildFromTemplate([{label:'미니어리 열기',click:()=>createMain()},{label:'빠른 메모  Ctrl+Alt+M',click:()=>createQuick()},{label:'가장자리 메모 모두 펼치기',enabled:!!edgeNote?.state(),click:()=>edgeNote?.restore()},{type:'separator'},{label:'미니어리 창 맨 위 고정',type:'checkbox',checked:preferences.get().alwaysOnTop,click:item=>{void changePreferences({alwaysOnTop:item.checked}).catch(()=>{});}},{type:'separator'},{label:'종료',click:()=>{void finishApp(false);}}]));}
 async function changePreferences(input){
  const patch=preferencePatch(input);if(Object.hasOwn(patch,'startOnLogin')&&process.platform!=='win32')throw new Error('로그인 시 실행은 Windows에서 설정할 수 있습니다.');
  const previous=preferences.get(),next=await preferences.update(patch);
@@ -58,9 +58,9 @@ async function changePreferences(input){
 function registerIPC(){
  const handle=(name,fn)=>ipcMain.handle(name,async(event,...args)=>{if(!authorized(event))throw new Error('허용되지 않는 요청입니다.');return fn(event,...args);});
  handle('desktop:edge-attach',(_,id,side)=>edgeNote.attach(id,side));
- handle('desktop:edge-update',(_,patch)=>edgeNote.update(patch));
- handle('desktop:edge-detach',()=>edgeNote.detach());
- handle('desktop:edge-expand',()=>edgeNote.expand());
+ handle('desktop:edge-update',(event,patch)=>edgeNote.update(patch,BrowserWindow.fromWebContents(event.sender)));
+ handle('desktop:edge-detach',event=>edgeNote.detach(BrowserWindow.fromWebContents(event.sender)));
+ handle('desktop:edge-expand',event=>edgeNote.expand(BrowserWindow.fromWebContents(event.sender)));
  handle('desktop:zoom',(_,action)=>zoom(action));
  handle('desktop:state',event=>state(BrowserWindow.fromWebContents(event.sender)));handle('desktop:preferences',async(event,patch)=>{await changePreferences(patch);return state(BrowserWindow.fromWebContents(event.sender));});handle('desktop:main',()=>{createMain();});handle('desktop:quick',(_,id)=>{if(id!==undefined&&(typeof id!=='string'||!id||id.length>200))throw new Error('메모를 확인해 주세요.');createQuick(id);});
  handle('desktop:window',(event,action)=>{

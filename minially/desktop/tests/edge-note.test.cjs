@@ -21,3 +21,20 @@ test('자동 숨김·마우스 펼침·고정·저장 실패 보호·재실행 �
 });
 
 test('Windows 최소 폭 32px 탭은 오른쪽 작업 영역 끝을 넘지 않는다',()=>{const area={x:1920,y:0,width:1280,height:900};const b=bounds(area,'right',false);assert.equal(b.width,32);assert.equal(b.x+b.width,area.x+area.width);});
+
+test('가장자리 메모 여러 개: 접힌 탭을 위아래로 쌓고, 창마다 자기 메모만 다루고, 다시 켜도 모두 복원한다',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'minially-edge-multi-'));const cursor={x:600,y:600},wins=[];
+ const screen=Object.assign(new EventEmitter(),{getAllDisplays:()=>[{id:3,workArea:{x:0,y:0,width:1280,height:900}}],getPrimaryDisplay:()=>({workArea:{x:0,y:0,width:1280,height:900}}),getDisplayNearestPoint:()=>({id:3}),getCursorScreenPoint:()=>cursor});
+ const makeWindow=b=>{const win=Object.assign(new EventEmitter(),{destroyed:false,bounds:b,isDestroyed(){return this.destroyed;},setAlwaysOnTop(){},setBounds(value){this.bounds=value;},getBounds(){return this.bounds;},show(){},focus(){},destroy(){this.destroyed=true;this.emit('closed');}});wins.push(win);return win;};
+ const options={root,screen,makeWindow,guard:async()=>true,onChange:()=>{}};let edge=await createEdgeNote(options);
+ try{
+  await edge.attach('a');await edge.attach('b');await edge.attach('a');assert.equal(wins.length,2,'같은 메모는 한 번만 붙는다');
+  await delay(1150);const [a,b]=wins;assert.equal(a.getBounds().width,32);assert.equal(b.getBounds().width,32);assert.ok(b.getBounds().y>=a.getBounds().y+a.getBounds().height,'탭이 겹치지 않는다');
+  assert.equal(edge.state(b).noteId,'b');assert.equal(edge.state(a).noteId,'a');assert.equal(edge.state().count,2);
+  await edge.update({pinned:true},a);assert.equal(edge.state(a).pinned,true);assert.equal(edge.state(b).pinned,false);
+  edge.dispose();edge=await createEdgeNote(options);edge.restore();assert.equal(edge.list().length,2);
+  const [,,a2,b2]=wins;await edge.detach(a2);assert.equal(a2.destroyed,true);assert.equal(b2.destroyed,false);assert.equal(edge.state().noteId,'b');
+  await delay(300);assert.equal(b2.getBounds().y,48,'남은 탭이 위로 올라간다');
+  for(let i=0;i<5;i++)await edge.attach('n'+i);await assert.rejects(()=>edge.attach('too-many'));
+ }finally{edge.dispose();for(const w of wins)if(!w.destroyed)w.destroy();await fs.rm(root,{recursive:true,force:true});}
+});
