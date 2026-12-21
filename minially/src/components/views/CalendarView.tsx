@@ -27,8 +27,9 @@ import {
   CalendarRange,
   Star,
   Repeat, Users,
-  Tags, Palette,
+  Tags, Palette, CalendarDays, Pencil, Check, MoveRight, Trash2,
 } from 'lucide-react';
+import { useContextMenu, type ContextItem } from '../common/ContextMenu';
 
 interface CalendarViewProps {
   schedules: Schedule[];
@@ -81,6 +82,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const todayStr = getTodayDateString();
   const [viewMode, setViewMode] = useState<CalendarMode>(settings.defaultView || 'month');
   const [activeDateMenu, setActiveDateMenu] = useState<string | null>(null);
+  // 2026-12-21 소유자 '우클릭 동작으로 편의성 개선도': 날짜·일정을 오른쪽 클릭하면 자주 쓰는 일을 바로 고른다
+  const context = useContextMenu();
+  const dateMenu = (date: string): ContextItem[] => [
+    { label: '일정 추가', icon: <Plus className="w-4 h-4" />, onSelect: () => onOpenNewScheduleModal(date) },
+    { label: '이 날 일정 보기', icon: <CalendarDays className="w-4 h-4" />, onSelect: () => { onSelectDate(date); onOpenDay(date); } },
+    { label: '일정 전체 복사', icon: <Copy className="w-4 h-4" />, onSelect: () => onOpenDateCopyModal(date) },
+    { label: '여러 날짜 등록', icon: <CalendarRange className="w-4 h-4" />, onSelect: () => onOpenBatchDateModal(date) },
+  ];
+  const scheduleMenu = (s: Schedule): ContextItem[] => isSharedId(s.id) ? [
+    { label: '열어 보기', icon: <Pencil className="w-4 h-4" />, onSelect: () => onEditSchedule(s) },
+  ] : [
+    { label: '고치기', icon: <Pencil className="w-4 h-4" />, onSelect: () => onEditSchedule(s) },
+    { label: s.completed ? '완료 풀기' : '완료로 표시', icon: <Check className="w-4 h-4" />, onSelect: () => onToggleSchedule(s.id) },
+    { label: '다른 날로 옮기기', icon: <MoveRight className="w-4 h-4" />, onSelect: () => onOpenMoveModal(s) },
+    { label: '지우기', icon: <Trash2 className="w-4 h-4" />, danger: true, onSelect: () => onDeleteSchedule(s.id) },
+  ];
+  const onDateContext = (date: string, preview: boolean) => (event: React.MouseEvent) => { if (!preview) context.open(event, dateMenu(date), formatShortDate(date)); };
+  const onScheduleContext = (s: Schedule) => (event: React.MouseEvent) => context.open(event, scheduleMenu(s), s.title);
   const dateMenuAnchor = useRef<HTMLButtonElement|null>(null);
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
   const [pressedDate, setPressedDate] = useState<string | null>(null);
@@ -231,7 +250,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               return (
                 <div
                   key={cell.dateStr}
-                  {...datePressProps(cell.dateStr, preview)} data-calendar-date={preview ? undefined : cell.dateStr} role="button" tabIndex={0} aria-label={cell.dateStr + ' 일정 보기'}
+                  {...datePressProps(cell.dateStr, preview)} data-calendar-date={preview ? undefined : cell.dateStr} onContextMenu={onDateContext(cell.dateStr, preview)} role="button" tabIndex={0} aria-label={cell.dateStr + ' 일정 보기'}
                   onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelectDate(cell.dateStr); onOpenDay(cell.dateStr); } }}
                   onClick={() => {
                     onSelectDate(cell.dateStr); onOpenDay(cell.dateStr);
@@ -371,6 +390,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             data-shared-schedule={shared || undefined}
                             draggable="true"
                             onDragStart={(e) => handleDragStart(e, s.id)}
+                            onContextMenu={onScheduleContext(s)}
                             onClick={(e) => {
                               e.stopPropagation();
                               onEditSchedule(s);
@@ -412,7 +432,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <div data-week-bands={preview ? undefined : 'true'} role="group" aria-label="기간 일정" className="relative shrink-0 mx-1 mb-1 border-b border-app-line" style={{ height: rows * 22 + 4 }}>
               {bands.map(b => { const cat = categoryMap.get(b.schedule.category); const shared = isSharedId(b.schedule.id); return (
                 <button key={b.schedule.id} type="button" data-shared-schedule={shared || undefined} data-week-band={preview ? undefined : b.schedule.id} title={b.schedule.title} aria-label={`${b.schedule.title} ${b.days}일 일정`}
-                  onClick={e => { e.stopPropagation(); onEditSchedule(b.schedule); }}
+                  onContextMenu={onScheduleContext(b.schedule)} onClick={e => { e.stopPropagation(); onEditSchedule(b.schedule); }}
                   className={`absolute h-[18px] !min-h-0 px-1.5 text-[10px] sm:text-[11px] font-bold ${shared ? 'calendar-shared-schedule text-app-ink' : 'text-white'} text-center truncate cursor-pointer ${b.cutLeft ? 'rounded-l-none' : 'rounded-l-md'} ${b.cutRight ? 'rounded-r-none' : 'rounded-r-md'} ${b.schedule.completed ? 'ring-1 ring-stone-300' : ''}`}
                   style={{ top: b.lane * 22 + 2, left: `calc(${(b.start / 7) * 100}% + 2px)`, width: `calc(${((b.end - b.start + 1) / 7) * 100}% - 4px)`, backgroundColor: shared ? undefined : cat?.color || '#9E5873', '--shared-color': cat?.color || '#9E5873' } as React.CSSProperties}>
                   {shared && <Users aria-label="공유 받은 일정" className="inline w-2.5 h-2.5 mr-0.5" />}{b.cutLeft ? '‹ ' : ''}{b.schedule.title} ({b.days}일){b.cutRight ? ' ›' : ''}
@@ -435,7 +455,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               return (
                 <div
                   key={cell.dateStr}
-                  {...datePressProps(cell.dateStr, preview)} data-calendar-date={preview ? undefined : cell.dateStr} role="button" tabIndex={0} aria-label={cell.dateStr + ' 일정 보기'}
+                  {...datePressProps(cell.dateStr, preview)} data-calendar-date={preview ? undefined : cell.dateStr} onContextMenu={onDateContext(cell.dateStr, preview)} role="button" tabIndex={0} aria-label={cell.dateStr + ' 일정 보기'}
                   data-holiday={holidays.length ? holidays.map(h => h.name).join(', ') : undefined} data-long-weekend={offRun ? offRun.days : undefined}
                   onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelectDate(cell.dateStr); onOpenDay(cell.dateStr); } }}
                   onClick={() => { onSelectDate(cell.dateStr); onOpenDay(cell.dateStr); }}
@@ -480,6 +500,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           title={s.title}
                           draggable="true"
                           onDragStart={(e) => handleDragStart(e, s.id)}
+                          onContextMenu={onScheduleContext(s)}
                           onClick={(e) => {
                             e.stopPropagation();
                             onEditSchedule(s);
@@ -513,6 +534,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   return (
     <div className="calendar-view max-w-4xl mx-auto flex h-full min-h-0 w-full flex-col gap-1 sm:gap-1.5">
+      {context.element}
       {/* N4B(2026-12-04 소유자): 달력 위 두 줄(보기·등록 / 월 이동)을 한 줄로: ‹ 월 › 오늘 · 월간/주간 · ⋯ · + 일정 등록 */}
       <div role="group" aria-label="일정 만들기" className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-1 sm:px-0">
         <div className="flex items-center gap-2 mr-auto">

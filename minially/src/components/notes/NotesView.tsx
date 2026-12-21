@@ -1,4 +1,5 @@
 import {NoteSettingsModal} from './NoteSettingsModal';
+import {useContextMenu,type ContextItem} from '../common/ContextMenu';
 import {resolveNoteDefaults} from '../../utils/noteFormatting';
 import {NoteSyncStatus} from './NoteSyncStatus';
 import {DatePicker} from '../common/DatePicker';
@@ -12,7 +13,7 @@ import {EmptyNoteTrashDialog} from './EmptyNoteTrashDialog';
 import {NoteFolderModal} from './NoteFolderModal';
 import {RichNoteBody} from './RichNoteBody';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {ArrowLeft, CheckSquare, CalendarPlus, FileText, Folder, Plus, Search, Pin, Trash2, Maximize2, Minimize2, RotateCcw, Settings, X, History, PanelRightClose} from 'lucide-react';
+import {ArrowLeft, CheckSquare, CalendarPlus, FileText, Folder, Plus, Search, Pin, Trash2, Maximize2, Minimize2, RotateCcw, Settings, X, History, PanelRightClose, NotebookPen} from 'lucide-react';
 import {NoteHistoryDialog} from './NoteHistoryDialog';
 import {snapshotNoteBeforeRestore,saveNotePhoto,getNotePhoto} from '../../db/indexedDB';
 import {setNotePhotoLoader} from './noteRichDom';
@@ -58,6 +59,16 @@ export function NotesView({noteDefaults,onSaveDefaults,active=true,schedules,onO
  function openNoteSearch(){setMobileEditor(false);setFocus(false);requestAnimationFrame(()=>searchRef.current?.focus());}
  const visible=useMemo(()=>notes.filter(note=>filter==='trash'?!!note.deletedAt:!note.deletedAt&&(filter==='all'||(filter==='conflicts'?!!note.conflictOf:filter==='pinned'?note.pinned:note.folderId===filter))).filter(note=>(note.title+' '+note.body+' '+note.tags.join(' ')).toLocaleLowerCase().includes(query.toLocaleLowerCase())).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.updatedAt-a.updatedAt),[notes,filter,query]);
  const current=notes.find(note=>note.id===selected);
+ const context=useContextMenu();
+ async function patchNote(note:Note,patch:Partial<Note>){if(!await allowLeave())return;const latest=notes.find(item=>item.id===note.id)??note;setError('');try{await onSave({...latest,...patch,updatedAt:Math.max(Date.now(),latest.updatedAt+1)},latest.updatedAt);}catch(e){setError(e instanceof Error?e.message:'메모를 바꾸지 못했습니다.');}}
+ async function desktopNote(run:()=>Promise<void>){if(!await allowLeave())return;setError('');try{await run();}catch{setError('메모 창을 열지 못했습니다. 다시 시도해 주세요.');}}
+ function noteMenu(note:Note):ContextItem[]{const api=window.miniallyDesktop,main=api?.mode==='main';return[
+  {label:'열기',icon:<FileText className="w-4 h-4"/>,onSelect:()=>void allowLeave().then(ok=>{if(ok){setSelected(note.id);setMobileEditor(true);}})},
+  ...(!note.deletedAt&&main&&api?.showQuick?[{label:'빠른 메모로 열기',icon:<NotebookPen className="w-4 h-4"/>,onSelect:()=>void desktopNote(()=>api.showQuick(note.id))}]:[]),
+  ...(!note.deletedAt&&main&&api?.edgeAttach?[{label:'옆에 붙이기',icon:<PanelRightClose className="w-4 h-4"/>,onSelect:()=>void desktopNote(()=>api.edgeAttach(note.id))}]:[]),
+  ...(!note.deletedAt?[{label:note.pinned?'고정 풀기':'맨 위에 고정',icon:<Pin className="w-4 h-4"/>,onSelect:()=>void patchNote(note,{pinned:!note.pinned})}]:[]),
+  note.deletedAt?{label:'복원',icon:<RotateCcw className="w-4 h-4"/>,onSelect:()=>void patchNote(note,{deletedAt:undefined})}:{label:'휴지통으로',icon:<Trash2 className="w-4 h-4"/>,danger:true,onSelect:()=>void patchNote(note,{deletedAt:Date.now()})},
+ ];}
  async function allowLeave(){const allowed=await beforeLeave.current();if(!allowed)setMobileEditor(true);return allowed;}
  async function create(title=''){if(busy)return;setBusy(true);setError('');const now=Date.now();const note:Note={id:crypto.randomUUID(),defaultStyle:resolveNoteDefaults(noteDefaults),title,body:'',folderId:'',tags:[],pinned:false,createdAt:now,updatedAt:now};try{if(!await allowLeave())return;await onSave(note);setSelected(note.id);setMobileEditor(true);setFilter('all');setQuery('');}catch(e){setError(e instanceof Error?e.message:'메모를 저장하지 못했습니다.');}finally{setBusy(false);}}
  async function requestEmptyTrash(selectionOnly=false){const targets=selectionOnly?checkedTrash:trash;if(busy||!targets.length)return;if(!await allowLeave())return;setTrashNotice('');setTrashSelectionOnly(selectionOnly);setTrashTargets(targets.map(({id,updatedAt})=>({id,updatedAt})));}
@@ -92,11 +103,12 @@ export function NotesView({noteDefaults,onSaveDefaults,active=true,schedules,onO
        <div role="group" aria-label="예시로 시작" className="mt-3 flex flex-wrap justify-center gap-1.5">{['장보기 목록','회의 메모','읽을 책'].map(t=><button key={t} type="button" disabled={busy} onClick={()=>void create(t)} className="min-h-9 px-3 rounded-lg bg-app-soft text-[13px] text-app-accent-ink">{t}</button>)}</div>
      </div>
      :<p className="text-[13px] text-app-muted px-3 py-5">{filter==='trash'?'휴지통이 비어 있습니다.':query?'검색 결과가 없습니다.':'이 분류에는 메모가 없어요.'}</p>)}
-    {visible.map(note=><div key={note.id} data-note-row={note.id} className={'flex items-stretch w-full min-w-0 rounded-lg border transition-colors '+(selected===note.id||(filter==='trash'&&trashChecked.has(note.id))?'border-app-outline bg-app-soft':'border-transparent hover:bg-app-canvas')}>
+    {visible.map(note=><div key={note.id} data-note-row={note.id} onContextMenu={event=>context.open(event,noteMenu(note),noteTitle(note))} className={'flex items-stretch w-full min-w-0 rounded-lg border transition-colors '+(selected===note.id||(filter==='trash'&&trashChecked.has(note.id))?'border-app-outline bg-app-soft':'border-transparent hover:bg-app-canvas')}>
      {filter==='trash'&&<label className="w-8 flex items-center justify-center shrink-0"><input type="checkbox" className="accent-app-accent" aria-label={`영구 삭제 선택: ${noteTitle(note)}`} checked={trashChecked.has(note.id)} onChange={event=>setTrashChecked(previous=>{const next=new Set(previous);if(event.target.checked)next.add(note.id);else next.delete(note.id);return next;})}/></label>}
      <button type="button" data-note-id={note.id} aria-pressed={selected===note.id} onClick={async()=>{if(await allowLeave()){setSelected(note.id);setMobileEditor(true);}}} className="flex-1 min-w-0 text-left rounded-lg px-2.5 py-1.5"><div className="flex gap-1 items-center"><span className="text-sm font-semibold truncate min-w-0 flex-1">{noteTitle(note)}</span>{note.pinned&&<Pin className="w-3 h-3 text-app-accent-ink"/>}</div><p className="text-xs text-app-muted truncate">{note.body||'내용을 작성해 보세요.'}</p><p className="text-xs text-app-muted mt-0.5 truncate">{folders.find(folder=>folder.id===note.folderId)?.name||'미분류'} · {new Date(note.updatedAt).toLocaleDateString('ko-KR')}</p></button>
     </div>)}
    </div>
+   {context.element}
   </section>
   <div className={'notes-editor rounded-2xl border border-app-line bg-white overflow-hidden min-w-0 '+(!mobileEditor?'hidden md:flex':'flex')}>
    {current?<NoteEditor noteDefaults={noteDefaults} onSaveDefaults={onSaveDefaults} key={current.id} onRegisterEntries={onRegisterEntries} notes={notes} note={current} onOriginal={async id=>{if(await allowLeave()){setSelected(id);setMobileEditor(true);}}} originalExists={notes.some(note=>note.id===current.conflictOf)} beforeLeave={beforeLeave} schedules={schedules} onOpenTask={onOpenTask} onOpenSchedule={onOpenSchedule} categories={categories} folders={folders} tasks={tasks} onSave={onSave} onTask={onTask} onSchedule={onSchedule} onCreate={create} focus={focus} onFocus={()=>setFocus(!focus)} onBack={()=>{setMobileEditor(false);setFocus(false);}}/>:<div className="flex-1 flex flex-col items-center justify-center text-app-muted p-8 text-center"><FileText className="w-10 h-10 text-app-outline mb-4"/><h2 className="font-semibold text-app-ink">생각을 적는 나만의 공간</h2><p className="text-sm mt-2 leading-6">메모를 선택하거나 새로 작성하세요.<br/>작성한 내용은 할 일과 일정으로 연결할 수 있어요.</p></div>}
@@ -146,6 +158,8 @@ function NoteEditor({noteDefaults,onSaveDefaults,onRegisterEntries,notes,note,on
  return <article ref={editorRoot} data-note-editor aria-label="메모 편집기" className="flex-1 min-w-0 flex flex-col" onKeyDown={event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();void update({});}}}>
   <header className="note-editor-header flex items-center gap-0.5 px-2 py-0.5 border-b border-app-line flex-wrap">
    <button type="button" className={button+' note-icon-action !min-h-11 md:!min-h-7 !min-w-11 md:!min-w-0 !px-1.5 md:hidden'} aria-label="메모 목록으로" onClick={()=>void navigate(onBack)}><ArrowLeft className="w-4 h-4"/></button><span role="status" aria-label="메모 저장 상태" className="text-xs text-app-muted">{status}</span><label className="text-[11px] text-app-muted" htmlFor="note-folder">폴더</label><select id="note-folder" aria-label="메모 분류" title="메모 폴더 · 기록을 정리하는 위치" disabled={!!draft.deletedAt} value={draft.folderId} className="min-h-7 rounded-md border border-app-line max-w-full px-2 bg-app-canvas" onChange={e=>void update({folderId:e.target.value})}><option value="">미분류</option>{folders.map(folder=><option key={folder.id} value={folder.id}>{folder.name}</option>)}</select><span className="flex-1"/>
+   {/* 2026-12-21 소유자 '앱의 메모에서 직접 빠른 메모로 열 수 있게' */}
+   {window.miniallyDesktop?.showQuick&&window.miniallyDesktop.mode==='main'&&!draft.deletedAt&&<button type="button" data-open-quick title="작은 빠른 메모 창에서 이 메모 열기" className={button+' !min-h-7 !px-1.5 whitespace-nowrap'} onClick={()=>void navigate(()=>window.miniallyDesktop!.showQuick(draft.id))}><NotebookPen aria-hidden="true" className="w-4 h-4"/>빠른 메모로</button>}
    {window.miniallyDesktop?.edgeAttach&&window.miniallyDesktop.mode!=='edge'&&!draft.deletedAt&&<button type="button" data-edge-attach title="화면 옆(가장자리)에 붙이기 · 마우스를 대면 펼쳐져요" className={button+' !min-h-7 !px-1.5 whitespace-nowrap'} onClick={()=>void navigate(()=>window.miniallyDesktop!.edgeAttach(draft.id))}><PanelRightClose aria-hidden="true" className="w-4 h-4"/>옆에 붙이기</button>}
    <button type="button" aria-label="메모 설정 열기" title="메모 설정" className={button+' note-icon-action !min-h-11 md:!min-h-7 !min-w-11 md:!min-w-0 !px-1.5'} onClick={()=>setSettingsOpen(true)}><Settings className="w-4 h-4"/></button>
    <button type="button" aria-label="새 메모 작성" title="새 메모 작성" className={button+' !hidden md:!inline-flex !min-h-7 !px-1.5'} onClick={()=>void navigate(onCreate)}><Plus className="w-4 h-4"/></button>
