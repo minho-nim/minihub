@@ -10,7 +10,7 @@ test('오른쪽 클릭 메뉴: 날짜에 일정 추가, 메모 고정·휴지통
  await cell.click({button:'right'});await menu.getByRole('menuitem',{name:'일정 추가'}).click();await expect(page.getByRole('dialog',{name:'새 일정'})).toBeVisible();await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'메모',exact:true}).filter({visible:true}).click();await page.getByRole('button',{name:/^(새 메모|첫 메모 쓰기)$/}).click();await page.getByRole('textbox',{name:'메모 제목',exact:true}).fill('오른쪽 클릭 메모');await page.waitForTimeout(800);
  const row=page.locator('[data-note-row]').filter({hasText:'오른쪽 클릭 메모'});await row.click({button:'right'});
- await page.keyboard.press('ArrowDown');await expect(menu.getByRole('menuitem',{name:'맨 위에 고정'})).toBeFocused();await page.keyboard.press('Enter');
+ await page.keyboard.press('ArrowDown');await expect(menu.getByRole('menuitem',{name:'목록 위에 고정'})).toBeFocused();await page.keyboard.press('Enter');
  await expect(page.getByRole('button',{name:'메모 고정 해제'})).toBeVisible();
  await row.click({button:'right'});await menu.getByRole('menuitem',{name:'휴지통으로'}).click();await expect(row).toHaveCount(0);
  await expect(menu).toHaveCount(0);
