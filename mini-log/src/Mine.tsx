@@ -1,5 +1,5 @@
 import { Newsletter } from './Newsletter';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { api } from '../../shared/client/api';
 import { NavIcon } from './NavIcon';
 import { usePostTypes } from './PostTypes';
@@ -33,11 +33,52 @@ function sectionOf(at: number, now: number) {
 }
 const VIEW_KEY = 'minilog.mine.view';
 
-export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, onMail, pickBar, picking, picked, onPick, olderButton, rhythm }: {
+export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, onMail, pickBar, onRemove, picking, picked, onPick, olderButton, rhythm }: {
   drafts: MineDraft[] | null; onRefresh: () => void; onOpenDraft: (id: string) => void; onCreate: () => void; creating: boolean; onMail: () => void;
-  pickBar: ReactNode; picking: boolean; picked: Set<string>; onPick: (id: string) => void; olderButton: ReactNode; rhythm: ReactNode;
+  pickBar: ReactNode; onRemove?: (id: string) => void; picking: boolean; picked: Set<string>; onPick: (id: string) => void; olderButton: ReactNode; rhythm: ReactNode;
 }) {
   const [extra, setExtra] = useState<Extra | null>(null);
+  // 휴대폰 '밀어서 지우기'(원고 줄만): 왼쪽으로 밀면 빨간 '지우기'가 나오고, 누르면 지운다(10분 안에 되돌리기 안내).
+  // 손가락(touch)으로 옆으로 밀 때만 움직인다. 위아래로 밀면 그대로 화면이 넘어간다.
+  const SWIPE_W = 84;
+  const [swiped, setSwiped] = useState<string | null>(null);
+  const [drag, setDrag] = useState<{ key: string; dx: number } | null>(null);
+  const start = useRef<{ key: string; x: number; y: number; axis: '' | 'x' | 'y'; base: number; id: number; dx: number } | null>(null);
+  const swipedAt = useRef(0); // 밀기를 끝낸 시각: 바로 뒤 0.4초 안의 '누르기'만 막는다
+  const swipeHandlers = (key: string) => ({
+    onPointerDown: (e: ReactPointerEvent) => {
+      if (e.pointerType !== 'touch' || picking) return;
+      start.current = { key, x: e.clientX, y: e.clientY, axis: '', base: swiped === key ? -SWIPE_W : 0, id: e.pointerId, dx: swiped === key ? -SWIPE_W : 0 };
+      if (swiped && swiped !== key) setSwiped(null);
+    },
+    onPointerMove: (e: ReactPointerEvent) => {
+      const s0 = start.current;
+      if (!s0 || s0.key !== key || s0.id !== e.pointerId) return;
+      const dx = e.clientX - s0.x, dy = e.clientY - s0.y;
+      if (!s0.axis) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; s0.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; }
+      if (s0.axis !== 'x') return;
+      s0.dx = Math.max(-SWIPE_W - 24, Math.min(0, s0.base + dx)); // 손을 뗄 때 읽는 값은 화면 상태가 아니라 여기서(빠른 손짓에도 맞게)
+      setDrag({ key, dx: s0.dx });
+    },
+    onPointerUp: () => {
+      const s0 = start.current; start.current = null;
+      if (!s0 || s0.axis !== 'x') return;
+      swipedAt.current = Date.now();
+      setSwiped(cur => (s0.dx < -SWIPE_W / 2 ? key : cur === key ? null : cur));
+      setDrag(null);
+    },
+    onPointerCancel: () => { start.current = null; setDrag(null); },
+    // 밀고 난 손을 뗄 때 생기는 '누르기'로 원고가 열리지 않게 막는다. 열린 줄을 누르면 닫기만 한다
+    onClickCapture: (e: ReactMouseEvent) => {
+      if ((e.target as HTMLElement).closest('.mine-swipe-del')) return; // 지우기 버튼은 그대로
+      if (Date.now() - swipedAt.current < 400) { e.preventDefault(); e.stopPropagation(); return; }
+      if (swiped === key) { e.preventDefault(); e.stopPropagation(); setSwiped(null); }
+    },
+  });
+  const swipeStyle = (key: string) => {
+    const dx = drag?.key === key ? drag.dx : swiped === key ? -SWIPE_W : 0;
+    return dx ? { transform: `translateX(${dx}px)`, transition: drag?.key === key ? 'none' : undefined } : undefined;
+  };
   const [kind, setKind] = useState<Kind | 'all'>('all');
   const [q, setQ] = useState('');
   const [view, setViewS] = useState<'board' | 'table' | 'time' | 'perf'>(() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'time' || v === 'perf' || v === 'board' ? v : 'table'; } catch { return 'table'; } });
@@ -132,13 +173,19 @@ export function MineView({ drafts, onRefresh, onOpenDraft, onCreate, creating, o
             {sections.map(([name, rows]) => [
               <tr key={`h-${name}`} className="mine-sec"><td colSpan={6}>{name}</td></tr>,
               ...rows.map(it => (
-                <tr key={it.key} className={`k-${it.kind}`}>
+                <tr key={it.key} className={`k-${it.kind}${it.kind === 'd' && onRemove ? ' swipe' : ''}${swiped === it.key ? ' swiped' : ''}`}
+                  {...(it.kind === 'd' && onRemove ? swipeHandlers(it.key) : {})} style={it.kind === 'd' && onRemove ? swipeStyle(it.key) : undefined}>
                   <td>{picking && it.kind === 'd' ? <label className="mine-pick"><input type="checkbox" checked={picked.has(it.draftId!)} onChange={() => onPick(it.draftId!)} aria-label={`${it.title} 고르기`} /><Tag k={it.kind} /></label> : <Tag k={it.kind} />}</td>
                   <td><TitleCell it={it} /></td>
                   <td className="muted">{it.sub}</td>
                   <td><span className={`mine-st${it.tone ? ` ${it.tone}` : ''}`}>{it.status}</span></td>
                   <td className="muted">{it.when}</td>
                   <td className="muted small">{it.extra}</td>
+                  {it.kind === 'd' && onRemove && (
+                    <td className="mine-swipe-del" aria-hidden={swiped !== it.key}>
+                      <button type="button" tabIndex={swiped === it.key ? 0 : -1} onClick={() => { setSwiped(null); onRemove(it.draftId!); }}>지우기</button>
+                    </td>
+                  )}
                 </tr>
               )),
             ])}

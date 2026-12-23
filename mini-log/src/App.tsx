@@ -302,8 +302,9 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [removing, setRemoving] = useState(false);
-  async function removePicked() {
-    const ids = [...picked];
+  async function removePicked() { await removeDrafts([...picked]); }
+  // 지우기: 여러 개 고르기와 휴대폰 '밀어서 지우기'가 같이 쓴다(지운 뒤 10분 안에 되돌리기)
+  async function removeDrafts(ids: string[]) {
     if (!ids.length) return;
     setRemoving(true);
     const done: string[] = [];
@@ -576,7 +577,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
         : view === 'blog' ? <BlogView onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} canAi={me.gemini.connected} />
         : view === 'calendar' ? <CalendarView drafts={drafts ?? []} onBack={() => setView('drafts')} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onCreate={date => { void create(date); }} onSaved={list => list.forEach(onSaved)} onQuickAdd={async (date, title) => { const { draft } = await api<{ draft: Draft }>('/api/drafts', { body: { planned_on: date, title } }); setDrafts(list => [draft, ...(list ?? [])]); }} />
         : view === 'mine' ? <MineView drafts={drafts} onRefresh={() => { if (Date.now() - lastRefresh.current > 30000) void refresh(); }} creating={creating} onCreate={() => { void create(); }} onOpenDraft={id => { setSelectedId(id); setView('drafts'); }} onMail={() => setView('mail')}
-            pickBar={pickBar} picking={picking} picked={picked} onPick={id => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; })} olderButton={olderButton}
+            pickBar={pickBar} onRemove={id => { void removeDrafts([id]); }} picking={picking} picked={picked} onPick={id => setPicked(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; })} olderButton={olderButton}
             rhythm={drafts && drafts.length > 0 ? <WeekRhythm drafts={drafts} /> : null} />
         : view === 'settings' ? <SettingsView name={me.name} onRenamed={onRenamed} onBack={() => setView('drafts')} onGo={go} onLogout={logout} />
         : view === 'dashboard' ? <DashboardView onBack={() => setView('drafts')} onOpen={id => { setSelectedId(id); setView('drafts'); }} onCampaigns={() => setView('campaigns')} />
