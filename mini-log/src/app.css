@@ -871,7 +871,7 @@ select.input { appearance: auto; }
 .top-search span { flex: 1; }
 .top-search kbd { font: inherit; font-size: 0.75rem; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); }
 .top-search:hover { border-color: var(--app); }
-.pick-bar { display: flex; flex-wrap: wrap; gap: 4px; }
+.pick-bar { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; } /* 2026-12-23: 목록 오른쪽 위에 조용히(편집 버튼 자리) */
 .pick-bar .btn { padding: 0 8px; font-size: 0.8rem; }
 .pick-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
 .pick-row input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
@@ -1232,6 +1232,8 @@ body { background: var(--page-bg); }
 .mine-title { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--text); text-align: left; cursor: pointer; text-decoration: none; overflow-wrap: anywhere; }
 .mine-title:hover { color: var(--app); text-decoration: underline; }
 .mine-pick { display: inline-flex; align-items: center; gap: 6px; }
+/* 휴대폰 '밀어서 지우기'(2026-12-23 소유자): 넓은 화면에서는 숨김(여러 개 지우기를 씀) */
+.mine-table td.mine-swipe-del { display: none; }
 .mine-empty { display: grid; gap: 4px; }
 .mine-time { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .mine-sec-h { margin: 6px 0 4px; font-size: 0.75rem; font-weight: 800; color: var(--muted); }
@@ -1259,7 +1261,14 @@ body { background: var(--page-bg); }
   .mine-table tr:not(.mine-sec) td:nth-child(3), .mine-table tr:not(.mine-sec) td:nth-child(5), .mine-table tr:not(.mine-sec) td:nth-child(6) { order: 4; font-size: 0.8rem; }
   .mine-table tr:not(.mine-sec) td:nth-child(4) { justify-self: end; grid-column: 3; }
   .mine-row .muted { display: none; }
+  .mine-table { overflow-x: clip; }
+  .mine-table tr.swipe { position: relative; touch-action: pan-y; transition: transform 0.18s ease-out; }
+  .mine-table tr.swipe td.mine-swipe-del { display: block; position: absolute; top: 0; bottom: 0; right: -84px; width: 84px; padding: 0; }
+  .mine-swipe-del button { width: 100%; height: 100%; border: 0; background: var(--danger, #c0392b); color: #fff; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+  .mine-table tr.swipe:not(.swiped) td.mine-swipe-del { visibility: hidden; }
+  .mine-table tr.swipe[style] td.mine-swipe-del { visibility: visible; }
 }
+@media (max-width: 839px) and (prefers-reduced-motion: reduce) { .mine-table tr.swipe { transition: none; } }
 /* 원고 '한 단계씩': 고른 단계 칸만 보인다(data-wstep), 아래 이동 막대는 화면 아래에 붙어 자리 고정 */
 .wiz-mode.ws-0 [data-wstep]:not([data-wstep~="0"]), .wiz-mode.ws-1 [data-wstep]:not([data-wstep~="1"]), .wiz-mode.ws-2 [data-wstep]:not([data-wstep~="2"]),
 .wiz-mode.ws-3 [data-wstep]:not([data-wstep~="3"]), .wiz-mode.ws-4 [data-wstep]:not([data-wstep~="4"]) { display: none; }
