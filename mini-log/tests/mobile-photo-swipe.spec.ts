@@ -82,3 +82,26 @@ test('휴대폰 내 글: 원고 줄을 왼쪽으로 밀면 지우기 버튼, 누
   expect(errors).toEqual([]);
   for (const id of ids) await call(page, `/api/drafts/${id}`, 'DELETE');
 });
+
+test('사진 여러 장: 줄이기와 올리기를 겹쳐 3장까지 같이 올리고, 다 올라가면 고른 순서대로', async ({ page }) => {
+  await login(page, CODE_D);
+  const id = await newDraft(page);
+  // 느린 휴대폰 망처럼 올리기마다 0.6초 걸리게 하고, 동시에 몇 장이 올라가는지 센다
+  let now = 0, most = 0;
+  await page.route(`**/api/drafts/${id}/photos`, async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    now++; most = Math.max(most, now);
+    await new Promise(r => setTimeout(r, 600));
+    try { await route.continue(); } finally { now--; }
+  });
+  const names = ['첫째.png', '둘째.png', '셋째.png', '넷째.png', '다섯째.png', '여섯째.png'];
+  const started = Date.now();
+  await page.locator('input[type=file][multiple]').setInputFiles(names.map((name, i) => ({ name, mimeType: 'image/png', buffer: pngPixels(200, 150, () => [30 * i, 100, 200 - 20 * i]) })));
+  await expect(page.getByText('6/20장')).toBeVisible({ timeout: 20000 });
+  const took = Date.now() - started;
+  expect(most).toBeGreaterThan(1);
+  expect(most).toBeLessThanOrEqual(3);
+  expect(took).toBeLessThan(6 * 600); // 한 장씩이면 3.6초 넘게 걸린다
+  await expect.poll(async () => ((await call(page, `/api/drafts/${id}/photos`)).data.photos as { name: string }[]).map(p => p.name)).toEqual(names);
+  await call(page, `/api/drafts/${id}`, 'DELETE');
+});
