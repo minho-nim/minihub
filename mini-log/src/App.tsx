@@ -114,8 +114,8 @@ const dayLabel = (ms: number) => new Intl.DateTimeFormat('ko-KR', { month: 'long
 
 /** 화면 캡처·내려받은 그림으로 보이나: 카메라 사진은 JPG·HEIC라서 PNG·WEBP 원본이면 캡처로 본다(표시용, 막지 않음) */
 const looksCaptured = (file: File) => /^image\/(png|webp)$/.test(file.type);
-async function uploadPhoto(draftId: string, file: File): Promise<Photo> {
-  const blob = await shrinkPhoto(file);
+async function uploadPhoto(draftId: string, file: File, shrunk?: Blob): Promise<Photo> {
+  const blob = shrunk ?? await shrinkPhoto(file);
   let response: Response;
   try {
     response = await fetch(`/api/drafts/${draftId}/photos`, {
@@ -126,6 +126,30 @@ async function uploadPhoto(draftId: string, file: File): Promise<Photo> {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new ApiError((data as { error?: string }).error ?? '사진을 올리지 못했어요.', response.status);
   return (data as { photo: Photo }).photo;
+}
+/** 여러 장 빨리 올리기(2026-12-24 소유자 "사진 올라가는 게 느리네"):
+ *  줄이기는 한 장씩(휴대폰 메모리), 다 줄인 사진은 바로 올리기 시작해 다음 사진 줄이기와 겹친다. 동시에 올리는 것은 3장까지.
+ *  다 올라가면 고른 순서대로 다시 맞춘다(동시에 올리면 도착 순서가 바뀔 수 있음). */
+const UPLOAD_AT_ONCE = 3;
+async function uploadPhotos(draftId: string, files: File[], before: string[], onDone: (photo: Photo | null, error?: unknown) => void): Promise<Photo[] | null> {
+  const results: (Photo | null)[] = files.map(() => null);
+  const inFlight = new Set<Promise<void>>();
+  for (let i = 0; i < files.length; i++) {
+    let blob: Blob;
+    try { blob = await shrinkPhoto(files[i]); }
+    catch (error) { onDone(null, error); continue; }
+    while (inFlight.size >= UPLOAD_AT_ONCE) await Promise.race(inFlight);
+    const job: Promise<void> = uploadPhoto(draftId, files[i], blob)
+      .then(photo => { results[i] = photo; onDone(photo); }, error => onDone(null, error))
+      .finally(() => { inFlight.delete(job); });
+    inFlight.add(job);
+  }
+  await Promise.all(inFlight);
+  const newIds = results.filter((p): p is Photo => !!p).map(p => p.id);
+  if (newIds.length < 2) return null;
+  // 고른 순서대로 맞추기(실패해도 사진은 이미 올라가 있으니 조용히 넘어간다)
+  try { return (await api<{ photos: Photo[] }>(`/api/drafts/${draftId}/photos`, { method: 'PUT', body: { order: [...before, ...newIds] } })).photos; }
+  catch { return null; }
 }
 interface Me { user: 'C' | 'D'; name: string; theme: Theme; gemini: { connected: boolean }; ui?: UiPrefs }
 type State = { kind: 'loading' } | { kind: 'login' } | { kind: 'error'; message: string } | { kind: 'ready'; me: Me };
@@ -554,7 +578,10 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
           let id = draftId;
           if (!id) { const { draft } = await api<{ draft: Draft }>('/api/drafts', { method: 'POST', body: {} }); setDrafts(list => [draft, ...(list ?? [])]); id = draft.id; }
           setSelectedId(null); // 연 원고에 넣을 때도 사진 목록을 새로 읽게 닫았다 연다
-          for (let i = 0; i < files.length; i++) { await uploadPhoto(id, files[i]); progress(i + 1); }
+          const before = draftId ? (await api<{ photos: Photo[] }>(`/api/drafts/${id}/photos`)).photos.map(p => p.id) : [];
+          let done = 0, failed: unknown = null;
+          await uploadPhotos(id, files, before, (photo, error) => { if (!photo) failed = failed ?? error; progress(++done); });
+          if (failed) throw failed;
           await refresh(); setSelectedId(id); setView('drafts');
         }} />}
         {/* L4: 한 화면에서 오류가 나도 흰 화면이 되지 않게(오류는 기록 O1) */}
@@ -1214,16 +1241,13 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
     if (list.length < files.length) setMessage({ kind: 'error', text: '사진은 원고 하나에 20장까지예요. 넘는 사진은 빼고 올려요.' });
     else setMessage(null);
     setUploading(list.length);
-    for (const file of list) {
-      try {
-        const photo = await uploadPhoto(draft.id, file);
-        setPhotos(current => [...(current ?? []), photo]);
-      } catch (error) {
-        setMessage({ kind: 'error', text: error instanceof Error ? error.message : '사진을 올리지 못했어요.' });
-      } finally {
-        setUploading(n => n - 1);
-      }
-    }
+    const before = (photos ?? []).map(p => p.id);
+    const ordered = await uploadPhotos(draft.id, list, before, (photo, error) => {
+      if (photo) setPhotos(current => [...(current ?? []), photo]);
+      else setMessage({ kind: 'error', text: error instanceof Error ? error.message : '사진을 올리지 못했어요.' });
+      setUploading(n => n - 1);
+    });
+    if (ordered) setPhotos(ordered);
     if (fileInput.current) fileInput.current.value = '';
   }
 
