@@ -6,7 +6,9 @@ import {postalOutfit} from './postman.js'
 const pi=Math.PI,white=0xfffcf7,black=0x302f36,pink=0xffb5c5,gold=0xffcb28,red=0xdb3046
 const bell=x=>Math.exp(-x*x)
 
+import {barleyCut,barleyOutfit} from './barley.js'
 export function cutOutfit(key,compact,emit,bare=false){
+ if(barleyCut[key])return barleyOutfit(key,compact,emit)
  if(key==='post')return postalOutfit(compact,emit,bare)
  if(key==='night'||key==='checks')return kittyOutfit(key==='night',compact,emit,bare)
  const kit=sewing(compact,emit)

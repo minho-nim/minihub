@@ -1,3 +1,4 @@
+import {seatGarments} from './garment-contact.js'
 import {rooms as trialRooms} from './src/rooms.js'
 import {wireKick,cabinetShake,peerImpact} from './kick.js'
 import {frameBudget,queueRange,setDetail,restingCloth} from './render-budget.js'
@@ -440,12 +441,12 @@ const shelves=restoreShelves(collection,state?.shelves,Array.isArray(oldShelf)?o
 const snapshot=()=>({shelves:shelfOrder(collection,shelves),points,owned,selected,lighting,skins,collection:[...collection]})
 if(window.claw&&(!window.claw.progress.initial&&(state||won.length)||!state?.shelves&&oldShelf&&collection.size))window.claw.progress.save(snapshot())
 
-const boardKey=i=>storageKey('minoPile'+boardVersion+'-'+i)
+const boardKey=i=>storageKey('minoPile'+boardVersion+'-'+i+'-barley')
 const saved=new Map()
 if(!trial)for(const i of owned){
  const current=localStorage.getItem(boardKey(i))
  let rows=safeRead(current),generation=boardVersion
- if(current===null)for(const [version,count] of [[5,48],[4,30],[3,27],[2,15],[1,6]]){
+ if(current===null)for(const [version,count] of [[6,48],[5,48],[4,30],[3,27],[2,15],[1,6]]){
   const savedBoard=localStorage.getItem(storageKey('minoPile'+version+'-'+i))
   if(savedBoard===null)continue
   generation=version
@@ -871,7 +872,7 @@ function frame(cameraOnly=false){
   }
   setDetail(t,px,precise)
  }
- if(!cameraOnly)batchBalls()
+ if(!cameraOnly){seatGarments(toys,claw,fingers,jaws);batchBalls()}
  renderer.render(scene,camera);dirty=false
  if(shareFrame&&!encoding)shareFrame(playing?'replay':resultCard?.status??g.phase,height,blend,selected)
 }

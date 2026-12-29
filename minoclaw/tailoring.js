@@ -1,3 +1,5 @@
+import {ringPivot} from './stock/barley.js'
+import {barleyMaterial} from './stock/barley-cloth.js'
 import {panelGrid} from './render-budget.js'
 import {applyGrain} from './cloth-grain.js'
 import {brushedGanadi} from './ganadi-fleece.js'
@@ -341,13 +343,16 @@ const cabinetCuts=new Map()
 function sewStudioCut(parent,id){
  const {head,headZ,body}=cut(id)
  const key=ganadiKey(id)
+ const barley=outfitKey(id)?.startsWith("barley")
  const frames=[head,body,[1,1,1,0]]
+ if(outfitKey(id)==='barleyMiffy')frames.push([1,1,1,0])
  if(!cabinetCuts.has(id)){
-  const groups=frames.map(()=>({positions:[],normals:[],colors:[],indices:[],seams:[],napRest:[],grids:[]}))
+  const groups=frames.map(()=>({positions:[],normals:[],colors:[],indices:[],seams:[],napRest:[],grids:[],tex:[],lenses:null}))
   function panel(name,geo,tint,paint,nap=false){
    const seam=({ear:1,tail:2,paw:3,foot:4})[name]||0
-   const group=groups[seam?2:['body','stripe','outfit'].includes(name)?1:0]
+   const group=groups[name==='charm'?3:seam?2:['body','stripe','outfit'].includes(name)?1:0]
    const offset=group.seams.length
+   if(barley&&name==='eye')(group.lenses??=[]).push([offset,geo.attributes.position.count])
    const grid=!seam&&panelGrid(geo,offset)
    if(grid)group.grids.push(grid)
    const {position,normal}=geo.attributes
@@ -367,7 +372,11 @@ function sewStudioCut(parent,id){
    for(let i=0;i<position.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
     const factor=paint?paint(x,y,z,color,i):1
-    group.napRest.push(x,y,z,pile)
+    if(barley){
+     group.tex.push(geo.attributes.uv.getX(i),geo.attributes.uv.getY(i))
+     const rest=geo.attributes.napRest
+     group.napRest.push(rest.getX(i),rest.getY(i),rest.getZ(i),rest.getW(i))
+    }else group.napRest.push(x,y,z,pile)
     group.positions.push(x,y,z)
     group.normals.push(normal.getX(i),normal.getY(i),normal.getZ(i))
     group.colors.push(factor*color.r,factor*color.g,factor*color.b)
@@ -383,23 +392,30 @@ function sewStudioCut(parent,id){
   if(key)buildGanadi(parent,key,panel)
   else if(isOutfit(id))cutOutfit(outfitKey(id),true,panel)
   else cutPikachu(panel,true)
-  cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams,napRest,grids},i)=>{
+  cabinetCuts.set(id,groups.map(({positions,normals,colors,indices,seams,napRest,grids,tex,lenses},i)=>{
    const [w,h,d,y]=frames[i],geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
    geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
    geo.setIndex(indices)
    geo.translate(0,-y,i===0?-headZ:0).scale(1/w,1/h,1/d)
+   if(i===3)geo.translate(-ringPivot[0],-ringPivot[1],-ringPivot[2])
+   if(barley)geo.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
    geo.setAttribute('napRest',new T.Float32BufferAttribute(napRest,4))
    geo.userData.seams=Uint8Array.from(seams)
    geo.userData.grids=grids
+   if(lenses)geo.userData.lenses=lenses
    return geo
   }))
  }
  cabinetCuts.get(id).forEach((geo,i)=>{
-  const mesh=new T.Mesh(geo,brushedGanadi(details,true)),[w,h,d,y]=frames[i]
+  const mesh=new T.Mesh(geo,barley?barleyMaterial(details):brushedGanadi(details,true)),[w,h,d,y]=frames[i]
   mesh.scale.set(w,h,d)
   mesh.position.set(0,y,i===0?headZ:0)
+  if(i===3){
+   mesh.position.fromArray(ringPivot)
+   mesh.userData.charm=true
+  }
   parent.add(mesh)
  })
 }
