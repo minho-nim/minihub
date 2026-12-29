@@ -49,8 +49,8 @@ export function restoreIds(rows,previous,current){
  return rows
 }
 
-// Public demo only. The last five slots use the same meshes as the account game.
-export const trialIds=[0,1,2,3,4,5,16,18,19,35,38]
+// Public demo only. The last seven slots use the same meshes as the account game.
+export const trialIds=[0,1,2,3,4,5,16,18,19,35,38,48,49]
 
 // Shuffle stock slots, never the IDs persisted in collections or saves.
 // Each full pass includes every available prize, including the trial set.
