@@ -45,7 +45,7 @@ const stockPlugin=(items,trial)=>({name:'stock',setup(b){
  }
  if(trial)b.onLoad({filter:/cloth[/\\]20\.webp$/},()=>({contents:"export default ''"}))
  if(trial)b.onLoad({filter:/stock[/\\]pikachu\.js$/},()=>({contents:"export function cutPikachu(){}"}))
- if(trial)b.onLoad({filter:/stock[/\\]collection\.js$/},()=>({contents:"export function cutOutfit(){}"}))
+ if(trial)b.onLoad({filter:/stock[/\\]collection\.js$/},()=>({resolveDir:process.cwd()+'/stock',contents:"export {barleyOutfit as cutOutfit} from './barley.js'"}))
  if(trial)b.onLoad({filter:/stock[/\\]postman\.js$/},()=>({contents:"export function postalOutfit(){}"}))
  b.onLoad({filter:/portraits\.json$/},()=>({
   contents:JSON.stringify(stockNames.map((_,id)=>{

@@ -1349,7 +1349,7 @@ $('machines').onclick=()=>{
  const refill='<div class="shop"><button id="restock"><span>다시 채우기<small>인형 종류와 위치를 무작위로 바꿔요.</small></span><em>무료</em></button></div>'+
   (toys.some(t=>t.id>=scanStart)?'<p>직접 만든 인형은 인형 스캔에서 다시 넣을 수 있어요.</p>':'')
  if(trial){
-  show('<h2>기계 선택</h2><p>집게와 회전 클립 뽑기로 가나디 5종을 포함한 인형 11종을 모을 수 있어요.</p>'+ringOption+refill+'<p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
+  show('<h2>기계 선택</h2><p>집게와 회전 클립 뽑기로 미피와 멜라니, 가나디 5종을 포함한 인형 '+trialIds.length+'종을 모을 수 있어요.</p>'+ringOption+refill+'<p>보유 포인트 <b class="wallet">'+points+' P</b></p>','닫기')
   return
  }
  show('<h2>기계 선택</h2>'+refill+'<p>보유 포인트 <b class="wallet">'+points+' P</b></p><div class="shop">'+machines.map((m,i)=>{

@@ -601,8 +601,8 @@ test('기본 인형 27종이 순환하고 기존 배치에서 스캔 인형만 �
 import {haulSupport,easeBlock,landingRoll} from './dynamics.js'
 import {cushionLanding} from './pile.js'
 import {rotation,pileOrder,trialIds,additions,firstLoad} from './lineup.js'
-test('체험 9종을 유지하고 고구마와 튜브 가나디만 추가한다',()=>{
- assert.deepEqual(trialIds.slice(9),[35,38])
+test('체험판 기존 11종 뒤에 멜라니와 미피를 추가한다',()=>{
+ assert.deepEqual(trialIds.slice(9),[35,38,48,49])
  assert.deepEqual(trialIds.slice(0,6),[0,1,2,3,4,5])
  assert.deepEqual(trialIds.slice(6,9).map(i=>additions[i-15]),['가나디','딸기 가나디','빨간 후드 가나디'])
 })

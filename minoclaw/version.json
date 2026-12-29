@@ -1,13 +1,13 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.41",
+  "version": "0.29.42",
   "edition": "Plush",
   "series": 17,
   "characters": 119,
   "changes": [
     {
       "title": "경주 찰보리 인형 두 가지",
-      "detail": "정식판에 체크 모자를 쓴 멜라니와 토끼빵을 단 미피가 추가됐어요. 기계를 다시 채우면 다른 인형들과 함께 무작위로 등장해요.",
+      "detail": "이제 체험판에서도 체크 모자를 쓴 멜라니와 토끼빵을 단 미피를 뽑을 수 있어요.",
       "trial": true,
       "trialOnly": false
     }
