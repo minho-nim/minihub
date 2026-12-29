@@ -17,7 +17,8 @@ export const ganadiNames=ganadiDesigns.map(([,name])=>'가나디 · '+name)
 export const outfits=[
  ['checks','헬로키티 · 체크 리본'],['night','헬로키티 · 별 잠옷'],
  ['kuromi','쿠로미 · 보라 교복'],['melody','마이멜로디 · 분홍 교복'],['sailor','헬로키티 · 세일러복'],
- ['bunny','헬로키티 · 토끼옷'],['veemon','브이몬 · 파란 벨벳'],['mimikyu','따라큐']
+ ['bunny','헬로키티 · 토끼옷'],['veemon','브이몬 · 파란 벨벳'],['mimikyu','따라큐'],
+ ['barleyMel','멜라니 · 찰보리스빵'],['barleyMiffy','미피 · 찰보리마니아']
 ]
 const outfitNames=outfits.map(([,name])=>name)
 export const kittyStart=ganadiStart+ganadiNames.length

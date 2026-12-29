@@ -72,14 +72,48 @@ export function station(cut,t){
 }
 
 // The contact pads use the same rest positions as the ten Ganadi cuts.
+import {barleyCut,openArm} from './stock/barley.js'
 function wardrobePattern(key){
  const post=key==='post',hood=key==='potato'
  const head=post?[.485,.521,.447,.194]:hood?[.616,.638,.537,.351]:[.532,.571,.482,.351]
  const body=post?[.368,.362,.34,-.567]:[.323,.354,.29,-.473]
  const pieces=[],pads=[]
- function pad(kind,x,y,z,r){
-  pads.push([kind,x,y,z,r])
+ function pad(kind,x,y,z,r,weight){
+  pads.push(weight==null?[kind,x,y,z,r]:[kind,x,y,z,r,weight])
   pieces.push({kind,x,y,z,w:r,h:r,d:r,shape:'plain',angle:0,color:0xfffcf6})
+ }
+ if(barleyCut[key]){
+  const {head,body,fur,earX,earY,earH,earW}=barleyCut[key]
+  for(const s of [-1,1]){
+   for(const u of [-1,0,1])pad(u===1?'earTip':'ear',s*earX,earY+u*(earH-earW),0,earW)
+   const arm=(kind,x,y,...rest)=>pad(kind,...(key==='barleyMiffy'?openArm(x,y):[x,y]),...rest)
+   arm('arm',s*.286,-.37,.055,.116)
+   arm('arm',s*.277,-.498,.205,.11)
+   pad('foot',s*.146,-.828,.064,.134)
+   if(key==='barleyMel'){
+    for(let j=0;j<6;j++){
+     const a=j*Math.PI/6
+     pad('bow',s*.375*Math.cos(a),.362,.272*Math.sin(a),.135)
+    }
+   }else{
+    // Both utensils are thin. Sample the handles and heads separately.
+    for(const y of [-.634,-.566,-.498,-.43])arm('bow',s*.316,y,.323,.021,.015/7)
+    for(const y of [-.385,-.338,-.31])arm('bow',s*.316,y,.335,.022,.015/7)
+   }
+  }
+  if(key==='barleyMel')for(const x of [-.135,0,.135])pad('bow',x,-.59,.31,.088)
+  else{
+   // Centre first for the pendant broad phase. The remaining contacts
+   // follow the face perimeter and both rounded ears as one rigid cut.
+   pad('charm',-.177,-.683,.366,.07,.003)
+   for(let i=0;i<8;i++){
+    const a=i*Math.PI/4
+    pad('charm',-.177+.111*Math.cos(a),-.683+.074*Math.sin(a),.358,.059,.009/8)
+   }
+   for(const x of [-.262,-.123])for(const y of [-.466,-.535,-.596])
+    pad('charm',x,y,.374,.042,.003/6)
+  }
+  return {head,body,headZ:0,pieces,pads,fur,suit:0x453127,torsoCut:'plush'}
  }
  // Head and torso axes are also used to bind the first two cabinet meshes.
  const cores={

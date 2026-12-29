@@ -1,13 +1,13 @@
 {
   "name": "MinoClaw",
-  "version": "0.29.40",
+  "version": "0.29.41",
   "edition": "Plush",
-  "series": 16,
-  "characters": 117,
+  "series": 17,
+  "characters": 119,
   "changes": [
     {
-      "title": "꼬리가 여러 방향에서 눌릴 때",
-      "detail": "파이리 꼬리의 겉감과 안감이 한 면을 따라 휘어요. 여러 인형에 동시에 눌릴 때 꼬리와 불꽃이 접혀 파고드는 현상을 줄였어요.",
+      "title": "경주 찰보리 인형 두 가지",
+      "detail": "정식판에 체크 모자를 쓴 멜라니와 토끼빵을 단 미피가 추가됐어요. 기계를 다시 채우면 다른 인형들과 함께 무작위로 등장해요.",
       "trial": true,
       "trialOnly": false
     }

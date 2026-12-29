@@ -15,6 +15,7 @@ test('버전과 도감 통계',()=>{
 test('작품별 이름과 별칭 검색',()=>{
  for(const row of catalog)assert(search(row.name,row.series).includes(row))
  assert.equal(search('동숲').length,13)
+ assert.deepEqual(search('찰보리','미피').map(t=>t.name),['멜라니 · 찰보리스빵','미피 · 찰보리마니아'])
  assert.equal(search('키티')[0].name,'헬로키티')
  assert.equal(search('#0025')[0].name,'피카츄')
  assert.equal(search('딸기토끼').length,0)
@@ -904,12 +905,14 @@ test('삼면도로 바꾼 다섯 자리와 새 세 자리, 기존 수집과 스�
  const {styles}=await import('./plush-styles.js')
  const all=styles.map(s=>s[0]).concat(stockAdditions)
  assert.equal(new Set(all.slice(0,30)).size,30)
- assert.equal(new Set(all).size,48)
+ assert.equal(new Set(all).size,50)
  assert.deepEqual([...rotation.slice(0,30)].sort((a,b)=>a-b),Array.from({length:30},(_,i)=>i))
- assert.deepEqual([...rotation].sort((a,b)=>a-b),Array.from({length:48},(_,i)=>i))
+ assert.deepEqual([...rotation].sort((a,b)=>a-b),Array.from({length:50},(_,i)=>i))
  assert.deepEqual(referenceIds.map(i=>all[i]),['치이카와','하치와레','우사기','마이멜로디','쿠로미','헬로키티 · 분홍 멜빵','잠만보','피카츄'])
  assert.deepEqual(restoreIds([{id:26},{id:27}],27,30),[{id:26},{id:30}])
  assert.deepEqual(restoreIds([{id:29},{id:30},{id:31}],30,48),[{id:29},{id:48},{id:49}])
+ assert.deepEqual(restoreIds([{id:47},{id:48},{id:49}],48,50),[{id:47},{id:50},{id:51}])
+ assert.deepEqual(all.slice(48),['멜라니 · 찰보리스빵','미피 · 찰보리마니아'])
  assert.equal(prizeName('우사기 · 꽃목걸이'),all[2])
  assert.equal(prizeName(all[4]),all[4])
  for(const id of referenceIds){
@@ -1031,13 +1034,13 @@ test('수정한 여덟 인형의 목·팔다리 연결과 외형 비율을 유�
  }
 })
 
-test('시안의 현행 47종과 수정 전 8종은 세 방향으로 보이고 퇴역한 기본형은 빠진다',async()=>{
+test('시안의 현행 49종과 수정 전 8종은 세 방향으로 보이고 퇴역한 기본형은 빠진다',async()=>{
  const {available,ganadiKey}=await import('./lineup.js')
  const {existsSync}=await import('node:fs')
  assert.equal(existsSync('stock/turns/8.webp'),false)
  assert.equal(existsSync('stock/portraits/8.webp'),false)
  const sheets=available.map(id=>ganadiKey(id)?'ganadi-'+ganadiKey(id):id)
- assert.equal(new Set(sheets).size,47)
+ assert.equal(new Set(sheets).size,49)
  const ids=[...sheets,...[0,1,2,12,14,27,28,29].map(id=>'prev-'+id)]
  for(const id of ids){
   const pic=sharp('stock/turns/'+id+'.webp')
@@ -2948,7 +2951,11 @@ test('의상을 가려도 주요 봉제면과 꼬리 자수가 몸통까지 연�
    panels.push(piece)
   },true)
   const torso=panels.find(p=>p.name==='body')
-  assert.ok(torso&&panels.some(p=>p.name==='face')&&panels.some(p=>p.name==='tail'),key)
+  assert.ok(torso&&panels.some(p=>p.name==='face'),key)
+  if(key==='barleyMel'||key==='barleyMiffy'){
+   // Both bakery cuts have covered backs and two exposed ears.
+   for(const part of ['ear','foot','paw'])assert.ok(panels.filter(p=>p.name===part).length>=2,key)
+  }else assert.ok(panels.some(p=>p.name==='tail'),key)
   const connected=new Set([torso])
   for(const source of connected){
    for(const panel of panels){
@@ -2964,7 +2971,7 @@ test('의상을 가려도 주요 봉제면과 꼬리 자수가 몸통까지 연�
 test('기본 브이몬은 새 재고와 보충에서 빠지고 이전 배치의 미획득 자리만 벨벳으로 바뀐다',async()=>{
  const {available,retiredId,replaceRetired,expandStock,outfitKey,prizeName}=await import('./lineup.js')
  assert.equal(retiredId,8)
- assert.deepEqual([...available].sort((a,b)=>a-b),Array.from({length:48},(_,i)=>i).filter(i=>i!==8))
+ assert.deepEqual([...available].sort((a,b)=>a-b),Array.from({length:50},(_,i)=>i).filter(i=>i!==8))
  const rows=[{id:8,index:3,size:.55},{id:9,index:6,size:.55},{id:48,index:14,size:.55}]
  const restored=replaceRetired(rows)
  assert.equal(outfitKey(restored[0].id),'veemon')
@@ -2990,7 +2997,7 @@ test('여섯 번째 배치에서는 새로 생긴 자리만 채우고 옛 인형
   assert.equal(new Set(filled.map(t=>t.index)).size,filled.length)
   const added=filled.slice(old.length)
   assert.equal(new Set(added.map(t=>t.id)).size,added.length)
-  assert.ok(added.every(t=>t.id>=30&&t.id<48))
+  assert.ok(added.every(t=>t.id>=30&&t.id<50))
   const rows=filled.map(t=>({x:0,y:3,z:0,roll:0,pitch:0,yaw:0,...t}))
   assert.ok(validLayout(rows,size,49,6))
   assert.ok(!validLayout(rows,size,48,6))

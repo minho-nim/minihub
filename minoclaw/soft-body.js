@@ -83,7 +83,7 @@ function cutPads(id,stockCut){
   const {head,headZ,body,pads}=pattern(id)
   return [part('head',0,head[3],headZ,(head[0]+head[1])/2,.51,1),
    part('body',0,body[3],0,(body[0]+body[1])/2,.31,.86),
-   ...pads.map(([kind,x,y,z,r])=>part(kind,x,y,z,r,kind==='foot'?.027:.015,kind==='earTip'?.42:.64))]
+   ...pads.map(([kind,x,y,z,r,weight])=>part(kind,x,y,z,r,weight??(kind==='foot'?.027:.015),kind==='earTip'?.42:.64))]
  }
  if(sizes[id-6])return sewnPattern(id-6)
  const bunny=id%3===2,cat=id%3===1
@@ -339,6 +339,10 @@ export function rigToy(t){
  const extended=flexible.some(p=>p.hang>.06||p.mobility&&p.rest.length()+p.r>1)
  const solidPanels=flexible.some(p=>p.mobility)?panels.filter(p=>!p.mobility):panels
  t.rig={parts,panels,solidPanels,supports,ears,details,links,limbs,tails,tailStops,flexible,extended,reach,joined,density,center,inertia:Math.max(.08,inertia),q:new Quaternion(),down:new Vector3(),com:new Vector3(),awake:false}
+ if(cutId===49){
+  const mesh=t.obj.children?.find(o=>o.userData.charm)
+  if(mesh)t.rig.pendant={mesh,pads:parts.filter(p=>p.kind==='charm'),pitch:0,bank:0,vp:0,vb:0}
+ }
  pose(t)
 }
 export function pose(t){
@@ -353,7 +357,11 @@ export function pose(t){
  let index=0
  let weight=0,ceiling=-Infinity,left=Infinity,right=-Infinity,low=Infinity,back=Infinity,front=-Infinity
  for(const p of parts){
-  p.world.copy(p.rest).add(p.delta).applyQuaternion(q).multiplyScalar(t.size)
+  if(p.kind==='charm'&&t.rig.pendant){
+   const mesh=t.rig.pendant.mesh
+   p.world.copy(p.rest).sub(mesh.position).applyQuaternion(mesh.quaternion).add(mesh.position)
+  }else p.world.copy(p.rest).add(p.delta)
+  p.world.applyQuaternion(q).multiplyScalar(t.size)
   if(t.fill)p.world.multiply(t.fill)
   // Reuse the pose pass to bound all cloth, including a dangling ear.
   // Most small parts can skip the entire neighbouring pad list.
@@ -738,8 +746,26 @@ export function drape(t,deck,dt){
  }
 }
 
+// The metal loop turns all bread samples as one rigid accessory.
+function swingBread(t,c,dt){
+ const down=tmp.set(0,-1,0).applyQuaternion(inv.copy(t.obj.quaternion).invert())
+ const arm=tmpJoint.set(0,-1,0).applyQuaternion(c.mesh.quaternion)
+ const torque=arm.cross(down).multiplyScalar(32/t.size)
+ for(const p of c.pads){
+  torque.addScaledVector(tmp.subVectors(p.rest,c.mesh.position).applyQuaternion(c.mesh.quaternion).cross(p.load),38)
+  p.load.set(0,0,0)
+ }
+ const damping=Math.exp(-7.36*dt)
+ c.vp=clamp((c.vp+(torque.x-18*c.pitch)*dt)*damping,-6,6)
+ c.vb=clamp((c.vb+(torque.z-18*c.bank)*dt)*damping,-6,6)
+ const u=clamp((c.bank-.07)/.35,0,1)
+ c.pitch=clamp(c.pitch+c.vp*dt,-1.19,-.112*u*u*(3-2*u))
+ c.bank=clamp(c.bank+c.vb*dt,-.21+.34*c.pitch,.49-.29*c.pitch)
+ c.mesh.rotation.set(c.pitch,0,c.bank,'ZXY')
+}
 export function flex(t,dt,lift){
  const rig=t.rig
+ if(rig.pendant)swingBread(t,rig.pendant,dt)
  stepPressure(rig,dt)
  if(!rig.awake&&!lift)return
  const {parts,density}=rig
@@ -1043,7 +1069,7 @@ function bind(mesh,t){
     let distal=0,weight=0
     for(let j=2;j<parts.length;j++){
      const part=parts[j]
-     if(seams&&!kind&&part.drape)continue
+     if(part.kind==='charm'||seams&&!kind&&part.drape)continue
      const d=point.distanceTo(part.rest)/(part.r+.055)
      const w=clamp(1.46-d,0,1)
      if(w>weight){weight=w;distal=j}
@@ -1362,6 +1388,24 @@ function spreadPressure(skin){
   }
  }
 }
+const lensRotation=new Matrix4(),lensBasis=new Matrix4(),lensStretch=new Matrix4()
+function fitLenses(t,skin,lenses){
+ const {position,normal}=skin.mesh.geometry.attributes
+ const source=skin.source.array,target=position.array,scale=skin.scale
+ const f=t.fill,r=lensRotation.makeRotationFromQuaternion(t.obj.quaternion)
+ const m=lensBasis.copy(r).transpose().multiply(lensStretch.makeScale(1/f.x,1/f.y,1/f.z)).multiply(r).elements
+ for(const [start,count] of lenses){
+  const center=3*(start+(count>>1)),end=3*(start+count)
+  const cx=target[center],cy=target[center+1],cz=target[center+2]
+  for(let i=start*3;i<end;i+=3){
+   const x=(source[i]-source[center])*scale.x,y=(source[i+1]-source[center+1])*scale.y,z=(source[i+2]-source[center+2])*scale.z
+   target[i]=cx+(m[0]*x+m[4]*y+m[8]*z)/scale.x
+   target[i+1]=cy+(m[1]*x+m[5]*y+m[9]*z)/scale.y
+   target[i+2]=cz+(m[2]*x+m[6]*y+m[10]*z)/scale.z
+  }
+  normal.array.set(skin.original.attributes.normal.array.subarray(start*3,end),start*3)
+ }
+}
 export function deform(t,packed=false,tolerance=0){
  const rig=t.rig
  const height=(t.y-deckY)/(t.size*t.fill.y)
@@ -1390,7 +1434,7 @@ export function deform(t,packed=false,tolerance=0){
  if(!rig.surface)rig.lastSurface=null
  else if(rig.lastSurface?.length===rig.surface.length)rig.lastSurface.set(rig.surface)
  else rig.lastSurface=rig.surface.slice()
- rig.skins??=(t.obj.isMesh?[t.obj]:t.obj.children).map(mesh=>bind(mesh,t))
+ rig.skins??=(t.obj.isMesh?[t.obj]:t.obj.children.filter(m=>!m.userData.charm)).map(mesh=>bind(mesh,t))
  if(rig.links.length)sectionFrames(rig)
  for(const skin of rig.skins){
   const {mesh,source,index,blend,offset,sewn,radial,inverse}=skin
@@ -1436,6 +1480,7 @@ export function deform(t,packed=false,tolerance=0){
   }
   if(deck)flattenPatch(t,skin,rig.deckPlane,height)
   endPatch(skin)
+  if(skin.original.userData.lenses)fitLenses(t,skin,skin.original.userData.lenses)
  }
 }
 
