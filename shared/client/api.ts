@@ -20,7 +20,7 @@ function announce(o: ApiOutcome) { try { window.dispatchEvent(new CustomEvent<Ap
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal; keepalive?: boolean } = {}): Promise<T> {
   if (closing) {
-    if (path === '/api/login' || path.startsWith('/api/passkey/login')) closing = false;
+    if (path === '/api/hub-session' || path === '/api/login' || path.startsWith('/api/passkey/login')) closing = false;
     else if (!OPEN_WHILE_CLOSING.has(path)) throw new DOMException('로그아웃 중이라 요청을 보내지 않았어요.', 'AbortError');
   }
   let response: Response;
