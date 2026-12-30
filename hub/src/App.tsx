@@ -47,6 +47,13 @@ export default function App() {
   useEffect(() => { void load(); }, [load]);
 
   if (state.kind === 'loading') return <main className="page"><Skeleton rows={2} /></main>;
+  const logRequest = location.origin === APP_LINKS.hub && /^#minilog(-login)?\/([a-f0-9]{64})$/.exec(location.hash);
+  if (logRequest && (state.kind === 'ready' || (state.kind === 'login' && !logRequest[1]))) {
+    return <LogReturn challenge={logRequest[2]} active={state.kind === 'ready'} />;
+  }
+  if (state.kind === 'login' && location.origin === APP_LINKS.hub && /^#haruchi-resume\/[a-f0-9]{64}$/.test(location.hash)) {
+    return <WalletReturn />;
+  }
   if (state.kind === 'login') return <Login onDone={load} />;
   if (state.kind === 'error') {
     return (
@@ -59,8 +66,8 @@ export default function App() {
     );
   }
   const me = state.me;
-  const request = /^#haruchi\/([a-f0-9]{64})$/.exec(location.hash);
-  if (request) return <HaruchiLogin user={me.user} name={me.name} challenge={request[1]} />;
+  const request = /^#haruchi(-login|-resume)?\/([a-f0-9]{64})$/.exec(location.hash);
+  if (request) return <HaruchiLogin user={me.user} name={me.name} resume={!!request[1]} challenge={request[2]} />;
   return (
     <NamesContext.Provider value={me.names}>
       <Home me={me} onLogout={() => setState({ kind: 'login' })} onMe={next => setState({ kind: 'ready', me: { ...me, ...next, names: { ...me.names, [me.user]: next.name ?? me.name } } })} />
@@ -816,3 +823,21 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
 }
 
 // 설정: 이름 바꾸기(두 앱에 보임), 화면 테마(두 앱, 서버에 저장), 처음 볼 대시보드(이 기기)
+
+function LogReturn({ challenge, active }: { challenge: string; active: boolean }) {
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const back = (code: string | null) => location.replace(APP_LINKS.minilog + '/#hub-log/' + (code || 'none'));
+    if (!active) return back(null);
+    api<{code: string | null}>('/api/minilog', {body: {challenge}})
+      .then(data => back(data.code)).catch(() => back(null));
+  }, [challenge, active]);
+  return <main className="page" role="status">미니로그로 돌아가는 중…</main>;
+}
+
+function WalletReturn() {
+  useEffect(() => { location.replace('https://haruchi.pages.dev/#hub-signed-out'); }, []);
+  return <main className="page" role="status">하루치로 돌아가는 중…</main>;
+}

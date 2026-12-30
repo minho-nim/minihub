@@ -1,19 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, formatNumber } from '../../shared/client/api';
 
 const wallet = 'https://haruchi.pages.dev/';
 type Summary = {linked:false} | {linked:true; week:boolean; remaining:number; pending:number};
 
-export function HaruchiLogin({user,name,challenge}:{user:string;name:string;challenge:string}) {
+export function HaruchiLogin({user,name,challenge,resume}:{resume:boolean;user:string;name:string;challenge:string}) {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
+  const key = 'haruchi.approved.' + user;
+  const started = useRef(false);
+  const [approved] = useState(() => {
+    try { return resume && localStorage.getItem(key) === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    if (approved && !started.current) {
+      started.current = true;
+      void accept();
+    }
+  }, [approved]);
   async function accept() {
     setBusy(true);
     try {
       const {code} = await api<{code:string}>('/api/haruchi',{method:'POST',body:{action:'login',challenge,user}});
+      try { localStorage.setItem(key,'1'); } catch { /* 다음에 다시 확인 */ }
       location.replace(wallet+'#hub-return/'+code);
     } catch { setBusy(false); setError('하루치에서 다시 연결해 주세요.'); }
   }
+  if (approved && !error) return <main className="page" role="status">하루치를 여는 중…</main>;
   return <main className="page"><section className="card login stack">
     <h1>하루치에 연결</h1>
     <p>{name}님 계정으로 하루치를 열고 내 대시보드에서 잔액과 등록 대기 건수를 확인할 수 있어요.</p>

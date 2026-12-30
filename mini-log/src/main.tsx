@@ -6,6 +6,7 @@ import '@fontsource/nanum-pen-script/400.css';
 import '../../shared/ui/base.css';
 import './app.css';
 import App from './App';
+import { resumeHub } from './hubSession';
 import { UpdateBanner } from './UpdateBanner';
 import { applyTheme, cachedTheme } from '../../shared/client/theme';
 import { watchErrors } from '../../shared/client/appReport';
@@ -24,4 +25,4 @@ const render = () => {
   createRoot(document.getElementById('root')!).render(<StrictMode>{known ? <><App /><UpdateBanner /></> : <NotFound app="미니로그" />}</StrictMode>);
 };
 if (wantsDemo) void import('./demo').then(m => { m.demoWanted(); m.installDemo(); render(); });
-else render();
+else void resumeHub().catch(()=>undefined).then(render);
