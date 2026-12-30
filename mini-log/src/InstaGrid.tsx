@@ -76,7 +76,7 @@ export function InstaGrid<D extends CalendarDraft>({ drafts, today, onSaved, rhy
         <p className="muted small">게시일을 정한 원고가 생기면 여기서 프로필 격자로 미리 볼 수 있어요.</p>
       ) : (
         <>
-          <p className="muted small">게시 예정 칸 두 개를 차례로 누르면 두 원고의 게시일을 맞바꿔요. 사진은 원고의 첫 사진, 빗금 칸은 게시 요일 중 아직 원고가 없는 날이에요.</p>
+          <p className="muted small">게시 예정 칸 두 개를 차례로 누르면 게시일을 맞바꿔요. 빗금 칸은 원고가 없는 게시일이에요.</p>
           <ul className="insta-grid" aria-label="인스타 프로필 격자">
             {tiles.map(tile => {
               const cover = covers[tile.id];

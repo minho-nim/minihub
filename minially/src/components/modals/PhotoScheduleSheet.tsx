@@ -197,9 +197,9 @@ export function PhotoScheduleSheet({ open, file, text, categories, schedules, re
             <label htmlFor="google-ics" className="block text-sm font-semibold text-app-ink"><CalendarDays className="mr-1 inline h-4 w-4" aria-hidden="true" />구글 캘린더에서 가져오기</label>
             <input id="google-ics" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={googleUrl} onChange={e => setGoogleUrl(e.target.value)} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" className="min-h-11 w-full rounded-xl border border-app-line bg-white px-3 text-base text-app-ink placeholder:text-app-muted sm:text-sm" />
             <button type="submit" disabled={!googleUrl.trim()} className="min-h-11 rounded-xl border border-app-accent bg-app-soft px-4 text-sm font-semibold text-app-accent-ink disabled:opacity-50">다가오는 일정 가져오기</button>
-            <p className="text-xs text-app-muted">구글 캘린더 → 설정 → 내 캘린더 → 캘린더 통합의 ‘iCal 형식의 비공개 주소’를 붙여 넣어요. 앞으로 90일 일정만 읽고, 고른 것만 등록돼요. 주소는 이 기기에만 기억하고(남에게 알려 주지 마세요) 서버에 저장하지 않아요.</p>
+            <p className="text-xs text-app-muted">구글 캘린더 → 설정 → 내 캘린더 → 캘린더 통합의 ‘iCal 형식의 비공개 주소’를 붙여 넣어요. 앞으로 90일 중 고른 것만 등록돼요. 주소는 이 기기에만 기억해요(남에게 알려 주지 마세요).</p>
           </form></>}
-          <p className="rounded-xl bg-app-soft p-3 text-xs text-app-ink">사진은 먼저 기기에서 OCR로 읽고, 읽은 글을 Gemini가 분석해요. 복잡한 표나 잘 안 읽힌 사진은 사진도 함께 보내 보완해요. 무료 AI에 보낸 내용은 구글 서비스 개선에 쓰일 수 있어요. 개인정보가 있는 문자는 사진 대신 글을 복사해 위에 붙여넣어 주세요.</p>
+          <p className="rounded-xl bg-app-soft p-3 text-xs text-app-ink">사진은 먼저 기기에서 OCR로 읽고 Gemini가 분석해요(잘 안 읽히면 사진도 보내요). 무료 AI라 구글 서비스 개선에 쓰일 수 있어요. 개인정보가 있으면 글을 복사해 붙여 넣어 주세요.</p>
           {checkBox}
         </div>}
         {phase === 'reading' && <div className="space-y-3" role="status">

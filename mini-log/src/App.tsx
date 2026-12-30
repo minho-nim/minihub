@@ -1143,7 +1143,7 @@ function StyleEditor({ style, refineReady, habits, onChange, onDeleted }: { styl
         <p className="muted small" style={{ margin: 0 }}>
           {mine
             ? '내 블로그 글 1~5개를 그대로 복사해 붙여 넣어요(합쳐서 200자 이상). 글은 내 계정에만 저장되고 문체를 정리하는 데만 써요.'
-            : '참고할 블로거의 글 1~5개를 붙여 넣어요(합쳐서 200자 이상). 내 계정에만 저장되고, 문체를 정리하는 데만 써요. 남의 글을 그대로 게시하면 저작권 문제가 될 수 있어요.'}
+            : '참고할 글 1~5개를 붙여 넣어요(합쳐서 200자 이상). 문체 정리에만 쓰고 내 계정에만 저장해요. 남의 글을 그대로 게시하면 저작권 문제가 될 수 있어요.'}
         </p>
         {samples.map((sample, index) => (
           <div className="field" key={index}>
@@ -1904,7 +1904,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
             </select>
           </div>
           <div className="field">
-            <span className="label-row"><label htmlFor="flow-pick">글 전개</label> <Help short="글마다 다르게 써요">자동이면 글마다 시작·전개·마무리 방식을 바꿔 골라요(최근 원고 3편에 쓴 방식은 피함). 최근 원고의 첫 문장과 여러 편에 되풀이된 표현도 피하게 해서 글이 비슷비슷해지지 않게 해요. 전개만 직접 고를 수도 있어요.</Help></span>
+            <span className="label-row"><label htmlFor="flow-pick">글 전개</label> <Help short="글마다 다르게 써요">자동이면 최근 3편과 다른 시작·전개·마무리를 고르고, 되풀이된 첫 문장·표현도 피해요. 전개만 직접 고를 수도 있어요.</Help></span>
             <select id="flow-pick" className="input" value={flow} onChange={e => setFlow(e.target.value === 'auto' ? 'auto' : (e.target.value as Flow))}>
               <option value="auto">자동(글마다 다르게)</option>
               {(Object.keys(FLOWS) as Flow[]).map(k => <option key={k} value={k}>{FLOWS[k].label}</option>)}
@@ -2064,7 +2064,7 @@ function Editor({ draft, gemini, onSaved, onCopied, onPhotoCount, onDeleted, onR
                   )}
                   {gate && gate.length === 0 && <p className="small" role="status" style={{ margin: 0 }}>다 넣었어요. 다시 '글자만 복사'를 눌러 주세요.</p>}
                   {/* R12: 긴 설명은 ⓘ 안으로 */}
-                  <Help short="어떤 걸 눌러요?">글자만 복사: 서식 없는 글자예요. 메모장·워드를 거치지 말고 네이버 글쓰기에 바로 붙여 넣으세요(숨은 서식이 같이 들어가면 유사문서로 볼 수 있어요). 네이버에 붙여넣기(서식째): 소제목·굵게·인용·구분선이 네이버 서식으로 들어가요. 아래 미리보기에서 제목·문단·사진·해시태그를 하나씩 눌러 복사할 수도 있어요.</Help>
+                  <Help short="어떤 걸 눌러요?">글자만 복사: 서식 없이 복사해요. 메모장·워드를 거치지 말고 네이버에 바로 붙여 넣으세요(숨은 서식은 유사문서로 보일 수 있어요). 서식째: 소제목·굵게·인용·구분선이 네이버 서식으로 들어가요. 미리보기에서 하나씩 눌러 복사해도 돼요.</Help>
                 </div>
                 <span id="ed-preview" className="jump-target" />
                 <PostPreview title={fields.title} body={fields.body} hashtags={fields.hashtags} photos={photos ?? []} onMessage={setMessage} onEdit={editLocked ? undefined : patch => change(patch)} />

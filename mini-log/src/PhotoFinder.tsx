@@ -64,7 +64,7 @@ export function PhotoFinder({ draftId, initialQuery, canAi, onAdded, onClose, po
   const naverOk = async () => {
     if (pick?.source !== 'naver') return true;
     try { if (localStorage.getItem(NAVER_OK)) return true; } catch { /* 저장 못 해도 매번 묻는다 */ }
-    const ok = await askConfirm('네이버 이미지는 다른 사람이 올린 사진일 수 있어요. 허락 없이 블로그에 그대로 쓰면 저작권 문제가 생길 수 있어요. 출처는 사진 메모에 남겨 둘게요. 그래도 넣을까요?');
+    const ok = await askConfirm('남이 올린 사진일 수 있어 허락 없이 쓰면 저작권 문제가 생길 수 있어요. 출처는 사진 메모에 남길게요. 넣을까요?');
     if (ok) { try { localStorage.setItem(NAVER_OK, '1'); } catch { /* 이번만 */ } }
     return ok;
   };

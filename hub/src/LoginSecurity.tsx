@@ -61,7 +61,7 @@ export function LoginSecurity() {
       <div className="setting" role="group" aria-label="얼굴·지문 로그인">
         <span className="setting-label">얼굴·지문 로그인</span>
         <span className="muted small">{can
-          ? '이 기기를 등록하면 Face ID·지문·PC 잠금 해제로 바로 들어와요. 기기마다, 앱마다 한 번씩 등록해요(얼굴·지문 정보는 기기 밖으로 나가지 않아요).'
+          ? 'Face ID·지문·PC 잠금 해제로 바로 들어와요. 기기·앱마다 한 번 등록해요(얼굴·지문은 기기 밖으로 안 나가요).'
           : '이 브라우저는 얼굴·지문 로그인을 쓸 수 없어요.'}</span>
         {keys && keys.length > 0 && (
           <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0, gap: 6 }} aria-label="등록한 기기">
@@ -78,7 +78,7 @@ export function LoginSecurity() {
       {/* 2026-12-30 소유자: Cloudflare 비밀값(USER_CODE_HASHES)에 넣을 해시를 만드는 쪽 바로 열기. 코드는 브라우저 안에서만 계산 */}
       <div className="setting" role="group" aria-label="로그인 코드 해시">
         <span className="setting-label">로그인 코드 해시</span>
-        <span className="muted small">새 사람·새 코드를 Cloudflare 비밀값 USER_CODE_HASHES에 넣을 때 써요. 코드는 이 브라우저 안에서만 계산하고 보내지 않아요.</span>
+        <span className="muted small">Cloudflare 비밀값 USER_CODE_HASHES에 넣을 값을 만들어요(코드는 보내지 않아요).</span>
         <a className="btn ghost small" style={{ justifySelf: 'start' }} href="/code-hash.html" target="_blank" rel="noopener noreferrer">해시 만들기 열기 ↗</a>
       </div>
       {msg && <p className={msg.kind === 'error' ? 'error small' : 'muted small'} role={msg.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{msg.text}</p>}

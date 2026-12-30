@@ -45,7 +45,7 @@ for(const width of [390,1400]) test(`업데이트 뒤 핵심 변경을 바로 �
   const summary=notice.getByRole('list',{name:'핵심 변경'});
   await expect(summary).toBeVisible();
   expect(await summary.getByRole('listitem').count()).toBeLessThanOrEqual(3);
-  await expect(summary.getByRole('listitem').first()).toHaveText('화면에서 같은 표시가 겹치던 곳을 줄였어요.');
+  await expect(summary.getByRole('listitem').first()).toHaveText('길게 되풀이되던 안내 문장을 짧게 줄였어요.');
   await expect(summary.getByRole('listitem').first()).toHaveCSS('font-size','14px');
   await expect(summary.getByRole('listitem').first()).toHaveCSS('line-height','24px');
   await expect(notice).not.toContainText('RELEASE-NOTES');

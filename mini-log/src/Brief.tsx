@@ -272,7 +272,7 @@ export function PushCard() {
         <button type="button" role="switch" aria-checked={!!on} aria-label="이 기기 아침 알림" className={`switch${on ? ' on' : ''}`} disabled={busy || !ready || on === null}
           onClick={() => { void (on ? disable() : enable()); }}><span className="switch-knob" aria-hidden="true" /><span className="switch-t">{on ? '켜짐' : '꺼짐'}</span></button>
       </div>
-      <p className="small" style={{ margin: 0 }}>매일 아침 8시 30분쯤, 할 일(마감·답장·오늘 올릴 원고·오늘 일정)이 있으면 이 기기로 한 번 알려요. 알림에는 할 일 제목만 보이고 메일 내용·금액은 넣지 않아요.{info ? ` 알림 켠 기기 ${info.devices}대.` : ''}</p>
+      <p className="small" style={{ margin: 0 }}>할 일(마감·답장·올릴 원고·일정)이 있는 날 아침 8시 30분쯤 한 번 알려요. 제목만 보이고 메일 내용·금액은 안 넣어요.{info ? ` 알림 켠 기기 ${info.devices}대.` : ''}</p>
       {!supported && <p className="muted small" style={{ margin: 0 }}>이 브라우저는 알림을 받을 수 없어요. 아이폰은 사파리에서 '홈 화면에 추가'로 미니로그를 설치한 뒤 그 앱에서 켜 주세요.</p>}
       {/* 알림 키는 이제 서버가 CRED_KEY 하나로 스스로 만든다. 예전 '알림 키 만들기(관리자)'는 코드만 남기고 화면에서 뺌(SHOW_VAPID_MAKER) */}
       {supported && info && !info.public_key && <p className="muted small" style={{ margin: 0 }}>아직 켤 수 없어요. 관리자에게 '알림 켜기'를 부탁해 주세요.</p>}

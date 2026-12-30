@@ -86,7 +86,7 @@ export const SyncPanel: React.FC<{ variant?: 'settings' | 'login' }> = ({ varian
 
       {!connected && isDemo() ? (
         <>
-          <p className="text-xs text-app-muted">지금은 체험 모드예요. 체험 기록은 이 기기에만 있고 다른 기기와 맞추지 않아요. 코드로 로그인하려면 체험을 끝내 주세요(체험 데이터는 지워져요).</p>
+          <p className="text-xs text-app-muted">체험 모드예요. 기록은 이 기기에만 있어요. 로그인하려면 체험을 끝내 주세요(체험 데이터는 지워져요).</p>
           <button type="button" onClick={() => void endDemo()} className="w-full py-2 text-xs font-bold rounded-lg bg-app-accent-ink text-white cursor-pointer">체험 끝내고 로그인하기</button>
         </>
       ) : connected ? (
@@ -145,7 +145,7 @@ export const SyncPanel: React.FC<{ variant?: 'settings' | 'login' }> = ({ varian
               <p className="text-xs text-app-muted">미니허브·미니로그와 같은 아이디예요. 아이디는 미니허브 설정 &gt; 로그인에서 정해요.</p>
             </form>
           ) : <>
-          <p className="text-xs text-app-muted">받은 코드를 입력하세요. 한 번 로그인하면 이 기기에 저장되어 다음부터 자동으로 로그인돼요. 같은 코드를 쓰는 PC와 폰은 데이터가 자동으로 맞춰져요.</p>
+          <p className="text-xs text-app-muted">받은 코드를 입력하세요. 다음부터 자동으로 로그인되고, 같은 코드를 쓰는 기기끼리 데이터가 맞춰져요.</p>
           <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (!busy && code.trim()) void start(); }}>
             <input value={code} onChange={e => setCode(e.target.value)} placeholder="코드" aria-label="연결 코드"
               autoComplete="off" autoCapitalize="characters" spellCheck={false}
@@ -200,7 +200,7 @@ function PasskeyBox() {
   return (
     <div className="pt-2.5 border-t border-app-line space-y-2" role="group" aria-label="얼굴·지문 로그인">
       <p className="text-xs font-bold text-app-ink">얼굴·지문 로그인</p>
-      <p className="text-xs text-app-muted">이 기기를 등록하면 다음부터 로그인 화면에서 Face ID·지문·PC 잠금 해제로 바로 들어와요(얼굴·지문 정보는 기기 밖으로 나가지 않아요). PC 앱에서는 아이디나 코드를 써요.</p>
+      <p className="text-xs text-app-muted">Face ID·지문·PC 잠금 해제로 바로 들어와요(얼굴·지문은 기기 밖으로 안 나가요). PC 앱에서는 아이디나 코드를 써요.</p>
       {keys && keys.length > 0 && (
         <ul className="space-y-1" aria-label="등록한 기기">
           {keys.map(k => (

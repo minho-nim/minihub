@@ -80,7 +80,7 @@ function KeyMaker() {
   return (
     <details className="small">
       <summary>아직 화면에서 연결할 수 없어요 · 관리자용</summary>
-      <p className="muted" style={{ margin: '6px 0' }}>Cloudflare(mini-log) 설정 → 변수 및 비밀 → 비밀값 <code>CRED_KEY</code>에 아래 값을 넣고 다시 배포하면 켜져요. 값은 이 기기에서만 만들고 어디에도 저장하지 않아요. 한 번 넣은 뒤 바꾸면 저장된 연결을 다시 해야 해요.</p>
+      <p className="muted" style={{ margin: '6px 0' }}>Cloudflare(mini-log) 설정 → 변수 및 비밀 → 비밀값 <code>CRED_KEY</code>에 아래 값을 넣고 다시 배포하면 켜져요(값은 이 기기에서만 만들어요). 나중에 바꾸면 연결을 다시 해야 해요.</p>
       <div className="ai-row">
         <button type="button" className="btn small" onClick={make}>암호화 키 만들기</button>
         {key && <input className="input" readOnly value={key} aria-label="CRED_KEY 값" onFocus={e => e.currentTarget.select()} style={{ flex: '1 1 260px', fontFamily: 'monospace' }} />}

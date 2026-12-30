@@ -137,7 +137,7 @@ export function BlogView({ onBack, onOpenDraft, canAi = false }: { onBack: () =>
         steps={['네이버는 blog.naver.com/아이디, 티스토리는 이름.tistory.com을 확인해요', '아래 칸에 붙여 넣고 연결하고 가져오기를 눌러요', '글·통계가 채워지면 블로그 구조에서 점검해요']}>
       <section className="card step" aria-labelledby="link-title">
         <h2 id="link-title" className="step-title">블로그 연결(네이버·티스토리)<span className="step-sub">{blog?.blogs.length ?? 0}/5개</span></h2>
-        <Help short={<>네이버 아이디나 티스토리 주소를 적어요(공개 RSS만, 로그인 없음).</>}>네이버는 blog.naver.com/<b>아이디</b>, 티스토리는 <b>이름</b>.tistory.com 주소를 적어요. 블로그가 여러 개면 하나씩 더하면 돼요. 공개 RSS로 최근 글 목록만 가져오고, 로그인하거나 비밀번호를 받지 않아요.</Help>
+        <Help short={<>네이버 아이디나 티스토리 주소를 적어요(공개 RSS만, 로그인 없음).</>}>네이버는 blog.naver.com/<b>아이디</b>, 티스토리는 <b>이름</b>.tistory.com 주소를 적어요. 여러 개면 하나씩 더해요.</Help>
         {blog && blog.blogs.length > 0 && (
           <ul className="blog-links">
             {blog.blogs.map(b => { const info = blogInfo(b.blog_id); return (

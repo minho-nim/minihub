@@ -64,7 +64,7 @@ export function LoginSecurity() {
       <div className="stack" role="group" aria-label="얼굴·지문 로그인">
         <strong className="small">얼굴·지문 로그인</strong>
         {can
-          ? <p className="muted small" style={{ margin: 0 }}>이 기기를 등록하면 Face ID·지문·PC 잠금 해제로 바로 들어와요. 기기마다 한 번씩 등록해요(얼굴·지문 정보는 기기 밖으로 나가지 않아요).</p>
+          ? <p className="muted small" style={{ margin: 0 }}>Face ID·지문·PC 잠금 해제로 바로 들어와요. 기기마다 한 번 등록해요(얼굴·지문은 기기 밖으로 안 나가요).</p>
           : <p className="muted small" style={{ margin: 0 }}>이 브라우저는 얼굴·지문 로그인을 쓸 수 없어요.</p>}
         {keys && keys.length > 0 && (
           <ul className="plain-list" aria-label="등록한 기기">
