@@ -30,7 +30,7 @@ export function DeleteAccountCard() {
   return (
     <div className="danger-box">
       <b className="small">미니로그 기록 모두 지우기</b>
-      <p className="muted small" style={{ margin: 0 }}>원고·사진·협찬·메일 연결·설정 등 이 계정의 미니로그 기록을 모두 지워요. 되돌릴 수 없어요. 로그인 코드와 미니허브·미니어리 기록은 그대로예요. 먼저 '백업'에서 받아 두세요.</p>
+      <p className="muted small" style={{ margin: 0 }}>이 계정의 미니로그 기록(원고·사진·협찬·연결·설정)을 모두 지워요. 되돌릴 수 없으니 먼저 '백업'을 받아 두세요. 로그인과 다른 앱 기록은 그대로예요.</p>
       {step === 0 ? <button type="button" className="btn ghost small danger" onClick={() => setStep(1)}>기록 지우기…</button> : (
         <div className="danger-confirm">
           <label className="small" htmlFor="del-confirm">정말 지우려면 <b>{CONFIRM}</b>라고 적어 주세요</label>

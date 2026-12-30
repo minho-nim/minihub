@@ -321,7 +321,7 @@ function GoogleCalendarCard({ gcal, onChanged }: { gcal: GoogleCal | null; onCha
       )}
       {gcal?.error && <p className="error small" role="alert" style={{ margin: 0 }}>{gcal.error}</p>}
       {msg && <p className={msg.kind === 'error' ? 'error small' : 'muted small'} role={msg.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{msg.text}</p>}
-      <p className="muted small" style={{ margin: 0 }}>읽기만 해요(구글 캘린더는 바꾸지 않아요). 지난 한 달~앞으로 90일 일정을 볼 때마다 새로 읽고 저장하지 않아요. 비공개 주소는 남에게 알려 주지 마세요. 새어 나갔다면 구글에서 주소를 다시 만들고 여기서 다시 연결해 주세요.</p>
+      <p className="muted small" style={{ margin: 0 }}>읽기만 하고 저장하지 않아요(지난 한 달~앞으로 90일). 비공개 주소가 새어 나갔다면 구글에서 다시 만들고 다시 연결해 주세요.</p>
     </section>
   );
 }
@@ -364,7 +364,7 @@ function NaverCalendarCard({ ncal, onChanged }: { ncal: NaverCal; onChanged: () 
       )}
       {ncal.error && <p className="error small" role="alert" style={{ margin: 0 }}>{ncal.error}</p>}
       {msg && <p className={msg.kind === 'error' ? 'error small' : 'muted small'} role={msg.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{msg.text}</p>}
-      <p className="muted small" style={{ margin: 0 }}>읽기만 해요(네이버 캘린더는 바꾸지 않아요). 메일과 같은 네이버 계정의 애플리케이션 비밀번호로 읽고, 일정은 저장하지 않아요. 가족 캘린더처럼 여기서 안 보고 싶은 것은 체크를 빼 주세요.</p>
+      <p className="muted small" style={{ margin: 0 }}>메일과 같은 애플리케이션 비밀번호로 읽기만 하고 저장하지 않아요. 안 볼 캘린더는 체크를 빼 주세요.</p>
     </section>
   );
 }

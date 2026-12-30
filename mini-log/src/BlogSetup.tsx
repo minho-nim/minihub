@@ -140,11 +140,11 @@ export function MyFontsCard() {
   return (
     <section className="card step" aria-labelledby="myfont-title">
       <h2 id="myfont-title" className="step-title">내 글씨체<span className="step-sub">{mine.length}/3</span></h2>
-      <p className="muted small" style={{ margin: 0 }}>TTF·OTF·WOFF 파일을 올리면 썸네일·카드뉴스·사진 글자에 쓸 수 있어요(8MB까지). 올린 글씨체는 미니허브에 등록되고 다른 계정도 같이 써요('나만 쓰기'로 바꿀 수 있어요).</p>
+      <p className="muted small" style={{ margin: 0 }}>TTF·OTF·WOFF(8MB까지)를 올리면 썸네일·카드뉴스·사진 글자에 써요. 다른 계정도 같이 쓰고, '나만 쓰기'로 바꿀 수 있어요.</p>
       <details className="font-makers">
         <summary className="small"><b>한글 글씨체 받기·고치기(무료)</b></summary>
         <ul className="small">{FONT_MAKERS.map(m => <li key={m.url}><a href={m.url} target="_blank" rel="noopener noreferrer">{m.name}</a> <span className="muted">· {m.note}</span></li>)}</ul>
-        <p className="muted small" style={{ margin: 0 }}>모두 한글이 되는 곳이에요. 내 손글씨로 한글 글씨체 전체(자주 쓰는 글자만 2,350자)를 무료로 만들어 주는 곳은 아직 확인하지 못했어요. 받은 파일(TTF·OTF)을 여기 올리면 돼요.</p>
+        <p className="muted small" style={{ margin: 0 }}>모두 한글이 되는 곳이에요. 받은 TTF·OTF를 여기 올리면 돼요.</p>
       </details>
       {fonts && fonts.length > 0 && (
         <ul className="myfont-list">
