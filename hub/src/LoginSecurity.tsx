@@ -75,6 +75,12 @@ export function LoginSecurity() {
         )}
         {can && <button type="button" className="btn small" style={{ justifySelf: 'start' }} onClick={() => { void addKey(); }} disabled={busy}>이 기기 등록하기</button>}
       </div>
+      {/* 2026-12-30 소유자: Cloudflare 비밀값(USER_CODE_HASHES)에 넣을 해시를 만드는 쪽 바로 열기. 코드는 브라우저 안에서만 계산 */}
+      <div className="setting" role="group" aria-label="로그인 코드 해시">
+        <span className="setting-label">로그인 코드 해시</span>
+        <span className="muted small">새 사람·새 코드를 Cloudflare 비밀값 USER_CODE_HASHES에 넣을 때 써요. 코드는 이 브라우저 안에서만 계산하고 보내지 않아요.</span>
+        <a className="btn ghost small" style={{ justifySelf: 'start' }} href="/code-hash.html" target="_blank" rel="noopener noreferrer">해시 만들기 열기 ↗</a>
+      </div>
       {msg && <p className={msg.kind === 'error' ? 'error small' : 'muted small'} role={msg.kind === 'error' ? 'alert' : 'status'} style={{ margin: 0 }}>{msg.text}</p>}
     </section>
   );

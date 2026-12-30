@@ -619,6 +619,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
     { id: 'n-usage', label: 'AI 사용량', hint: '내 앱별 토큰', group: '화면', run: () => goTo('usage') },
     { id: 'n-ai-link', label: 'AI 연결', hint: 'Claude 연결 주소', group: '화면', run: () => goTo('ai-link') },
     { id: 'n-settings', label: '설정', hint: '이름·테마·Gemini 키', group: '화면', run: () => goTo('settings') },
+    { id: 'n-code-hash', label: '로그인 코드 해시 만들기', hint: 'Cloudflare 비밀값용', group: '화면', run: () => { window.open('/code-hash.html', '_blank', 'noopener'); } },
     { id: 's-all', label: '두 사람 같이 보기', group: '보는 범위', run: () => { setScope('all'); goTo('overview'); } },
     { id: 's-me', label: '나만 보기', group: '보는 범위', run: () => { setScope('me'); goTo('overview'); } },
     ...APPS.map(app => ({ id: `a-${app.id}`, label: `${app.name} 열기`, group: '앱 열기', run: () => { window.location.assign(app.href); } })),

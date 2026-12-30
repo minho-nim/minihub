@@ -1,7 +1,7 @@
 {
   "name": "minihub-hub",
   "private": true,
-  "version": "0.19.14",
+  "version": "0.19.15",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3100 --host=0.0.0.0",

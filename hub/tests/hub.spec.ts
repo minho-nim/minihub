@@ -188,3 +188,14 @@ test('개인 아이디로 로그인(미니로그와 같은 아이디), 긴 코�
   await expect(page.getByRole('heading', { name: /C님/ })).toBeVisible();
   await page.evaluate(async () => { await fetch('/api/login-id', { method: 'DELETE' }); localStorage.removeItem('hub.login.method'); });
 });
+
+test('설정 로그인 칸에서 코드 해시 만들기를 바로 연다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('로그인 코드').fill(CODE_C);
+  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '설정 열기' }).click();
+  const link = page.getByRole('link', { name: /해시 만들기 열기/ });
+  await expect(link).toHaveAttribute('href', '/code-hash.html');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  await expect(popup.getByRole('heading', { name: '로그인 코드 → 해시 만들기' })).toBeVisible();
+});
