@@ -1,3 +1,4 @@
+import { Haruchi, HaruchiLogin } from './Haruchi';
 import clawIcon from '../../minoclaw/assets/minoclaw.svg';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { CommandPalette, openPalette, type Command } from './CommandPalette';
@@ -58,6 +59,8 @@ export default function App() {
     );
   }
   const me = state.me;
+  const request = /^#haruchi\/([a-f0-9]{64})$/.exec(location.hash);
+  if (request) return <HaruchiLogin user={me.user} name={me.name} challenge={request[1]} />;
   return (
     <NamesContext.Provider value={me.names}>
       <Home me={me} onLogout={() => setState({ kind: 'login' })} onMe={next => setState({ kind: 'ready', me: { ...me, ...next, names: { ...me.names, [me.user]: next.name ?? me.name } } })} />
@@ -658,6 +661,7 @@ function Home({ me, onLogout, onMe }: { me: Me; onLogout: () => void; onMe: (nex
             </div>
           </div>
 
+          {scope === "me" && <Haruchi key={me.user} user={me.user} />}
           {scope === 'all' ? <OverviewTop {...overview} month={month} onUsage={() => goTo('usage')} onCompare={() => goTo('compare')} /> : (
           <div className="kpis">
             <div className="card kpi">
