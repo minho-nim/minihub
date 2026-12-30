@@ -1,3 +1,4 @@
+import { beginHub, rememberLogout, tryHub } from './hubSession';
 import type { ThumbText } from './thumbDraw';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { askConfirm } from './confirm';
@@ -159,7 +160,8 @@ export default function App() {
   const load = useCallback(async () => {
     try {
       const me = await api<Me | { user: null }>('/api/me');
-      if (me.user) applyTheme((me as Me).theme); // hub 설정에서 고른 테마
+      if (!me.user && await tryHub()) return;
+      if (me.user) { rememberLogout(false); applyTheme((me as Me).theme); } // hub 설정에서 고른 테마
       setUiPrefs(me.user ? (me as Me).ui : null); // 계정의 화면 설정(밑줄·첫 안내)
       setState(me.user ? { kind: 'ready', me: me as Me } : { kind: 'login' });
     } catch (error) {
@@ -260,6 +262,7 @@ function Login({ onDone }: { onDone: () => void }) {
         </>}
         {error && <p id="code-error" className="error" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
+        {location.origin===APP_LINKS.minilog && <button type="button" className="btn" disabled={busy} onClick={()=>void beginHub(true).catch(()=>setError('미니허브에 연결하지 못했어요.'))}>미니허브로 계속</button>}
         {/* U7-B(2026-12-06 소유자): 소개는 체험 모드로. 정해진 예시로 써 보는 시늉만(서버·AI 안 부름) */}
         <a className="btn ghost" href="/demo">로그인 없이 체험해 보기</a>
       </form>
@@ -411,6 +414,7 @@ function Workspace({ me, onLogout, onRenamed }: { me: Me; onLogout: () => void; 
   }
 
   async function logout() {
+    rememberLogout(true);
     beginLogout(); // 오는 중인 요청은 멈추고, 로그아웃이 끝날 때까지 새 요청도 막는다
     try { await api('/api/logout', { method: 'POST', body: {} }); } catch { /* 화면은 로그아웃 */ }
     onLogout();
