@@ -54,14 +54,15 @@ test('프리셋·카테고리·설정의 미저장 변경 보호와 즐겨찾기
 });
 
 test('여러 날짜 선택에서 제목·시간·메모 보존 후 일괄 등록, 종료 시간 검증', async ({ page }) => {
+  const target = new Date(Date.now() + 10 * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }); // 오늘과 겹치지 않게(고정 날짜 '2026-12-31'은 그날 깨짐, 2026-12-31)
   const dialog = await open(page); await dialog.getByLabel('일정 제목', { exact: true }).fill('여러 날짜 일정'); const date = await readDate(dialog, '일정 날짜');
   await dialog.getByRole('checkbox', { name: '종일 (시간 없음)' }).uncheck(); await setTime(dialog, '시작 시간', '14:30'); await setTime(dialog, '종료 시간', '13:30');
   await pickCategory(dialog);await dialog.getByRole('button', { name: '등록', exact: true }).click(); await expect(dialog.getByRole('alert')).toContainText('종료 시간'); await setTime(dialog, '종료 시간', '15:30');
   await dialog.getByRole('button', { name: '+ 상세 옵션 (메모)', exact: true }).click(); await dialog.getByPlaceholder('상세 내용을 메모하세요').fill('날짜를 바꿔도 유지');
-  await dialog.getByRole('button', { name: '여러 날짜 선택', exact: true }).click(); const panel = page.locator('[data-schedule-panel]'); await chooseMultipleDate(panel,'2026-12-31'); await panel.getByRole('button',{name:'2일 선택 완료',exact:true}).click();
+  await dialog.getByRole('button', { name: '여러 날짜 선택', exact: true }).click(); const panel = page.locator('[data-schedule-panel]'); await chooseMultipleDate(panel,target); await panel.getByRole('button',{name:'2일 선택 완료',exact:true}).click();
   await expect(dialog.getByLabel('일정 제목', { exact: true })).toHaveValue('여러 날짜 일정'); await expect(dialog.getByPlaceholder('상세 내용을 메모하세요')).toHaveValue('날짜를 바꿔도 유지');
   await dialog.getByRole('button', { name: '2개 등록', exact: true }).click(); await expect(dialog).toHaveCount(0);
-  const items = (await data(page)).schedules; expect(items.map(s => s.date).sort()).toEqual([date, '2026-12-31'].sort()); for (const item of items) expect(item).toMatchObject({ title: '여러 날짜 일정', startTime: '14:30', endTime: '15:30', memo: '날짜를 바꿔도 유지' });
+  const items = (await data(page)).schedules; expect(items.map(s => s.date).sort()).toEqual([date, target].sort()); for (const item of items) expect(item).toMatchObject({ title: '여러 날짜 일정', startTime: '14:30', endTime: '15:30', memo: '날짜를 바꿔도 유지' });
 });
 
 test('삭제 확인·실행 취소, 완료 반영, 검색 편집 후 검색어와 이전 화면 복귀', async ({ page }) => {
