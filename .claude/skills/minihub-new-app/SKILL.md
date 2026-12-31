@@ -56,13 +56,14 @@ metadata:
    - `api/login.ts` → `loginHandler('<키>')` (아이디·비밀번호와 긴 코드 둘 다 받음, 잠금 포함)
    - `api/logout.ts` → `logoutHandler()`
    - `api/login-id.ts` → `loginIdHandler('<키>')`
-   - `api/me.ts` → `sessionFor(request, env.DB, '<키>')`, 로그인 전이면 `{ user: null }`(콘솔 오류 없게)
+   - `api/me.ts` → `sessionFor(request, env.DB, '<키>')` + `renewCookie`(연장 쿠키를 응답에 붙임), 로그인 전이면 `{ user: null }`(콘솔 오류 없게)
    - `_passkey.ts` → `passkeyApi({ app: '<키>', rpName: '<한글 이름>', lib: {...} })`
    - `api/passkey/{login-options,login,register-options,register}.ts`, `api/passkeys.ts`(GET·DELETE)
    - 그 밖의 API는 모두 `requireSession(ctx, '<키>')`로 시작하고 쿼리마다 `user = ?`
 4. **화면(src)**
    - `src/passkey.ts`: hub 것 복사
-   - 로그인 화면: hub `src/App.tsx`의 `Login`(아이디/긴 코드 탭 + "얼굴·지문으로 들어가기")
+   - 로그인 화면: hub `src/App.tsx`의 `Login`을 복사한다. 순서는 입력 칸 → "로그아웃할 때까지 이 기기에서 로그인 상태를 유지해요." → 로그인 → "Face ID · 지문으로 로그인" → 맨 아래 `.login-switch`의 '아이디 로그인/코드 로그인' 전환(위쪽 탭 없음). 회원가입 버튼은 아직 없다(보류)
+   - 로그인 유지: `api/me.ts`에서 `renewCookie`를 불러 앱을 열 때마다 세션을 400일로 다시 늘린다(로그아웃할 때만 끝남, 2026-12-31 소유자 결정)
    - 설정: hub `src/LoginSecurity.tsx`(아이디·비밀번호 정하기, 이 기기 등록·지우기)를 설정 화면에 넣는다
 5. **보안 헤더**: hub `public/_headers`를 그대로. 외부 출처가 꼭 필요하면 그 출처만 더하고 이유를 적는다
 6. **시험**
