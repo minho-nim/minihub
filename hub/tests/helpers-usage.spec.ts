@@ -11,7 +11,7 @@ for (const width of [1400, 390]) test(`도우미 사용(3A+3B, ${width}px): 사�
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.locator('.scope')).toBeVisible();
   const file = readdirSync(D1_DIR).find(f => f.endsWith('.sqlite') && f !== 'metadata.sqlite')!;
   const db = new DatabaseSync(`${D1_DIR}/${file}`);

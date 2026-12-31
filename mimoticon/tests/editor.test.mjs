@@ -46,7 +46,7 @@ test('이마·볼·턱 편집, 장면 저장과 두 플랫폼 제출용 ZIP', as
           return route.fulfill({ json: { ok: true } });
         });
         await page.goto(`http://127.0.0.1:${address.port}/`);
-        await page.getByRole('button', { name: '긴 코드', exact: true }).click();
+        await page.getByRole('button', { name: '코드 로그인', exact: true }).click();
         await page.getByLabel('로그인 코드').fill('테스트');
         await page.getByRole('button', { name: '로그인', exact: true }).click();
         await page.getByRole('heading', { name: '내 작업', exact: true }).waitFor();

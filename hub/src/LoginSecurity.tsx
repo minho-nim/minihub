@@ -38,7 +38,7 @@ export function LoginSecurity() {
   const addKey = () => run(async () => {
     if (!(await passkeyRegister(deviceName()))) return;
     setKeys((await api<{ keys: Key[] }>('/api/passkeys')).keys);
-    setMsg({ kind: 'info', text: '이 기기를 등록했어요. 다음부터 로그인 화면에서 "얼굴·지문으로 들어가기"를 누르세요.' });
+    setMsg({ kind: 'info', text: '이 기기를 등록했어요. 다음부터 로그인 화면에서 "Face ID · 지문으로 로그인"를 누르세요.' });
   });
   const removeKey = (k: Key) => run(async () => { setKeys((await api<{ keys: Key[] }>(`/api/passkeys?id=${encodeURIComponent(k.id)}`, { method: 'DELETE' })).keys); });
 

@@ -6,7 +6,7 @@ import { CODE_C, CODE_D } from '../playwright.config';
 // 글씨체 같이 쓰기(소유자 결정 2026-11-30): 미니로그에서 올린 글씨체가 허브에 등록, 같이 쓰기면 다른 계정에도 보임, 주인만 바꿈
 const D1_DIR = '.wrangler/test-state/v3/d1/miniflare-D1DatabaseObject';
 test('글씨체: 허브에 두 계정 글씨체, 내 것만 같이 쓰기를 끄고 켬, 끄면 상대에게 안 보임', async ({ page, browser }) => {
-  await page.goto('/'); await page.getByLabel('로그인 코드').fill(CODE_C); await page.getByRole('button', { name: '로그인' }).click();
+  await page.goto('/'); await page.getByLabel('로그인 코드').fill(CODE_C); await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.locator('.scope')).toBeVisible();
   const db = new DatabaseSync(`${D1_DIR}/${readdirSync(D1_DIR).find(f => f.endsWith('.sqlite') && f !== 'metadata.sqlite')}`);
   db.exec("DELETE FROM minilog_fonts WHERE id LIKE '00000000-0000-4000-8000-00000000000%'");
@@ -25,7 +25,7 @@ test('글씨체: 허브에 두 계정 글씨체, 내 것만 같이 쓰기를 끄
   await mine.getByRole('checkbox', { name: '같이 쓰기' }).uncheck();
   await expect.poll(() => (db.prepare("SELECT shared FROM minilog_fonts WHERE id = '00000000-0000-4000-8000-000000000001'").get() as { shared: number }).shared).toBe(0);
   const other = await (await browser.newContext()).newPage();
-  await other.goto('/'); await other.getByLabel('로그인 코드').fill(CODE_D); await other.getByRole('button', { name: '로그인' }).click();
+  await other.goto('/'); await other.getByLabel('로그인 코드').fill(CODE_D); await other.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(other.locator('.scope')).toBeVisible();
   await other.getByRole('button', { name: '설정 열기' }).click();
   const otherPanel = other.getByRole('region', { name: '글씨체' });

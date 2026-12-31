@@ -10,7 +10,7 @@ test('계정: 통합 대시보드에서 두 사람의 블로그·SNS 아이디�
   expect((await request.get('/api/accounts')).status()).toBe(401);
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('heading', { name: /님, 오늘도 반가워요/ })).toBeVisible();
   const db = new DatabaseSync(dbFile());
   db.prepare("INSERT OR REPLACE INTO minilog_accounts (user, platform, handle, updated_at) VALUES ('D', 'instagram', 'd_daily.log', 1)").run();

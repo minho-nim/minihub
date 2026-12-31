@@ -40,7 +40,7 @@ function account(panel: HTMLElement, status:HTMLElement) {
     panel.append(button);
   }
   if (passkeySupported()) add('이 기기 얼굴·지문 등록', async () => {
-    if (await passkeyRegister(deviceName())) message.textContent = '이 기기를 등록했어요. 다음부터 로그인 화면에서 "얼굴·지문으로 들어가기"를 누르세요.';
+    if (await passkeyRegister(deviceName())) message.textContent = '이 기기를 등록했어요. 다음부터 로그인 화면에서 "Face ID · 지문으로 로그인"를 누르세요.';
   });
   panel.append(message);
   panel.append(status);

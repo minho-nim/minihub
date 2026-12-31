@@ -80,7 +80,7 @@ export function SettingsBoard({ me, scope, setScope, onMe }: { me: MeLite; scope
           </div>
           <div className="setting">
             <span className="setting-label">로그인</span>
-            <span className="small muted">사용자 {me.user} · 쓰는 동안 계속(30일 동안 안 쓰면 다시 로그인)</span>
+            <span className="small muted">사용자 {me.user} · 로그아웃을 누를 때까지 계속</span>
           </div>
         </div>
       </div>

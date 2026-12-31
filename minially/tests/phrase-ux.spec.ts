@@ -127,6 +127,7 @@ test('모바일 긴 프리셋 전체 확인, 작은 화면 저장 버튼·한국
 });
 
 test('전체 앱: 제목만 저장·수정·검색·날짜 복사·이동·삭제와 새로고침', async ({ page }) => {
+  const target = new Date(Date.now() + 10 * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }); // 오늘과 겹치지 않게(고정 날짜 '2026-12-31'은 그날 깨짐, 2026-12-31)
   test.setTimeout(60000); // 단계가 많아 동시 실행 시 30초를 넘길 수 있음
   const dialog = await seed(page);
   await dialog.getByLabel('일정 제목', { exact: true }).fill('전체 흐름 일정');
@@ -144,8 +145,8 @@ test('전체 앱: 제목만 저장·수정·검색·날짜 복사·이동·삭�
   // 복사 직후 목록이 다시 그려지는 중에 누르면 놓칠 수 있어, 이동 창이 뜰 때까지 다시 누른다
   const moveDialog = page.getByRole('dialog', { name: '일정 이동 / 복사', exact: true });
   await expect(async () => { if (!(await moveDialog.isVisible())) await sheet.locator('[data-day-schedule]').filter({ hasText: '전체 흐름 일정 수정' }).first().getByRole('button', { name: '전체 흐름 일정 수정 이동/복사' }).click({ timeout: 2000 }); await expect(moveDialog).toBeVisible({ timeout: 2000 }); }).toPass();
-  await chooseDate(page, '대상 날짜', '2026-12-31'); await page.getByRole('button', { name: '이동', exact: true }).click();
-  await expect.poll(async () => (await data(page)).schedules.find(s => s.title === '전체 흐름 일정 수정' && s.date === '2026-12-31')?.date).toBe('2026-12-31');
+  await chooseDate(page, '대상 날짜', target); await page.getByRole('button', { name: '이동', exact: true }).click();
+  await expect.poll(async () => (await data(page)).schedules.find(s => s.title === '전체 흐름 일정 수정' && s.date === target)?.date).toBe(target);
   expect((await data(page)).schedules.filter(s => s.title === '전체 흐름 일정 수정' && s.date === initialDate)).toHaveLength(0);
   await page.reload({ waitUntil: 'domcontentloaded' }); await page.getByRole('button', { name: '일정 검색', exact: true }).click(); await page.getByRole('searchbox', {name:'일정 검색어',exact:true}).fill('전체 흐름 일정 수정'); await expect(page.getByText('2건', { exact: true })).toBeVisible();
   await page.getByText('전체 흐름 일정 수정', { exact: true }).last().click(); const deleting = page.getByRole('dialog', { name: '일정 수정', exact: true }); await deleting.getByTitle('일정 삭제', { exact: true }).click(); await deleting.getByRole('group', { name: '일정 삭제 확인' }).getByRole('button', { name: '삭제', exact: true }).click(); await expect(deleting).toHaveCount(0);

@@ -8,7 +8,7 @@ const D1_DIR = '.wrangler/test-state/v3/d1/miniflare-D1DatabaseObject';
 test('월간 보고: C·D 합계, 사람별 비교(지난달 대비), 각자 요약·TOP 3, PDF 서식', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.locator('.scope')).toBeVisible();
   const file = readdirSync(D1_DIR).find(f => f.endsWith('.sqlite') && f !== 'metadata.sqlite');
   const db = new DatabaseSync(`${D1_DIR}/${file}`);
@@ -73,7 +73,7 @@ test('월간 보고 API: 로그인 필요, 잘못된 달 400', async ({ request,
   expect((await request.get('/api/report')).status()).toBe(401);
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.locator('.scope')).toBeVisible();
   expect(await page.evaluate(async () => (await fetch('/api/report?month=2026-1')).status)).toBe(400);
   const data = await page.evaluate(async () => (await fetch('/api/report?month=2026-11')).json());
@@ -83,7 +83,7 @@ test('월간 보고 API: 로그인 필요, 잘못된 달 400', async ({ request,
 test('월별 비교: 사람별 12개월·누적 합계가 각자 월간 보고와 같고, 숫자를 바꿔 볼 수 있다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.locator('.scope')).toBeVisible();
   const { histories, reports, bad } = await page.evaluate(async () => {
     const h = await (await fetch('/api/history')).json();

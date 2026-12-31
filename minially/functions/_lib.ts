@@ -52,7 +52,6 @@ export async function spaceFor(request: Request, env: Env) {
 /* ---------- 아이디·얼굴·지문으로 들어온 기기의 토큰(2026-12-06 소유자 "미니로그 방식 로그인을 미니어리에도") ----------
  * 로그인하면 서버가 기기마다 긴 토큰을 하나 주고, 앱은 그것을 코드 자리에 넣어 그대로 동기화한다(코드 형식·공간은 그대로).
  * 서버에는 토큰 해시와 사용자 이름만 둔다. 데이터 공간은 그 사용자의 미니허브 코드 공간(USER_CODE_HASHES)이다. */
-const TOKEN_IDLE_MS = 180 * 86400000;
 const DAY_MS = 86400000;
 
 /** USER_CODE_HASHES의 사용자 → 그 코드의 데이터 공간 */
@@ -72,13 +71,12 @@ export function userForCodeHash(env: Env, hash: string) {
   return null;
 }
 
-/** 토큰 해시로 사용자 찾기(180일 안 쓰면 지운다, 쓴 날은 하루 한 번만 적는다) */
+/** 토큰 해시로 사용자 찾기(로그아웃할 때만 지운다, 2026-12-31 소유자 "로그아웃 누를 때만". 쓴 날은 하루 한 번만 적는다) */
 export async function userForToken(db: D1Database, hash: string) {
   await ensureSchema(db);
   const row = await db.prepare('SELECT user, last_used_at FROM minially_tokens WHERE token_hash = ?').bind(hash).first<{ user: string; last_used_at: number }>();
   if (!row) return null;
   const now = Date.now();
-  if (now - row.last_used_at > TOKEN_IDLE_MS) { await db.prepare('DELETE FROM minially_tokens WHERE token_hash = ?').bind(hash).run(); return null; }
   if (now - row.last_used_at > DAY_MS) await db.prepare('UPDATE minially_tokens SET last_used_at = ? WHERE token_hash = ?').bind(now, hash).run();
   return row.user;
 }
@@ -102,7 +100,6 @@ export async function issueToken(db: D1Database, user: string) {
   const token = [...bytes].map(b => ALPHABET[b % 32]).join('').match(/.{4}/g)!.join('-');
   const now = Date.now();
   await db.batch([
-    db.prepare('DELETE FROM minially_tokens WHERE last_used_at < ?').bind(now - TOKEN_IDLE_MS),
     db.prepare('INSERT INTO minially_tokens (token_hash, user, created_at, last_used_at) VALUES (?, ?, ?, ?)').bind(await sha256Hex(normalizeCode(token)), user, now, now),
   ]);
   return token;

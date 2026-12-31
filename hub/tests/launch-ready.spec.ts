@@ -5,7 +5,7 @@ import { CODE_C } from '../playwright.config';
 async function login(page: Page) {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.locator('.scope')).toBeVisible();
 }
 

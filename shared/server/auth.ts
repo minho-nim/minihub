@@ -5,7 +5,10 @@ export type AppName = 'hub' | 'minilog' | 'mimoticon' | 'minoclaw';
 export const USERS = ['C', 'D'] as const;
 export type UserName = (typeof USERS)[number];
 
-const SESSION_DAYS = 30;
+// 로그인은 로그아웃을 누를 때만 끝난다(2026-12-31 소유자 "무조건 자동연장되면서 절대 안 풀리게").
+// 쿠키 기간은 브라우저 최대(400일)로 두고, 앱을 열 때마다(하루 한 번) 다시 400일로 늘린다.
+const SESSION_DAYS = 400;
+const RENEW_AFTER_MS = 86400000;
 const COOKIE = 'mh_session';
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_FAILURES = 20;
@@ -134,14 +137,14 @@ export async function sessionFor(request: Request, db: D1Database, app: AppName)
   return { user: row.user, app: row.app };
 }
 
-/** 로그인 유지: 남은 기간이 SESSION_DAYS의 절반보다 짧으면 다시 SESSION_DAYS로 늘린 쿠키를 돌려준다(쓰는 동안은 로그아웃되지 않게). */
+/** 로그인 유지: 마지막으로 늘린 지 하루가 지났으면 다시 SESSION_DAYS로 늘린 쿠키를 돌려준다(로그아웃을 누르기 전에는 풀리지 않게). */
 export async function renewCookie(request: Request, db: D1Database): Promise<string | null> {
   const token = readCookie(request, COOKIE);
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
   const hash = await sha256Hex(token);
   const row = await db.prepare('SELECT expires_at FROM hub_sessions WHERE token_hash = ?').bind(hash).first<{ expires_at: number }>();
   const now = Date.now();
-  if (!row || row.expires_at <= now || row.expires_at - now > (SESSION_DAYS / 2) * 86400000) return null;
+  if (!row || row.expires_at <= now || row.expires_at - now > SESSION_DAYS * 86400000 - RENEW_AFTER_MS) return null;
   await db.prepare('UPDATE hub_sessions SET expires_at = ? WHERE token_hash = ?').bind(now + SESSION_DAYS * 86400000, hash).run();
   return cookieHeader(request, token, SESSION_DAYS * 86400);
 }

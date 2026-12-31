@@ -233,11 +233,6 @@ function Login({ onDone }: { onDone: () => void }) {
         </div>
         {/* U7-A(2026-12-06): 처음 온 사람에게 무엇을 하는 앱인지 한 줄 */}
         <p className="login-intro small">블로그 원고·사진·협찬 일정을 한곳에서 챙겨요. AI가 초안과 점검을 돕고, 올리기·답장은 직접 해요.</p>
-        {passkeySupported() && <button type="button" className="btn" onClick={() => { void withPasskey(); }} disabled={busy}>얼굴·지문으로 들어가기</button>}
-        <div className="style-tabs" role="group" aria-label="들어가는 방법">
-          <button type="button" aria-pressed={method === 'id'} onClick={() => { setMethod('id'); setError(''); }}>아이디</button>
-          <button type="button" aria-pressed={method === 'code'} onClick={() => { setMethod('code'); setError(''); }}>긴 코드</button>
-        </div>
         {method === 'id' ? <>
           <div className="field">
             <label htmlFor="login-id">아이디</label>
@@ -257,11 +252,17 @@ function Login({ onDone }: { onDone: () => void }) {
               <input id="code" name="password" className="input" type={showCode ? 'text' : 'password'} value={code} onChange={e => setCode(e.target.value)} autoComplete="current-password" autoCapitalize="characters" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? 'code-error' : 'code-help'} />
               <button type="button" className="btn ghost small" onClick={() => setShowCode(v => !v)} aria-pressed={showCode}>{showCode ? '숨기기' : '보기'}</button>
             </div>
-            <p id="code-help" className="muted small" style={{ margin: 0 }}>브라우저가 "비밀번호 저장"을 물으면 저장하세요. 다음부터 이 기기에서 자동으로 채워져요. 한 번 로그인하면 쓰는 동안 계속 유지돼요.</p>
+            <p id="code-help" className="muted small" style={{ margin: 0 }}>브라우저가 "비밀번호 저장"을 물으면 저장하세요. 다음부터 이 기기에서 자동으로 채워져요.</p>
           </div>
         </>}
+        <p className="muted small" style={{ margin: 0 }}>로그아웃할 때까지 이 기기에서 로그인 상태를 유지해요.</p>
         {error && <p id="code-error" className="error" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
+        {passkeySupported() && <button type="button" className="btn" onClick={() => { void withPasskey(); }} disabled={busy}>Face ID · 지문으로 로그인</button>}
+        {/* 2026-12-31 소유자 구조: 로그인 → Face ID → 아래에 다른 방법. 회원가입은 아직 없어 보류(버튼 자리 비움) */}
+        <div className="login-switch" role="group" aria-label="들어가는 방법">
+          <button type="button" className="btn ghost" onClick={() => { setMethod(method === 'id' ? 'code' : 'id'); setError(''); }}>{method === 'id' ? '코드 로그인' : '아이디 로그인'}</button>
+        </div>
         {location.origin===APP_LINKS.minilog && <button type="button" className="btn" disabled={busy} onClick={()=>void beginHub(true).catch(()=>setError('미니허브에 연결하지 못했어요.'))}>미니허브로 계속</button>}
         {/* U7-B(2026-12-06 소유자): 소개는 체험 모드로. 정해진 예시로 써 보는 시늉만(서버·AI 안 부름) */}
         <a className="btn ghost" href="/demo">로그인 없이 체험해 보기</a>

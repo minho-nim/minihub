@@ -91,11 +91,6 @@ function Login({ onDone }: { onDone: () => void }) {
           <h1 style={{ margin: 0, fontSize: '1.3rem' }}>미모티콘 로그인</h1>
           <p className="muted small" style={{ margin: 0 }}>{method === 'id' ? '미니허브와 같은 아이디로 들어가요' : '긴 코드를 입력해 주세요'}</p>
         </div>
-        {passkeySupported() && <button type="button" className="btn" onClick={() => { void withPasskey(); }} disabled={busy}>얼굴·지문으로 들어가기</button>}
-        <div className="seg" role="group" aria-label="들어가는 방법">
-          <button type="button" aria-pressed={method === 'id'} onClick={() => { setMethod('id'); setError(''); }}>아이디</button>
-          <button type="button" aria-pressed={method === 'code'} onClick={() => { setMethod('code'); setError(''); }}>긴 코드</button>
-        </div>
         {method === 'id' ? <>
           <div className="field">
             <label htmlFor="login-id">아이디</label>
@@ -104,7 +99,7 @@ function Login({ onDone }: { onDone: () => void }) {
           <div className="field">
             <label htmlFor="login-pw">비밀번호</label>
             <input id="login-pw" name="password" className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" maxLength={64} aria-invalid={!!error} aria-describedby={error ? 'code-error' : 'id-help'} />
-            <p id="id-help" className="muted small" style={{ margin: 0 }}>아이디가 없으면 긴 코드로 들어온 뒤 아래 '로그인' 칸에서 만들어요(미니허브·미니로그·미니어리와 같은 아이디).</p>
+            <p id="id-help" className="muted small" style={{ margin: 0 }}>아이디가 없으면 긴 코드로 들어온 뒤 설정의 '로그인' 칸에서 만들어요(미니허브·미니로그·미니어리와 같은 아이디).</p>
           </div>
         </> : <>
           <input type="text" name="username" autoComplete="username" value="minihub" readOnly hidden />
@@ -116,8 +111,14 @@ function Login({ onDone }: { onDone: () => void }) {
             </div>
           </div>
         </>}
+        <p className="muted small" style={{ margin: 0 }}>로그아웃할 때까지 이 기기에서 로그인 상태를 유지해요.</p>
         {error && <p id="code-error" className="error" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={busy}>{busy ? '확인하는 중…' : '로그인'}</button>
+        {passkeySupported() && <button type="button" className="btn" onClick={() => { void withPasskey(); }} disabled={busy}>Face ID · 지문으로 로그인</button>}
+        {/* 2026-12-31 소유자 구조: 로그인 → Face ID → 아래에 다른 방법. 회원가입은 아직 없어 보류(버튼 자리 비움) */}
+        <div className="login-switch" role="group" aria-label="들어가는 방법">
+          <button type="button" className="btn ghost" onClick={() => { setMethod(method === 'id' ? 'code' : 'id'); setError(''); }}>{method === 'id' ? '코드 로그인' : '아이디 로그인'}</button>
+        </div>
       </form>
     </main>
   );
