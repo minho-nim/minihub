@@ -10,7 +10,7 @@ test('로그인 후 대시보드에 본인 정보만 보이고 로그아웃된�
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_D);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'D님, 오늘도 반가워요' })).toBeVisible();
   await page.getByRole('button', { name: '나만', exact: true }).click();
   // D는 키가 없어서 연결 안 됨 + 연결 방법 안내
@@ -34,7 +34,7 @@ test('설정 서랍을 열자마자 로그아웃해도 401 오류가 남지 않�
   await page.route(/\/api\/(people|accounts|fonts|ai-link|login-id|passkeys)$/, async r => { await new Promise(ok => setTimeout(ok, 400)); await r.continue().catch(() => {}); });
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_D);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'D님, 오늘도 반가워요' })).toBeVisible();
   await page.getByRole('button', { name: '설정 열기' }).click();
   await page.getByRole('button', { name: '로그아웃' }).click();
@@ -46,7 +46,7 @@ test('설정 서랍을 열자마자 로그아웃해도 401 오류가 남지 않�
 test('사용자 C는 Gemini 연결됨으로 보인다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await page.getByRole('button', { name: '나만', exact: true }).click();
   await expect(page.locator('.kpi .value.ok')).toHaveText('연결됨');
 });
@@ -57,7 +57,7 @@ test('통합 대시보드에 C·D 합계와 사용자별 숫자가 보이고, �
   expect(file).toBeTruthy();
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.locator('.scope')).toBeVisible(); // 로그인하면서 표가 만들어진 뒤에 넣는다
   const db = new DatabaseSync(`${D1_DIR}/${file}`);
   const now = Date.now();
@@ -167,7 +167,7 @@ for (const [name, width] of [['PC', 1400], ['휴대폰', 400]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await page.getByLabel('로그인 코드').fill(CODE_C);
-    await page.getByRole('button', { name: '로그인' }).click();
+    await page.getByRole('button', { name: '로그인', exact: true }).click();
     await expect(page.locator('main.main')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
@@ -176,15 +176,15 @@ for (const [name, width] of [['PC', 1400], ['휴대폰', 400]] as const) {
 test('개인 아이디로 로그인(미니로그와 같은 아이디), 긴 코드도 그대로', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('heading', { name: /C님/ })).toBeVisible();
   expect(await page.evaluate(async () => (await fetch('/api/login-id', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'hub-c', password: 'secret1' }) })).status)).toBe(200);
   await page.getByRole('button', { name: '설정 열기' }).click(); // 로그아웃은 설정 서랍 안
   await page.getByRole('button', { name: '로그아웃' }).click();
-  await page.getByRole('group', { name: '들어가는 방법' }).getByRole('button', { name: '아이디' }).click();
+  await page.getByRole('group', { name: '들어가는 방법' }).getByRole('button', { name: '아이디 로그인' }).click();
   await page.getByLabel('아이디', { exact: true }).fill('hub-c');
   await page.getByLabel('비밀번호').fill('secret1');
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('heading', { name: /C님/ })).toBeVisible();
   await page.evaluate(async () => { await fetch('/api/login-id', { method: 'DELETE' }); localStorage.removeItem('hub.login.method'); });
 });
@@ -192,7 +192,7 @@ test('개인 아이디로 로그인(미니로그와 같은 아이디), 긴 코�
 test('설정 로그인 칸에서 코드 해시 만들기를 바로 연다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await page.getByRole('button', { name: '설정 열기' }).click();
   const link = page.getByRole('link', { name: /해시 만들기 열기/ });
   await expect(link).toHaveAttribute('href', '/code-hash.html');

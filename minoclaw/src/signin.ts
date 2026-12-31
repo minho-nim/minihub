@@ -10,7 +10,7 @@ key.hidden = !passkeySupported();
 toggle.addEventListener('click', () => {
   credentials.hidden = credentials.disabled = code.hidden;
   code.hidden = code.disabled = !credentials.hidden;
-  toggle.textContent = code.hidden ? '긴 코드로 로그인' : '아이디로 로그인';
+  toggle.textContent = code.hidden ? '코드 로그인' : '아이디 로그인';
   message.value = '';
   form.querySelector<HTMLInputElement>('fieldset:not([hidden]) input')!.focus();
 });

@@ -98,7 +98,7 @@ test('C와 D 모두 로그인하며 다른 계정의 기록과 중복 전송을 
   assert.equal(response.status,200)
   cookie=response.headers.get('set-cookie').split(';')[0]
   assert.equal((await asset()).status,200)
-  const persistent=resp=>['Max-Age=2592000','Secure','HttpOnly','SameSite=Lax','Path=/'].every(part=>resp.headers.get('set-cookie')?.includes(part))
+  const persistent=resp=>['Max-Age=34560000','Secure','HttpOnly','SameSite=Lax','Path=/'].every(part=>resp.headers.get('set-cookie')?.includes(part))
   assert.ok(persistent(response))
   for(const path of ['signin','signin/','signin.html','signin?next=https://example.org']){
     const resume=await signIn(path)

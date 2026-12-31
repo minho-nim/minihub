@@ -143,6 +143,8 @@ table.usage th:first-child, table.usage td:first-child { text-align: left; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .login-hero { display: grid; justify-items: center; gap: 6px; text-align: center; padding-top: 4px; }
 .login-line { margin: 0; font-size: 1.2rem; color: var(--muted); }
+.login-switch { display: flex; }
+.login-switch .btn { flex: 1; }
 .code-row { display: flex; gap: 6px; align-items: center; }
 .code-row .input { flex: 1; min-width: 0; }
 

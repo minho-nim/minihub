@@ -6,7 +6,7 @@ async function login(page: Page, code: string) {
   await page.addInitScript(() => { try { localStorage.setItem('minilog.stuck.off', '1'); localStorage.setItem('minilog.intro.off', '1'); if (!localStorage.getItem('minilog.editor.expmore')) localStorage.setItem('minilog.editor.expmore', '1'); if (!localStorage.getItem('minilog.editor.mode')) localStorage.setItem('minilog.editor.mode', 'all'); if (!localStorage.getItem('minilog.today.more')) localStorage.setItem('minilog.today.more', '1'); if (!localStorage.getItem('minilog.editor.tools')) localStorage.setItem('minilog.editor.tools', '1'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); } catch { /* 없음 */ } }); // 일부러 오류를 내는 시험이라 막힘 안내는 끈다
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(code);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('button', { name: '새 원고' })).toBeVisible();
 }
 
@@ -16,11 +16,11 @@ test('틀린 코드는 거절하고, 맞는 코드로 로그인·로그아웃한
   await page.addInitScript(() => localStorage.setItem('minilog.intro.off', '1')); // 원고가 없으면 뜨는 첫 실행 안내 창이 로그아웃 버튼을 가리지 않게
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill('WRONG-CODE-0000');
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('코드가 맞지 않습니다.');
   errors.length = 0; // 틀린 코드의 401은 일부러 낸 것
   await page.getByLabel('로그인 코드').fill(CODE_C.toLowerCase());
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByText('사용자 C', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText('사용자 C', { exact: true })).toBeVisible();
@@ -39,7 +39,7 @@ test('서버가 느려도 로그아웃 뒤 401 오류가 남지 않는다(로그
   await page.route(/\/api\/(?!login|me$).*/, async r => { await new Promise(ok => setTimeout(ok, 300)); await r.continue().catch(() => {}); });
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C.toLowerCase());
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByText('사용자 C', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText('사용자 C', { exact: true })).toBeVisible();
@@ -49,7 +49,7 @@ test('서버가 느려도 로그아웃 뒤 401 오류가 남지 않는다(로그
   expect(bad).toEqual([]);
   // 다시 로그인하면 요청이 다시 열린다
   await page.getByLabel('로그인 코드').fill(CODE_C.toLowerCase());
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByText('사용자 C', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '새 원고' })).toBeVisible();
 });

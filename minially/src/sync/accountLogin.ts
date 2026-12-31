@@ -31,7 +31,7 @@ export async function loginWithId(id: string, password: string) {
 
 /** 로그아웃할 때 이 기기 토큰을 서버에서 지운다(실패해도 로그아웃은 된다) */
 export async function forgetToken(token: string) {
-  try { await post('api/login-token', { logout: true }, token); } catch { /* 180일 안 쓰면 서버가 지운다 */ }
+  try { await post('api/login-token', { logout: true }, token); } catch { /* 서버에 못 알려도 이 기기의 토큰은 지운다 */ }
 }
 
 const cancelled = (e: unknown) => e instanceof Error && (e.name === 'NotAllowedError' || e.name === 'AbortError');

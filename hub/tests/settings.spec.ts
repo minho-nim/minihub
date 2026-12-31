@@ -20,7 +20,7 @@ test('로그인 화면: 코드 입력 안내, 브라우저 비밀번호 저장�
 test('설정: 이름 바꾸기·화면 테마·처음 볼 대시보드, 잘못된 이름은 거절', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'C님, 오늘도 반가워요' })).toBeVisible();
   await page.getByRole('button', { name: '설정 열기' }).click(); // 설정은 오른쪽 서랍
 
@@ -61,22 +61,22 @@ test('설정: 이름 바꾸기·화면 테마·처음 볼 대시보드, 잘못�
   await page.evaluate(async () => { await fetch('/api/settings', { method: 'PUT', body: JSON.stringify({ name: '사용자 C' }) }); });
 });
 
-test('로그인 유지: 쓰는 동안 만료가 다가오면 기간을 다시 늘린다', async ({ page }) => {
+test('로그인 유지: 열 때마다(하루 한 번) 기간을 400일로 다시 늘린다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.locator('.scope')).toBeVisible();
   const db = new DatabaseSync(dbFile());
   const soon = Date.now() + 86400000;
   db.prepare("UPDATE hub_sessions SET expires_at = ? WHERE user = 'C' AND app = 'hub'").run(soon);
   db.close();
   const response = await page.request.get('/api/me');
-  expect(response.headers()['set-cookie']).toMatch(/Max-Age=2592000/);
+  expect(response.headers()['set-cookie']).toMatch(/Max-Age=34560000/);
   const db2 = new DatabaseSync(dbFile());
   const row = db2.prepare("SELECT MAX(expires_at) AS e FROM hub_sessions WHERE user = 'C' AND app = 'hub'").get() as { e: number };
   db2.close();
-  expect(row.e).toBeGreaterThan(Date.now() + 29 * 86400000);
-  // 넉넉하면 다시 쓰지 않는다
+  expect(row.e).toBeGreaterThan(Date.now() + 399 * 86400000);
+  // 방금 늘렸으면 하루 안에는 다시 쓰지 않는다
   expect((await page.request.get('/api/me')).headers()['set-cookie']).toBeUndefined();
 });
 
@@ -87,7 +87,7 @@ test('설정 API는 로그인 없이 쓸 수 없다', async ({ request }) => {
 test("한눈에 'AI 호출 자세히'는 내 AI 사용량 칸으로 가고, 처음 볼 대시보드 설정은 바꾸지 않는다", async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('button', { name: '두 사람 같이' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '자세히 ›' }).click();
   await expect(page.locator('#usage')).toBeInViewport();

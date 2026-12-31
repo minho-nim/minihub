@@ -28,7 +28,7 @@ test('얼굴·지문 로그인: 이 기기 등록 → 로그아웃 → 얼굴·�
 
   await page.evaluate(async () => { await fetch('/api/logout', { method: 'POST' }); });
   await page.goto(base + '/');
-  await page.getByRole('button', { name: '얼굴·지문으로 들어가기' }).click();
+  await page.getByRole('button', { name: 'Face ID · 지문으로 로그인' }).click();
   await expect(page.getByRole('heading', { name: /님, 오늘도 반가워요/ })).toBeVisible();
   await page.getByRole('button', { name: '설정 열기' }).click();
 
@@ -36,7 +36,7 @@ test('얼굴·지문 로그인: 이 기기 등록 → 로그아웃 → 얼굴·�
   await expect(group.getByRole('list', { name: '등록한 기기' })).toHaveCount(0);
   await page.evaluate(async () => { await fetch('/api/logout', { method: 'POST' }); });
   await page.goto(base + '/');
-  await page.getByRole('button', { name: '얼굴·지문으로 들어가기' }).click();
+  await page.getByRole('button', { name: 'Face ID · 지문으로 로그인' }).click();
   await expect(page.getByRole('alert')).toContainText('등록된 얼굴·지문 로그인이 아니에요');
 });
 
@@ -53,7 +53,7 @@ test('설정 > 로그인: 아이디를 만들면 아이디로 들어올 수 있�
   await expect(card.getByRole('status')).toContainText("아이디 'hub-c'");
   await page.evaluate(async () => { await fetch('/api/logout', { method: 'POST' }); });
   await page.goto('/');
-  await page.getByRole('button', { name: '아이디', exact: true }).click();
+  await page.getByRole('button', { name: '아이디 로그인' }).click();
   await page.getByLabel('아이디', { exact: true }).fill('hub-c');
   await page.getByLabel('비밀번호', { exact: true }).fill('pass-1234');
   await page.getByRole('button', { name: '로그인', exact: true }).click();

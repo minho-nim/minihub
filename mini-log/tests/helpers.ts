@@ -27,7 +27,7 @@ export async function login(page: Page, code: string) {
   await page.addInitScript(() => { try { if (!sessionStorage.getItem('stuck.on')) localStorage.setItem('minilog.stuck.off', '1'); if (!sessionStorage.getItem('intro.on')) localStorage.setItem('minilog.intro.off', '1'); else localStorage.removeItem('minilog.intro.off'); if (!sessionStorage.getItem('confirm.on')) localStorage.setItem('minilog.confirm.auto', 'no'); if (!localStorage.getItem('minilog.cal.connect')) localStorage.setItem('minilog.cal.connect', '1'); if (!localStorage.getItem('minilog.editor.mode')) localStorage.setItem('minilog.editor.mode', 'all'); if (!localStorage.getItem('minilog.today.more')) localStorage.setItem('minilog.today.more', '1'); if (!localStorage.getItem('minilog.editor.tools')) localStorage.setItem('minilog.editor.tools', '1'); if (!localStorage.getItem('minilog.editor.expmore')) localStorage.setItem('minilog.editor.expmore', '1'); if (!sessionStorage.getItem('gate.on') && !localStorage.getItem('minilog.gate.skip')) localStorage.setItem('minilog.gate.skip', '1'); } catch { /* 없음 */ } });
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(code);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.getByRole('button', { name: '새 원고' })).toBeVisible();
 }
 

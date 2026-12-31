@@ -9,7 +9,7 @@ const dbFile = () => `${D1_DIR}/${readdirSync(D1_DIR).find(f => f.endsWith('.sql
 test('통합 대시보드: 사람마다 자주 쓰는 글 종류(미니로그 원고 수, 많은 순 3개)를 본다', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('로그인 코드').fill(CODE_C);
-  await page.getByRole('button', { name: '로그인' }).click();
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
   await expect(page.locator('.scope')).toBeVisible();
   const db = new DatabaseSync(dbFile());
   const now = Date.now();
