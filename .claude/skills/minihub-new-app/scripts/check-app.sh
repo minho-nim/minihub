@@ -26,12 +26,13 @@ has "$F/api/login.ts" "loginHandler\('$KEY'\)" && ok "api/login.ts" || no "funct
 has "$F/api/logout.ts" "logoutHandler\(\)" && ok "api/logout.ts" || no "functions/api/logout.ts: logoutHandler()"
 has "$F/api/login-id.ts" "loginIdHandler\('$KEY'\)" && ok "api/login-id.ts" || no "functions/api/login-id.ts: loginIdHandler('$KEY')"
 has "$F/api/me.ts" "sessionFor\(.*'$KEY'\)" && ok "api/me.ts" || no "functions/api/me.ts: sessionFor(..., '$KEY')"
+has "$F/api/me.ts" "renewCookie" && ok "api/me.ts 로그인 연장(renewCookie)" || no "functions/api/me.ts: renewCookie 없음(앱을 열 때 로그인 연장)"
 has "$F/_passkey.ts" "app: '$KEY'" && ok "_passkey.ts" || no "functions/_passkey.ts: passkeyApi({ app: '$KEY', ... })"
 for p in login-options login register-options register; do [ -f "$F/api/passkey/$p.ts" ] && ok "api/passkey/$p.ts" || no "functions/api/passkey/$p.ts 없음"; done
 has "$F/api/passkeys.ts" "onRequestDelete" && ok "api/passkeys.ts" || no "functions/api/passkeys.ts(GET·DELETE) 없음"
 
 echo "[4] 화면"
-grep -rqs "passkeyLogin" "$DIR/src" && ok "로그인 화면에 얼굴·지문 버튼" || no "src에 passkeyLogin(얼굴·지문으로 들어가기) 없음"
+grep -rqs "passkeyLogin" "$DIR/src" && ok "로그인 화면에 얼굴·지문 버튼" || no "src에 passkeyLogin(Face ID · 지문으로 로그인) 없음"
 grep -rqs "/api/login-id" "$DIR/src" && ok "설정 > 로그인 칸(아이디)" || no "src에 /api/login-id를 쓰는 설정 칸 없음"
 grep -rqs "passkeyRegister" "$DIR/src" && ok "설정 > 이 기기 등록" || no "src에 passkeyRegister(이 기기 등록) 없음"
 
